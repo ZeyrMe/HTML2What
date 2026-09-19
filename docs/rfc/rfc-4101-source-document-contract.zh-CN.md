@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-3103
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4101-source-document-contract.zh-CN.md)
+
 ## 决策摘要
 
 DOM、站点 extractor 与 API adapter 统一产出 `SourceDocument`。它表示尚未 recover/filter/normalize 的可信边界，不允许直接包含 Markdown 或已伪装成 Profile 的数据。

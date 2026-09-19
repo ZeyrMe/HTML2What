@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P2.2](../prd/p2-2-pipeline-orchestration.zh-CN.md)  | 依赖：RFC-2202
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-2203-stage-observability.zh-CN.md)
+
 ## 决策摘要
 
 orchestrator 发布结构化 stage events，并把内部异常归一为带阶段和可恢复性的错误。计时与 debug removal 使用同一事件通道，不改变输出行为。
@@ -28,4 +30,3 @@ orchestrator 发布结构化 stage events，并把内部异常归一为带阶段
 ## 开放问题
 
 - 浏览器 User Timing API 是否仅由外层 adapter 映射，而不进入 core。
-

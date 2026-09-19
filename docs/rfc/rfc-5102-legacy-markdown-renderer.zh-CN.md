@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-5101、RFC-4406
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5102-legacy-markdown-renderer.zh-CN.md)
+
 ## 决策摘要
 
 把 P2 的 `LegacyMarkdownExporter` 从 normalized HTML 输入迁移为 Profile visitor，同时保留现有空白、转义、列表、链接和特殊结构输出。
@@ -27,4 +29,3 @@ HTML renderer 与 Profile renderer 双跑，逐 fixture 对比。发现 Profile 
 ## 开放问题
 
 - 历史不规范但已被用户依赖的 Markdown 行为，哪些保留为 legacy flavor，哪些在新 flavor 修正。
-

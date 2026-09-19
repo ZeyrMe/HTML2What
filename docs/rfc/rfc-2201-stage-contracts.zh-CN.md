@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P2.2](../prd/p2-2-pipeline-orchestration.zh-CN.md)  | 依赖：RFC-2103
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-2201-stage-contracts.zh-CN.md)
+
 ## 决策摘要
 
 为 `find`、`recover`、`filter`、`normalize`、`export` 定义不同的标称类型，禁止用一个裸 `Document|string` 在全部阶段间传递。
@@ -29,4 +31,3 @@
 ## 开放问题
 
 - 阶段 payload 是否使用 branded types，或以不可导出的构造器保证来源。
-

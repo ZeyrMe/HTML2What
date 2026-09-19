@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-4101、RFC-2202
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4102-source-adapter-selection.zh-CN.md)
+
 ## 决策摘要
 
 adapter 用廉价 probe 声明适用性，再由 orchestrator 按确定顺序尝试。API/source 结果只有通过完整性检查才优先，否则回退 DOM。
@@ -28,4 +30,3 @@ adapter 用廉价 probe 声明适用性，再由 orchestrator 按确定顺序尝
 ## 开放问题
 
 - adapter 超时和取消由 core 默认值还是宿主注入 policy。
-

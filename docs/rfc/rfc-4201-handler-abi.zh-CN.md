@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-3202、RFC-3303
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4201-handler-abi.zh-CN.md)
+
 ## 决策摘要
 
 handler 是引擎内已发布的 TypeScript 能力，声明 id、version、stage、输入证据、参数 schema、输出行为和副作用。远程规则只能引用它，不能提供实现。

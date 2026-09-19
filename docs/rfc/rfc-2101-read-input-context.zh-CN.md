@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P2.1](../prd/p2-1-context-clone.zh-CN.md)  | 依赖：P0
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-2101-read-input-context.zh-CN.md)
+
 ## 决策摘要
 
 一次读取使用显式 `ReadInput` 创建唯一 `ProcessingContext`。context 拥有工作文档、有效 URL、选项、诊断、计时和 source 信息；阶段不得再从模块变量或调用方 live DOM 隐式取值。
@@ -32,4 +34,3 @@
 ## 开放问题
 
 - `AbortSignal` 是放入 `ReadOptions`，还是作为调用控制参数单独传入。
-

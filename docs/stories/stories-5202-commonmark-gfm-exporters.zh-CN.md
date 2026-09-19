@@ -1,0 +1,30 @@
+# RFC-5202 Stories：CommonMark 与 GFM exporter
+
+父 RFC：[RFC-5202](../rfc/rfc-5202-commonmark-gfm-exporters.zh-CN.md)  | 顺序：A -> B -> C
+
+当前锚点：legacy Markdown/Turndown 行为、`tests/markdown.test.ts`。目标边界：`src/exporters/commonmark/` 与 `gfm/` 共享纯 markdown primitives。
+
+## Story A：抽取标准 Markdown primitives
+
+交付：实现 fence、escaping、list indentation、link destination、block separator 策略，不包含方言条件。
+
+测试：新增 `tests/unit/markdown-primitives.test.ts`，覆盖现有 links/fences/spacing/table pipe 边界。
+
+验收：legacy exporter 可复用但输出不变。
+
+## Story B：实现 CommonMark exporter
+
+交付：Profile visitor 只输出 CommonMark 标准语法，非标准 behavior 按 matrix 降级。
+
+测试：新增 `tests/contract/commonmark-exporter.test.ts`，跑选定 CommonMark spec examples、round-trip parser 辅助检查和项目 Profile fixtures。
+
+验收：不泄漏 table/task-list/strikethrough 等 GFM 扩展。
+
+## Story C：实现 GFM exporter
+
+交付：在独立策略中支持 table/task list/strikethrough/autolink，不修改 CommonMark renderer。
+
+测试：新增 `tests/contract/gfm-exporter.test.ts`，覆盖各 GFM extension、与 CommonMark 差异和 unsupported fallback。
+
+验收：两个 exporter capability 独立，模块间仅共享 primitives。
+

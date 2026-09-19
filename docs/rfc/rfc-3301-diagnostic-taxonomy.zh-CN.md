@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-2203
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3301-diagnostic-taxonomy.zh-CN.md)
+
 ## 决策摘要
 
 诊断采用稳定 code、severity、stage、location 和有限 details。可恢复内容问题与终止读取的错误分开建模，不以自由文本作为程序判断依据。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - 是否为 code 提供长期弃用窗口，还是仅在 major 版本保证稳定。
-

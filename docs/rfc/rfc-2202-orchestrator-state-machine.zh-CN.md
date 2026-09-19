@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P2.2](../prd/p2-2-pipeline-orchestration.zh-CN.md)  | 依赖：RFC-2201
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-2202-orchestrator-state-machine.zh-CN.md)
+
 ## 决策摘要
 
 由唯一 orchestrator 推进阶段状态。重试、adapter 回退和可恢复失败只在 orchestrator 中决策，阶段函数本身不递归调用完整管线。
@@ -32,4 +34,3 @@
 ## 开放问题
 
 - 对同步 DOM 阶段是否统一返回 Promise，以简化 adapter 与取消处理。
-

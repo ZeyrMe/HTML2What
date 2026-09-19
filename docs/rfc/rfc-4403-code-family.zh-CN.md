@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4401
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4403-code-family.zh-CN.md)
+
 ## 决策摘要
 
 统一原生 pre/code、Prism、highlight.js 和带行号容器，产出代码文本、language、caption 和必要 metadata；视觉 token span 不进入 Profile。
@@ -23,4 +25,3 @@
 ## 开放问题
 
 - 是否引入独立语言别名表，以及其版本属于 handler 还是 Profile。
-

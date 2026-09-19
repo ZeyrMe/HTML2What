@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-2201
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3101-profile-node-algebra.zh-CN.md)
+
 ## 决策摘要
 
 `ProfileNode` 使用判别联合而不是任意 HTML/mdast 节点。block 与 inline 分开，嵌套关系由类型和 runtime schema 同时约束。
@@ -30,4 +32,3 @@
 ## 开放问题
 
 - definition list、details/summary 是否进入首版闭集，需 corpus 数量裁决。
-

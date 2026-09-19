@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-5102
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5103-markdown-compatibility-freeze.zh-CN.md)
+
 ## 决策摘要
 
 定义“兼容”的可验证含义：legacy flavor 对基线 corpus 默认字节级一致；任何差异必须分类、解释、单独批准并提供迁移说明。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - legacy flavor 的长期支持期限应在 NPM 版本策略中确定。
-

@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5101、RFC-3201
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5201-exporter-capability-matrix.zh-CN.md)
+
 ## 决策摘要
 
 每个 exporter 对每个 Profile behavior 声明 `exact/approximate/unsupported`，并给出 fallback、信息损失和 fixture。能力声明是代码与文档的共同来源。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - approximate 是否需要细分为 lossy-structure 与 lossy-style；首版先用 details 描述。
-

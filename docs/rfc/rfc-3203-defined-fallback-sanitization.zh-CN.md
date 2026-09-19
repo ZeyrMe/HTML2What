@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.2](../prd/p3-2-canonicalization.zh-CN.md)  | 依赖：RFC-3202
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3203-defined-fallback-sanitization.zh-CN.md)
+
 ## 决策摘要
 
 未知结构采用“保留可读内容优先”的 defined fallback：未知容器按 block/inline 上下文坍塌；只有经过严格白名单的 raw 片段才可保留。安全清理在进入 Profile 前完成。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - SVG/MathML 的允许范围由数学 RFC 决定；默认不作为通用 raw 内容。
-

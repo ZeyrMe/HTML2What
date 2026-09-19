@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.3](../prd/p4-3-rule-compiler.zh-CN.md)  | 依赖：RFC-4301、RFC-4202
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4302-rule-compiler-validation.zh-CN.md)
+
 ## 决策摘要
 
 规则编译器是声明式数据进入运行时的唯一信任边界。它解析 schema、验证 selector/handler/版本/参数，并对重复、不可达和已知冲突给出确定性错误。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - DOM selector 的完整合法性是否需要最小 parser 依赖，还是借助现有 selector engine。
-

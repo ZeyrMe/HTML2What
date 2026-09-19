@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4401
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4405-footnote-callout-family.zh-CN.md)
+
 ## 决策摘要
 
 过滤前恢复隐藏/正文外脚注和常见 callout，再规范为统一 Profile 引用与 callout kind。视觉 class 只作为证据，不作为最终语义。
@@ -23,4 +25,3 @@
 ## 开放问题
 
 - 旁注与脚注是否共享一个 behavior，需依据目标 exporter 能力矩阵决定。
-

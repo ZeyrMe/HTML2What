@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5301、RFC-4201
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibility-policy.zh-CN.md)
+
 ## 决策摘要
 
 包版本使用 SemVer；Profile schema 和 handler ABI 有独立版本字段及兼容表。公共 API、默认输出和外部规则兼容范围都纳入破坏性变更判断。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - 是否承诺跨 minor 读取旧 Profile 序列化数据；需要确定持久化使用场景。
-

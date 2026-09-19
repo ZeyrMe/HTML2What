@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-4202
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4203-handler-scheduling-idempotency.zh-CN.md)
+
 ## 决策摘要
 
 handler 执行顺序由 stage、依赖图、规则特异性和稳定 tie-break 决定。每次执行带 invocation key，重复匹配不得二次破坏结果。
@@ -28,4 +30,3 @@ handler 执行顺序由 stage、依赖图、规则特异性和稳定 tie-break �
 ## 开放问题
 
 - DOM 节点 identity 在 clone/替换后的 invocation key 策略。
-

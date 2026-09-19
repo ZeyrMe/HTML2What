@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P2.3](../prd/p2-3-export-boundary.zh-CN.md)  | 依赖：RFC-2201
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-2301-exporter-port.zh-CN.md)
+
 ## 决策摘要
 
 建立 exporter port；exporter 只依赖 normalized content 和 export options。它不能访问 URL、网页 Document、find/filter、source adapter 或站点规则。
@@ -27,4 +29,3 @@
 ## 开放问题
 
 - P2 过渡输入是受限 HTML 字符串还是只读 DOM fragment；以最小零差异迁移实验决定。
-

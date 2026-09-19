@@ -7,6 +7,7 @@ Extracts main content from web pages as clean HTML.
 - Current `main` is the Defuddle 0.19.4 behavior baseline; the target HTML2What architecture is specified in `docs/architecture.zh-CN.md`.
 - Formal implementation scopes and acceptance criteria are indexed in `docs/prd/README.zh-CN.md`; P0 baseline cleanup is a prerequisite, not a feature PRD.
 - Proposed technical decisions are indexed in `docs/rfc/README.zh-CN.md`; an RFC must not be described as implemented until its code, tests, migration, and documentation are complete.
+- `docs/stories/README.zh-CN.md` maps every RFC to Story A/B/C. Implement Stories in dependency order, keep each Story independently testable, and do not mark an RFC implemented until all three Story tests and shared regressions pass.
 - `docs/engineering-constraints.zh-CN.md` is mandatory: keep `strict: true`, explicitly enable `noImplicitAny` and `noUncheckedIndexedAccess`, ban `any` and type-escape casts, avoid JavaScript metaprogramming/monkey patches, and keep semantic core modules DOM-free.
 - DOM-facing code must use injected ports/adapters and must not depend on browser globals or concrete linkedom/JSDOM classes.
 - Current implementation scope is the successor engine only. Do not create extension code, `chrome.*` integrations, popup, picker, storage, permissions, or subscription-update code in this project yet.

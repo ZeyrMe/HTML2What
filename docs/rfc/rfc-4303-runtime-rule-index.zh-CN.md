@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.3](../prd/p4-3-rule-compiler.zh-CN.md)  | 依赖：RFC-4302、RFC-4203
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4303-runtime-rule-index.zh-CN.md)
+
 ## 决策摘要
 
 编译产物按 URL host/path 与 DOM 指纹建立索引，运行时先廉价缩小候选，再执行精确匹配。排序依据显式可解释，规则包顺序只作最终 tie-break。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - specificity 公式的权重需用冲突 corpus 校准，accepted 前必须固定首版规则。
-

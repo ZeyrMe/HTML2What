@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P2.1](../prd/p2-1-context-clone.zh-CN.md)  | 依赖：RFC-2102
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-2103-document-preparation.zh-CN.md)
+
 ## 决策摘要
 
 把 shadow DOM 展开、React streaming SSR 解析、metadata 快照和基础 URL 固定为独立 `prepareDocument` 步骤。它发生在 clone 之后、`find` 之前，不算网页语义阶段。

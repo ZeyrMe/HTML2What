@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P2.1](../prd/p2-1-context-clone.zh-CN.md)  | 依赖：RFC-2101
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-2102-immutable-dom-clone.zh-CN.md)
+
 ## 决策摘要
 
 调用方提供的 Document 视为只读。入口在任何 lazy image、`srcSet`、`noscript` 或 removal 操作前创建工作副本，所有阶段只持有副本引用。
@@ -32,4 +34,3 @@
 ## 开放问题
 
 - 是否需要为已经由宿主创建的隔离 Document 提供显式 `ownership: 'transfer'` 快速路径；默认仍为 clone。
-

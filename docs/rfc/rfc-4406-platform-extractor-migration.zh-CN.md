@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4402、RFC-4403、RFC-4404、RFC-4405
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4406-platform-extractor-migration.zh-CN.md)
+
 ## 决策摘要
 
 现有 extractor 按“source adapter、find rule、通用 handler、站点例外”拆解；无论来自 `contentSelector`、`contentHtml` 或 API，都进入统一后续管线。
@@ -29,4 +31,3 @@
 ## 开放问题
 
 - 迁移批次按平台复杂度还是 fixture 覆盖度排序；accepted 前需给出批次表。
-

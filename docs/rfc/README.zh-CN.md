@@ -6,6 +6,8 @@
 
 所有 RFC 都必须遵守 [工程硬约束](../engineering-constraints.zh-CN.md)；RFC 不能以局部设计为由重新引入 `any`、JavaScript 黑魔法或具体 DOM 实现依赖。
 
+每个 RFC 已进一步拆成 Story A/B/C，共 129 个最小执行单元；模块落点与测试用例见 [Story 索引](../stories/README.zh-CN.md)。
+
 ## RFC 的职责
 
 PRD 回答“要交付什么以及何时算完成”；RFC 回答“具体采用什么技术契约、为什么、如何迁移”。一份 RFC 只拥有一个主要决策面。跨 RFC 的公共约束仍以架构文档和父 PRD 为准，不在子文档中重复发明。
@@ -176,6 +178,7 @@ proposed -> accepted -> implemented -> superseded
 ## 实施规则
 
 - 父 PRD 只有在全部必需 RFC `implemented` 且 PRD 验收通过后才能标记 `accepted`。
+- RFC 只有在对应 Story A/B/C 全部通过专属测试和共同回归后才能标记 `implemented`。
 - 同一父 PRD 内允许并行实现没有依赖边的 RFC，但不得绕过前置 RFC 的契约。
 - RFC 实施发现需要改变父 PRD 范围时，先修改 PRD 并重新评审，不得在 RFC 中暗中扩项。
 - 每份 RFC 的“开放问题”必须在状态变为 `accepted` 前清零或明确延期到新的 RFC。

@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-3302
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3303-recovery-quality-privacy.zh-CN.md)
+
 ## 决策摘要
 
 `exact/reconstructed/failed` 描述一次语义恢复尝试；文档级质量由可解释聚合产生。诊断和 provenance 受明确的文本长度、节点数量和敏感字段预算限制。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - 后续是否为 find confidence 建立独立、可校准的评分模型；不复用 recovery status。
-

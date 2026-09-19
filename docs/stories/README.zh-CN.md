@@ -1,0 +1,131 @@
+# HTML2What Story 索引
+
+> 状态：规划。43 个 RFC 已拆为 129 个 Story；每个 RFC 固定包含 A/B/C 三个可独立验证的最小执行单元。
+>
+> Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；A/B/C 全部验收后才能进入 RFC 的实现验收。
+
+## Story 定义
+
+一个 Story 必须同时满足：
+
+1. 单一交付物：一个契约、一个纯实现、一个迁移切换或一个门禁。
+2. 边界明确：列出当前代码锚点、目标模块、允许依赖与禁止依赖。
+3. 可单独合并：前置 Story 完成后，本 Story 不依赖未提交的半成品。
+4. 可观察验收：至少有一项专属自动化测试，并说明需要保持的现有回归。
+5. 可回滚：不得在同一 Story 混合机械迁移和有意行为变化。
+
+## 现有代码判定依据
+
+本次拆分不是按理想目录凭空切割，而是依据当前职责聚集和测试资产：
+
+- `src/defuddle.ts` 约 1,844 行；`parseInternal` 直接编排 clone、shadow/SSR、find、footnote/callout recovery、全部 removals、standardize、URL 处理和最终 response，因此先拆 input/context、stage contracts 与 orchestrator。
+- `src/standardize.ts` 约 1,895 行；同时承担元素重写、属性清理、空白、表格、SVG、自定义元素和特殊语义，因此区分通用 handler 与最后的 DOM-to-Profile normalize stage。
+- `src/elements/footnotes.ts` 约 1,393 行，`images.ts` 约 1,004 行，`code.ts` 约 514 行，数学实现分成 core/full；这些天然形成可独立迁移、测试和回滚的语义家族。
+- `src/removals/content-patterns.ts` 约 1,313 行，另有 selectors/scoring/hidden/small-images；它们保持为 filter bounded context，不允许向 Profile 或 exporter 泄漏。
+- `src/markdown.ts` 约 1,003 行，混合 DOM 读取和多种输出策略；先建立兼容 exporter，再迁移为 Profile visitor，避免同时重写格式。
+- `src/extractor-registry.ts` 管理 28 个 `src/extractors/*` 实现，现有 `contentSelector`、`contentHtml` 与 async API 路径行为不同；因此先建立 SourceDocument，再分批迁移平台。
+- 现有 209 个 fixture/golden，以及 math、code、footnote、security、no-mutate、debug、async extractor、linkedom/JSDOM 测试，为 Story 提供可直接复用的回归门禁。
+
+## 目标模块边界
+
+以下路径是迁移目标，不表示当前已经存在：
+
+| 目标模块 | 当前主要锚点 | 职责 | 禁止反向依赖 |
+| --- | --- | --- | --- |
+| `src/core/input/` | `src/defuddle.ts`、`src/node.ts` | 输入、context、所有权 | exporters、站点 extractor |
+| `src/core/pipeline/` | `Defuddle.parseInternal` | 阶段契约与 orchestrator | 具体 handler、站点规则 |
+| `src/dom/` | `src/utils/dom.ts`、`src/utils/linkedom-compat.ts` | DOM port 与 adapter | Profile、exporter |
+| `src/stages/find/` | `findMainContent`、`content-boundary.ts` | 正文定位 | exporter |
+| `src/stages/recover/` | `src/elements/*` 部分逻辑 | 过滤前语义恢复 | exporter |
+| `src/stages/filter/` | `src/removals/*` | 杂讯过滤 | Profile renderer |
+| `src/stages/normalize/` | `src/standardize.ts` | 最后一道 DOM-facing 边界，将过滤结果坍塌为 Profile | source、exporter |
+| `src/profile/` | `src/types.ts`、目标行为表 | DOM-free schema、validator、behavior 与纯安全策略 | DOM、source、exporter 具体格式 |
+| `src/diagnostics/` | debug/profile 零散逻辑 | diagnostics、provenance、质量聚合 | DOM 实现 |
+| `src/sources/` | `extractor-registry.ts`、`extractors/*`、`fetch.ts` | source ports/adapters | exporter |
+| `src/handlers/` | `elements/*`、`standardize.ts` | 已发布规范化能力 | 远程代码、宿主 API |
+| `src/rules/` | `constants.ts`、extractor 匹配逻辑 | schema、compiler、index、官方数据 | exporter |
+| `src/exporters/` | `markdown.ts`、`frontmatter.ts` | Profile 到格式 | DOM、source、rules |
+| `src/public/` | `index.ts`、`index.full.ts`、`node.ts` | 稳定 NPM API 与 adapters | 内部深路径泄漏 |
+
+依赖方向：
+
+```text
+public adapters -> core pipeline -> ports/contracts
+DOM/source/rule/handler adapters -> ports/contracts
+normalize -> profile + diagnostics -> exporters
+```
+
+Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DOM-facing 模块只能通过 `src/dom/` 的窄 port 操作树。
+
+## 测试层级
+
+- `tests/unit/`：纯 contract、schema、validator、compiler、renderer。
+- `tests/contract/`：DOM adapter、source adapter、handler、exporter、公共 API。
+- `tests/integration/`：阶段组合、双轨迁移、包消费。
+- `tests/fixtures/` + `tests/expected/`：真实页面回归；现有 fixture runner 继续作为行为门禁。
+- linkedom/JSDOM：DOM-facing Story 必须双后端；关键输入所有权和浏览器行为增加真实浏览器契约测试。
+
+## Story Pack 索引
+
+### P2（8 packs / 24 Stories）
+
+- [RFC-2101 Stories](stories-2101-read-input-context.zh-CN.md)
+- [RFC-2102 Stories](stories-2102-immutable-dom-clone.zh-CN.md)
+- [RFC-2103 Stories](stories-2103-document-preparation.zh-CN.md)
+- [RFC-2201 Stories](stories-2201-stage-contracts.zh-CN.md)
+- [RFC-2202 Stories](stories-2202-orchestrator-state-machine.zh-CN.md)
+- [RFC-2203 Stories](stories-2203-stage-observability.zh-CN.md)
+- [RFC-2301 Stories](stories-2301-exporter-port.zh-CN.md)
+- [RFC-2302 Stories](stories-2302-legacy-markdown-extraction.zh-CN.md)
+
+### P3（9 packs / 27 Stories）
+
+- [RFC-3101 Stories](stories-3101-profile-node-algebra.zh-CN.md)
+- [RFC-3102 Stories](stories-3102-document-resources-references.zh-CN.md)
+- [RFC-3103 Stories](stories-3103-profile-validator-versioning.zh-CN.md)
+- [RFC-3201 Stories](stories-3201-profile-behavior-registry.zh-CN.md)
+- [RFC-3202 Stories](stories-3202-canonicalizer.zh-CN.md)
+- [RFC-3203 Stories](stories-3203-defined-fallback-sanitization.zh-CN.md)
+- [RFC-3301 Stories](stories-3301-diagnostic-taxonomy.zh-CN.md)
+- [RFC-3302 Stories](stories-3302-provenance-model.zh-CN.md)
+- [RFC-3303 Stories](stories-3303-recovery-quality-privacy.zh-CN.md)
+
+### P4（15 packs / 45 Stories）
+
+- [RFC-4101 Stories](stories-4101-source-document-contract.zh-CN.md)
+- [RFC-4102 Stories](stories-4102-source-adapter-selection.zh-CN.md)
+- [RFC-4103 Stories](stories-4103-source-security-test-harness.zh-CN.md)
+- [RFC-4201 Stories](stories-4201-handler-abi.zh-CN.md)
+- [RFC-4202 Stories](stories-4202-handler-registry-validation.zh-CN.md)
+- [RFC-4203 Stories](stories-4203-handler-scheduling-idempotency.zh-CN.md)
+- [RFC-4301 Stories](stories-4301-rule-schema-packaging.zh-CN.md)
+- [RFC-4302 Stories](stories-4302-rule-compiler-validation.zh-CN.md)
+- [RFC-4303 Stories](stories-4303-runtime-rule-index.zh-CN.md)
+- [RFC-4401 Stories](stories-4401-family-migration-harness.zh-CN.md)
+- [RFC-4402 Stories](stories-4402-math-family.zh-CN.md)
+- [RFC-4403 Stories](stories-4403-code-family.zh-CN.md)
+- [RFC-4404 Stories](stories-4404-media-family.zh-CN.md)
+- [RFC-4405 Stories](stories-4405-footnote-callout-family.zh-CN.md)
+- [RFC-4406 Stories](stories-4406-platform-extractor-migration.zh-CN.md)
+
+### P5（11 packs / 33 Stories）
+
+- [RFC-5101 Stories](stories-5101-exporter-contract.zh-CN.md)
+- [RFC-5102 Stories](stories-5102-legacy-markdown-renderer.zh-CN.md)
+- [RFC-5103 Stories](stories-5103-markdown-compatibility-freeze.zh-CN.md)
+- [RFC-5201 Stories](stories-5201-exporter-capability-matrix.zh-CN.md)
+- [RFC-5202 Stories](stories-5202-commonmark-gfm-exporters.zh-CN.md)
+- [RFC-5203 Stories](stories-5203-obsidian-exporter.zh-CN.md)
+- [RFC-5204 Stories](stories-5204-html-plain-exporters.zh-CN.md)
+- [RFC-5301 Stories](stories-5301-public-api-error-model.zh-CN.md)
+- [RFC-5302 Stories](stories-5302-package-layout-build-targets.zh-CN.md)
+- [RFC-5303 Stories](stories-5303-version-compatibility-policy.zh-CN.md)
+- [RFC-5304 Stories](stories-5304-release-governance.zh-CN.md)
+
+## 完成门禁
+
+- Story A/B/C 分别合并并通过专属测试；禁止只在 RFC 结束时补测。
+- 新测试文件可以在实施时按现有 Vitest 布局微调名称，但测试意图和边界不得弱化。
+- 每个 DOM-facing Story 至少跑 `npm test` 与 `npm run test:jsdom` 的相关子集。
+- 每个行为保持型 Story 必须保持现有 209 个 Markdown golden 零 diff。
+- 所有 Story 均受禁止 `any`、`noUncheckedIndexedAccess` 和 import boundary 门禁约束。

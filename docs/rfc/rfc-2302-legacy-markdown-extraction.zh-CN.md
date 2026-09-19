@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P2.3](../prd/p2-3-export-boundary.zh-CN.md)  | 依赖：RFC-2301、RFC-2203
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-2302-legacy-markdown-extraction.zh-CN.md)
+
 ## 决策摘要
 
 将 `createMarkdownContent` 中纯表达逻辑搬入 `LegacyMarkdownExporter`；仍依赖网页上下文的逻辑先转成显式 normalized input 字段，不在迁移时改变语义。
@@ -29,4 +31,3 @@
 ## 开放问题
 
 - 非确定性属性顺序若存在，先在 P0 固定；本 RFC 不以宽松比较掩盖。
-

@@ -5,6 +5,7 @@
 > 目标：把 `Defuddle` 分叉逐步收敛为一个可独立发布的网页规范文档提取引擎。浏览器扩展属于后续独立项目，不在本组 PRD 的实现范围内。
 
 每个 PRD 的技术决策已经进一步拆分，统一入口见 [RFC 索引](../rfc/README.zh-CN.md)。
+RFC 的最小执行单元与测试计划见 [Story 索引](../stories/README.zh-CN.md)。
 
 所有 PRD 和 RFC 共同受 [工程硬约束](../engineering-constraints.zh-CN.md) 约束，包括禁用 `any`、严格索引检查、禁止 JavaScript 黑魔法和 DOM 实现无关性。
 

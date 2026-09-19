@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4401
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4402-math-family.zh-CN.md)
+
 ## 决策摘要
 
 统一 KaTeX、MathJax 2/3、原生 MathML 和图片公式的证据读取，恢复为 math inline/block Profile 行为，并保留 exact/reconstructed/failed 来源。
@@ -23,4 +25,3 @@
 ## 开放问题
 
 - 原生 MathML 是保留规范化 MathML 还是转换为 LaTeX；首版可用受限 MathML payload 加 exporter fallback。
-

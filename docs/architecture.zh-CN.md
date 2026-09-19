@@ -337,7 +337,7 @@ Git 操作要求：
 
 ## 12. 实施顺序
 
-本节给出阶段级路线；可执行范围、依赖和验收标准见 [PRD 索引](prd/README.zh-CN.md)，具体技术决策见 [RFC 索引](rfc/README.zh-CN.md)。编号映射为：阶段 A 是不计 PRD 的 P0；阶段 B、C、D、E 分别对应 P2、P3、P4、P5；阶段 F 是未来独立扩展项目，不属于当前 PRD/RFC 集。
+本节给出阶段级路线；可执行范围、依赖和验收标准见 [PRD 索引](prd/README.zh-CN.md)，具体技术决策见 [RFC 索引](rfc/README.zh-CN.md)，结合现有代码的最小实施与测试单元见 [Story 索引](stories/README.zh-CN.md)。编号映射为：阶段 A 是不计 PRD 的 P0；阶段 B、C、D、E 分别对应 P2、P3、P4、P5；阶段 F 是未来独立扩展项目，不属于当前 PRD/RFC/Story 集。
 
 ### 阶段 A / P0：冻结和加固基线
 

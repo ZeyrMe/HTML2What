@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-4102、RFC-3301
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4103-source-security-test-harness.zh-CN.md)
+
 ## 决策摘要
 
 所有远程/API source 视为不可信输入，通过相同解析和 URL 安全边界；adapter 契约测试使用本地 mock transport，不访问真实网络、cookie 或 DNS。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - 是否在核心提供默认 fetch adapter；首版倾向由 Node/browser 入口分别提供。
-

@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5201
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5202-commonmark-gfm-exporters.zh-CN.md)
+
 ## 决策摘要
 
 CommonMark 与 GFM 是两个 flavor，共享基础 renderer utilities，但 capability 和扩展语法独立声明。CommonMark 不偷偷输出 GFM table/task list/strikethrough。
@@ -23,4 +25,3 @@ CommonMark 与 GFM 是两个 flavor，共享基础 renderer utilities，但 capa
 ## 开放问题
 
 - 使用哪一个参考 parser 及其版本固定方式，需要结合依赖体积和测试用途决定。
-

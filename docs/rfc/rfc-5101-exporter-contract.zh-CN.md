@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-3103、RFC-3303
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5101-exporter-contract.zh-CN.md)
+
 ## 决策摘要
 
 正式 exporter port 只接受已验证 `DocumentProfile` 与格式配置，返回 output、mediaType、diagnostics 和 capability summary。无效 Profile 在边界失败，不由 renderer 猜测修复。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - string 与 byte output 是否共用接口；首批文本 exporter 可先限定 string。
-

@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.2](../prd/p3-2-canonicalization.zh-CN.md)  | 依赖：RFC-3201、RFC-3103
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3202-canonicalizer.zh-CN.md)
+
 ## 决策摘要
 
 canonicalizer 只把过滤后的受保护 DOM 转成 Profile，不再寻找正文或执行站点匹配。转换按行为 registry 分派，并在读取语义后移除 DOM 指纹。
@@ -28,4 +30,3 @@ canonicalizer 只把过滤后的受保护 DOM 转成 Profile，不再寻找正�
 ## 开放问题
 
 - whitespace canonicalization 是完全在此处完成，还是保留少量格式相关信息给 exporter。
-

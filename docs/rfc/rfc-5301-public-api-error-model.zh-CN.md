@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5101
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5301-public-api-error-model.zh-CN.md)
+
 ## 决策摘要
 
 公共 API 以 `read(input, options)` 返回 Document Profile，以 `exportDocument(profile, options)` 返回导出结果。预期失败使用结构化 result/error，编程错误才抛异常。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - Result union 与异常边界的最终 TypeScript 形态，需要通过调用者原型验证易用性。
-

@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5302、RFC-5303、RFC-5103、RFC-5202 至 RFC-5204
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5304-release-governance.zh-CN.md)
+
 ## 决策摘要
 
 NPM 发布必须经过可复现构建、测试矩阵、包内容、许可证、依赖和兼容报告门禁。Defuddle 来源与 MIT attribution 是发布必需项，不是发布后补文档。

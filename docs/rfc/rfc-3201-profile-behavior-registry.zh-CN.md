@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.2](../prd/p3-2-canonicalization.zh-CN.md)  | 依赖：RFC-3101
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3201-profile-behavior-registry.zh-CN.md)
+
 ## 决策摘要
 
 建立机器可检查的行为 registry，并由文档表投影给评审者。每个行为绑定输入证据、Profile kind、允许字段、HTML/AST 投影、fallback 和测试。
@@ -27,4 +29,3 @@
 ## 开放问题
 
 - registry 用 TypeScript 常量还是 JSON schema 附加元数据；以类型推导和包体积决定。
-

@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-3101
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3102-document-resources-references.zh-CN.md)
+
 ## 决策摘要
 
 文档级 metadata、外部资源和跨节点引用独立于内容树。内容节点用稳定 ID 引用资源、脚注定义和 provenance，避免复制与悬空关联。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - 是否把作者、发布时间等 metadata 建模为统一 claim 列表，还是保留常用强类型字段加扩展区。
-

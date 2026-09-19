@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4401
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4404-media-family.zh-CN.md)
+
 ## 决策摘要
 
 在过滤前恢复 lazy image、`picture/srcset` 和 `noscript` 中的真实资源，规范为 image/figure/resource；选择策略确定且不修改 live DOM。
@@ -23,4 +25,3 @@
 ## 开放问题
 
 - 首版是否保存完整 srcset 候选，还是只保留规范主资源和 provenance。
-

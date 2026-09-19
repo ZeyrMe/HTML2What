@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-4201
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4202-handler-registry-validation.zh-CN.md)
+
 ## 决策摘要
 
 官方 handler 在构建时注册成不可变 registry。构建器验证唯一 ID、ABI 版本、参数 schema、显式依赖和循环；运行时不动态加载代码。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - handler version 使用精简 SemVer 还是整数 ABI revision。
-

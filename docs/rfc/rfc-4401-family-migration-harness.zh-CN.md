@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4103、RFC-4303
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-4401-family-migration-harness.zh-CN.md)
+
 ## 决策摘要
 
 每个语义家族使用 old/new 双跑 harness，比较 DOM、Profile、diagnostics 和 Markdown 后再切换。切换单位是家族，不是全局大爆炸迁移。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - shadow mode 的 CI 成本预算与抽样策略。
-

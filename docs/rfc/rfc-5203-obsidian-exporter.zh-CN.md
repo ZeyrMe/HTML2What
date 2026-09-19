@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5201
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5203-obsidian-exporter.zh-CN.md)
+
 ## 决策摘要
 
 Obsidian exporter 作为独立 flavor 实现 callout、数学、脚注和必要的 wiki 语法策略；不得通过站点规则或来源判断改变输出。
@@ -23,4 +25,3 @@ Obsidian exporter 作为独立 flavor 实现 callout、数学、脚注和必要�
 ## 开放问题
 
 - wiki link 目标解析是否属于未来宿主层；首版倾向只处理调用方提供的映射。
-

@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-3102
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3103-profile-validator-versioning.zh-CN.md)
+
 ## 决策摘要
 
 所有公开 Profile 必须通过同一 runtime validator。错误使用稳定 code 和 JSON Pointer 风格路径；Profile 顶层携带 schema version。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - 选择轻量 schema 库还是项目内编译 validator，以 bundle 测量和错误质量实验决定。
-

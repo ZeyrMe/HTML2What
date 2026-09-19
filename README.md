@@ -12,6 +12,8 @@
 > in those documents must not be described as already implemented.
 > Cross-cutting type-safety, JavaScript, and DOM-independence requirements are
 > defined in [docs/engineering-constraints.zh-CN.md](docs/engineering-constraints.zh-CN.md).
+> Minimal implementation units, module boundaries, and test cases are indexed in
+> [docs/stories/README.zh-CN.md](docs/stories/README.zh-CN.md).
 
 Defuddle extracts the main content from web pages. It cleans up web pages by removing clutter like comments, sidebars, headers, footers, and other non-essential elements, leaving only the primary content.
 

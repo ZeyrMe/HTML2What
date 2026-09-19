@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5301
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-5302-package-layout-build-targets.zh-CN.md)
+
 ## 决策摘要
 
 发布一个模块化单体包，公开稳定根入口和明确的 browser/node 子入口；内部 core/handlers/rules 文件不进入 exports map。构建目标以实测消费环境决定。
@@ -28,4 +30,3 @@
 ## 开放问题
 
 - 最低 Node 版本、CJS 必要性和 DOM peer dependency 由消费调查与原型决定。
-

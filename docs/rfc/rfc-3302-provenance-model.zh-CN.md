@@ -2,6 +2,8 @@
 
 状态：`proposed`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-3102、RFC-3301
 
+Story 拆分：[A/B/C 与测试计划](../stories/stories-3302-provenance-model.zh-CN.md)
+
 ## 决策摘要
 
 provenance 是结构化数据谱系，不是日志。Profile 节点和 metadata claim 可引用 provenance 条目，说明 source、stage、rule、handler 与原始位置。
@@ -28,4 +30,3 @@ provenance 是结构化数据谱系，不是日志。Profile 节点和 metadata 
 ## 开放问题
 
 - 是否提供 `provenance: 'none'|'summary'|'full'` 级别，以及每级的兼容承诺。
-
