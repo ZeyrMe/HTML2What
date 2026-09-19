@@ -19,16 +19,18 @@
 建议引入以下概念（名称可按现有代码风格调整）：
 
 ```ts
-interface ReadInput { document?: Document; html?: string; url?: string }
+interface ReadInput { document?: DomDocumentInput; html?: string; url?: string }
 interface ProcessingContext {
   input: ReadInput
-  workingDocument: Document
+  workingDocument: DomDocument
   source: SourceInfo
   diagnostics: Diagnostic[]
   timings: StageTiming[]
   options: ReadOptions
 }
 ```
+
+`DomDocumentInput` 是宿主输入能力，`DomDocument` 是引擎使用的窄 port；两者都不得绑定 linkedom、JSDOM 或浏览器私有类。
 
 入口负责校验输入、克隆 `Document`、展开允许的 shadow DOM、建立 source 信息；阶段函数只接收上下文或明确的阶段输入，不再从模块变量读取 URL/metadata。
 

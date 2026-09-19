@@ -4,6 +4,8 @@
 >
 > 上游范围由 [PRD 索引](../prd/README.zh-CN.md)定义。本目录把每个 PRD 拆成可以独立评审、实现、测试和回滚的技术决策。
 
+所有 RFC 都必须遵守 [工程硬约束](../engineering-constraints.zh-CN.md)；RFC 不能以局部设计为由重新引入 `any`、JavaScript 黑魔法或具体 DOM 实现依赖。
+
 ## RFC 的职责
 
 PRD 回答“要交付什么以及何时算完成”；RFC 回答“具体采用什么技术契约、为什么、如何迁移”。一份 RFC 只拥有一个主要决策面。跨 RFC 的公共约束仍以架构文档和父 PRD 为准，不在子文档中重复发明。
@@ -27,6 +29,7 @@ proposed -> accepted -> implemented -> superseded
 3. 核心只定义 ports；DOM、API、规则包和输出格式作为 adapters。
 4. 每份 RFC 必须有可自动验证的验收方法和明确回滚边界。
 5. 仍不包含浏览器扩展、picker、popup、storage、权限和订阅实现。
+6. `strict`、禁止 `any`、`noUncheckedIndexedAccess` 和 DOM-free 模块边界属于验收前提，不在每份 RFC 中重复协商。
 
 ## P2：管线边界（8 RFC）
 

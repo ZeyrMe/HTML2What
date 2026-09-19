@@ -17,12 +17,14 @@ interface SourceAdapter {
   load(input: SourceInput): Promise<SourceDocument | SourceFailure>
 }
 interface SourceDocument {
-  document: Document
+  document: DomDocument
   source: SourceInfo
   completeness: 'complete' | 'partial' | 'unknown'
   provenance: Provenance[]
 }
 ```
+
+`DomDocument` 是最小 DOM port，不是某个 DOM 库的 concrete type。adapter 负责把宿主 Document/API 数据转换到这一所有权边界。
 
 ## 行为要求
 

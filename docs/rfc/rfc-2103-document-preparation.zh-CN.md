@@ -8,7 +8,7 @@
 
 ## 提案
 
-- 输入是 working Document，输出是同一所有权域内的 `PreparedDocument`。
+- 输入是 working `DomDocument` port，输出是同一所有权域内的 `PreparedDocument`。
 - 每个 preparation pass 声明顺序、是否幂等和诊断代码。
 - closed shadow root、未完成 stream 等无法访问内容只记录诊断，不伪造结构。
 - metadata/JSON-LD 在破坏性过滤前快照，但不在此步骤解释正文语义。
@@ -28,4 +28,3 @@
 ## 开放问题
 
 - declarative shadow DOM 在各 DOM 实现中的最低兼容策略。
-

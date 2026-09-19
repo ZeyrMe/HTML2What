@@ -15,11 +15,13 @@ interface HandlerDefinition {
   id: string
   version: string
   stage: 'recover' | 'normalize'
-  applies(node: Element, context: HandlerContext): boolean
-  run(node: Element, context: HandlerContext): HandlerResult
+  applies(node: DomElement, context: HandlerContext): boolean
+  run(node: DomElement, context: HandlerContext): HandlerResult
   dependencies?: string[]
 }
 ```
+
+`DomElement` 只暴露 handler 所需的窄操作，并由 `HandlerContext` 提供 DOM adapter；handler 不读取全局构造器或具体实现的私有字段。
 
 handler 必须声明幂等性、输入证据、输出字段、失败诊断和版本兼容范围。registry 在构建期检查重复 ID、循环依赖和未知依赖。
 

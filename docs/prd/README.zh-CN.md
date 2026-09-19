@@ -6,6 +6,8 @@
 
 每个 PRD 的技术决策已经进一步拆分，统一入口见 [RFC 索引](../rfc/README.zh-CN.md)。
 
+所有 PRD 和 RFC 共同受 [工程硬约束](../engineering-constraints.zh-CN.md) 约束，包括禁用 `any`、严格索引检查、禁止 JavaScript 黑魔法和 DOM 实现无关性。
+
 ## 如何阅读
 
 本目录只覆盖正式工程阶段。阶段 A（冻结和加固基线）是 P0 打扫卫生，不计入 PRD；它完成之前不应开始改变管线行为。每个 PRD 都有明确的前置依赖、非目标、交付物和验收标准。PRD 的状态使用：`planned`、`in-progress`、`accepted`、`deferred`。
@@ -45,6 +47,8 @@ P0 基线加固
 - 为代表性样本补充中间 HTML/Profile golden。
 - 覆盖 `srcSet`、`noscript`、`removeImages` 的 live DOM 不变测试。
 - 用本地 mock server 替换依赖真实 DNS/外网的代理测试。
+- 清理显式 `any` 和未检查索引，开启对应 TypeScript/lint 门禁。
+- 建立 DOM 实现无关与 DOM-free 模块的 import boundary 门禁。
 
 P0 的退出条件是：当前 Defuddle 行为可以稳定重放，测试不访问外网，也不会静默接受新输出。
 
@@ -57,6 +61,9 @@ P0 的退出条件是：当前 Defuddle 行为可以稳定重放，测试不访�
 3. 说明对现有 209 个页面 fixture 的影响；行为不变的 PRD 必须达到零 golden diff。
 4. 记录失败、降级和未知结构，不能以空字符串或静默删除代替诊断。
 5. 通过 TypeScript 构建、lint、linkedom/JSDOM 测试和 bundle size 门禁。
+6. 保持 `strict: true`，显式启用 `noImplicitAny`、`noUncheckedIndexedAccess`，生产代码、测试和公共类型中不允许 `any`。
+7. 不使用动态执行、prototype 修改、隐式全局状态、双重断言等 JavaScript/TypeScript 黑魔法。
+8. DOM-facing 代码通过 port/adapter 工作；Profile、validator、规则编译器、exporter 和公共结果保持 DOM-free。
 
 ## 阶段完成定义
 

@@ -47,6 +47,11 @@ Markdown 是一个输出投影，不是系统的中间真相。
 8. 平台 API 是可选 source adapter。可用时优先，失败、未授权或数据不完整时回退 DOM 管线。
 9. 最终产出两个项目：一个是 Defuddle 的继承者引擎，一个是独立的浏览器扩展。引擎内部是模块化单体，扩展通过 NPM 包使用它。
 10. golden 页面、规范输出和失败诊断是核心资产，规则与 handler 可以借助 LLM 生成初稿，但必须通过契约校验和 golden 回归。
+11. TypeScript 必须保持 `strict: true`，显式启用 `noImplicitAny` 与 `noUncheckedIndexedAccess`，并禁止生产代码、测试和公共类型中的 `any`；不允许用双重断言或 ignore 指令掩盖类型问题。
+12. 禁止动态执行、prototype 修改、隐式全局状态和隐藏控制流等 JavaScript 黑魔法；确需元编程必须先通过独立 RFC。
+13. 引擎保持 DOM 实现无关：DOM-facing 阶段通过显式 port/adapter 工作；Profile、validator、规则编译器、exporter 和公共结果必须完全 DOM-free。
+
+完整定义、当前差距和 CI 门禁见 [工程硬约束](engineering-constraints.zh-CN.md)。
 
 ## 3. 为什么选择当前执行顺序
 
@@ -84,20 +89,22 @@ Defuddle 的现有代码已经证明，部分语义必须在破坏性过滤前�
 
 职责：确定正文边界、标题边界和需要一并收集的外部内容。
 
-输入：准备后的 Document、URL、metadata、候选 source adapter 结果。
+输入：准备后的 `DomDocument` port、URL、metadata、候选 source adapter 结果。
 
 输出：
 
 ```ts
 interface LocatedContent {
-  root: Element
-  titleRoot?: Element
-  relatedRoots: Element[]
+  root: DomElement
+  titleRoot?: DomElement
+  relatedRoots: DomElement[]
   selector?: SelectorSet
   confidence: number
   diagnostics: Diagnostic[]
 }
 ```
+
+`DomDocument`/`DomElement` 是项目定义的最小结构接口，不是 linkedom、JSDOM 或浏览器具体类。宿主提供的标准 `Document` 在入口 adapter 中转换为该 port。
 
 规则：
 
@@ -340,6 +347,8 @@ Git 操作要求：
 - 为全部代表性 fixture 增加规范 HTML/Profile golden，而不只锁 Markdown。
 - 增加 live DOM 不变测试，覆盖 `srcSet`、`noscript` 和 `removeImages`。
 - 把代理测试改成完全本地、可控的 mock server。
+- 清除显式 `any` 和类型逃生，显式启用 `noImplicitAny`、`noUncheckedIndexedAccess` 并加入 CI。
+- 建立 DOM import/global access 边界检查，确保语义核心 DOM-free、DOM-facing 代码不绑定具体实现。
 
 退出条件：旧行为可以稳定复现，测试不依赖外网，不会静默接受新输出。
 

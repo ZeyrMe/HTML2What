@@ -8,7 +8,7 @@ DOM、站点 extractor 与 API adapter 统一产出 `SourceDocument`。它表示
 
 ## 提案
 
-- 必需字段：working Document、effective URL、source kind、completeness、provenance。
+- 必需字段：working `DomDocument` port、effective URL、source kind、completeness、provenance。
 - completeness 使用 complete/partial/unknown，并附可检查的缺失原因。
 - API 数据通过受控 DOM builder 或 source-node model 转成工作文档，不拼接未消毒字符串。
 - `SourceDocument` 拥有其 DOM；下游可修改，调用方和 adapter 不再共享引用。
@@ -28,4 +28,3 @@ DOM、站点 extractor 与 API adapter 统一产出 `SourceDocument`。它表示
 ## 开放问题
 
 - source-node 中立模型是否优于 DOM；先以迁移实验验证，不在首版强制。
-

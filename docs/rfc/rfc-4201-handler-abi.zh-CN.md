@@ -9,6 +9,7 @@ handler 是引擎内已发布的 TypeScript 能力，声明 id、version、stage
 ## 提案
 
 - stage 仅允许 recover/normalize；find/filter 使用各自契约。
+- 节点和树操作只通过 `DomElement`/`DomAdapter` 窄接口，不接受具体 DOM 类或全局构造器。
 - `applies` 必须只读且廉价；`run` 只修改传入工作子树或返回 Profile patch。
 - result 包含 changed、status、diagnostics、provenance 和保护标记。
 - params 经 handler 自己发布的 schema 验证。
@@ -28,4 +29,3 @@ handler 是引擎内已发布的 TypeScript 能力，声明 id、version、stage
 ## 开放问题
 
 - normalize handler 应返回 Profile nodes 还是只标注 DOM；由 canonicalizer 原型决定。
-
