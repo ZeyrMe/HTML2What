@@ -43,15 +43,15 @@ P0 基线加固
 
 ## P0 前置门禁（不计 PRD）
 
-- 固定 fork 来源、commit、许可证和 `upstream` remote。
-- 禁止 fixture 缺失时自动生成 expected；更新必须使用显式命令。
-- 为代表性样本补充中间 HTML/Profile golden。
-- 覆盖 `srcSet`、`noscript`、`removeImages` 的 live DOM 不变测试。
-- 用本地 mock server 替换依赖真实 DNS/外网的代理测试。
-- 清理显式 `any` 和未检查索引，开启对应 TypeScript/lint 门禁。
-- 建立 DOM 实现无关与 DOM-free 模块的 import boundary 门禁。
+- ✅ 固定 fork 来源、冻结提交、许可证和 `upstream` remote（`https://github.com/kepano/defuddle.git`）。
+- ✅ 禁止 fixture 缺失时自动生成 expected；更新必须使用 `npm run test:update-fixtures`。
+- ⏸️ 为代表性样本补充中间 HTML/Profile golden；Profile 尚未实现，随 P3 补齐。
+- ⏸️ 覆盖 `srcSet`、`noscript`、`removeImages` 的 live DOM 不变测试；作为 P2 输入所有权的一部分补齐。
+- ✅ 代理测试改为纯本地代理选择逻辑，不发起网络请求。
+- ✅ 清理显式 `any` 和未检查索引，开启对应 TypeScript/lint 门禁。
+- ✅ 建立 DOM 实现无关与 DOM-free 模块的 import boundary 门禁。
 
-P0 的退出条件是：当前 Defuddle 行为可以稳定重放，测试不访问外网，也不会静默接受新输出。
+当前 P0 工程门禁退出条件已满足：Defuddle 行为可稳定重放，fixture 不会静默接受新输出，类型和边界检查可重复执行。中间 Profile golden 与 live-DOM 不变契约是尚未存在的后续架构能力，不能冒充已完成。
 
 ## 共同交付规则
 

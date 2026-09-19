@@ -1,6 +1,6 @@
 # HTML2What 工程硬约束
 
-> 状态：已确认的跨阶段约束，不是可选建议，也不表示当前 Defuddle 基线已经全部满足。
+> 状态：已确认的跨阶段约束；P0 类型、动态数据和 DOM 边界门禁已落地，Profile 相关门禁仍随对应阶段实施。
 >
 > 适用范围：生产源码、测试、构建脚本、官方 rules/handlers/exporters 以及所有 PRD/RFC 实现。
 
@@ -95,15 +95,25 @@ P2 实施开始前，CI 至少必须包含：
 
 新增代码不得提高存量违规数量。清理必须通过真实类型建模完成，不能以新增 lint disable、强转或宽泛声明文件换取绿灯。
 
-## 5. 当前基线差距
+## 5. 当前门禁状态
 
-截至当前 Defuddle 基线：
+P0 类型与边界清理已完成并纳入可重复命令：
 
-- `tsconfig.json` 与 declaration 配置已经启用 `strict: true`。
-- `noImplicitAny` 因 strict 隐含生效，但没有作为显式项目契约写入配置。
-- `noUncheckedIndexedAccess` 尚未启用，直接启用会暴露大量数组/索引未检查问题。
-- 源码和测试仍存在显式 `any`、双重断言及具体 DOM 实现兼容写法。
-- ESLint 尚未配置 TypeScript 类型规则，不能阻止显式 `any`。
+- 根、声明、测试和 `website` TypeScript 配置均显式启用 `strict`、`noImplicitAny`、`noUncheckedIndexedAccess`。
+- `src`、`tests`、`website/src` 无显式 `any`、双重断言或 `@ts-ignore`；生产代码无非空断言逃生。
+- 外部 JSON 在进入领域类型前统一经过 `unknown`、守卫或解析函数；fixture 缺失 expected 默认失败。
+- `src` 的 DOM import/global boundary、直接 `innerHTML` 写入和类型安全分别由 `lint:boundaries`、`lint:innerhtml`、`lint:types` 检查。
+- 当前验收命令为：
 
-这些是 P0 清理项，不是放宽目标架构约束的理由。迁移完成前，文档必须始终区分“目标硬约束”和“当前基线状态”。
+  ```bash
+  npm run typecheck
+  npm run lint:types
+  npm run lint:boundaries
+  npm run lint:innerhtml
+  npm run build
+  npm test
+  npm run test:jsdom
+  npm run size
+  ```
 
+仍待后续阶段补齐的不是 P0 类型门禁：Profile 引入后再冻结中间 HTML/Profile golden，以及针对 `srcSet`、`noscript`、`removeImages` 的 live-DOM 不变契约。它们不能被记录为当前已实现能力。

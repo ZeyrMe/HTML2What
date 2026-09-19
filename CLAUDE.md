@@ -42,6 +42,11 @@ Extracts main content from web pages as clean HTML.
 
 - `npm run build` — Build all bundles
 - `npm test` — Run Vitest
+- `npm run typecheck` — Check root, test, and website TypeScript projects with strict indexed access
+- `npm run lint:types` — Reject explicit `any`, type-escape assertions, `@ts-ignore`, and production non-null assertions
+- `npm run lint:boundaries` — Check DOM implementation and host-global boundaries
+- `npm run lint:innerhtml` — Check direct unsafe HTML assignments
+- `npm run test:update-fixtures` — Explicitly create or update fixture expected output
 
 ### Testing across environments
 

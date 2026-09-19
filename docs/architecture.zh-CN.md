@@ -329,11 +329,11 @@ Git 操作要求：
 3. `createMarkdownContent` 把多个 Markdown 方言策略混在一个函数中。
 4. 直接返回 `contentHtml` 的 extractor 绕过大部分完整规范化；返回 `contentSelector` 的 extractor 会重新进入完整管线。
 5. `parse()` 在克隆前会修改 live DOM 中的 `srcSet` 和懒加载图片；`removeImages` 也作用于输入文档。
-6. fixture 缺失 expected 时测试会自动生成 baseline 并通过，尚未形成严格门禁。
+6. fixture 缺失 expected 时默认失败；更新必须使用显式 `npm run test:update-fixtures`。
 7. 只有少量 fixture 校验中间 HTML，当前 corpus 主要锁定最终 Markdown。
-8. 代理测试依赖假域名不可连接，受真实 DNS/网络环境影响。
+8. 代理测试已收敛为纯本地代理选择逻辑，不发起真实网络请求。
 9. 所有站点 extractor、大量规则和 handler 当前仍静态编入同一个 Defuddle 基线；目标是把它们在继承者项目内部分层，而不是先拆成多个互不兼容的产品。
-10. 当前仓库尚未配置 `upstream` remote。
+10. 当前仓库已配置 `upstream` remote，指向 `https://github.com/kepano/defuddle.git`。
 
 ## 12. 实施顺序
 

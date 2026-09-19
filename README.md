@@ -307,6 +307,20 @@ npm install
 npm run build
 ```
 
+The P0 quality gates are:
+
+```bash
+npm run typecheck
+npm run lint:types
+npm run lint:boundaries
+npm run lint:innerhtml
+npm test
+npm run test:jsdom
+npm run size
+```
+
+Fixture expected output is created or updated only with `npm run test:update-fixtures`.
+
 ## Third-party services
 
 When using `parseAsync()`, if no content can be extracted from the local HTML, Defuddle may fetch content from third-party APIs as a fallback. This only happens when the page HTML contains no usable content (e.g. client-side rendered SPAs). You can disable this by setting `useAsync: false` in options.
