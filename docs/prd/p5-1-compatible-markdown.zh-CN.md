@@ -1,0 +1,28 @@
+# P5.1 兼容 Markdown exporter
+
+状态：`planned`  | 依赖：P3.1、P4.4  | 类型：产品边界
+
+## 目标
+
+把当前 Markdown 行为正式冻结为第一个独立 exporter。它的首要目标是兼容已有使用者和 fixture，而不是一次性追求最漂亮的 Markdown。
+
+## 输入输出
+
+- 输入：经过 validator 的 Document Profile。
+- 输出：Markdown 字符串及 exporter diagnostics。
+- 配置：换行、frontmatter、链接、图片和数学的兼容选项必须有版本化默认值。
+
+## 行为要求
+
+- 不访问 DOM、URL、规则 registry、source adapter。
+- 每个 Profile kind 有明确映射或 fallback。
+- 现有空白、转义和列表策略通过 golden 锁定。
+- 不能因某个 exporter 不支持结构而静默删除正文。
+
+## 验收标准
+
+1. 现有 209 个 Markdown golden 在兼容模式下零 diff。
+2. exporter 可在 Node 中脱离 DOM 独立运行。
+3. Profile validator 拒绝的输入不会被 exporter 兜底接受。
+4. 失败与降级统计可按 kind 查询。
+

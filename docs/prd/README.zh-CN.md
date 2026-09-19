@@ -1,0 +1,65 @@
+# HTML2What PRD 索引
+
+> 状态：规划文档，尚未代表已经实现。
+>
+> 目标：把 `Defuddle` 分叉逐步收敛为一个可独立发布的网页规范文档提取引擎。浏览器扩展属于后续独立项目，不在本组 PRD 的实现范围内。
+
+## 如何阅读
+
+本目录只覆盖正式工程阶段。阶段 A（冻结和加固基线）是 P0 打扫卫生，不计入 PRD；它完成之前不应开始改变管线行为。每个 PRD 都有明确的前置依赖、非目标、交付物和验收标准。PRD 的状态使用：`planned`、`in-progress`、`accepted`、`deferred`。
+
+实现顺序不是按文件顺序自由选择，而是沿依赖链推进：
+
+```text
+P0 基线加固
+  -> P2 管线边界
+  -> P3 Document Profile
+  -> P4 来源、规则与 handler
+  -> P5 exporter 与 NPM 产品化
+```
+
+## PRD 总表
+
+| 编号 | 名称 | 依赖 | 主要交付物 |
+| --- | --- | --- | --- |
+| P2.1 | [处理上下文与不可变输入副本](p2-1-context-clone.zh-CN.md) | P0 | `ProcessingContext`、clone/source adapter 边界 |
+| P2.2 | [显式五阶段编排](p2-2-pipeline-orchestration.zh-CN.md) | P2.1 | `find -> recover -> filter -> normalize -> export` 管线 |
+| P2.3 | [exporter 兼容边界](p2-3-export-boundary.zh-CN.md) | P2.2 | 旧 Markdown 行为的兼容适配层 |
+| P3.1 | [Profile schema 与 validator](p3-1-profile-schema.zh-CN.md) | P2.2 | 闭集类型、validator、错误模型 |
+| P3.2 | [规范化行为表与 fallback](p3-2-canonicalization.zh-CN.md) | P3.1 | 可审查行为矩阵、canonicalizer |
+| P3.3 | [诊断、来源与恢复状态](p3-3-diagnostics-provenance.zh-CN.md) | P3.1 | provenance、diagnostics、`exact/reconstructed/failed` |
+| P4.1 | [统一 source document 契约](p4-1-source-contract.zh-CN.md) | P2.2、P3.1 | DOM/API/extractor 统一输入 |
+| P4.2 | [handler registry 与生命周期](p4-2-handler-registry.zh-CN.md) | P3.1、P3.3 | handler ABI、注册表、阶段调度 |
+| P4.3 | [规则 schema、编译器与运行时索引](p4-3-rule-compiler.zh-CN.md) | P4.2 | 声明式规则、绑定校验、冲突检查 |
+| P4.4 | [官方规则与 handler 家族迁移](p4-4-rule-handler-migration.zh-CN.md) | P4.1、P4.3 | 数学、代码、图片、脚注、callout、平台迁移 |
+| P5.1 | [兼容 Markdown exporter](p5-1-compatible-markdown.zh-CN.md) | P3.1、P4.4 | 与当前输出兼容的独立 exporter |
+| P5.2 | [exporter 能力矩阵与更多格式](p5-2-exporter-matrix.zh-CN.md) | P5.1 | CommonMark/GFM/Obsidian/HTML/Plain Text |
+| P5.3 | [NPM 引擎产品化](p5-3-npm-productization.zh-CN.md) | P5.1、P5.2 | `read`/`export` 公共 API、构建、类型、发布 |
+
+## P0 前置门禁（不计 PRD）
+
+- 固定 fork 来源、commit、许可证和 `upstream` remote。
+- 禁止 fixture 缺失时自动生成 expected；更新必须使用显式命令。
+- 为代表性样本补充中间 HTML/Profile golden。
+- 覆盖 `srcSet`、`noscript`、`removeImages` 的 live DOM 不变测试。
+- 用本地 mock server 替换依赖真实 DNS/外网的代理测试。
+
+P0 的退出条件是：当前 Defuddle 行为可以稳定重放，测试不访问外网，也不会静默接受新输出。
+
+## 共同交付规则
+
+每个 PRD 的实现都必须：
+
+1. 保持引擎不导入 `chrome.*`，不引入扩展 UI、storage、权限和订阅实现。
+2. 给新增公共类型和边界添加单元测试、fixture 测试或契约测试。
+3. 说明对现有 209 个页面 fixture 的影响；行为不变的 PRD 必须达到零 golden diff。
+4. 记录失败、降级和未知结构，不能以空字符串或静默删除代替诊断。
+5. 通过 TypeScript 构建、lint、linkedom/JSDOM 测试和 bundle size 门禁。
+
+## 阶段完成定义
+
+阶段完成不是“代码已提交”，而是满足对应 PRD 的验收标准，并更新架构文档、测试矩阵和未决事项。若某项需要改变已有 Markdown 输出，必须先提交行为表和迁移说明，再更新 golden；不能把 golden 变化当作实现细节掩盖。
+
+## 独立项目边界
+
+这组 PRD 产出的是一个模块化单体引擎：`core`、`handlers`、`rules`、`exporters` 在同一 NPM 包内协作。未来扩展项目通过 NPM 使用它；扩展的 picker、popup、storage、权限和规则订阅另立项目、另立 PRD。

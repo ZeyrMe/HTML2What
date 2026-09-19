@@ -330,7 +330,9 @@ Git 操作要求：
 
 ## 12. 实施顺序
 
-### 阶段 A：冻结和加固基线
+本节给出阶段级路线；可执行范围、依赖和验收标准见 [PRD 索引](prd/README.zh-CN.md)。编号映射为：阶段 A 是不计 PRD 的 P0；阶段 B、C、D、E 分别对应 P2、P3、P4、P5；阶段 F 是未来独立扩展项目，不属于当前 PRD 集。
+
+### 阶段 A / P0：冻结和加固基线
 
 - 记录 fork 来源、commit 和许可证。
 - 配置 upstream remote。
@@ -341,7 +343,9 @@ Git 操作要求：
 
 退出条件：旧行为可以稳定复现，测试不依赖外网，不会静默接受新输出。
 
-### 阶段 B：机械拆分现有实现
+### 阶段 B / P2：机械拆分现有实现
+
+对应 [P2.1 处理上下文与不可变输入副本](prd/p2-1-context-clone.zh-CN.md)、[P2.2 显式五阶段编排](prd/p2-2-pipeline-orchestration.zh-CN.md)、[P2.3 exporter 兼容边界](prd/p2-3-export-boundary.zh-CN.md)。
 
 - 提取入口准备、寻找、预规范化、过滤、规范化和导出函数。
 - 保持当前调用顺序和输出逐 fixture 不变。
@@ -350,7 +354,9 @@ Git 操作要求：
 
 退出条件：所有 Markdown 和 Profile golden diff 为零。
 
-### 阶段 C：建立 Profile 契约
+### 阶段 C / P3：建立 Profile 契约
+
+对应 [P3.1 Profile schema 与 validator](prd/p3-1-profile-schema.zh-CN.md)、[P3.2 规范化行为表与 defined fallback](prd/p3-2-canonicalization.zh-CN.md)、[P3.3 诊断、来源与恢复状态](prd/p3-3-diagnostics-provenance.zh-CN.md)。
 
 - 编写行为表、类型、validator 和 defined fallback。
 - 将现有隐式允许元素/属性迁移到显式白名单。
@@ -359,7 +365,9 @@ Git 操作要求：
 
 退出条件：每次 `read()` 都返回可验证 Profile；非法输出在测试或构建期失败。
 
-### 阶段 D：统一来源和规则边界
+### 阶段 D / P4：统一来源和规则边界
+
+对应 [P4.1 统一 source document 契约](prd/p4-1-source-contract.zh-CN.md)、[P4.2 handler registry 与执行生命周期](prd/p4-2-handler-registry.zh-CN.md)、[P4.3 规则 schema、编译器与运行时索引](prd/p4-3-rule-compiler.zh-CN.md)、[P4.4 官方规则与 handler 家族迁移](prd/p4-4-rule-handler-migration.zh-CN.md)。
 
 - 让所有 extractor/API adapter 进入同一后续管线。
 - 在引擎项目内部把站点 selector、过滤数据和 handler 映射移入 `src/rules/`，把规范化代码移入 `src/handlers/`，并在编译产物中绑定二者。
@@ -368,7 +376,9 @@ Git 操作要求：
 
 退出条件：引擎的管线不包含站点分支；新增组件家族只需在引擎内部增加 handler 和配套规则，不需要修改扩展。
 
-### 阶段 E：拆分 exporter
+### 阶段 E / P5：拆分 exporter 并产品化
+
+对应 [P5.1 兼容 Markdown exporter](prd/p5-1-compatible-markdown.zh-CN.md)、[P5.2 exporter 能力矩阵与更多格式](prd/p5-2-exporter-matrix.zh-CN.md)、[P5.3 NPM 引擎产品化](prd/p5-3-npm-productization.zh-CN.md)。
 
 - 定义 exporter capability 和降级矩阵。
 - 先冻结现有 Markdown 行为为兼容 exporter。
@@ -377,7 +387,7 @@ Git 操作要求：
 
 退出条件：exporter 不访问网页规则；每种 Profile 行为都有目标格式结果或显式降级。
 
-### 阶段 F：独立扩展、picker 和订阅
+### 阶段 F：独立扩展、picker 和订阅（当前范围外）
 
 - 建立独立的 `html2what-extension` 项目，通过 NPM 引入完整引擎包。
 - 自动模式显示正文和标题定位结果。
