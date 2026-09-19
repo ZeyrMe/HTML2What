@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P5.1、P5.2  | 类型：发布准备
 
+子 RFC：[RFC-5301](../rfc/rfc-5301-public-api-error-model.zh-CN.md)、[RFC-5302](../rfc/rfc-5302-package-layout-build-targets.zh-CN.md)、[RFC-5303](../rfc/rfc-5303-version-compatibility-policy.zh-CN.md)、[RFC-5304](../rfc/rfc-5304-release-governance.zh-CN.md)
+
 ## 目标
 
 把引擎从仓库内部实现变成可被 Node、CLI、服务端和未来浏览器扩展使用的 NPM 产品，提供稳定的 `read()` 与 `export()` 公共 API、类型、构建产物和版本策略。
@@ -34,4 +36,3 @@ const output = exportDocument(document, { format: 'gfm' })
 ## 明确不做
 
 本 PRD 不创建浏览器扩展，不实现 popup、picker、权限申请、storage、订阅更新或规则下载。那些内容属于独立的 `html2what-extension` 项目和后续 PRD。
-

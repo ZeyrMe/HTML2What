@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P4.1、P4.3  | 类型：行为迁移
 
+子 RFC：[RFC-4401](../rfc/rfc-4401-family-migration-harness.zh-CN.md)、[RFC-4402](../rfc/rfc-4402-math-family.zh-CN.md)、[RFC-4403](../rfc/rfc-4403-code-family.zh-CN.md)、[RFC-4404](../rfc/rfc-4404-media-family.zh-CN.md)、[RFC-4405](../rfc/rfc-4405-footnote-callout-family.zh-CN.md)、[RFC-4406](../rfc/rfc-4406-platform-extractor-migration.zh-CN.md)
+
 ## 目标
 
 把 Defuddle 现有站点 extractor、过滤数据和规范化代码迁移到引擎内部的 `rules/` 与 `handlers/`，形成规则与代码的原子配对，同时保持已有页面行为可回归。
@@ -27,4 +29,3 @@
 ## 风险
 
 一次迁移过多会把结构重构和行为修正混在一起。每个家族单独提交、单独更新 golden，并保留旧实现对照直到回归通过。
-

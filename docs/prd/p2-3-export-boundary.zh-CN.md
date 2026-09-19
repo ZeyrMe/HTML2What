@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P2.2  | 类型：机械重构
 
+子 RFC：[RFC-2301](../rfc/rfc-2301-exporter-port.zh-CN.md)、[RFC-2302](../rfc/rfc-2302-legacy-markdown-extraction.zh-CN.md)
+
 ## 目标
 
 将 `createMarkdownContent` 与网页理解逻辑隔离，建立一个只接收“已处理内容”的兼容 exporter。当前 Markdown 输出保持不变，但 exporter 不得再寻找正文、读取 URL 规则或修改 DOM。
@@ -38,4 +40,3 @@ interface Exporter<I, O> { export(input: I, options?: ExportOptions): O }
 ## 风险
 
 拆分会暴露当前 normalize 与 Markdown 互相依赖的隐式行为。发现此类行为时，先在兼容边界加入显式输入字段并记录迁移点，不在本 PRD 内把策略搬到 exporter 之外。
-

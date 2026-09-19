@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P3.1  | 类型：契约建设
 
+子 RFC：[RFC-3201](../rfc/rfc-3201-profile-behavior-registry.zh-CN.md)、[RFC-3202](../rfc/rfc-3202-canonicalizer.zh-CN.md)、[RFC-3203](../rfc/rfc-3203-defined-fallback-sanitization.zh-CN.md)
+
 ## 目标
 
 把“HTML 结构如何变成 Profile 行为”写成可审查的行为表，并实现统一 canonicalizer。每种行为都要明确来源、允许字段、HTML/AST 投影、各 exporter 的降级方式和测试样本。
@@ -35,4 +37,3 @@
 2. 209 个基线页面的行为映射可追溯到行为表行。
 3. 任意未知元素都走稳定 fallback，不能因 exporter 不认识而丢正文。
 4. class/id 清理后，代码语言、callout、脚注等语义仍可被 exporter 使用。
-

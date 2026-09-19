@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P3.1、P4.4  | 类型：产品边界
 
+子 RFC：[RFC-5101](../rfc/rfc-5101-exporter-contract.zh-CN.md)、[RFC-5102](../rfc/rfc-5102-legacy-markdown-renderer.zh-CN.md)、[RFC-5103](../rfc/rfc-5103-markdown-compatibility-freeze.zh-CN.md)
+
 ## 目标
 
 把当前 Markdown 行为正式冻结为第一个独立 exporter。它的首要目标是兼容已有使用者和 fixture，而不是一次性追求最漂亮的 Markdown。
@@ -25,4 +27,3 @@
 2. exporter 可在 Node 中脱离 DOM 独立运行。
 3. Profile validator 拒绝的输入不会被 exporter 兜底接受。
 4. 失败与降级统计可按 kind 查询。
-

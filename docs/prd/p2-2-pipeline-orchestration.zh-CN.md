@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P2.1  | 类型：机械重构
 
+子 RFC：[RFC-2201](../rfc/rfc-2201-stage-contracts.zh-CN.md)、[RFC-2202](../rfc/rfc-2202-orchestrator-state-machine.zh-CN.md)、[RFC-2203](../rfc/rfc-2203-stage-observability.zh-CN.md)
+
 ## 目标
 
 把当前混在 `parseInternal` 中的流程拆成可观察、可单测的五个边界：`find -> recover -> filter -> normalize -> export`。本 PRD 只改变代码组织和数据传递，不重新设计规则语义。
@@ -50,4 +52,3 @@ exportDocument(ctx, normalized, options): ExportedOutput
 ## 风险与取舍
 
 阶段对象会带来过渡期类型冗余。宁可先保留适配包装，也不要为了减少类型而让阶段继续共享可变 DOM；P3 完成后再收敛为 Profile。
-

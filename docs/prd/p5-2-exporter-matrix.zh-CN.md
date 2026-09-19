@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P5.1  | 类型：产品能力扩展
 
+子 RFC：[RFC-5201](../rfc/rfc-5201-exporter-capability-matrix.zh-CN.md)、[RFC-5202](../rfc/rfc-5202-commonmark-gfm-exporters.zh-CN.md)、[RFC-5203](../rfc/rfc-5203-obsidian-exporter.zh-CN.md)、[RFC-5204](../rfc/rfc-5204-html-plain-exporters.zh-CN.md)
+
 ## 目标
 
 在兼容 Markdown 之外建立独立的 CommonMark、GFM、Obsidian、HTML 和 Plain Text exporter，并用能力矩阵公开每种格式的支持和降级策略。
@@ -23,4 +25,3 @@
 2. 每个 Profile 行为都显示支持级别和降级路径。
 3. 不支持结构仍保留可读文本，并产生可查询诊断。
 4. 增加 exporter 不会增加 core 对具体输出格式的反向依赖。
-

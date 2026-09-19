@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P0  | 类型：机械重构
 
+子 RFC：[RFC-2101](../rfc/rfc-2101-read-input-context.zh-CN.md)、[RFC-2102](../rfc/rfc-2102-immutable-dom-clone.zh-CN.md)、[RFC-2103](../rfc/rfc-2103-document-preparation.zh-CN.md)
+
 ## 目标
 
 建立一次 `read()` 调用的显式处理上下文，并保证引擎默认只处理工作副本，不修改调用方持有的 live DOM。将 URL、metadata、source、权限、诊断和性能信息从隐式全局参数中集中到上下文。
@@ -56,4 +58,3 @@ interface ProcessingContext {
 ## 风险与取舍
 
 DOM clone 会增加内存和耗时。应记录 clone、解析和总耗时；若需要优化，优先采用可配置的输入适配器，而不是重新允许阶段修改 live DOM。
-

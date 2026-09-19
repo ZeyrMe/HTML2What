@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P2.2、P3.1  | 类型：边界收敛
 
+子 RFC：[RFC-4101](../rfc/rfc-4101-source-document-contract.zh-CN.md)、[RFC-4102](../rfc/rfc-4102-source-adapter-selection.zh-CN.md)、[RFC-4103](../rfc/rfc-4103-source-security-test-harness.zh-CN.md)
+
 ## 目标
 
 让普通 DOM、站点 extractor 和平台 API 都产出同一种 source document，再进入 `recover -> filter -> normalize`。来源不同只影响证据和诊断，不得产生三套后续管线。
@@ -36,4 +38,3 @@ interface SourceDocument {
 2. API mock 失败时自动得到与纯 DOM 相同的 fallback 结果。
 3. adapter 测试不依赖真实站点、cookie 或外网。
 4. 引擎核心不导入浏览器扩展权限 API。
-

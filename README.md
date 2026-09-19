@@ -7,8 +7,9 @@
 > behavior baseline. The planned HTML2What document-extraction architecture
 > and migration sequence are documented in
 > [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md), with executable PRD
-> boundaries in [docs/prd/README.zh-CN.md](docs/prd/README.zh-CN.md). Target
-> architecture in those documents must not be described as already implemented.
+> boundaries in [docs/prd/README.zh-CN.md](docs/prd/README.zh-CN.md) and technical
+> proposals in [docs/rfc/README.zh-CN.md](docs/rfc/README.zh-CN.md). Target architecture
+> in those documents must not be described as already implemented.
 
 Defuddle extracts the main content from web pages. It cleans up web pages by removing clutter like comments, sidebars, headers, footers, and other non-essential elements, leaving only the primary content.
 

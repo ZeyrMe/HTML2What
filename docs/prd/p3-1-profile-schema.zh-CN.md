@@ -2,6 +2,8 @@
 
 状态：`planned`  | 依赖：P2.2  | 类型：契约建设
 
+子 RFC：[RFC-3101](../rfc/rfc-3101-profile-node-algebra.zh-CN.md)、[RFC-3102](../rfc/rfc-3102-document-resources-references.zh-CN.md)、[RFC-3103](../rfc/rfc-3103-profile-validator-versioning.zh-CN.md)
+
 ## 目标
 
 定义一个有限、可验证、与输出格式无关的 Document Profile，作为网页理解与导出的稳定边界。Profile 必须能表达当前 corpus 中已有的标题、段落、列表、代码、数学、脚注、表格、图片、链接和 callout 语义。
@@ -47,4 +49,3 @@ interface DocumentProfile {
 3. validator 不需要浏览器、网络或 exporter。
 4. Profile 序列化稳定，同一输入在 linkedom/JSDOM 下除已声明差异外一致。
 5. 现有 Markdown 输出仍由兼容 exporter 产生，不能绕过 Profile 静默恢复旧逻辑。
-
