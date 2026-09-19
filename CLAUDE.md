@@ -47,6 +47,7 @@ Extracts main content from web pages as clean HTML.
 - `npm run lint:boundaries` — Check DOM implementation and host-global boundaries
 - `npm run lint:innerhtml` — Check direct unsafe HTML assignments
 - `npm run test:update-fixtures` — Explicitly create or update fixture expected output
+- `npm run test:update-intermediate-goldens` — Explicitly create or update representative transitional HTML/Profile snapshots
 
 ### Testing across environments
 

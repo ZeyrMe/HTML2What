@@ -320,6 +320,7 @@ npm run size
 ```
 
 Fixture expected output is created or updated only with `npm run test:update-fixtures`.
+Representative transitional HTML/Profile snapshots are updated only with `npm run test:update-intermediate-goldens`.
 
 ## Third-party services
 

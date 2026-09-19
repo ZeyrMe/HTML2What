@@ -45,7 +45,7 @@ P0 基线加固
 
 - ✅ 固定 fork 来源、冻结提交、许可证和 `upstream` remote（`https://github.com/kepano/defuddle.git`）。
 - ✅ 禁止 fixture 缺失时自动生成 expected；更新必须使用 `npm run test:update-fixtures`。
-- ⏸️ 为代表性样本补充中间 HTML/Profile golden；Profile 尚未实现，随 P3 补齐。
+- ✅ 已为代表性 normal-DOM fixture 冻结过渡 HTML/Profile golden；最终闭集 Profile golden 仍随 P3 schema/validator 补齐。
 - ⏸️ 覆盖 `srcSet`、`noscript`、`removeImages` 的 live DOM 不变测试；作为 P2 输入所有权的一部分补齐。
 - ✅ 代理测试改为纯本地代理选择逻辑，不发起网络请求。
 - ✅ 清理显式 `any` 和未检查索引，开启对应 TypeScript/lint 门禁。

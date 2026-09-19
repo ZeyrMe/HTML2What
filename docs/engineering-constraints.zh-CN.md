@@ -116,4 +116,6 @@ P0 类型与边界清理已完成并纳入可重复命令：
   npm run size
   ```
 
-仍待后续阶段补齐的不是 P0 类型门禁：Profile 引入后再冻结中间 HTML/Profile golden，以及针对 `srcSet`、`noscript`、`removeImages` 的 live-DOM 不变契约。它们不能被记录为当前已实现能力。
+  需要有意更新基线时，必须显式执行 `npm run test:update-fixtures` 或 `npm run test:update-intermediate-goldens`；普通测试命令不会写入 golden。
+
+当前已冻结一个代表性 normal-DOM 的过渡 HTML/Profile snapshot；最终闭集 Profile golden 仍随 P3 schema/validator 补齐。针对 `srcSet`、`noscript`、`removeImages` 的 live-DOM 不变契约仍作为 P2 输入所有权事项，不能记录为当前已实现能力。

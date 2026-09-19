@@ -296,12 +296,7 @@ html2what-extension/              # 独立 MV3 宿主
 
 ## 10. 分叉与上游纪律
 
-当前仓库保留 Defuddle MIT LICENSE 和原作者版权声明。正式改名或发布前补充 `docs/attribution.md`，记录：
-
-- 来源仓库和 MIT 许可证。
-- 冻结 commit。
-- 分叉后的主要修改范围。
-- 仍参考或移植的上游修复。
+当前仓库保留 Defuddle MIT LICENSE 和原作者版权声明。来源、冻结 commit、许可证、fork 和 upstream 关系记录在 [`docs/attribution.md`](attribution.md)。
 
 Git 操作要求：
 
@@ -310,6 +305,18 @@ Git 操作要求：
 3. 机械拆分期间不混入新功能和行为修正。
 4. 上游修复按明确 commit 移植，并单独运行 corpus 回归。
 5. 引擎项目和扩展项目的发布节奏可以不同，但扩展必须声明兼容的引擎版本范围。
+
+## 10.1 当前代码入口矩阵
+
+| 入口 | 当前实现 | 现有验证 |
+| --- | --- | --- |
+| 普通 DOM 提取 | `src/defuddle.ts` 的 `parse()`/`parseInternal()`，由 `src/node.ts` 和 browser entry 组装 | `tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
+| `contentSelector` extractor | `parseInternal({ contentSelector })`，先选定 DOM 根再走统一清理管线 | `tests/debug.test.ts` 的 contentSelector 场景、template 安全测试 |
+| 直接 `contentHtml` extractor | `buildExtractorResponse()` 对 extractor 返回 HTML 做统一清理和 metadata 合并 | `tests/extractor-options.test.ts`、各平台 extractor fixture |
+| async/API extractor | `parseAsync()`、`ExtractorRegistry` 和 `extractAsync()`；网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
+| Markdown 转换 | `src/node.ts` 调用 `toMarkdown()`；独立转换器为 `src/markdown.ts` | `tests/markdown.test.ts`、209 个 fixture Markdown golden |
+
+这些入口目前共享 Defuddle 旧管线；表格用于冻结现状，不表示 P2/P3 的新 Profile 编排已经实现。
 
 ## 11. 当前基线事实
 
@@ -320,7 +327,7 @@ Git 操作要求：
 - 209 个真实 HTML fixture 和 209 个 Markdown golden。
 - 支持 linkedom 与 JSDOM 两套测试后端。
 - 构建、类型生成、安全 lint 和 bundle size 门禁存在且可用。
-- 当前核心浏览器 bundle 为 89.4 KB gzip，full bundle 为 205.7 KB gzip。
+- 当前核心浏览器 bundle 为 92.1 KB gzip（94 KB 预算），full bundle 为 208.6 KB gzip（215 KB 预算）。
 
 已知结构债务：
 
@@ -330,7 +337,7 @@ Git 操作要求：
 4. 直接返回 `contentHtml` 的 extractor 绕过大部分完整规范化；返回 `contentSelector` 的 extractor 会重新进入完整管线。
 5. `parse()` 在克隆前会修改 live DOM 中的 `srcSet` 和懒加载图片；`removeImages` 也作用于输入文档。
 6. fixture 缺失 expected 时默认失败；更新必须使用显式 `npm run test:update-fixtures`。
-7. 只有少量 fixture 校验中间 HTML，当前 corpus 主要锁定最终 Markdown。
+7. `tests/expected/intermediate/` 已冻结代表性 normal-DOM fixture 的过渡 HTML/Profile snapshot；完整闭集 Profile golden 仍等待 P3。
 8. 代理测试已收敛为纯本地代理选择逻辑，不发起真实网络请求。
 9. 所有站点 extractor、大量规则和 handler 当前仍静态编入同一个 Defuddle 基线；目标是把它们在继承者项目内部分层，而不是先拆成多个互不兼容的产品。
 10. 当前仓库已配置 `upstream` remote，指向 `https://github.com/kepano/defuddle.git`。
