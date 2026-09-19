@@ -7,7 +7,7 @@ export class BlueskyExtractor extends BaseExtractor {
 	private threadScreen: Element | null;
 	private postItems: Element[] = [];
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.threadScreen = document.querySelector('[data-testid="postThreadScreen"]');
 		if (this.threadScreen) {
@@ -22,7 +22,9 @@ export class BlueskyExtractor extends BaseExtractor {
 	}
 
 	extract(): ExtractorResult {
-		const mainHandle = this.getHandle(this.postItems[0]);
+		const mainItem = this.postItems[0];
+		if (!mainItem) return { content: '', contentHtml: '' };
+		const mainHandle = this.getHandle(mainItem);
 
 		// Classify posts: consecutive posts by the main author form the thread,
 		// everything after the first post by a different person is a reply.
@@ -49,8 +51,8 @@ export class BlueskyExtractor extends BaseExtractor {
 
 		const contentHtml = buildContentHtml('bluesky', postContent, comments);
 		const author = `@${mainHandle}`;
-		const displayName = this.getDisplayName(this.postItems[0]);
-		const description = this.createDescription(this.postItems[0]);
+		const displayName = this.getDisplayName(mainItem);
+		const description = this.createDescription(mainItem);
 		const published = this.getPublishedDate();
 		const title = this.postTitle(displayName || author, 'Bluesky');
 
@@ -121,7 +123,7 @@ export class BlueskyExtractor extends BaseExtractor {
 	private getHandle(item: Element): string {
 		const testId = item.getAttribute('data-testid') || '';
 		const match = testId.match(/^postThreadItem-by-(.+)$/);
-		return match ? match[1] : '';
+		return match?.[1] || '';
 	}
 
 	private getDisplayName(item: Element): string {
@@ -130,7 +132,7 @@ export class BlueskyExtractor extends BaseExtractor {
 		if (avatarLink) {
 			const label = avatarLink.getAttribute('aria-label') || '';
 			const match = label.match(/^(.+)'s avatar$/);
-			if (match) return match[1];
+			if (match?.[1]) return match[1];
 		}
 
 		// Reply posts: first link to profile with text content
@@ -151,7 +153,7 @@ export class BlueskyExtractor extends BaseExtractor {
 		if (metaTag) {
 			const datetime = metaTag.getAttribute('content') || '';
 			try {
-				return new Date(datetime).toISOString().split('T')[0];
+				return new Date(datetime).toISOString().split('T')[0] || '';
 			} catch { /* fall through */ }
 		}
 		return '';
@@ -169,7 +171,7 @@ export class BlueskyExtractor extends BaseExtractor {
 			// Remove " at " so Date can parse "March 27, 2026 8:35 AM"
 			const parsed = new Date(label.replace(' at ', ' '));
 			if (!isNaN(parsed.getTime())) {
-				return parsed.toISOString().split('T')[0];
+					return parsed.toISOString().split('T')[0] || '';
 			}
 		} catch { /* fall through */ }
 

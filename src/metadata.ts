@@ -1,8 +1,9 @@
 import { DefuddleMetadata, MetaTagItem } from './types';
+import { isRecord } from './utils/unknown';
 import { countWords } from './utils';
 
 export class MetadataExtractor {
-	static extract(doc: Document, schemaOrgData: any, metaTags: MetaTagItem[], pageUrl?: string): DefuddleMetadata {
+	static extract(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[], pageUrl?: string): DefuddleMetadata {
 		let domain = '';
 		let url = '';
 
@@ -87,7 +88,7 @@ export class MetadataExtractor {
 		return '';
 	}
 
-	private static getAuthor(doc: Document, schemaOrgData: any, metaTags: MetaTagItem[]): string {
+	private static getAuthor(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[]): string {
 		let authorsString: string | undefined;
 
 		// Meta tags - typically expect a single string, possibly comma-separated
@@ -216,7 +217,7 @@ export class MetadataExtractor {
 					// Only treat the link as an author if there is exactly one —
 					// multiple links indicate category/tag lists, not a byline.
 					if (links.length === 1) {
-						const linkText = (links[0].textContent?.trim() || '').replace(/\u00a0/g, ' ');
+						const linkText = (links[0]?.textContent?.trim() || '').replace(/\u00a0/g, ' ');
 						if (linkText.length > 0 && linkText.length < 100 && !this.parseDateText(linkText)) {
 							return linkText;
 						}
@@ -271,7 +272,7 @@ export class MetadataExtractor {
 			if (text.length > 0 && text.length < 50) {
 				const bylineMatch = text.match(/^By\s+([A-Z].+)$/i);
 				if (bylineMatch) {
-					return bylineMatch[1].trim();
+					return bylineMatch[1]?.trim() || null;
 				}
 			}
 		}
@@ -290,7 +291,7 @@ export class MetadataExtractor {
 		return s.trim();
 	}
 
-	private static getSiteName(schemaOrgData: any, metaTags: MetaTagItem[]): string {
+	private static getSiteName(schemaOrgData: unknown, metaTags: MetaTagItem[]): string {
 		const candidate = this.firstValid([
 			() => this.getSchemaProperty(schemaOrgData, 'publisher.name'),
 			() => this.getMetaContent(metaTags, "property", "og:site_name"),
@@ -312,7 +313,7 @@ export class MetadataExtractor {
 		return candidate;
 	}
 
-	private static getBestTitle(doc: Document, schemaOrgData: any, metaTags: MetaTagItem[], domain: string, siteName: string): string {
+	private static getBestTitle(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[], domain: string, siteName: string): string {
 		const candidates = [
 			this.getMetaContent(metaTags, "property", "og:title"),
 			this.getMetaContent(metaTags, "name", "twitter:title"),
@@ -338,7 +339,8 @@ export class MetadataExtractor {
 		// Return the first candidate that isn't a site identifier (brand/domain name).
 		// Falls back to the first candidate if all are identifiers.
 		return candidates.find(c => !this.isSiteIdentifier(c, authorNorm, siteNorm, domainNorm))
-			?? candidates[0];
+			?? candidates[0]
+			?? '';
 	}
 
 	private static isSiteIdentifier(candidate: string, authorNorm: string, siteNorm: string, domainNorm: string): boolean {
@@ -395,6 +397,7 @@ export class MetadataExtractor {
 				// Try suffix: if the last segment matches the site name, also strip
 				// adjacent category segments (e.g. "CORS - HTTP | MDN" → "CORS").
 				const lastPos = allPositions[allPositions.length - 1];
+				if (!lastPos) return { title: title.trim(), detectedSiteName: '' };
 				const lastSegment = title.substring(lastPos.index + lastPos.length).trim().toLowerCase();
 				if (lastSegment && siteNameLower.includes(lastSegment)) {
 					// Walk backwards to also strip category breadcrumbs
@@ -402,6 +405,7 @@ export class MetadataExtractor {
 					let cutIndex = lastPos.index;
 					for (let i = allPositions.length - 2; i >= 0; i--) {
 						const pos = allPositions[i];
+						if (!pos) continue;
 						const segment = title.substring(pos.index + pos.length, cutIndex).trim();
 						if (countWords(segment) > 3) break;
 						cutIndex = pos.index;
@@ -411,12 +415,14 @@ export class MetadataExtractor {
 
 				// Try prefix: if the first segment matches the site name, strip it
 				const firstPos = allPositions[0];
+				if (!firstPos) return { title: title.trim(), detectedSiteName: '' };
 				const prefixSegment = title.substring(0, firstPos.index).trim().toLowerCase();
 				if (prefixSegment && siteNameLower.includes(prefixSegment)) {
 					// Walk forward to strip adjacent category breadcrumbs
 					let cutIndex = firstPos.index + firstPos.length;
 					for (let i = 1; i < allPositions.length; i++) {
 						const pos = allPositions[i];
+						if (!pos) continue;
 						const segment = title.substring(cutIndex, pos.index).trim();
 						if (countWords(segment) > 3) break;
 						cutIndex = pos.index + pos.length;
@@ -461,6 +467,7 @@ export class MetadataExtractor {
 
 		// Try suffix: split at last separator
 		const last = positions[positions.length - 1];
+		if (!last) return null;
 		const suffixTitle = title.substring(0, last.index).trim();
 		const suffixSite = title.substring(last.index + last.length).trim();
 		if (opts.guard(countWords(suffixTitle), countWords(suffixSite))) {
@@ -470,6 +477,7 @@ export class MetadataExtractor {
 		// Try prefix: split at first separator
 		if (!opts.suffixOnly) {
 			const first = positions[0];
+			if (!first) return null;
 			const prefixSite = title.substring(0, first.index).trim();
 			const prefixTitle = title.substring(first.index + first.length).trim();
 			if (opts.guard(countWords(prefixTitle), countWords(prefixSite))) {
@@ -480,7 +488,7 @@ export class MetadataExtractor {
 		return null;
 	}
 
-	private static getDescription(doc: Document, schemaOrgData: any, metaTags: MetaTagItem[]): string {
+	private static getDescription(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[]): string {
 		return this.firstValid([
 			() => this.getMetaContent(metaTags, "name", "description"),
 			() => this.getMetaContent(metaTags, "property", "description"),
@@ -491,7 +499,7 @@ export class MetadataExtractor {
 		]);
 	}
 
-	private static getImage(doc: Document, schemaOrgData: any, metaTags: MetaTagItem[]): string {
+	private static getImage(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[]): string {
 		return (
 			this.getMetaContent(metaTags, "property", "og:image") ||
 			this.getMetaContent(metaTags, "name", "twitter:image") ||
@@ -501,7 +509,7 @@ export class MetadataExtractor {
 		);
 	}
 
-	private static getLanguage(doc: Document, schemaOrgData: any, metaTags: MetaTagItem[]): string {
+	private static getLanguage(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[]): string {
 		// 1. <html lang="...">
 		const htmlLang = doc.documentElement?.getAttribute('lang')?.trim();
 		if (htmlLang) return this.normalizeLangCode(htmlLang);
@@ -552,7 +560,7 @@ export class MetadataExtractor {
 		return '';
 	}
 
-	private static getPublished(doc: Document, schemaOrgData: any, metaTags: MetaTagItem[], url: string): string {
+	private static getPublished(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[], url: string): string {
 		const result = this.firstValid([
 			() => this.getSchemaProperty(schemaOrgData, 'datePublished'),
 			() => this.getMetaContent(metaTags, "name", "publishDate"),
@@ -653,17 +661,27 @@ export class MetadataExtractor {
 		// "26 February 2025" or "Wednesday, 26 February 2025"
 		let match = text.match(/\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/i);
 		if (match) {
-			const day = match[1].padStart(2, '0');
-			const month = this.MONTH_MAP[match[2].toLowerCase()];
-			return `${match[3]}-${month}-${day}T00:00:00+00:00`;
+			const dayValue = match[1];
+			const monthName = match[2];
+			const year = match[3];
+			if (!dayValue || !monthName || !year) return '';
+			const month = this.MONTH_MAP[monthName.toLowerCase()];
+			if (!month) return '';
+			const day = dayValue.padStart(2, '0');
+			return `${year}-${month}-${day}T00:00:00+00:00`;
 		}
 
 		// "February 26, 2025" or "June 5, 2023"
 		match = text.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i);
 		if (match) {
-			const month = this.MONTH_MAP[match[1].toLowerCase()];
-			const day = match[2].padStart(2, '0');
-			return `${match[3]}-${month}-${day}T00:00:00+00:00`;
+			const monthName = match[1];
+			const dayValue = match[2];
+			const year = match[3];
+			if (!monthName || !dayValue || !year) return '';
+			const month = this.MONTH_MAP[monthName.toLowerCase()];
+			if (!month) return '';
+			const day = dayValue.padStart(2, '0');
+			return `${year}-${month}-${day}T00:00:00+00:00`;
 		}
 
 		return '';
@@ -694,21 +712,21 @@ export class MetadataExtractor {
 		return text.length <= 100 ? text : '';
 	}
 
-	private static getSchemaProperty(schemaOrgData: any, property: string, defaultValue: string = ''): string {
+	private static getSchemaProperty(schemaOrgData: unknown, property: string, defaultValue: string = ''): string {
 		if (!schemaOrgData) return defaultValue;
 
-		const searchSchema = (data: any, props: string[], fullPath: string, isExactMatch: boolean = true): string[] => {
+		const searchSchema = (data: unknown, props: string[], fullPath: string, isExactMatch: boolean = true): string[] => {
 			if (typeof data === 'string') {
 				return props.length === 0 ? [data] : [];
 			}
 			
-			if (!data || typeof data !== 'object') {
+			if (!isRecord(data) && !Array.isArray(data)) {
 				return [];
 			}
 
 			if (Array.isArray(data)) {
 				const currentProp = props[0];
-				if (/^\[\d+\]$/.test(currentProp)) {
+				if (currentProp && /^\[\d+\]$/.test(currentProp)) {
 					const index = parseInt(currentProp.slice(1, -1));
 					if (data[index]) {
 						return searchSchema(data[index], props.slice(1), fullPath, isExactMatch);
@@ -727,13 +745,13 @@ export class MetadataExtractor {
 			
 			if (!currentProp) {
 				if (typeof data === 'string') return [data];
-				if (typeof data === 'object' && data.name) {
+				if (isRecord(data) && typeof data.name === 'string') {
 					return [data.name];
 				}
 				return [];
 			}
 
-			if (data.hasOwnProperty(currentProp)) {
+			if (isRecord(data) && Object.prototype.hasOwnProperty.call(data, currentProp)) {
 				return searchSchema(data[currentProp], remainingProps, 
 					fullPath ? `${fullPath}.${currentProp}` : currentProp, true);
 			}

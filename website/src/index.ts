@@ -9,6 +9,7 @@ import { getPricingPage } from './pricing';
 import { getSuccessPage } from './success';
 import { getPageMarkdown, markdownPaths } from './page-markdown';
 import { convertToHtml, convertToMarkdown, formatResponse, parseHtml } from './convert';
+import { getBoolean, getNumber, getPath, getRecord, getString } from '../../src/utils/unknown';
 
 const PRIMARY_HOST = 'defuddle.md';
 const BLOCKED_HOSTS = [PRIMARY_HOST, 'defuddle.dev', 'localhost'];
@@ -48,6 +49,39 @@ type ApiKeyAuthResult =
 	| { ok: true; apiKey: string }
 	| { ok: false; response: Response };
 
+function parseSessionRecord(value: unknown): SessionRecord | null {
+	const status = getString(value, 'status');
+	const apiKey = getString(value, 'api_key');
+	const block = getString(value, 'block');
+	const stripeSessionId = getString(value, 'stripe_session_id');
+	if ((status !== 'pending' && status !== 'completed') || !apiKey || !block || !stripeSessionId) return null;
+	return { status, api_key: apiKey, block, stripe_session_id: stripeSessionId };
+}
+
+function parseApiKeyMutationResult(value: unknown): ApiKeyMutationResult {
+	const ok = getBoolean(value, 'ok');
+	const exists = getBoolean(value, 'exists');
+	const remaining = getNumber(value, 'remaining');
+	if (ok === undefined || exists === undefined || remaining === undefined) {
+		throw new Error('Invalid API key service response');
+	}
+	return { ok, exists, remaining };
+}
+
+type EdgeCacheStorage = CacheStorage & { default: Cache };
+
+function hasDefaultCache(storage: CacheStorage): storage is EdgeCacheStorage {
+	return 'default' in storage;
+}
+
+function getDefaultCache(): Cache {
+	if (!hasDefaultCache(caches)) {
+		throw new Error('Default edge cache is unavailable');
+	}
+
+	return caches.default;
+}
+
 function isLocal(url: URL): boolean {
 	return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 }
@@ -68,7 +102,7 @@ export default {
 
 			// Cache static pages at the edge
 			if (useCache && request.method === 'GET' && STATIC_PAGES.has(path)) {
-				const cache = caches.default;
+				const cache = getDefaultCache();
 				const cacheKey = new Request(url.toString(), request);
 				const cachedResponse = await cache.match(cacheKey);
 				if (cachedResponse) {
@@ -183,7 +217,9 @@ async function hashForMetadata(value: string): Promise<string> {
 }
 
 function getStripe(env: Env): Stripe {
-	return new Stripe(env.STRIPE_SECRET_KEY!, { apiVersion: '2025-04-30.basil' as Stripe.LatestApiVersion });
+	const secretKey = env.STRIPE_SECRET_KEY;
+	if (!secretKey) throw new Error('Stripe is not configured');
+	return new Stripe(secretKey, { apiVersion: '2025-04-30.basil' as Stripe.LatestApiVersion });
 }
 
 function getApiKeyBalanceStub(env: Env, apiKey: string): DurableObjectStub {
@@ -205,7 +241,8 @@ async function doApiKeyFetch(
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ apiKey, ...extra }),
 	});
-	return response.json() as Promise<ApiKeyMutationResult>;
+	const result: unknown = await response.json();
+	return parseApiKeyMutationResult(result);
 }
 
 function getApiKeyStatus(env: Env, apiKey: string) {
@@ -285,6 +322,8 @@ async function createCheckoutFlow(
 	blockId: string,
 	isTopup: boolean,
 ): Promise<Response> {
+	const rateLimit = env.RATE_LIMIT;
+	if (!rateLimit) return errorResponse('Payments not configured.', 503);
 	const block = BLOCKS[blockId];
 	if (!block) {
 		return errorResponse(`Invalid block. Options: ${Object.keys(BLOCKS).join(', ')}`, 400);
@@ -311,13 +350,13 @@ async function createCheckoutFlow(
 	});
 
 	await Promise.all([
-		env.RATE_LIMIT!.put(`session:${sessionToken}`, JSON.stringify({
+		rateLimit.put(`session:${sessionToken}`, JSON.stringify({
 			status: 'pending',
 			api_key: apiKey,
 			block: blockId,
 			stripe_session_id: session.id,
 		} satisfies SessionRecord), { expirationTtl: 86400 }),
-		env.RATE_LIMIT!.put(`stripe_session:${session.id}`, sessionToken, {
+		rateLimit.put(`stripe_session:${session.id}`, sessionToken, {
 			expirationTtl: 86400,
 		}),
 	]);
@@ -367,11 +406,12 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 	// API: parse HTML to markdown
 	if (path === '/api/parse' && request.method === 'POST') {
 		try {
-			const body = await request.json() as { html: string; url?: string };
-			if (!body.html) {
+			const body: unknown = await request.json();
+			const html = getString(body, 'html');
+			if (!html) {
 				return errorResponse('Missing "html" field in request body.', 400);
 			}
-			const result = parseHtml(body.html, body.url || '');
+			const result = parseHtml(html, getString(body, 'url') || '');
 			return jsonResponse(result);
 		} catch (err) {
 			const message = err instanceof Error ? err.message : 'An unexpected error occurred';
@@ -411,9 +451,9 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 			return errorResponse('Payments not configured.', 503);
 		}
 
-		const body = await request.json() as { block?: string };
+		const body: unknown = await request.json();
 		const apiKey = generateApiKey();
-		return createCheckoutFlow(env, url, apiKey, body.block || '1000', false);
+		return createCheckoutFlow(env, url, apiKey, getString(body, 'block') || '1000', false);
 	}
 
 	// Poll for key after checkout
@@ -427,7 +467,8 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 			return errorResponse('Session not found.', 404);
 		}
 
-		const session = JSON.parse(data) as SessionRecord;
+		const session = parseSessionRecord(JSON.parse(data));
+		if (!session) return errorResponse('Invalid session data.', 500);
 		if (session.status === 'pending') {
 			return jsonResponse({ status: 'pending' }, 202);
 		}
@@ -454,8 +495,8 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 			return errorResponse('API key not found.', 404);
 		}
 
-		const body = await request.json() as { block?: string };
-		return createCheckoutFlow(env, url, auth.apiKey, body.block || '1000', true);
+		const body: unknown = await request.json();
+		return createCheckoutFlow(env, url, auth.apiKey, getString(body, 'block') || '1000', true);
 	}
 
 	// Check usage
@@ -489,16 +530,17 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 			return errorResponse('Invalid signature.', 401);
 		}
 
-		const event = JSON.parse(body) as Stripe.Event;
+		const event: unknown = JSON.parse(body);
 
-		if (event.type === 'checkout.session.completed') {
-			const stripeSession = event.data.object as Stripe.Checkout.Session;
-			const blockId = stripeSession.metadata?.block;
+		if (getString(event, 'type') === 'checkout.session.completed') {
+			const stripeSession = getPath(event, ['data', 'object']);
+			const stripeSessionId = getString(stripeSession, 'id');
+			const blockId = getString(getRecord(stripeSession, 'metadata'), 'block');
 
 			// Look up our session token from the Stripe session ID
-			const sessionToken = await env.RATE_LIMIT.get(`stripe_session:${stripeSession.id}`);
-			if (sessionToken && blockId && BLOCKS[blockId]) {
-				const fulfillmentResponse = await getCheckoutFulfillmentStub(env, stripeSession.id).fetch('https://internal/process', {
+			const sessionToken = stripeSessionId ? await env.RATE_LIMIT.get(`stripe_session:${stripeSessionId}`) : null;
+			if (sessionToken && stripeSessionId && blockId && BLOCKS[blockId]) {
+				const fulfillmentResponse = await getCheckoutFulfillmentStub(env, stripeSessionId).fetch('https://internal/process', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({ sessionToken, blockId }),
@@ -565,8 +607,8 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 
 	if (authHeader?.startsWith('Bearer ')) {
 		apiKey = authHeader.slice(7);
-	} else if (url.searchParams.has('key')) {
-		apiKey = url.searchParams.get('key')!;
+	} else {
+		apiKey = url.searchParams.get('key');
 	}
 
 	if (apiKey) {
@@ -576,7 +618,7 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 
 		// Check cache before consuming a credit
 		if (cacheKey) {
-			const cachedResponse = await caches.default.match(cacheKey);
+			const cachedResponse = await getDefaultCache().match(cacheKey);
 			if (cachedResponse) return cachedResponse;
 		}
 
@@ -608,7 +650,7 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 
 		// Check cache for unauthenticated requests (after rate limit check)
 		if (cacheKey) {
-			const cachedResponse = await caches.default.match(cacheKey);
+			const cachedResponse = await getDefaultCache().match(cacheKey);
 			if (cachedResponse) {
 				if (env.RATE_LIMIT) {
 					ctx.waitUntil(incrementRateLimit(env.RATE_LIMIT, ip));
@@ -640,7 +682,7 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 		});
 
 		if (cacheKey && shouldCache) {
-			ctx.waitUntil(caches.default.put(cacheKey, response.clone()));
+			ctx.waitUntil(getDefaultCache().put(cacheKey, response.clone()));
 		}
 
 		// Only count IP rate limit for unauthenticated requests
@@ -763,8 +805,8 @@ export class ApiKeyBalanceDO implements DurableObject {
 
 	async fetch(request: Request): Promise<Response> {
 		const { pathname } = new URL(request.url);
-		const body = await request.json() as { apiKey?: string; delta?: number };
-		const apiKey = body.apiKey;
+		const body: unknown = await request.json();
+		const apiKey = getString(body, 'apiKey');
 		if (!apiKey || !isValidApiKey(apiKey)) {
 			return jsonResponse({ ok: false, exists: false, remaining: 0 }, 400);
 		}
@@ -773,7 +815,7 @@ export class ApiKeyBalanceDO implements DurableObject {
 			return jsonResponse(await this.status(apiKey));
 		}
 		if (pathname === '/credit') {
-			return jsonResponse(await this.credit(apiKey, body.delta ?? 0));
+			return jsonResponse(await this.credit(apiKey, getNumber(body, 'delta') ?? 0));
 		}
 		if (pathname === '/consume') {
 			return jsonResponse(await this.consume(apiKey));
@@ -797,9 +839,11 @@ export class CheckoutFulfillmentDO implements DurableObject {
 			return errorResponse('Not found.', 404);
 		}
 
-		const body = await request.json() as { sessionToken?: string; blockId?: string };
-		const requestedBlockId = body.blockId;
-		if (!body.sessionToken || !requestedBlockId || !BLOCKS[requestedBlockId] || !this.env.RATE_LIMIT) {
+		const body: unknown = await request.json();
+		const sessionToken = getString(body, 'sessionToken');
+		const requestedBlockId = getString(body, 'blockId');
+		const rateLimit = this.env.RATE_LIMIT;
+		if (!sessionToken || !requestedBlockId || !BLOCKS[requestedBlockId] || !rateLimit) {
 			return errorResponse('Invalid request.', 400);
 		}
 
@@ -809,12 +853,13 @@ export class CheckoutFulfillmentDO implements DurableObject {
 				return jsonResponse({ processed: true, duplicate: true });
 			}
 
-			const sessionData = await this.env.RATE_LIMIT!.get(`session:${body.sessionToken}`);
+			const sessionData = await rateLimit.get(`session:${sessionToken}`);
 			if (!sessionData) {
 				return errorResponse('Session not found.', 404);
 			}
 
-			const session = JSON.parse(sessionData) as SessionRecord;
+			const session = parseSessionRecord(JSON.parse(sessionData));
+			if (!session) return errorResponse('Invalid session data.', 500);
 			const blockId = session.block || requestedBlockId;
 			if (!BLOCKS[blockId]) {
 				return errorResponse('Invalid block.', 400);
@@ -826,12 +871,12 @@ export class CheckoutFulfillmentDO implements DurableObject {
 			await creditApiKey(this.env, session.api_key, BLOCKS[blockId].requests);
 
 			session.status = 'completed';
-			await this.env.RATE_LIMIT!.put(`session:${body.sessionToken}`, JSON.stringify(session), {
+			await rateLimit.put(`session:${sessionToken}`, JSON.stringify(session), {
 				expirationTtl: 86400,
 			});
 			await this.ctx.storage.put({
 				processed: true,
-				sessionToken: body.sessionToken,
+				sessionToken,
 				apiKey: session.api_key,
 				blockId,
 			});

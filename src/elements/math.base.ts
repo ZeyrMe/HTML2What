@@ -57,7 +57,8 @@ const flattenMjxChildren = (node: Element | null, doc: Document, skip?: Element 
 // Collapse a role's parts into a single MathML node (MathML scripts/fractions
 // expect exactly one node per slot); wrap multiples in an mrow.
 const wrapParts = (parts: Node[], doc: Document): Node => {
-	if (parts.length === 1) return parts[0];
+	const onlyPart = parts[0];
+	if (parts.length === 1 && onlyPart) return onlyPart;
 	const mrow = doc.createElement('mrow');
 	parts.forEach(p => mrow.appendChild(p));
 	return mrow;
@@ -118,8 +119,10 @@ const convertMjxNode = (node: Element, doc: Document): Node[] => {
 			// CHTML stacks the script as [sup, sub] (top→bottom); MathML msubsup
 			// expects [base, sub, sup], so the script parts are reversed.
 			const parts = flattenMjxChildren(script, doc);
-			const sub = parts.length > 1 ? parts[parts.length - 1] : (parts[0] || doc.createElement('mrow'));
-			const sup = parts.length > 1 ? parts[0] : doc.createElement('mrow');
+			const sub = parts.length > 1
+				? parts[parts.length - 1] || doc.createElement('mrow')
+				: parts[0] || doc.createElement('mrow');
+			const sup = parts.length > 1 ? parts[0] || doc.createElement('mrow') : doc.createElement('mrow');
 			return [buildEl('msubsup', [base, sub, sup], doc)];
 		}
 		case 'munder':
@@ -192,6 +195,7 @@ const flattenTaggedEquationTables = (mathEl: Element): void => {
 		if (rows.length !== 1) continue;
 
 		const row = rows[0];
+		if (!row) continue;
 		if (row.tagName.toLowerCase() !== 'mlabeledtr') continue;
 
 		const cells = Array.from(row.children).filter(child => child.tagName.toLowerCase() === 'mtd');
@@ -200,6 +204,7 @@ const flattenTaggedEquationTables = (mathEl: Element): void => {
 		// In an mlabeledtr the first cell is the equation number/label; the
 		// remaining cells are the equation itself.
 		const [labelCell, ...contentCells] = cells;
+		if (!labelCell) continue;
 		const replacement = doc.createElement('mrow');
 
 		for (const cell of contentCells) {
@@ -238,7 +243,7 @@ export const getMathMLFromElement = (el: Element): MathData | null => {
 	// 2. MathML in data-mathml attribute
 	const mathmlStr = el.getAttribute('data-mathml');
 	if (mathmlStr) {
-		const doc = el.ownerDocument || document;
+		const doc = el.ownerDocument;
 		const fragment = parseHTML(doc, mathmlStr);
 		const mathElement = fragment.querySelector('math');
 		if (mathElement) {
@@ -286,7 +291,7 @@ export const getMathMLFromElement = (el: Element): MathData | null => {
 	// have no mjx-math and fall through to null (the formula is simply dropped).
 	const mjxMath = el.tagName.toLowerCase() === 'mjx-math' ? el : el.querySelector('mjx-math');
 	if (mjxMath) {
-		const doc = el.ownerDocument || document;
+		const doc = el.ownerDocument;
 		const reconstructed = reconstructMathMLFromMjx(mjxMath, doc);
 		if (reconstructed) return reconstructed;
 	}
@@ -323,8 +328,9 @@ export const getBasicLatexFromElement = (el: Element): string | null => {
 		const src = el.getAttribute('src');
 		if (src) {
 			const match = src.match(/latex\.php\?latex=([^&]+)/);
-			if (match) {
-				return decodeURIComponent(match[1])
+			const encodedLatex = match?.[1];
+			if (encodedLatex) {
+				return decodeURIComponent(encodedLatex)
 					.replace(/\+/g, ' ') // Replace + with spaces
 					.replace(/%5C/g, '\\'); // Fix escaped backslashes
 			}
@@ -482,25 +488,28 @@ export function extractLatexFromImageSrc(src: string): string | null {
 	// Try named query parameters
 	for (const re of LATEX_PARAM_REGEXES) {
 		const match = src.match(re);
-		if (match) {
-			const latex = decodeLatex(match[1]);
+		const encodedLatex = match?.[1];
+		if (encodedLatex) {
+			const latex = decodeLatex(encodedLatex);
 			if (latex) return latex;
 		}
 	}
 
 	// Try the full query string as bare LaTeX (e.g. CodeCogs, mimeTeX)
 	const queryMatch = src.match(/\?([^#]+)/);
-	if (queryMatch) {
-		const latex = decodeLatex(queryMatch[1]);
+	const query = queryMatch?.[1];
+	if (query) {
+		const latex = decodeLatex(query);
 		if (latex) return latex;
 	}
 
 	// Try URL path segments containing encoded LaTeX
-	const pathPart = src.split('?')[0];
+	const pathPart = src.split('?')[0] || '';
 	const segments = pathPart.split('/');
 	for (let i = segments.length - 1; i >= 0; i--) {
-		if (/%5[Cc]/.test(segments[i])) {
-			const latex = decodeLatex(segments[i]);
+		const segment = segments[i];
+		if (segment && /%5[Cc]/.test(segment)) {
+			const latex = decodeLatex(segment);
 			if (latex) return latex;
 		}
 	}
@@ -599,7 +608,9 @@ export function wrapRawLatexDelimiters(element: Element, doc: Document): void {
 			const blockContent = match[1] ?? match[2];
 			const inlineContent = match[3] ?? match[4];
 			const isBlock = blockContent !== undefined;
-			const latex = (blockContent ?? inlineContent).trim();
+			const rawLatex = blockContent ?? inlineContent;
+			if (rawLatex === undefined) continue;
+			const latex = rawLatex.trim();
 			// Backslash delimiters (\[…\], \(…\)) are unambiguous math markers.
 			// Dollar delimiters need the heuristic to avoid matching currency.
 			const isBackslashDelim = match[2] !== undefined || match[4] !== undefined;

@@ -20,7 +20,7 @@ export function getInitialUA(targetUrl: string): string {
 	return DEFAULT_UA;
 }
 
-function getProxyUrl(targetUrl: string): URL | null {
+export function getProxyUrl(targetUrl: string): URL | null {
 	const isHttps = targetUrl.startsWith('https:');
 	const raw =
 		(isHttps ? (process.env.HTTPS_PROXY || process.env.https_proxy) : undefined) ||
@@ -67,7 +67,7 @@ function proxyGet(
 	targetUrl: string,
 	proxy: URL,
 	reqHeaders: Record<string, string>
-): Promise<{ status: number; resHeaders: Record<string, string | string[]>; buffer: Buffer }> {
+): Promise<{ status: number; resHeaders: import('node:http').IncomingHttpHeaders; buffer: Buffer }> {
 	// eslint-disable-next-line @typescript-eslint/no-require-imports
 	const http = require('node:http') as typeof import('node:http');
 	// eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -76,12 +76,16 @@ function proxyGet(
 	return new Promise((resolve, reject) => {
 		let settled = false;
 		let activeRequest: { destroy(): void } | null = null;
-		const done = (err: Error | null, result?: any) => {
+		const done = (
+			err: Error | null,
+			result?: { status: number; resHeaders: import('node:http').IncomingHttpHeaders; buffer: Buffer },
+		) => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
 			if (err) reject(err);
-			else resolve(result);
+			else if (result) resolve(result);
+			else reject(new Error('Proxy request completed without a response'));
 		};
 		const timer = setTimeout(() => {
 			activeRequest?.destroy();
@@ -105,8 +109,8 @@ function proxyGet(
 				else chunks.push(chunk);
 			});
 			res.on('end', () => done(null, {
-				status: res.statusCode!,
-				resHeaders: res.headers as Record<string, string | string[]>,
+				status: res.statusCode ?? 0,
+				resHeaders: res.headers,
 				buffer: Buffer.concat(chunks),
 			}));
 			res.on('error', done);
@@ -139,8 +143,8 @@ function proxyGet(
 						method: 'GET',
 						path: target.pathname + target.search,
 						headers: outHeaders,
-						createConnection: () => tlsSocket as any,
-					} as any, collectResponse);
+						createConnection: () => tlsSocket,
+					}, collectResponse);
 					activeRequest = req;
 					req.on('error', done);
 					req.end();
@@ -230,11 +234,11 @@ export async function fetchPage(targetUrl: string, userAgent: string, language?:
 		}
 		const buffer = await response.arrayBuffer();
 		return validateAndDecode(contentType, null, buffer);
-	} catch (err: any) {
+	} catch (err: unknown) {
 		// Rejected responses may still be streaming. Close them before returning
 		// the error so they cannot keep the CLI alive after its timeout is cleared.
 		controller.abort();
-		if (err.name === 'AbortError') {
+		if (err instanceof Error && err.name === 'AbortError') {
 			throw new Error(`Timed out fetching page after ${FETCH_TIMEOUT / 1000}s`);
 		}
 		throw err;
@@ -260,7 +264,8 @@ function decodeWindows1252(buffer: ArrayBuffer): string {
 		const slice = bytes.subarray(i, Math.min(i + CHUNK, bytes.length));
 		const mapped = new Uint16Array(slice.length);
 		for (let j = 0; j < slice.length; j++) {
-			mapped[j] = WIN1252[slice[j]] ?? slice[j];
+			const byte = slice[j];
+			if (byte !== undefined) mapped[j] = WIN1252[byte] ?? byte;
 		}
 		parts.push(String.fromCharCode(...mapped));
 	}
@@ -269,24 +274,26 @@ function decodeWindows1252(buffer: ArrayBuffer): string {
 
 function detectCharset(contentType: string, buffer: ArrayBuffer): string {
 	const headerMatch = contentType.match(/charset=["']?([^\s;,"']+)/i);
-	if (headerMatch) return headerMatch[1].toLowerCase();
+	if (headerMatch?.[1]) return headerMatch[1].toLowerCase();
 
 	const head = new TextDecoder('latin1').decode(buffer.slice(0, 1024));
 	const metaCharset = head.match(/<meta[^>]+charset=["']?([^\s"';>]+)/i);
-	if (metaCharset) return metaCharset[1].toLowerCase();
+	if (metaCharset?.[1]) return metaCharset[1].toLowerCase();
 
 	const metaHttpEquiv = head.match(/<meta[^>]+content=["'][^"']*charset=([^\s"';]+)/i);
-	if (metaHttpEquiv) return metaHttpEquiv[1].toLowerCase();
+	if (metaHttpEquiv?.[1]) return metaHttpEquiv[1].toLowerCase();
 
 	const bytes = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 8192));
 	for (let i = 0; i < bytes.length; i++) {
 		const b = bytes[i];
+		if (b === undefined) continue;
 		if (b >= 0x80 && b <= 0x9F) return 'windows-1252';
 		if (b >= 0xC0 && b <= 0xF7) {
 			const seqLen = b < 0xE0 ? 2 : b < 0xF0 ? 3 : 4;
 			let valid = true;
 			for (let j = 1; j < seqLen && i + j < bytes.length; j++) {
-				if ((bytes[i + j] & 0xC0) !== 0x80) { valid = false; break; }
+				const continuation = bytes[i + j];
+				if (continuation === undefined || (continuation & 0xC0) !== 0x80) { valid = false; break; }
 			}
 			if (valid) { i += seqLen - 1; continue; }
 			return 'windows-1252';
@@ -314,7 +321,7 @@ export function extractRawMarkdown(html: string): string | null {
 	const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
 	if (!bodyMatch) return null;
 
-	const textContent = bodyMatch[1]
+	const textContent = (bodyMatch[1] || '')
 		.replace(/<(script|style|noscript)[^>]*>[\s\S]*?<\/\1>/gi, '')
 		.replace(/<[^>]+>/g, '')
 		.trim();

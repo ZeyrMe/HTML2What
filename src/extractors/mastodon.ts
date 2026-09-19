@@ -7,7 +7,7 @@ export class MastodonExtractor extends BaseExtractor {
 	private mainPost: Element | null = null;
 	private replyStatuses: Element[] = [];
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 
 		this.mainPost = document.querySelector('.detailed-status__wrapper');
@@ -34,9 +34,13 @@ export class MastodonExtractor extends BaseExtractor {
 	}
 
 	extract(): ExtractorResult {
-		const mainFullHandle = this.getFullHandle(this.mainPost!);
+		const mainPost = this.mainPost;
+		if (!mainPost) {
+			throw new Error('Mastodon extractor is missing the main post');
+		}
+		const mainFullHandle = this.getFullHandle(mainPost);
 		const mainHandle = mainFullHandle.split('@')[0];
-		const displayName = this.getDisplayName(this.mainPost!);
+		const displayName = this.getDisplayName(mainPost);
 
 		// Classify replies: consecutive self-replies at the start form the thread
 		const threadItems: Element[] = [];
@@ -53,7 +57,7 @@ export class MastodonExtractor extends BaseExtractor {
 			}
 		}
 
-		const mainContent = this.extractPostContent(this.mainPost!);
+		const mainContent = this.extractPostContent(mainPost);
 		const threadParts = threadItems.map(item => this.extractPostContent(item));
 		const allParts = [mainContent, ...threadParts].filter(Boolean);
 		const postContent = allParts.join('\n<hr>\n');
@@ -104,7 +108,7 @@ export class MastodonExtractor extends BaseExtractor {
 		if (!time) return '';
 		const datetime = time.getAttribute('datetime') || '';
 		try {
-			return new Date(datetime).toISOString().split('T')[0];
+			return new Date(datetime).toISOString().split('T')[0] || '';
 		} catch { return ''; }
 	}
 
@@ -127,7 +131,7 @@ export class MastodonExtractor extends BaseExtractor {
 		if (meta) {
 			const content = meta.getAttribute('content') || '';
 			try {
-				return new Date(content).toISOString().split('T')[0];
+				return new Date(content).toISOString().split('T')[0] || '';
 			} catch { /* fall through */ }
 		}
 
@@ -135,7 +139,7 @@ export class MastodonExtractor extends BaseExtractor {
 			const time = this.mainPost.querySelector('time[datetime]');
 			if (time) {
 				try {
-					return new Date(time.getAttribute('datetime') || '').toISOString().split('T')[0];
+					return new Date(time.getAttribute('datetime') || '').toISOString().split('T')[0] || '';
 				} catch { /* fall through */ }
 			}
 		}

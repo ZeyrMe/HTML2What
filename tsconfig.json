@@ -6,6 +6,8 @@
 		"declaration": true,
 		"outDir": "./dist",
 		"strict": true,
+		"noImplicitAny": true,
+		"noUncheckedIndexedAccess": true,
 		"esModuleInterop": true,
 		"skipLibCheck": true,
 		"lib": ["dom", "es2019", "dom.iterable"],
@@ -13,4 +15,4 @@
 	},
 	"include": ["src/**/*"],
 	"exclude": ["node_modules", "dist"]
-} 
+}

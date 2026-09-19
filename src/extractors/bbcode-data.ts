@@ -1,19 +1,30 @@
 import { BaseExtractor } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { bbcodeToHtml } from '../utils/bbcode';
+import { getNumber, getRecord, getString, isRecord } from '../utils/unknown';
+
+interface PartnerEventData {
+	announcementBody: {
+		body: string;
+		headline: string;
+		posttime?: number;
+	};
+	eventName: string;
+}
 
 export class BbcodeDataExtractor extends BaseExtractor {
-	private eventData: any = undefined;
+	private eventData: PartnerEventData | null | undefined;
 
 	canExtract(): boolean {
-		return !!this.getEventData()?.announcement_body?.body;
+		return !!this.getEventData()?.announcementBody.body;
 	}
 
 	extract(): ExtractorResult {
 		const event = this.getEventData();
-		const body = event.announcement_body;
+		if (!event) return { content: '', contentHtml: '' };
+		const body = event.announcementBody;
 		const contentHtml = bbcodeToHtml(body.body || '');
-		const title = body.headline || event.event_name || '';
+		const title = body.headline || event.eventName;
 		const published = body.posttime
 			? new Date(body.posttime * 1000).toISOString()
 			: '';
@@ -31,26 +42,37 @@ export class BbcodeDataExtractor extends BaseExtractor {
 		};
 	}
 
-	private getEventData(): any {
+	private getEventData(): PartnerEventData | null {
 		if (this.eventData === undefined) {
-			this.eventData = this.parseConfigAttr('data-partnereventstore') ?? null;
+			const data = this.parseConfigAttr('data-partnereventstore');
+			const body = getRecord(data, 'announcement_body');
+			const content = getString(body, 'body');
+			this.eventData = body && content ? {
+				announcementBody: {
+					body: content,
+					headline: getString(body, 'headline') || '',
+					posttime: getNumber(body, 'posttime'),
+				},
+				eventName: getString(data, 'event_name') || '',
+			} : null;
 		}
 		return this.eventData;
 	}
 
 	private getGroupName(): string {
 		const data = this.parseConfigAttr('data-groupvanityinfo');
-		return data?.group_name || '';
+		return getString(data, 'group_name') || '';
 	}
 
-	private parseConfigAttr(attr: string): any {
+	private parseConfigAttr(attr: string): unknown {
 		const config = this.document.querySelector('#application_config');
 		const raw = config?.getAttribute(attr);
 		if (!raw) return null;
 
 		try {
-			const parsed = JSON.parse(raw);
-			return Array.isArray(parsed) ? parsed[0] : parsed;
+			const value: unknown = JSON.parse(raw);
+			const first = Array.isArray(value) ? value[0] : value;
+			return isRecord(first) ? first : null;
 		} catch {
 			return null;
 		}

@@ -1,15 +1,18 @@
+import { requireElement } from './dom';
+
 export function setupPlaygroundTabs() {
-  const root = document.querySelector<HTMLElement>('.playground')!;
+	  const root = requireElement(document.querySelector<HTMLElement>('.playground'), '.playground');
   const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-playground-tab]')];
   const mobile = window.matchMedia('(max-width: 760px)');
 
   const update = () => {
     tabs.forEach((tab) => {
-      const name = tab.dataset.playgroundTab!;
+	      const name = tab.dataset.playgroundTab;
+	      if (!name) return;
       const selected = root.dataset.activePanel === name;
       tab.setAttribute('aria-selected', String(selected));
       tab.tabIndex = selected ? 0 : -1;
-      const panel = document.getElementById(`${name}-panel`)!;
+	      const panel = requireElement(document.getElementById(`${name}-panel`), `#${name}-panel`);
       if (mobile.matches) panel.setAttribute('role', 'tabpanel');
       else panel.removeAttribute('role');
       panel.setAttribute('aria-labelledby', `${name}-${mobile.matches ? 'tab' : 'heading'}`);
@@ -27,10 +30,12 @@ export function setupPlaygroundTabs() {
       else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
       else if (event.key === 'Home') next = 0;
       else if (event.key === 'End') next = tabs.length - 1;
-      else return;
-      event.preventDefault();
-      tabs[next].click();
-      tabs[next].focus();
+	      else return;
+	      event.preventDefault();
+	      const nextTab = tabs[next];
+	      if (!nextTab) return;
+	      nextTab.click();
+	      nextTab.focus();
     });
   });
   mobile.addEventListener('change', update);

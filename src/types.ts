@@ -9,7 +9,7 @@ export interface DefuddleMetadata {
 	published: string;
 	author: string;
 	site: string;
-	schemaOrgData: any;
+	schemaOrgData: unknown;
 	wordCount: number;
 }
 

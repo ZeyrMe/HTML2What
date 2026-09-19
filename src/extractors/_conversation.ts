@@ -47,7 +47,7 @@ export abstract class ConversationExtractor extends BaseExtractor {
 			return implementation.createHTMLDocument();
 		}
 
-		const DOMParserCtor = this.document.defaultView?.DOMParser || globalThis.DOMParser;
+		const DOMParserCtor = this.document.defaultView?.DOMParser;
 		if (DOMParserCtor) {
 			return new DOMParserCtor().parseFromString('<!doctype html><html><body></body></html>', 'text/html');
 		}

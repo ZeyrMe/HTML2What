@@ -63,8 +63,10 @@ export function buildTranscript(
 
 	for (const segment of segments) {
 		// Insert chapter headings before this segment
-		while (chapterIdx < sortedChapters.length && sortedChapters[chapterIdx].start <= segment.start) {
-			const title = sortedChapters[chapterIdx].title;
+		while (chapterIdx < sortedChapters.length) {
+			const chapter = sortedChapters[chapterIdx];
+			if (!chapter || chapter.start > segment.start) break;
+			const title = chapter.title;
 			htmlParts.push(`<h3>${escapeHtml(title)}</h3>`);
 			if (textParts.length > 0) textParts.push('');
 			textParts.push(`### ${title}`);

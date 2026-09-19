@@ -7,7 +7,7 @@ interface HighlightRange { from: number; to: number; className: string | null }
 
 export function editorHighlightRanges(line: string, language: 'json' | 'md', frontmatter = false): HighlightRange[] {
   if (line.length > maxHighlightLineLength) return [{ from: 0, to: line.length, className: null }];
-  const html = highlightLine(line, language, frontmatter);
+  const html = highlightLine(line, language, frontmatter) ?? '';
   const classes: string[] = [];
   const ranges: HighlightRange[] = [];
   const entities: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
@@ -15,8 +15,8 @@ export function editorHighlightRanges(line: string, language: 'json' | 'md', fro
   for (const match of html.matchAll(/<span class="([\w-]+)">|<\/span>|([^<]+)/g)) {
     if (match[1]) classes.push(match[1]);
     else if (match[2]) {
-      const text = match[2].replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => entities[entity]);
-      ranges.push({ from: offset, to: offset + text.length, className: classes.at(-1) ?? null });
+      const text = match[2].replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => entities[entity] ?? entity);
+      ranges.push({ from: offset, to: offset + text.length, className: classes[classes.length - 1] ?? null });
       offset += text.length;
     } else classes.pop();
   }

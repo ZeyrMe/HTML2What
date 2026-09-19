@@ -354,9 +354,11 @@ export const codeBlockRules = [
 					// or Chroma inline line numbers: <span style="display:flex"><span>N</span><span>code</span></span>).
 					// Without this, extractStructuredText concatenates them as "1AGENTS.md".
 					if ((element.tagName === 'DIV' || element.tagName === 'SPAN') && element.children.length === 2) {
-						const gutter = (element.children[0].textContent || '').trim();
-						if (/^\d+$/.test(gutter)) {
-							return extractStructuredText(element.children[1]).replace(/\n$/, '') + '\n';
+						const gutterElement = element.children[0];
+						const codeElement = element.children[1];
+						const gutter = (gutterElement?.textContent || '').trim();
+						if (codeElement && /^\d+$/.test(gutter)) {
+							return extractStructuredText(codeElement).replace(/\n$/, '') + '\n';
 						}
 					}
 

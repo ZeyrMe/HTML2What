@@ -14,6 +14,8 @@ const span = (className: string | undefined, value: string) => className
   ? `<span class="${className}">${escapeHtml(value)}</span>`
   : escapeHtml(value);
 
+const capture = (match: RegExpMatchArray, index: number): string => match[index] || '';
+
 function tokenClass(token: string, language: CodeLanguage) {
   if (/^(\{\{|\}\}|\{%|%\})$/.test(token)) return 'syn-language';
   if (/^(===|!==|==|!=|=>|<=|>=|&&|\|\||\?\?|[{}()[\].,:;=+\-*/<>!?|])$/.test(token)) return 'syn-punctuation';
@@ -34,7 +36,7 @@ function highlightMarkdownInline(value: string) {
     const start = offset;
     offset += part.length;
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-    if (link) return `${span('syn-punctuation', '[')}${span('syn-md-link', link[1])}${span('syn-punctuation', '](')}${span('syn-md-link', link[2])}${span('syn-punctuation', ')')}`;
+    if (link) return `${span('syn-punctuation', '[')}${span('syn-md-link', capture(link, 1))}${span('syn-punctuation', '](')}${span('syn-md-link', capture(link, 2))}${span('syn-punctuation', ')')}`;
     if (/^\[\^[^\]]+\]$/.test(part)) return span('syn-punctuation', part);
     let highlighted = '';
     for (let index = 0; index < part.length;) {
@@ -43,7 +45,7 @@ function highlightMarkdownInline(value: string) {
         highlighted += span('syn-punctuation', part.slice(index, index + length));
         index += length;
       } else {
-        highlighted += escapeHtml(part[index++]);
+        highlighted += escapeHtml(part[index++] || '');
       }
     }
     return highlighted;
@@ -57,29 +59,30 @@ function highlightMarkdownLine(line: string, inFrontmatter = false) {
     const item = line.match(/^(\s*)(-)(\s+)(?:"((?:\\.|[^"\\])*)"|'((?:''|[^'])*)')(\s*)$/);
     if (item) {
       const quote = item[4] !== undefined ? '"' : "'";
-      return escapeHtml(item[1]) + span('syn-punctuation', item[2]) + escapeHtml(item[3])
-        + span('syn-punctuation', quote) + span('syn-string', item[4] ?? item[5])
-        + span('syn-punctuation', quote) + escapeHtml(item[6]);
+      return escapeHtml(capture(item, 1)) + span('syn-punctuation', capture(item, 2)) + escapeHtml(capture(item, 3))
+        + span('syn-punctuation', quote) + span('syn-string', item[4] ?? item[5] ?? '')
+        + span('syn-punctuation', quote) + escapeHtml(capture(item, 6));
     }
   }
 
   const heading = line.match(/^(#{1,6})(\s+)(.*)$/);
-  if (heading) return `${span('syn-punctuation', heading[1])}${escapeHtml(heading[2])}<span class="syn-md-heading">${highlightMarkdownInline(heading[3])}</span>`;
+  if (heading) return `${span('syn-punctuation', capture(heading, 1))}${escapeHtml(capture(heading, 2))}<span class="syn-md-heading">${highlightMarkdownInline(capture(heading, 3))}</span>`;
 
   const blockquote = line.match(/^(\s*)(>)(\s?)(.*)$/);
-  if (blockquote) return `${escapeHtml(blockquote[1])}${span('syn-punctuation', blockquote[2])}${escapeHtml(blockquote[3])}${highlightMarkdownInline(blockquote[4])}`;
+  if (blockquote) return `${escapeHtml(capture(blockquote, 1))}${span('syn-punctuation', capture(blockquote, 2))}${escapeHtml(capture(blockquote, 3))}${highlightMarkdownInline(capture(blockquote, 4))}`;
 
   const footnote = line.match(/^(\[\^[^\]]+\])(:)(\s*)(.*)$/);
-  if (footnote) return `${span('syn-punctuation', footnote[1] + footnote[2])}${escapeHtml(footnote[3])}${highlightMarkdownInline(footnote[4])}`;
+  if (footnote) return `${span('syn-punctuation', capture(footnote, 1) + capture(footnote, 2))}${escapeHtml(capture(footnote, 3))}${highlightMarkdownInline(capture(footnote, 4))}`;
 
   const yaml = line.match(/^([A-Za-z][\w-]*)(:)(\s*)(.*)$/);
   if (yaml) {
-    const quoted = yaml[4].match(/^(["'])(.*)\1$/);
-    let value = span('syn-string', yaml[4]);
-    if (quoted) value = `${span('syn-punctuation', quoted[1])}${span('syn-string', quoted[2])}${span('syn-punctuation', quoted[1])}`;
-    else if (/^(?:true|false|null|~)$/.test(yaml[4])) value = span('syn-constant', yaml[4]);
-    else if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(yaml[4])) value = span('syn-number', yaml[4]);
-    return `${span('syn-yaml-key', yaml[1])}${span('syn-punctuation', yaml[2])}${escapeHtml(yaml[3])}${value}`;
+    const yamlValue = capture(yaml, 4);
+    const quoted = yamlValue.match(/^(["'])(.*)\1$/);
+    let value = span('syn-string', yamlValue);
+    if (quoted) value = `${span('syn-punctuation', capture(quoted, 1))}${span('syn-string', capture(quoted, 2))}${span('syn-punctuation', capture(quoted, 1))}`;
+    else if (/^(?:true|false|null|~)$/.test(yamlValue)) value = span('syn-constant', yamlValue);
+    else if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(yamlValue)) value = span('syn-number', yamlValue);
+    return `${span('syn-yaml-key', capture(yaml, 1))}${span('syn-punctuation', capture(yaml, 2))}${escapeHtml(capture(yaml, 3))}${value}`;
   }
 
   if (/^\s*\|.*\|\s*$/.test(line)) {
@@ -134,7 +137,7 @@ function highlightShellLine(line: string, state = shellHighlightState()) {
     const value = assignment ? token.slice(assignment.length) : token;
     return escapeHtml(assignment ?? '') + value.split(/("(?:\\.|[^"\\])*"|'[^']*'|\$\{[^}]+\}|\$[A-Za-z_][\w]*)/g).filter(Boolean).map((part) => {
       if (/^(['"])[\s\S]*\1$/.test(part)) {
-        return span('syn-punctuation', part[0]) + span('syn-string', part.slice(1, -1)) + span('syn-punctuation', part.at(-1)!);
+        return span('syn-punctuation', part[0] || '') + span('syn-string', part.slice(1, -1)) + span('syn-punctuation', part[part.length - 1] || '');
       }
       if (part.startsWith('$')) return span('syn-variable', part);
       return span(command ? 'syn-command' : path || assignment ? 'syn-string' : undefined, part);
@@ -186,7 +189,7 @@ function highlightTokenLine(line: string, language: Exclude<CodeLanguage, 'md' |
     const quoted = className === 'syn-string' ? token.match(/^(['"`])([\s\S]*)\1$/) : null;
     if (quoted) {
       const isJsonKey = language === 'json' && tokens.slice(index + 1).find((candidate) => !/^\s+$/.test(candidate)) === ':';
-      return `${span('syn-punctuation', quoted[1])}${span(isJsonKey ? 'syn-variable' : 'syn-string', quoted[2])}${span('syn-punctuation', quoted[1])}`;
+      return `${span('syn-punctuation', capture(quoted, 1))}${span(isJsonKey ? 'syn-variable' : 'syn-string', capture(quoted, 2))}${span('syn-punctuation', capture(quoted, 1))}`;
     }
     return span(className, token);
   }).join('');
@@ -224,10 +227,12 @@ function highlightTypeScript(code: string): string[] {
   let offset = 0;
   const tokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
   for (const match of code.matchAll(tokens)) {
-    if (!match[0].startsWith('//') && !match[0].startsWith('/*')) continue;
-    append(code.slice(offset, match.index));
-    append(match[0], true);
-    offset = match.index! + match[0].length;
+	if (!match[0].startsWith('//') && !match[0].startsWith('/*')) continue;
+	const matchIndex = match.index;
+	if (matchIndex === undefined) continue;
+	append(code.slice(offset, matchIndex));
+	append(match[0], true);
+	offset = matchIndex + match[0].length;
   }
   append(code.slice(offset));
   return lines;

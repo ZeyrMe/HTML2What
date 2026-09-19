@@ -1,4 +1,4 @@
-import { logDebug } from '../utils';
+import { hasBrowserLayout, logDebug } from '../utils';
 import { getClassName } from '../utils/dom';
 import { isBase64Placeholder } from '../elements/images';
 import { LOOKS_LIKE_LATEX_RE } from '../elements/math.base';
@@ -43,7 +43,7 @@ export function findSmallImages(doc: Document, debug: boolean): Set<string> {
 
 	const elements = doc.querySelectorAll('img, svg');
 	const defaultView = doc.defaultView;
-	const isBrowser = typeof window !== 'undefined' && defaultView === window;
+	const canMeasureLayout = hasBrowserLayout(doc);
 
 	for (const element of elements) {
 		const attrWidth = parseInt(element.getAttribute('width') || '0');
@@ -56,8 +56,8 @@ export function findSmallImages(doc: Document, debug: boolean): Set<string> {
 			if (viewBox) {
 				const parts = viewBox.split(/[\s,]+/);
 				if (parts.length === 4) {
-					viewBoxWidth = parseFloat(parts[2]) || 0;
-					viewBoxHeight = parseFloat(parts[3]) || 0;
+					viewBoxWidth = parseFloat(parts[2] ?? '') || 0;
+					viewBoxHeight = parseFloat(parts[3] ?? '') || 0;
 				}
 			}
 		}
@@ -69,9 +69,9 @@ export function findSmallImages(doc: Document, debug: boolean): Set<string> {
 
 		// Use getComputedStyle and getBoundingClientRect only in browser
 		let computedWidth = 0, computedHeight = 0;
-		if (isBrowser) {
+		if (canMeasureLayout && defaultView) {
 			try {
-				const cs = defaultView!.getComputedStyle(element);
+				const cs = defaultView.getComputedStyle(element);
 				computedWidth = parseInt(cs.width) || 0;
 				computedHeight = parseInt(cs.height) || 0;
 			} catch (e) {}
@@ -92,7 +92,7 @@ export function findSmallImages(doc: Document, debug: boolean): Set<string> {
 			// Find the 1x descriptor entry (or the smallest width descriptor)
 			const oneXMatch = srcset.match(/(\S+)\s+1x/);
 			if (oneXMatch) {
-				const urlWidth = parseInt(oneXMatch[1].match(URL_WIDTH_PATTERN)?.[1] || '0');
+				const urlWidth = parseInt(oneXMatch[1]?.match(URL_WIDTH_PATTERN)?.[1] || '0');
 				if (urlWidth > 0) widths.push(urlWidth);
 			}
 		}

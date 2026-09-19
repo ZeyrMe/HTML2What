@@ -7,7 +7,7 @@ export class GitHubExtractor extends BaseExtractor {
 	private isIssue: boolean;
 	private isPR: boolean;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.isIssue = /\/issues\/\d+/.test(url);
 		this.isPR = /\/pull\/\d+/.test(url);
@@ -126,7 +126,7 @@ export class GitHubExtractor extends BaseExtractor {
 
 			const timeElement = commentContainer.querySelector('relative-time');
 			const timestamp = timeElement?.getAttribute('datetime') || '';
-			const date = timestamp ? new Date(timestamp).toISOString().split('T')[0] : '';
+			const date = timestamp ? new Date(timestamp).toISOString().split('T')[0] || '' : '';
 
 			const bodyElement = commentContainer.querySelector('.markdown-body');
 			if (!bodyElement) continue;
@@ -183,7 +183,7 @@ export class GitHubExtractor extends BaseExtractor {
 
 			const timeEl = comment.querySelector('relative-time');
 			const timestamp = timeEl?.getAttribute('datetime') || '';
-			const date = timestamp ? new Date(timestamp).toISOString().split('T')[0] : '';
+			const date = timestamp ? new Date(timestamp).toISOString().split('T')[0] || '' : '';
 
 			const bodyEl = comment.querySelector('.comment-body.markdown-body');
 			if (!bodyEl) continue;
@@ -260,24 +260,29 @@ export class GitHubExtractor extends BaseExtractor {
 	private extractNumber(): string {
 		// Try URL first (most reliable)
 		const urlMatch = this.url.match(/\/(issues|pull)\/(\d+)/);
-		if (urlMatch) return urlMatch[2];
+		if (urlMatch?.[2]) return urlMatch[2];
 
 		// Fallback to HTML extraction
 		const titleElement = this.document.querySelector('h1');
 		const titleMatch = titleElement?.textContent?.match(/#(\d+)/);
-		return titleMatch ? titleMatch[1] : '';
+		return titleMatch?.[1] || '';
 	}
 
 	private extractRepoInfo(): { owner: string; repo: string } {
 		// Try URL first (most reliable)
 		const urlMatch = this.url.match(/github\.com\/([^\/]+)\/([^\/]+)/);
-		if (urlMatch) {
-			return { owner: urlMatch[1], repo: urlMatch[2] };
+		const urlOwner = urlMatch?.[1];
+		const urlRepo = urlMatch?.[2];
+		if (urlOwner && urlRepo) {
+			return { owner: urlOwner, repo: urlRepo };
 		}
 
 		// Fallback to HTML extraction
 		const titleMatch = this.document.title.match(/([^\/\s]+)\/([^\/\s]+)/);
-		return titleMatch ? { owner: titleMatch[1], repo: titleMatch[2] } : { owner: '', repo: '' };
+		return {
+			owner: titleMatch?.[1] || '',
+			repo: titleMatch?.[2] || '',
+		};
 	}
 
 

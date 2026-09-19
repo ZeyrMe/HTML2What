@@ -10,7 +10,7 @@ export class GrokExtractor extends ConversationExtractor {
 	private footnotes: Footnote[];
 	private footnoteCounter: number;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.messageBubbles = document.querySelectorAll(this.messageContainerSelector);
 		this.footnotes = [];

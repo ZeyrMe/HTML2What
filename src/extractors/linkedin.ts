@@ -1,4 +1,4 @@
-import { BaseExtractor } from './_base';
+import { BaseExtractor, ExtractorOptions } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
@@ -6,7 +6,7 @@ import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData }
 export class LinkedInExtractor extends BaseExtractor {
 	private postArticle: Element | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: any) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.postArticle = document.querySelector('[role="article"].feed-shared-update-v2');
 	}
@@ -130,7 +130,7 @@ export class LinkedInExtractor extends BaseExtractor {
 			const visible = subDesc.querySelector('[aria-hidden="true"]');
 			const raw = (visible || subDesc).textContent?.trim() || '';
 			const match = raw.match(/^(\d+\w+)/);
-			date = match ? match[1] : '';
+			date = match?.[1] || '';
 		}
 
 		const textEl = wrapper.querySelector('.update-components-text.update-components-update-v2__commentary');

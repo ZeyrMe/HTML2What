@@ -1,16 +1,9 @@
-import { BaseExtractor } from './_base';
+import { BaseExtractor, ExtractorOptions } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { parseHTML } from '../utils/dom';
+import { getPath, isRecord } from '../utils/unknown';
 
 const INJECTED_ATTR = 'data-defuddle-nyt';
-
-interface NytPreloadedData {
-	initialData?: {
-		data?: {
-			article?: NytArticle;
-		};
-	};
-}
 
 interface NytArticle {
 	headline?: { default?: string };
@@ -85,11 +78,60 @@ interface NytGenericBlock {
 	content?: NytTextInline[];
 }
 
+function isOptionalString(value: unknown): value is string | undefined {
+	return value === undefined || typeof value === 'string';
+}
+
+function isNytInline(value: unknown): value is NytTextInline {
+	if (!isRecord(value) || typeof value.__typename !== 'string' || !isOptionalString(value.text)) return false;
+	return value.formats === undefined || (Array.isArray(value.formats) && value.formats.every(format =>
+		isRecord(format) && typeof format.__typename === 'string' && isOptionalString(format.url)
+	));
+}
+
+function isNytBlock(value: unknown): value is NytBlock {
+	if (!isRecord(value) || typeof value.__typename !== 'string') return false;
+	if (value.content !== undefined && (!Array.isArray(value.content) || !value.content.every(isNytInline))) return false;
+	if (value.media === undefined) return true;
+	if (!isRecord(value.media)) return false;
+	const media = value.media;
+	if (!isOptionalString(media.altText) || !isOptionalString(media.credit)) return false;
+	if (media.caption !== undefined && (!isRecord(media.caption) || !isOptionalString(media.caption.text))) return false;
+	return media.crops === undefined || (Array.isArray(media.crops) && media.crops.every(crop => {
+		if (!isRecord(crop)) return false;
+		return crop.renditions === undefined || (Array.isArray(crop.renditions) && crop.renditions.every(rendition =>
+			isRecord(rendition)
+			&& isOptionalString(rendition.name)
+			&& isOptionalString(rendition.url)
+			&& (rendition.width === undefined || typeof rendition.width === 'number')
+			&& (rendition.height === undefined || typeof rendition.height === 'number')
+		));
+	}));
+}
+
+function isNytBody(value: unknown): value is NytBody {
+	return isRecord(value) && (value.content === undefined || (Array.isArray(value.content) && value.content.every(isNytBlock)));
+}
+
+function isNytArticle(value: unknown): value is NytArticle {
+	if (!isRecord(value)) return false;
+	if (!isOptionalString(value.summary) || !isOptionalString(value.firstPublished)) return false;
+	if (value.headline !== undefined && (!isRecord(value.headline) || !isOptionalString(value.headline.default))) return false;
+	if (value.sprinkledBody !== undefined && !isNytBody(value.sprinkledBody)) return false;
+	if (value.body !== undefined && !isNytBody(value.body)) return false;
+	return value.bylines === undefined || (Array.isArray(value.bylines) && value.bylines.every(byline => {
+		if (!isRecord(byline)) return false;
+		return byline.creators === undefined || (Array.isArray(byline.creators) && byline.creators.every(creator =>
+			isRecord(creator) && isOptionalString(creator.displayName)
+		));
+	}));
+}
+
 export class NytimesExtractor extends BaseExtractor {
 	private preloadedData: NytArticle | null = null;
 	private contentSelector: string | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: any) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.preloadedData = this.extractPreloadData();
 
@@ -114,7 +156,11 @@ export class NytimesExtractor extends BaseExtractor {
 	}
 
 	extract(): ExtractorResult {
-		const article = this.preloadedData!;
+		const article = this.preloadedData;
+		const contentSelector = this.contentSelector;
+		if (!article || !contentSelector) {
+			throw new Error('New York Times extractor is missing preloaded article data');
+		}
 
 		const title = article.headline?.default || '';
 		const authors = (article.bylines?.[0]?.creators || [])
@@ -127,7 +173,7 @@ export class NytimesExtractor extends BaseExtractor {
 		return {
 			content: '',
 			contentHtml: '',
-			contentSelector: this.contentSelector!,
+			contentSelector,
 			variables: {
 				title,
 				author: authors,
@@ -148,9 +194,11 @@ export class NytimesExtractor extends BaseExtractor {
 
 			try {
 				// NYT JSON contains JS `undefined` values — replace with null
-				const raw = match[1].replace(/(?<=:)undefined(?=[,}\]])/g, 'null');
-				const data = JSON.parse(raw) as NytPreloadedData;
-				return data.initialData?.data?.article || null;
+				const raw = match[1]?.replace(/(?<=:)undefined(?=[,}\]])/g, 'null');
+				if (!raw) continue;
+				const data: unknown = JSON.parse(raw);
+				const article = getPath(data, ['initialData', 'data', 'article']);
+				return isNytArticle(article) ? article : null;
 			} catch {
 				return null;
 			}
@@ -269,8 +317,9 @@ export class NytimesExtractor extends BaseExtractor {
 
 		// Fall back to any rendition with a URL
 		for (const crop of crops) {
-			if (crop.renditions?.length && crop.renditions[0].url) {
-				return crop.renditions[0].url;
+			const firstRendition = crop.renditions?.[0];
+			if (firstRendition?.url) {
+				return firstRendition.url;
 			}
 		}
 

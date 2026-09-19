@@ -130,7 +130,7 @@ export function buildCommentTree(comments: CommentData[]): string {
 		} else {
 			const currentDepth = blockquoteStack[blockquoteStack.length - 1] ?? -1;
 			if (depth < currentDepth) {
-				while (blockquoteStack.length > 0 && blockquoteStack[blockquoteStack.length - 1] >= depth) {
+				while ((blockquoteStack[blockquoteStack.length - 1] ?? -1) >= depth) {
 					parts.push('</blockquote>');
 					blockquoteStack.pop();
 				}

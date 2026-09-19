@@ -1,5 +1,5 @@
 import { DebugRemoval } from '../types';
-import { textPreview, logDebug } from '../utils';
+import { hasBrowserLayout, textPreview, logDebug } from '../utils';
 import { hasResponsiveShowClass } from '../utils/dom';
 
 export function removeHiddenElements(doc: Document, debug: boolean, debugRemovals?: DebugRemoval[]) {
@@ -12,7 +12,7 @@ export function removeHiddenElements(doc: Document, debug: boolean, debugRemoval
 	// Only use getComputedStyle in browser environments where it's meaningful.
 	// In JSDOM/linkedom without stylesheets, it's extremely slow and unreliable.
 	const defaultView = doc.defaultView;
-	const isBrowser = typeof window !== 'undefined' && defaultView === window;
+	const canMeasureLayout = hasBrowserLayout(doc);
 
 	const allElements = doc.querySelectorAll('*');
 	for (const element of allElements) {
@@ -35,9 +35,9 @@ export function removeHiddenElements(doc: Document, debug: boolean, debugRemoval
 		}
 
 		// Use getComputedStyle only in real browser environments
-		if (isBrowser) {
+		if (canMeasureLayout && defaultView) {
 			try {
-				const computedStyle = defaultView!.getComputedStyle(element);
+				const computedStyle = defaultView.getComputedStyle(element);
 				let reason = '';
 				if (computedStyle.display === 'none') reason = 'display:none';
 				else if (computedStyle.visibility === 'hidden') reason = 'visibility:hidden';

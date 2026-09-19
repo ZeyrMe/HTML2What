@@ -1,6 +1,7 @@
-import { BaseExtractor } from './_base';
+import { BaseExtractor, ExtractorOptions } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { parseHTML, escapeHtml } from '../utils/dom';
+import { getArray, getPath, getString, isRecord } from '../utils/unknown';
 
 const INJECTED_ATTR = 'data-defuddle-substack-post';
 
@@ -13,13 +14,31 @@ interface SubstackPostData {
 	publishedBylines?: Array<{ name?: string; handle?: string }>;
 }
 
+function parseSubstackPost(value: unknown): SubstackPostData | null {
+	if (!isRecord(value)) return null;
+	const bylines = getArray(value, 'publishedBylines')
+		?.filter(isRecord)
+		.map(byline => ({
+			...(getString(byline, 'name') ? { name: getString(byline, 'name') } : {}),
+			...(getString(byline, 'handle') ? { handle: getString(byline, 'handle') } : {}),
+		}));
+	return {
+		...(getString(value, 'title') ? { title: getString(value, 'title') } : {}),
+		...(getString(value, 'subtitle') ? { subtitle: getString(value, 'subtitle') } : {}),
+		...(getString(value, 'body_html') ? { body_html: getString(value, 'body_html') } : {}),
+		...(getString(value, 'post_date') ? { post_date: getString(value, 'post_date') } : {}),
+		...(getString(value, 'canonical_url') ? { canonical_url: getString(value, 'canonical_url') } : {}),
+		...(bylines ? { publishedBylines: bylines } : {}),
+	};
+}
+
 export class SubstackExtractor extends BaseExtractor {
 	private noteText: Element | null = null;
 	private noteImage: Element | null = null;
 	private postData: SubstackPostData | null = null;
 	private postContentSelector: string | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: any) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 
 		// Check for rendered post body first (browser/extension context, after React hydration)
@@ -76,6 +95,10 @@ export class SubstackExtractor extends BaseExtractor {
 	}
 
 	private extractPost(): ExtractorResult {
+		const contentSelector = this.postContentSelector;
+		if (!contentSelector) {
+			throw new Error('Substack extractor is missing post content');
+		}
 		const title = this.postData?.title || this.document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
 		const description = this.postData?.subtitle || this.document.querySelector('meta[property="og:description"]')?.getAttribute('content') || '';
 		const author = this.postData?.publishedBylines?.[0]?.name
@@ -88,7 +111,7 @@ export class SubstackExtractor extends BaseExtractor {
 		return {
 			content: '',
 			contentHtml: '',
-			contentSelector: this.postContentSelector!,
+			contentSelector,
 			variables: {
 				title,
 				author,
@@ -100,7 +123,11 @@ export class SubstackExtractor extends BaseExtractor {
 	}
 
 	private extractNote(): ExtractorResult {
-		const textHtml = this.noteText!.outerHTML;
+		const noteText = this.noteText;
+		if (!noteText) {
+			throw new Error('Substack extractor is missing note content');
+		}
+		const textHtml = noteText.outerHTML;
 		const imageHtml = this.buildImageHtml();
 		const content = imageHtml ? `${textHtml}\n${imageHtml}` : textHtml;
 
@@ -133,9 +160,14 @@ export class SubstackExtractor extends BaseExtractor {
 		};
 		const match = text.match(new RegExp(`\\b(${ABBREV_MONTHS})\\s+(\\d{1,2}),?\\s+(\\d{4})\\b`));
 		if (match) {
-			const month = MONTH_MAP[match[1]];
-			const day = match[2].padStart(2, '0');
-			return `${match[3]}-${month}-${day}T00:00:00+00:00`;
+			const monthName = match[1];
+			const dayValue = match[2];
+			const year = match[3];
+			if (!monthName || !dayValue || !year) return '';
+			const month = MONTH_MAP[monthName];
+			if (!month) return '';
+			const day = dayValue.padStart(2, '0');
+			return `${year}-${month}-${day}T00:00:00+00:00`;
 		}
 		return '';
 	}
@@ -163,9 +195,10 @@ export class SubstackExtractor extends BaseExtractor {
 
 			try {
 				const innerStr = text.slice(startIdx, i);
-				const jsonString = JSON.parse('"' + innerStr + '"') as string;
-				const data = JSON.parse(jsonString);
-				const post: SubstackPostData = data?.feedData?.initialPost?.post;
+				const decoded: unknown = JSON.parse('"' + innerStr + '"');
+				if (typeof decoded !== 'string') continue;
+				const data: unknown = JSON.parse(decoded);
+				const post = parseSubstackPost(getPath(data, ['feedData', 'initialPost', 'post']));
 				if (post?.body_html) return post;
 			} catch {
 				// ignore parse errors
@@ -195,10 +228,10 @@ export class SubstackExtractor extends BaseExtractor {
 			let match;
 			let lastIndex = 0;
 			while ((match = entryPattern.exec(srcset)) !== null) {
-				let url = match[1].trim();
+				let url = match[1]?.trim() || '';
 				if (lastIndex > 0) url = url.replace(/^,\s*/, '');
 				lastIndex = entryPattern.lastIndex;
-				const width = parseFloat(match[2]);
+				const width = parseFloat(match[2] || '0');
 				if (url && width > bestWidth) {
 					bestWidth = width;
 					bestUrl = url;

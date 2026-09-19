@@ -6,7 +6,7 @@ import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/c
 export class DiscourseExtractor extends BaseExtractor {
 	private isDiscourse: boolean;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		const generator = document.querySelector('meta[name="generator"]')?.getAttribute('content') || '';
 		this.isDiscourse = generator.startsWith('Discourse');
@@ -37,7 +37,7 @@ export class DiscourseExtractor extends BaseExtractor {
 			: '';
 
 		const contentHtml = buildContentHtml('discourse', postContent, comments);
-		const author = opAuthor || this.getAuthor(posts[0]);
+		const author = opAuthor || (posts[0] ? this.getAuthor(posts[0]) : '');
 		const description = op ? this.getPostText(op).slice(0, 140).replace(/\s+/g, ' ') : '';
 
 		return {
@@ -83,7 +83,7 @@ export class DiscourseExtractor extends BaseExtractor {
 		if (meta) {
 			const content = meta.getAttribute('content') || '';
 			try {
-				return new Date(content).toISOString().split('T')[0];
+				return new Date(content).toISOString().split('T')[0] || '';
 			} catch { /* fall through */ }
 		}
 		return '';
@@ -100,7 +100,7 @@ export class DiscourseExtractor extends BaseExtractor {
 		const time = parseInt(dateEl.getAttribute('data-time') || '0');
 		if (!time) return '';
 		try {
-			return new Date(time).toISOString().split('T')[0];
+			return new Date(time).toISOString().split('T')[0] || '';
 		} catch {
 			return '';
 		}

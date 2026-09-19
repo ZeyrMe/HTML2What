@@ -1,9 +1,16 @@
+import { getString, isRecord } from '../../../src/utils/unknown';
+
 export interface ParseResult {
 	content: string;
 	contentHtml?: string;
 	[key: string]: unknown;
 }
 export type ParseState = 'idle' | 'loading' | 'success' | 'error';
+
+function isParseResult(value: unknown): value is ParseResult {
+	if (!isRecord(value) || typeof value.content !== 'string') return false;
+	return value.contentHtml === undefined || typeof value.contentHtml === 'string';
+}
 
 export function createParser(callbacks: {
 	onResult: (result: ParseResult | null) => void;
@@ -35,11 +42,14 @@ export function createParser(callbacks: {
 			if (!response.ok) {
 				const text = await response.text();
 				let message = text;
-				try { message = JSON.parse(text).error || text; } catch { /* Plain-text errors are also supported. */ }
+				try {
+					const errorBody: unknown = JSON.parse(text);
+					message = getString(errorBody, 'error') || text;
+				} catch { /* Plain-text errors are also supported. */ }
 				throw new Error(message || `Parsing failed (${response.status}).`);
 			}
-			const result = await response.json() as ParseResult;
-			if (typeof result.content !== 'string' || (result.contentHtml !== undefined && typeof result.contentHtml !== 'string')) throw new Error('The server returned an invalid result.');
+			const result: unknown = await response.json();
+			if (!isParseResult(result)) throw new Error('The server returned an invalid result.');
 			if (current !== revision) return;
 			callbacks.onResult(result);
 			callbacks.onState('success');

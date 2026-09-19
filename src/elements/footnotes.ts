@@ -16,13 +16,19 @@ const CITE_REF_RE = /^#cite_ref-/;
 // Capture group 1 is the digits. Wrappers are matched loosely — this is a filter, not an identifier.
 const FOOTNOTE_MARKER_RE = /^\[?\(?(\d{1,4})\)?\]?$/;
 
+function cloneElement(element: Element): Element {
+	const clone = element.cloneNode(true);
+	if (!isElement(clone)) throw new Error('Cloning an Element did not produce an Element');
+	return clone;
+}
+
 // Lowercase fragment id from an anchor's href (part after the last '#').
-function getHrefFragment(anchor: any): string {
+function getHrefFragment(anchor: Element | null): string {
 	const href = anchor?.getAttribute('href') || '';
 	return href.split('#').pop()?.toLowerCase() || '';
 }
 
-type FootnoteData = { content: any; originalId: string; refs: string[] };
+type FootnoteData = { content: Element; originalId: string; refs: string[] };
 type FootnoteCollection = Record<number, FootnoteData>;
 type CollectState = {
 	footnotes: FootnoteCollection;
@@ -33,7 +39,7 @@ type CollectState = {
 // Per-selector rules for extracting the footnote id from an inline reference element.
 // First matching selector wins. Arxiv's multi-citation `cite.ltx_cite` is handled as
 // a special case in standardizeFootnotes, not through this table.
-const INLINE_REF_EXTRACTORS: Array<{ selector: string; extract: (el: any) => string }> = [
+const INLINE_REF_EXTRACTORS: Array<{ selector: string; extract: (el: Element) => string }> = [
 	{
 		selector: 'sup.footnoteref',
 		extract: (el) => {
@@ -63,10 +69,11 @@ const INLINE_REF_EXTRACTORS: Array<{ selector: string; extract: (el: any) => str
 		selector: 'sup.reference',
 		extract: (el) => {
 			let id = '';
-			el.querySelectorAll('a').forEach((link: any) => {
+			el.querySelectorAll('a').forEach(link => {
 				const href = link.getAttribute('href') || '';
 				const match = href.split('/').pop()?.match(/(?:cite_note|cite_ref)-(.+)/);
-				if (match) id = match[1].toLowerCase();
+				const matchedId = match?.[1];
+				if (matchedId) id = matchedId.toLowerCase();
 			});
 			return id;
 		},
@@ -98,10 +105,10 @@ const INLINE_REF_EXTRACTORS: Array<{ selector: string; extract: (el: any) => str
 ];
 
 class FootnoteHandler {
-	private doc: any;
-	private pendingRemovals: any[] = [];
+	private doc: Document;
+	private pendingRemovals: Element[] = [];
 
-	constructor(doc: any) {
+	constructor(doc: Document) {
 		this.doc = doc;
 	}
 
@@ -119,7 +126,7 @@ class FootnoteHandler {
 	// Record a footnote if id is non-empty and unseen. Without explicitNum, assigns
 	// the next sequential slot. With explicitNum, uses that key and advances state.count
 	// past it so later sequential adds don't collide.
-	private addFootnote(state: CollectState, id: string, content: any, explicitNum?: number): boolean {
+	private addFootnote(state: CollectState, id: string, content: Element, explicitNum?: number): boolean {
 		if (!id || state.processedIds.has(id)) return false;
 		const key = explicitNum ?? state.count;
 		state.footnotes[key] = { content, originalId: id, refs: [] };
@@ -134,9 +141,9 @@ class FootnoteHandler {
 
 	createFootnoteItem(
 		footnoteNumber: number,
-		content: string | any,
+		content: string | Element,
 		refs: string[]
-	): any {
+	): HTMLLIElement {
 		const doc = typeof content === 'string' ? this.doc : content.ownerDocument;
 		const newItem = doc.createElement('li');
 		newItem.className = 'footnote';
@@ -147,9 +154,9 @@ class FootnoteHandler {
 			paragraph.appendChild(parseHTML(doc, content));
 			newItem.appendChild(paragraph);
 		} else {
-			const children = Array.from(content.children) as any[];
-			const hasParagraphs = children.some((c: any) => c.tagName.toLowerCase() === 'p');
-			const hasBlockChildren = children.some((c: any) => BLOCK_LEVEL_ELEMENTS.has(c.tagName.toLowerCase()));
+			const children = Array.from(content.children);
+			const hasParagraphs = children.some(c => c.tagName.toLowerCase() === 'p');
+			const hasBlockChildren = children.some(c => BLOCK_LEVEL_ELEMENTS.has(c.tagName.toLowerCase()));
 			if (!hasParagraphs && !hasBlockChildren) {
 				// Wrap inline content in a paragraph
 				const paragraph = doc.createElement('p');
@@ -158,14 +165,14 @@ class FootnoteHandler {
 				newItem.appendChild(paragraph);
 			} else if (!hasParagraphs && hasBlockChildren) {
 				// Append block children directly to avoid invalid <p><div> nesting
-				children.forEach((child: any) => {
+				children.forEach(child => {
 					if (this.isBackrefLink(child)) return;
-					const clone = child.cloneNode(true);
+					const clone = cloneElement(child);
 					this.removeBackrefs(clone);
 					newItem.appendChild(clone);
 				});
 			} else {
-				children.forEach((child: any) => {
+				children.forEach(child => {
 					if (this.isBackrefLink(child)) return;
 					if (child.tagName.toLowerCase() === 'p') {
 						if (!child.textContent?.trim() && !child.querySelector('img, br')) return;
@@ -174,7 +181,7 @@ class FootnoteHandler {
 						this.removeBackrefs(newP);
 						newItem.appendChild(newP);
 					} else {
-						const clone = child.cloneNode(true);
+						const clone = cloneElement(child);
 						this.removeBackrefs(clone);
 						newItem.appendChild(clone);
 					}
@@ -198,20 +205,20 @@ class FootnoteHandler {
 		return newItem;
 	}
 
-	collectFootnotes(element: any): FootnoteCollection {
+	collectFootnotes(element: Element): FootnoteCollection {
 		const state: CollectState = { footnotes: {}, processedIds: new Set(), count: 1 };
 		const footnoteLists = element.querySelectorAll(FOOTNOTE_LIST_SELECTORS);
-		footnoteLists.forEach((list: any) => {
+		footnoteLists.forEach(list => {
 			// Wikidot uses div.footnotes-footer containing div.footnote-footer children
 			if (list.matches('div.footnotes-footer')) {
 				const footnoteDivs = list.querySelectorAll('div.footnote-footer');
-				footnoteDivs.forEach((div: any) => {
+				footnoteDivs.forEach(div => {
 					const match = (div.id || '').match(/^footnote-(\d+)$/);
-					if (!match) return;
-					const id = match[1];
+					const id = match?.[1];
+					if (!id) return;
 					if (state.processedIds.has(id)) return;
 					// Clone to avoid modifying the original DOM
-					const clone = div.cloneNode(true);
+					const clone = cloneElement(div);
 					const backLink = clone.querySelector('a');
 					if (backLink) backLink.remove();
 					const text = serializeHTML(clone).replace(/^\s*\.\s*/, '');
@@ -226,7 +233,7 @@ class FootnoteHandler {
 			// Skip if wrapped in div.footnote-definitions (handled by the next branch).
 			if (list.matches('div.footnote-definition') && !list.parentElement?.matches('div.footnote-definitions')) {
 				const id = (list.id || '').toLowerCase();
-				const clone = list.cloneNode(true);
+				const clone = cloneElement(list);
 				const label = clone.querySelector('sup.footnote-definition-label');
 				if (label) label.remove();
 				this.addFootnote(state, id, clone);
@@ -238,11 +245,11 @@ class FootnoteHandler {
 			//              <div class="footnote-body"><p>content</p></div>
 			if (list.matches('div.footnote-definitions')) {
 				const defs = list.querySelectorAll('div.footnote-definition');
-				defs.forEach((def: any) => {
+				defs.forEach(def => {
 					const supEl = def.querySelector('sup[id]');
 					const body = def.querySelector('.footnote-body');
 					if (!supEl || !body) return;
-					this.addFootnote(state, (supEl.id || '').toLowerCase(), body.cloneNode(true));
+					this.addFootnote(state, (supEl.id || '').toLowerCase(), cloneElement(body));
 				});
 				const parent = list.parentElement;
 				if (parent && parent !== element && parent.classList?.contains('footnotes')) {
@@ -254,16 +261,16 @@ class FootnoteHandler {
 			// Easy Footnotes WP plugin: li items have no id, id is on a child span
 			if (list.matches('ol.easy-footnotes-wrapper')) {
 				const items = list.querySelectorAll('li.easy-footnote-single');
-				items.forEach((li: any) => {
+				items.forEach(li => {
 					const idSpan = li.querySelector('span[id^="easy-footnote-bottom-"]');
 					if (!idSpan) return;
-					const clone = li.cloneNode(true);
+					const clone = cloneElement(li);
 					clone.querySelector('span[id^="easy-footnote-bottom-"]')?.remove();
 					clone.querySelector('a.easy-footnote-to-top')?.remove();
 					this.addFootnote(state, idSpan.id.toLowerCase(), clone);
 				});
 				// Track empty anchor spans left in the body by the plugin for later removal
-				element.querySelectorAll('span.easy-footnote-margin-adjust').forEach((span: any) => {
+				element.querySelectorAll('span.easy-footnote-margin-adjust').forEach(span => {
 					this.pendingRemovals.push(span);
 				});
 				return;
@@ -275,7 +282,7 @@ class FootnoteHandler {
 			// href="#FOOTn">) reference the heading anchor id, so register under that id.
 			if (list.matches('div.footnotes-segment')) {
 				const headings = list.querySelectorAll('h5.footnote-body-heading');
-				headings.forEach((heading: any) => {
+				headings.forEach(heading => {
 					const id = (heading.querySelector('a[id]')?.id || '').toLowerCase();
 					if (!id) return;
 					const contentDiv = element.ownerDocument.createElement('div');
@@ -304,7 +311,7 @@ class FootnoteHandler {
 			}
 
 			const items = list.querySelectorAll('li, div[role="listitem"]');
-			items.forEach((li: any) => {
+			items.forEach(li => {
 				const { id, content } = this.extractListItemIdAndContent(li);
 				this.addFootnote(state, id, content || li);
 			});
@@ -333,13 +340,13 @@ class FootnoteHandler {
 	// (including the inline <a data-type="noteref"> markers) is otherwise indistinguishable
 	// from definitions to tryGenericIdDetection, which would mis-collect surrounding
 	// paragraphs as footnote content (#296), so handle this explicit markup first.
-	private tryDataTypeFootnotes(element: any, state: CollectState): void {
+	private tryDataTypeFootnotes(element: Element, state: CollectState): void {
 		const defs = element.querySelectorAll('p[data-type="footnote"][id]');
-		defs.forEach((def: any) => {
+		defs.forEach(def => {
 			const id = (def.id || '').toLowerCase();
 			if (!id) return;
 			const contentDiv = element.ownerDocument.createElement('div');
-			const clone = def.cloneNode(true);
+			const clone = cloneElement(def);
 			// Strip the leading backlink marker (<sup><a href="#…-marker">K</a></sup>).
 			const marker = clone.firstElementChild;
 			if (marker && marker.tagName.toLowerCase() === 'sup' && marker.querySelector('a[href*="#"]')) {
@@ -353,25 +360,26 @@ class FootnoteHandler {
 	}
 
 	// Generic fallback: detect footnotes by numeric anchor text referencing an in-container id.
-	private tryGenericIdDetection(element: any, state: CollectState): void {
-		const candidateRefs = new Map<string, any[]>();
-		element.querySelectorAll('a[href*="#"]').forEach((a: any) => {
+	private tryGenericIdDetection(element: Element, state: CollectState): void {
+		const candidateRefs = new Map<string, Element[]>();
+		element.querySelectorAll('a[href*="#"]').forEach(a => {
 			const fragment = getHrefFragment(a);
 			if (!fragment) return;
 			const text = a.textContent?.trim() || '';
 			if (!FOOTNOTE_MARKER_RE.test(text)) return;
-			if (!candidateRefs.has(fragment)) candidateRefs.set(fragment, []);
-			candidateRefs.get(fragment)!.push(a);
+			const references = candidateRefs.get(fragment) ?? [];
+			references.push(a);
+			candidateRefs.set(fragment, references);
 		});
 
 		if (candidateRefs.size < 2) return;
 
 		const fragmentSet = new Set(candidateRefs.keys());
 		const containers = element.querySelectorAll('div, section, aside, footer, ol, ul');
-		let bestContainer: any = null;
+		let bestContainer: Element | null = null;
 		let bestMatchCount = 0;
 
-		containers.forEach((container: any) => {
+		containers.forEach(container => {
 			if (container === element) return;
 			const matchCount = this.findMatchingFootnoteElements(container, fragmentSet).length;
 			if (matchCount >= 2 && matchCount >= bestMatchCount) {
@@ -389,8 +397,8 @@ class FootnoteHandler {
 		const orderedElements = this.findMatchingFootnoteElements(bestContainer, fragmentSet);
 		const footnoteFragments = new Set(orderedElements.map(({ id }) => id));
 		let externalTotal = 0, externalMatch = 0;
-		candidateRefs.forEach((anchors: any[], frag: string) => {
-			if (anchors.some((a: any) => bestContainer.contains(a))) return; // back-link
+		candidateRefs.forEach((anchors, frag) => {
+			if (anchors.some(a => bestContainer?.contains(a))) return; // back-link
 			externalTotal++;
 			if (footnoteFragments.has(frag)) externalMatch++;
 		});
@@ -400,7 +408,7 @@ class FootnoteHandler {
 			if (state.processedIds.has(id)) return;
 
 			const contentDiv = element.ownerDocument.createElement('div');
-			const clone = el.cloneNode(true);
+			const clone = cloneElement(el);
 
 			// Remove empty/numeric ID anchors (e.g. <a id="r1"></a> or <a id="r1">1.</a>)
 			const idAnchor = clone.querySelector(`a[id="${id}"]`);
@@ -415,7 +423,7 @@ class FootnoteHandler {
 			}
 
 			const firstText = clone.childNodes[0];
-			if (firstText && firstText.nodeType === 3) {
+			if (firstText && firstText.nodeType === 3 && firstText.textContent) {
 				firstText.textContent = firstText.textContent.replace(/^\d+\.\s*/, '').replace(/^\s+/, '');
 			}
 
@@ -441,14 +449,15 @@ class FootnoteHandler {
 
 	// Microsoft Word HTML export: body refs use href="#_ftn[N]",
 	// footnote list items contain back-links href="..#_ftnref[N]" (no IDs on elements).
-	private tryWordExport(element: any, state: CollectState): void {
+	private tryWordExport(element: Element, state: CollectState): void {
 		const wordBackrefs = Array.from(element.querySelectorAll('a[href*="#_ftnref"]'));
 		if (wordBackrefs.length < 2) return;
 
-		const pairs: Array<{num: number, anchor: any}> = [];
-		wordBackrefs.forEach((anchor: any) => {
+		const pairs: Array<{num: number, anchor: Element}> = [];
+		wordBackrefs.forEach(anchor => {
 			const match = getHrefFragment(anchor).match(/^_ftnref(\d+)$/);
-			if (match) pairs.push({ num: parseInt(match[1]), anchor });
+			const number = match?.[1];
+			if (number) pairs.push({ num: parseInt(number), anchor });
 		});
 		pairs.sort((a, b) => a.num - b.num);
 
@@ -456,7 +465,7 @@ class FootnoteHandler {
 			const originalId = `_ftn${num}`;
 			if (state.processedIds.has(originalId)) return;
 
-			let container: any = anchor.parentElement;
+			let container: Element | null = anchor.parentElement;
 			while (container && container !== element) {
 				const tag = container.tagName.toLowerCase();
 				if (tag === 'p' || tag === 'div' || tag === 'li') break;
@@ -464,7 +473,7 @@ class FootnoteHandler {
 			}
 			if (!container || container === element) return;
 
-			const clone = container.cloneNode(true) as any;
+			const clone = container.cloneNode(true) as Element;
 			const backrefAnchor = clone.querySelector('a[href*="_ftnref"]');
 			if (backrefAnchor) {
 				const wrapSup = backrefAnchor.closest('sup');
@@ -481,11 +490,12 @@ class FootnoteHandler {
 	}
 
 	// Google Docs/Sites: p[id^="ftnt"] with back-link a[href*="#ftnt_ref"]
-	private tryGoogleDocs(element: any, state: CollectState): void {
-		const gdocPairs: Array<{num: number, el: any}> = [];
-		element.querySelectorAll('p[id^="ftnt"]').forEach((p: any) => {
+	private tryGoogleDocs(element: Element, state: CollectState): void {
+		const gdocPairs: Array<{num: number, el: Element}> = [];
+		element.querySelectorAll('p[id^="ftnt"]').forEach(p => {
 			const match = (p.id || '').match(/^ftnt(\d+)$/);
-			if (match) gdocPairs.push({ num: parseInt(match[1]), el: p });
+			const number = match?.[1];
+			if (number) gdocPairs.push({ num: parseInt(number), el: p });
 		});
 
 		if (gdocPairs.length < 2) return;
@@ -495,7 +505,7 @@ class FootnoteHandler {
 			const originalId = `ftnt${num}`;
 			if (state.processedIds.has(originalId)) return;
 
-			const clone = el.cloneNode(true) as any;
+			const clone = el.cloneNode(true) as Element;
 			clone.querySelector('a[href*="#ftnt_ref"]')?.remove();
 
 			const contentDiv = element.ownerDocument.createElement('div');
@@ -512,7 +522,9 @@ class FootnoteHandler {
 		});
 
 		// Remove "Footnotes" heading preceding the first footnote
-		const firstEl = gdocPairs[0].el;
+		const firstPair = gdocPairs[0];
+		if (!firstPair) return;
+		const firstEl = firstPair.el;
 		const firstParent = firstEl.parentElement;
 		const scanFrom = (firstParent && firstParent !== element && firstParent.tagName.toLowerCase() === 'div')
 			? firstParent : firstEl;
@@ -524,18 +536,20 @@ class FootnoteHandler {
 
 	// Loose footnotes: trailing numbered paragraphs cross-referenced with inline <sup>N</sup> refs,
 	// or a direct-child container whose child <p>s are all numbered paragraphs.
-	private tryLooseFootnotes(element: any, state: CollectState): void {
+	private tryLooseFootnotes(element: Element, state: CollectState): void {
 		const numbered = this.findLooseFootnoteParagraphs(element);
 		if (!numbered) return;
 
 		const { paragraphs, toRemove } = numbered;
 		const toRemoveSet = new Set(toRemove);
 		for (let i = 0; i < paragraphs.length; i++) {
-			const { num, el: defPara } = paragraphs[i];
+			const paragraph = paragraphs[i];
+			if (!paragraph) continue;
+			const { num, el: defPara } = paragraph;
 			const nextDef = paragraphs[i + 1]?.el ?? null;
 
 			const contentDiv = this.stripMarkerAndWrap(defPara);
-			let sibling: any = defPara.nextElementSibling;
+			let sibling: Element | null = defPara.nextElementSibling;
 			while (sibling && sibling !== nextDef && toRemoveSet.has(sibling)) {
 				contentDiv.appendChild(sibling.cloneNode(true));
 				sibling = sibling.nextElementSibling;
@@ -550,9 +564,9 @@ class FootnoteHandler {
 	// Class-based footnote paragraphs: <p class="footnote"><sup>N</sup>content...</p>.
 	// The "footnote" class is a strong enough signal that we don't require cross-validation
 	// or a minimum count, so even a single footnote is detected.
-	private tryClassFootnote(element: any, state: CollectState): void {
-		const footnoteParagraphs: Array<{num: number; el: any}> = [];
-		element.querySelectorAll('p.footnote').forEach((p: any) => {
+	private tryClassFootnote(element: Element, state: CollectState): void {
+		const footnoteParagraphs: Array<{num: number; el: Element}> = [];
+		element.querySelectorAll('p.footnote').forEach(p => {
 			const num = this.parseFootnoteNum(p);
 			if (num !== null) footnoteParagraphs.push({ num, el: p });
 		});
@@ -567,9 +581,9 @@ class FootnoteHandler {
 	// whose first heading matches FOOTNOTE_SECTION_RE (e.g. "Footnotes"). The heading
 	// is a strong enough signal that even a single footnote is detected. Handles CSS
 	// module hashes like "PostDetail__UQuRMa__footnotes".
-	private tryLabeledSection(element: any, state: CollectState): void {
+	private tryLabeledSection(element: Element, state: CollectState): void {
 		const containers = element.querySelectorAll('div, section, aside');
-		for (const container of Array.from(containers) as any[]) {
+		for (const container of Array.from(containers)) {
 			const className = getClassName(container);
 			const id = container.id || '';
 			if (!/footnote/i.test(className) && !/footnote/i.test(id)) continue;
@@ -591,9 +605,9 @@ class FootnoteHandler {
 	//   <p><a name="one"><sup>1</sup></a> text… ↩<br><br><a name="two">…</p>
 	// Anchor names must be targeted by inline numeric links, so ordinary <br>-separated
 	// prose is not mistaken for footnotes.
-	private tryBrSeparatedFootnotes(element: any, state: CollectState): void {
+	private tryBrSeparatedFootnotes(element: Element, state: CollectState): void {
 		const linkedFragments = new Set<string>();
-		element.querySelectorAll('a[href^="#"]').forEach((a: any) => {
+		element.querySelectorAll('a[href^="#"]').forEach(a => {
 			if (FOOTNOTE_MARKER_RE.test(a.textContent?.trim() || '')) {
 				const fragment = getHrefFragment(a);
 				if (fragment) linkedFragments.add(fragment);
@@ -601,23 +615,23 @@ class FootnoteHandler {
 		});
 		if (linkedFragments.size < 2) return;
 
-		for (const block of Array.from(element.querySelectorAll('p, div')) as any[]) {
+		for (const block of Array.from(element.querySelectorAll('p, div'))) {
 			if (!block.querySelector('br')) continue;
 
-			const defs: Array<{ id: string; nodes: any[] }> = [];
+			const defs: Array<{ id: string; nodes: Node[] }> = [];
 			for (const nodes of this.splitOnBreaks(block)) {
 				const anchor = this.leadingAnchor(nodes);
 				if (!anchor) continue;
 				const id = (anchor.getAttribute('name') || anchor.id || '').toLowerCase();
 				if (!id || !linkedFragments.has(id)) continue;
-				defs.push({ id, nodes: nodes.filter((n: any) => n !== anchor) });
+				defs.push({ id, nodes: nodes.filter(n => n !== anchor) });
 			}
 
 			if (defs.length < 2) continue;
 
 			defs.forEach(({ id, nodes }) => {
 				const contentDiv = element.ownerDocument.createElement('div');
-				nodes.forEach((node: any) => contentDiv.appendChild(node.cloneNode(true)));
+				nodes.forEach(node => contentDiv.appendChild(node.cloneNode(true)));
 				this.removeBackrefs(contentDiv);
 				this.trimLeadingWhitespace(contentDiv);
 				this.addFootnote(state, id, contentDiv);
@@ -633,10 +647,10 @@ class FootnoteHandler {
 
 	// Child nodes grouped into runs delimited by <br>. Consecutive breaks yield no
 	// empty runs, so <br><br> reads as a single separator.
-	private splitOnBreaks(block: any): any[][] {
-		const segments: any[][] = [];
-		let current: any[] = [];
-		for (const node of Array.from(block.childNodes) as any[]) {
+	private splitOnBreaks(block: Element): Node[][] {
+		const segments: Node[][] = [];
+		let current: Node[] = [];
+		for (const node of Array.from(block.childNodes)) {
 			if (isElement(node) && node.tagName.toLowerCase() === 'br') {
 				if (current.length) segments.push(current);
 				current = [];
@@ -650,7 +664,7 @@ class FootnoteHandler {
 
 	// The anchor a segment opens with, ignoring leading whitespace. Returns null if
 	// the segment starts with text or any other element.
-	private leadingAnchor(nodes: any[]): any {
+	private leadingAnchor(nodes: Node[]): Element | null {
 		for (const node of nodes) {
 			if (isTextNode(node)) {
 				if (node.textContent?.trim()) return null;
@@ -665,9 +679,9 @@ class FootnoteHandler {
 
 	// Section definitions as numbered paragraphs: <p><sup>N</sup> content…</p>,
 	// with any following unnumbered siblings folded into the same footnote.
-	private collectSectionParagraphs(container: any, state: CollectState): boolean {
-		const paragraphs: Array<{num: number; el: any}> = [];
-		container.querySelectorAll('p').forEach((p: any) => {
+	private collectSectionParagraphs(container: Element, state: CollectState): boolean {
+		const paragraphs: Array<{num: number; el: Element}> = [];
+		container.querySelectorAll('p').forEach(p => {
 			const num = this.parseFootnoteNum(p);
 			if (num !== null) paragraphs.push({ num, el: p });
 		});
@@ -697,42 +711,42 @@ class FootnoteHandler {
 
 	// Section definitions as an ordered list, e.g. <h4>Footnotes</h4><ol><li id="footnote-1">…</li></ol>.
 	// Items are numbered by position; the item id is kept so href-based inline refs still match.
-	private collectSectionList(container: any, state: CollectState): boolean {
+	private collectSectionList(container: Element, state: CollectState): boolean {
 		const list = container.querySelector('ol');
 		if (!list) return false;
 
-		const items = (Array.from(list.children) as any[])
-			.filter((el: any) => el.tagName?.toLowerCase() === 'li');
+		const items = Array.from(list.children)
+			.filter(el => el.tagName.toLowerCase() === 'li');
 		if (items.length === 0) return false;
 
-		items.forEach((li: any, index: number) => {
-			this.addFootnote(state, li.id?.toLowerCase() || String(index + 1), li.cloneNode(true));
+		items.forEach((li, index) => {
+			this.addFootnote(state, li.id.toLowerCase() || String(index + 1), cloneElement(li));
 		});
 
 		return true;
 	}
 
-	private trimLeadingWhitespace(parent: any): void {
+	private trimLeadingWhitespace(parent: Element): void {
 		const first = parent.firstChild;
-		if (first?.nodeType === 3) {
+		if (first?.nodeType === 3 && first.textContent) {
 			first.textContent = first.textContent.replace(/^\s+/, '');
 		}
 	}
 
-	private isBoldWrappedSup(el: any): boolean {
+	private isBoldWrappedSup(el: Element): boolean {
 		const tag = el.tagName?.toLowerCase();
 		return (tag === 'b' || tag === 'strong') &&
 			el.firstChild === el.firstElementChild &&
 			el.firstElementChild?.tagName?.toLowerCase() === 'sup';
 	}
 
-	stripMarkerAndWrap(el: any): any {
+	stripMarkerAndWrap(el: Element): Element {
 		const contentDiv = el.ownerDocument.createElement('div');
-		const clone = el.cloneNode(true) as any;
+		const clone = cloneElement(el);
 		const marker = clone.firstElementChild;
 		if (marker) {
 			if (this.isBoldWrappedSup(marker)) {
-				marker.firstElementChild.remove();
+				marker.firstElementChild?.remove();
 				this.trimLeadingWhitespace(marker);
 			} else {
 				marker.remove();
@@ -743,14 +757,16 @@ class FootnoteHandler {
 		return contentDiv;
 	}
 
-	parseFootnoteNum(el: any): number | null {
+	parseFootnoteNum(el: Element): number | null {
 		// Marker must be the very first child (no preceding text node)
 		if (!el.firstChild) return null;
 		let first = el.firstElementChild;
 		if (!first || first !== el.firstChild) return null;
 		let tag = first.tagName.toLowerCase();
 		if (this.isBoldWrappedSup(first)) {
-			first = first.firstElementChild;
+			const nested = first.firstElementChild;
+			if (!nested) return null;
+			first = nested;
 			tag = 'sup';
 		}
 		if (tag !== 'sup' && tag !== 'strong') return null;
@@ -759,10 +775,10 @@ class FootnoteHandler {
 		return !isNaN(num) && num >= 1 && String(num) === numText ? num : null;
 	}
 
-	crossValidate(element: any, paragraphs: Array<{num: number; el: any}>): boolean {
+	crossValidate(element: Element, paragraphs: Array<{num: number; el: Element}>): boolean {
 		const numberedNums = new Set(paragraphs.map(p => p.num));
 		const matchedNums = new Set<number>();
-		element.querySelectorAll('sup').forEach((sup: any) => {
+		element.querySelectorAll('sup').forEach(sup => {
 			if (paragraphs.some(fn => fn.el.contains(sup))) return;
 			if (sup.querySelector('a')) return; // already standardized or linked
 			const text = sup.textContent?.trim() || '';
@@ -775,21 +791,25 @@ class FootnoteHandler {
 	}
 
 	findLooseFootnoteParagraphs(
-		element: any
-	): { paragraphs: Array<{num: number; el: any}>; toRemove: any[] } | null {
+		element: Element
+	): { paragraphs: Array<{num: number; el: Element}>; toRemove: Element[] } | null {
 		// Use parent of last <p> as scan container for nested layouts (e.g. Next.js)
-		const allPs = Array.from(element.querySelectorAll('p')) as any[];
-		const container = allPs.length > 0 ? (allPs[allPs.length - 1].parentElement ?? element) : element;
-		const children = Array.from(container.children) as any[];
+		const allPs = Array.from(element.querySelectorAll('p'));
+		const lastParagraph = allPs.length > 0 ? allPs[allPs.length - 1] : undefined;
+		const container = lastParagraph?.parentElement ?? element;
+		const children = Array.from(container.children);
 
 		// Strategy 1: forward-scan after the last <hr>
 		for (let i = children.length - 1; i >= 0; i--) {
-			if (children[i].tagName.toLowerCase() !== 'hr') continue;
+			const divider = children[i];
+			if (!divider || divider.tagName.toLowerCase() !== 'hr') continue;
 
-			const paragraphs: Array<{num: number; el: any}> = [];
+			const paragraphs: Array<{num: number; el: Element}> = [];
 			for (let j = i + 1; j < children.length; j++) {
-				const num = this.parseFootnoteNum(children[j]);
-				if (num !== null) paragraphs.push({ num, el: children[j] });
+				const child = children[j];
+				if (!child) continue;
+				const num = this.parseFootnoteNum(child);
+				if (num !== null) paragraphs.push({ num, el: child });
 			}
 
 			if (paragraphs.length >= 2 && this.crossValidate(element, paragraphs)) {
@@ -799,10 +819,11 @@ class FootnoteHandler {
 		}
 
 		// Strategy 2: backward-scan for trailing numbered paragraphs
-		const trailingNumbered: Array<{num: number; el: any}> = [];
+		const trailingNumbered: Array<{num: number; el: Element}> = [];
 		let firstFootnoteIdx = -1;
 		for (let i = children.length - 1; i >= 0; i--) {
 			const child = children[i];
+			if (!child) continue;
 			const tag = child.tagName.toLowerCase();
 
 			if (tag === 'p') {
@@ -820,9 +841,11 @@ class FootnoteHandler {
 		}
 
 		if (trailingNumbered.length >= 2 && this.crossValidate(element, trailingNumbered)) {
-			const toRemove: any[] = children.slice(firstFootnoteIdx);
+			const toRemove: Element[] = children.slice(firstFootnoteIdx);
 
-			const prev = trailingNumbered[0].el.previousElementSibling;
+			const firstTrailing = trailingNumbered[0];
+			if (!firstTrailing) return null;
+			const prev = firstTrailing.el.previousElementSibling;
 			if (prev) {
 				const prevTag = prev.tagName.toLowerCase();
 				if (/^h[1-6]$/.test(prevTag) && FOOTNOTE_SECTION_RE.test(prev.textContent?.trim() || '')) {
@@ -836,10 +859,12 @@ class FootnoteHandler {
 		// Strategy 3: catches footnotes followed by non-footnote trailing content,
 		// or footnotes in a different container than the last <p>
 		const halfParaIdx = Math.floor(allPs.length / 2);
-		const scattered: Array<{num: number; el: any}> = [];
+		const scattered: Array<{num: number; el: Element}> = [];
 		for (let i = halfParaIdx; i < allPs.length; i++) {
-			const num = this.parseFootnoteNum(allPs[i]);
-			if (num !== null) scattered.push({ num, el: allPs[i] });
+			const paragraph = allPs[i];
+			if (!paragraph) continue;
+			const num = this.parseFootnoteNum(paragraph);
+			if (num !== null) scattered.push({ num, el: paragraph });
 		}
 
 		if (scattered.length >= 2 && this.crossValidate(element, scattered)) {
@@ -849,7 +874,7 @@ class FootnoteHandler {
 		return null;
 	}
 
-	isBackrefLink(el: any): boolean {
+	isBackrefLink(el: Element): boolean {
 		if (el.tagName?.toLowerCase() !== 'a') return false;
 		const text = el.textContent?.trim().replace(/\uFE0E|\uFE0F/g, '') || '';
 		if (BACKREF_SYMBOLS_RE.test(text) || !!el.classList?.contains('footnote-backref')) return true;
@@ -858,8 +883,8 @@ class FootnoteHandler {
 		return CITE_REF_RE.test(href);
 	}
 
-	removeBackrefs(el: any): void {
-		el.querySelectorAll('a').forEach((a: any) => {
+	removeBackrefs(el: Element): void {
+		el.querySelectorAll('a').forEach(a => {
 			if (this.isBackrefLink(a)) {
 				// Remove the wrapping <sup> if it only contained this link
 				const parent = a.parentElement;
@@ -882,7 +907,7 @@ class FootnoteHandler {
 		// Trim whitespace left where the backref was. Punctuation is kept — a lone "."
 		// before the backref ends the footnote's last sentence, it isn't residue.
 		while (el.lastChild && el.lastChild.nodeType === 3) {
-			const text = el.lastChild.textContent;
+			const text = el.lastChild.textContent || '';
 			if (/^\s*$/.test(text)) {
 				el.lastChild.remove();
 			} else {
@@ -891,7 +916,7 @@ class FootnoteHandler {
 		}
 	}
 
-	getChildAnchorId(el: any): string {
+	getChildAnchorId(el: Element): string {
 		const anchor = el.querySelector('a[id], a[name]');
 		if (!anchor) return '';
 		return (anchor.id || anchor.getAttribute('name') || '').toLowerCase();
@@ -899,12 +924,12 @@ class FootnoteHandler {
 
 	// Extract the footnote id and content element from a generic <li>/<div role=listitem>.
 	// Handles Science .citations, Arxiv bib.bib*, fn:*, fn*, Nature data-counter, MediaWiki cite_note.
-	private extractListItemIdAndContent(li: any): { id: string; content: any } {
+	private extractListItemIdAndContent(li: Element): { id: string; content: Element } {
 		const citationsDiv = li.querySelector('.citations');
 		if (citationsDiv?.id?.toLowerCase().startsWith('r')) {
 			return {
 				id: citationsDiv.id.toLowerCase(),
-				content: citationsDiv.querySelector('.citation-content') || null,
+				content: citationsDiv.querySelector('.citation-content') || citationsDiv,
 			};
 		}
 
@@ -918,13 +943,13 @@ class FootnoteHandler {
 			return { id, content: li };
 		}
 		const match = rawId.split('/').pop()?.match(/cite_note-(.+)/);
-		return { id: match ? match[1] : rawId, content: li };
+		return { id: match?.[1] || rawId, content: li };
 	}
 
-	findMatchingFootnoteElements(container: any, fragmentSet: Set<string>): Array<{el: any, id: string}> {
-		const results: Array<{el: any, id: string}> = [];
+	findMatchingFootnoteElements(container: Element, fragmentSet: Set<string>): Array<{el: Element, id: string}> {
+		const results: Array<{el: Element, id: string}> = [];
 		const seen = new Set<string>();
-		container.querySelectorAll('li, p, div').forEach((el: any) => {
+		container.querySelectorAll('li, p, div').forEach(el => {
 			let id = '';
 			if (el.id && fragmentSet.has(el.id.toLowerCase())) {
 				id = el.id.toLowerCase();
@@ -940,7 +965,7 @@ class FootnoteHandler {
 		return results;
 	}
 
-	replaceContainerPreservingText(container: any, footnoteRef: any): void {
+	replaceContainerPreservingText(container: Element, footnoteRef: Element): void {
 		let directText = '';
 		let hasChildElements = false;
 		for (const node of container.childNodes) {
@@ -959,9 +984,9 @@ class FootnoteHandler {
 		}
 	}
 
-	findOuterFootnoteContainer(el: any): any {
-		let current: any = el;
-		let parent: any = el.parentElement;
+	findOuterFootnoteContainer(el: Element): Element {
+		let current = el;
+		let parent = el.parentElement;
 
 		while (parent) {
 			const tag = parent.tagName.toLowerCase();
@@ -990,7 +1015,7 @@ class FootnoteHandler {
 		return current;
 	}
 
-	createFootnoteReference(footnoteNumber: string, refId: string): any {
+	createFootnoteReference(footnoteNumber: string, refId: string): HTMLElement {
 		const sup = this.doc.createElement('sup');
 		sup.id = refId;
 		const link = this.doc.createElement('a');
@@ -1001,7 +1026,7 @@ class FootnoteHandler {
 	}
 
 	// Tufte-style and inline sidenotes embedded in text
-	collectInlineSidenotes(element: any): FootnoteCollection {
+	collectInlineSidenotes(element: Element): FootnoteCollection {
 		const footnotes: FootnoteCollection = {};
 		const containers = element.querySelectorAll('span.footnote-container, span.sidenote-container, span.inline-footnote');
 
@@ -1010,7 +1035,7 @@ class FootnoteHandler {
 			const footrefs = element.querySelectorAll('label.footref');
 			if (footrefs.length > 0) {
 				let footnoteCount = 1;
-				footrefs.forEach((label: any) => {
+				footrefs.forEach(label => {
 					// Find the sidenote that follows this label (possibly with input in between)
 					let sibling = label.nextElementSibling;
 					if (sibling?.tagName === 'INPUT' && sibling.classList?.contains('footref-toggle')) {
@@ -1018,7 +1043,7 @@ class FootnoteHandler {
 					}
 					if (!sibling || sibling.tagName !== 'SPAN' || !sibling.classList?.contains('sidenote')) return;
 
-					const content = sibling.cloneNode(true);
+					const content = cloneElement(sibling);
 					// Remove the leading sup number from the sidenote content
 					const leadingSup = content.querySelector('sup');
 					if (leadingSup && content.firstChild === leadingSup) {
@@ -1044,7 +1069,7 @@ class FootnoteHandler {
 				});
 
 				// Remove the footer that duplicates these sidenotes (Org Mode footdef list)
-				element.querySelectorAll('footer').forEach((footer: any) => {
+				element.querySelectorAll('footer').forEach(footer => {
 					if (footer.querySelector('.footdef')) {
 						footer.remove();
 					}
@@ -1054,19 +1079,19 @@ class FootnoteHandler {
 			}
 
 			// Remove standalone sidenotes that duplicate the formal footnote list
-			element.querySelectorAll('span.sidenote').forEach((sidenote: any) => {
+			element.querySelectorAll('span.sidenote').forEach(sidenote => {
 				sidenote.remove();
 			});
 			return footnotes;
 		}
 
 		let footnoteCount = 1;
-		containers.forEach((container: any) => {
+		containers.forEach(container => {
 			const content = container.querySelector('span.footnote, span.sidenote, span.footnoteContent');
 			if (!content) return;
 
 			footnotes[footnoteCount] = {
-				content: content.cloneNode(true),
+				content: cloneElement(content),
 				originalId: String(footnoteCount),
 				refs: [`fnref:${footnoteCount}`]
 			};
@@ -1081,26 +1106,26 @@ class FootnoteHandler {
 	}
 
 	// Sidenotes rendered in a separate column/container
-	collectSidenotesColumn(element: any): FootnoteCollection {
+	collectSidenotesColumn(element: Element): FootnoteCollection {
 		const footnotes: FootnoteCollection = {};
 
-		let columns = Array.from(element.querySelectorAll('.sidenotes-column')) as any[];
+		let columns = Array.from(element.querySelectorAll('.sidenotes-column'));
 
 		// Sidenote columns are often siblings of an ancestor
 		// (e.g. <div class="wrapper"><article>…</article><aside class="sidenotes-column">)
 		if (columns.length === 0) {
 			let ancestor = element.parentElement;
 			for (let i = 0; i < 3 && ancestor && columns.length === 0; i++) {
-				columns = Array.from(ancestor.querySelectorAll(':scope > .sidenotes-column')) as any[];
+				columns = Array.from(ancestor.querySelectorAll(':scope > .sidenotes-column'));
 				ancestor = ancestor.parentElement;
 			}
 		}
 		if (columns.length === 0) return footnotes;
 
 		let footnoteCount = 1;
-		columns.forEach((column: any) => {
+		columns.forEach(column => {
 			const sidenotes = column.querySelectorAll('.sidenote[id]');
-			sidenotes.forEach((sidenote: any) => {
+			sidenotes.forEach(sidenote => {
 				const id = sidenote.id;
 				if (!id) return;
 
@@ -1109,7 +1134,7 @@ class FootnoteHandler {
 				const footnoteNumber = num ? parseInt(num, 10) : footnoteCount;
 
 				const contentDiv = this.doc.createElement('div');
-				Array.from(sidenote.childNodes).forEach((node: any) => {
+				Array.from(sidenote.childNodes).forEach(node => {
 					if (isElement(node)) {
 						if (node.classList?.contains('sidenote__id')) return;
 						if (node.classList?.contains('sidenote__label')) return;
@@ -1135,27 +1160,30 @@ class FootnoteHandler {
 	}
 
 	// Footnotes in asides with numbered ordered lists
-	collectAsideFootnotes(element: any): FootnoteCollection {
+	collectAsideFootnotes(element: Element): FootnoteCollection {
 		const footnotes: FootnoteCollection = {};
 
-		const ols = Array.from(element.querySelectorAll('aside > ol[start]')) as any[];
+		const ols = Array.from(element.querySelectorAll('aside > ol[start]'));
 		if (ols.length === 0) return footnotes;
 
-		ols.forEach((ol: any) => {
+		ols.forEach(ol => {
 			const aside = ol.parentElement;
+			if (!aside) return;
 			const footnoteNumber = parseInt(ol.getAttribute('start') || '', 10);
 			if (isNaN(footnoteNumber) || footnoteNumber < 1) return;
 
-			const items = Array.from(ol.querySelectorAll('li')) as any[];
+			const items = Array.from(ol.querySelectorAll('li'));
 			if (items.length === 0) return;
 
 			const contentDiv = this.doc.createElement('div');
 			if (items.length === 1) {
-				transferContent(items[0].cloneNode(true), contentDiv);
+				const item = items[0];
+				if (!item) return;
+				transferContent(cloneElement(item), contentDiv);
 			} else {
-				items.forEach((li: any) => {
+				items.forEach(li => {
 					const p = this.doc.createElement('p');
-					transferContent(li.cloneNode(true), p);
+					transferContent(cloneElement(li), p);
 					contentDiv.appendChild(p);
 				});
 			}
@@ -1175,20 +1203,20 @@ class FootnoteHandler {
 	// Hidden aside footnotes linked by data-definition attribute
 	// Pattern: <span data-definition="id"><a href="#">*</a></span>
 	//          <aside style="display:none" id="id">content</aside>
-	collectHiddenAsideFootnotes(element: any): FootnoteCollection {
+	collectHiddenAsideFootnotes(element: Element): FootnoteCollection {
 		const footnotes: FootnoteCollection = {};
 
-		const refs = Array.from(element.querySelectorAll('span[data-definition]')) as any[];
+		const refs = Array.from(element.querySelectorAll('span[data-definition]'));
 		if (refs.length === 0) return footnotes;
 
-		const asideMap = new Map<string, any>();
-		element.querySelectorAll('aside[id]').forEach((aside: any) => {
+		const asideMap = new Map<string, Element>();
+		element.querySelectorAll('aside[id]').forEach(aside => {
 			asideMap.set(aside.id, aside);
 		});
 
 		let footnoteCount = 1;
 
-		refs.forEach((ref: any) => {
+		refs.forEach(ref => {
 			const defId = ref.getAttribute('data-definition');
 			if (!defId) return;
 
@@ -1214,7 +1242,7 @@ class FootnoteHandler {
 		return footnotes;
 	}
 
-	standardizeFootnotes(element: any) {
+	standardizeFootnotes(element: Element): void {
 		const sidenotes = this.collectInlineSidenotes(element);
 		const footnotes = this.collectHiddenAsideFootnotes(element);
 		this.mergeFootnotes(footnotes, this.collectFootnotes(element));
@@ -1222,14 +1250,14 @@ class FootnoteHandler {
 		this.mergeFootnotes(footnotes, this.collectAsideFootnotes(element));
 
 		const footnoteInlineReferences = element.querySelectorAll(FOOTNOTE_INLINE_REFERENCES);
-		const supGroups = new Map();
+		const supGroups = new Map<Element, Array<{ footnoteNumber: string; refId: string }>>();
 
 		const footnotesByOriginalId = new Map<string, [string, FootnoteData]>();
 		Object.entries(footnotes).forEach(([num, data]) => {
 			footnotesByOriginalId.set(data.originalId.toLowerCase(), [num, data]);
 		});
 
-		footnoteInlineReferences.forEach((el: any) => {
+		footnoteInlineReferences.forEach(el => {
 			if (!el || !el.parentNode) return;
 
 			if (!el.textContent?.trim()) return;
@@ -1237,13 +1265,14 @@ class FootnoteHandler {
 			// Arxiv — multi-citation groups (e.g. [35, 2, 5]) are handled specially because
 			// one element can expand into several refs.
 			if (el.matches('cite.ltx_cite')) {
-				const refs: any[] = [];
-				el.querySelectorAll('a').forEach((link: any) => {
+				const refs: Element[] = [];
+				el.querySelectorAll('a').forEach(link => {
 					const href = link.getAttribute('href');
 					if (!href) return;
 					const match = href.split('/').pop()?.match(/bib\.bib(\d+)/);
-					if (!match) return;
-					const entry = footnotesByOriginalId.get(match[1].toLowerCase());
+					const matchedId = match?.[1];
+					if (!matchedId) return;
+					const entry = footnotesByOriginalId.get(matchedId.toLowerCase());
 					if (!entry) return;
 					const [fnNum, fnData] = entry;
 					const refId = this.makeRefId(fnNum, fnData.refs.length);
@@ -1253,7 +1282,7 @@ class FootnoteHandler {
 				if (refs.length > 0) {
 					const container = this.findOuterFootnoteContainer(el);
 					const fragment = el.ownerDocument.createDocumentFragment();
-					refs.forEach((ref: any, i: number) => {
+					refs.forEach((ref, i) => {
 						if (i > 0) fragment.appendChild(el.ownerDocument.createTextNode(' '));
 						fragment.appendChild(ref);
 					});
@@ -1285,7 +1314,7 @@ class FootnoteHandler {
 
 					// Dedupe: when an outer sup and its inner anchor both match the same footnote,
 					// keep only the first reference.
-					if (isSup && supGroups.get(container)?.some((r: any) => r.footnoteNumber === footnoteNumber)) {
+					if (isSup && supGroups.get(container)?.some(r => r.footnoteNumber === footnoteNumber)) {
 						return;
 					}
 
@@ -1293,8 +1322,9 @@ class FootnoteHandler {
 					footnoteData.refs.push(refId);
 
 					if (isSup) {
-						if (!supGroups.has(container)) supGroups.set(container, []);
-						supGroups.get(container).push({ footnoteNumber, refId });
+						const refs = supGroups.get(container) ?? [];
+						refs.push({ footnoteNumber, refId });
+						supGroups.set(container, refs);
 					} else {
 						this.replaceContainerPreservingText(container, this.createFootnoteReference(footnoteNumber, refId));
 					}
@@ -1315,11 +1345,11 @@ class FootnoteHandler {
 				footnoteNumMap.set(num, [num, data]);
 			});
 
-			const isInsideFootnotes = (el: any) =>
+			const isInsideFootnotes = (el: Element) =>
 				el.closest('[id^="fnref:"]') || el.closest('#footnotes') ||
-				this.pendingRemovals.some((g: any) => g.contains(el));
+				this.pendingRemovals.some(g => g.contains(el));
 
-			const assignRef = (el: any, entry: [string, FootnoteData]) => {
+			const assignRef = (el: Element, entry: [string, FootnoteData]) => {
 				const [footnoteNumber, footnoteData] = entry;
 				const refId = this.makeRefId(footnoteNumber, footnoteData.refs.length);
 				footnoteData.refs.push(refId);
@@ -1328,7 +1358,7 @@ class FootnoteHandler {
 			};
 
 			// Pass 1: Match by fragment link
-			element.querySelectorAll('a[href*="#"]').forEach((link: any) => {
+			element.querySelectorAll('a[href*="#"]').forEach(link => {
 				if (!link.parentNode || isInsideFootnotes(link)) return;
 				const fragment = getHrefFragment(link);
 				if (!fragment) return;
@@ -1342,18 +1372,19 @@ class FootnoteHandler {
 			// Pass 2: Match sup/span elements with numeric text
 			const hasUnmatched = Object.values(footnotes).some(d => d.refs.length === 0);
 			if (hasUnmatched) {
-				element.querySelectorAll('sup, span.footnote-ref').forEach((el: any) => {
+				element.querySelectorAll('sup, span.footnote-ref').forEach(el => {
 					if (!el.parentNode || el.id?.startsWith('fnref:') || el.closest('#footnotes')) return;
 					const match = (el.textContent?.trim() || '').match(FOOTNOTE_MARKER_RE);
-					if (!match) return;
-					const entry = footnoteNumMap.get(match[1]) || footnoteIdMap.get(match[1]);
+					const matchedId = match?.[1];
+					if (!matchedId) return;
+					const entry = footnoteNumMap.get(matchedId) || footnoteIdMap.get(matchedId);
 					if (!entry || entry[1].refs.length > 0) return;
 					assignRef(el, entry);
 				});
 			}
 		}
 
-		supGroups.forEach((refs: Array<{footnoteNumber: string, refId: string}>, container: any) => {
+		supGroups.forEach((refs, container) => {
 			const fragment = this.doc.createDocumentFragment();
 			refs.forEach(({ footnoteNumber, refId }) => {
 				fragment.appendChild(this.createFootnoteReference(footnoteNumber, refId));
@@ -1370,8 +1401,8 @@ class FootnoteHandler {
 			orderedList.appendChild(this.createFootnoteItem(parseInt(number), data.content, data.refs));
 		});
 
-		element.querySelectorAll(FOOTNOTE_LIST_SELECTORS).forEach((list: any) => list.remove());
-		this.pendingRemovals.forEach((el: any) => { if (el.parentNode) el.remove(); });
+		element.querySelectorAll(FOOTNOTE_LIST_SELECTORS).forEach(list => list.remove());
+		this.pendingRemovals.forEach(el => { if (el.parentNode) el.remove(); });
 
 		removeOrphanedDividers(element);
 
@@ -1382,7 +1413,7 @@ class FootnoteHandler {
 	}
 }
 
-export function standardizeFootnotes(element: any): void {
+export function standardizeFootnotes(element: Element): void {
 	const doc = element.ownerDocument;
 	if (!doc) {
 		// No document available

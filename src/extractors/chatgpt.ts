@@ -9,7 +9,7 @@ export class ChatGPTExtractor extends ConversationExtractor {
 	private footnoteCounter: number;
 	private cachedMessages: ConversationMessage[] | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.turns = document.querySelectorAll('[data-testid^="conversation-turn-"]');
 		this.footnotes = [];
@@ -79,13 +79,14 @@ export class ChatGPTExtractor extends ConversationExtractor {
 					// Extract and decode the fragment text if it exists
 					const hashParts = url.split('#:~:text=');
 					if (hashParts.length > 1) {
-						fragmentText = decodeURIComponent(hashParts[1]);
+						fragmentText = decodeURIComponent(hashParts[1] || '');
 						fragmentText = fragmentText.replace(/%2C/g, ',');
 
 						const parts = fragmentText.split(',');
-						if (parts.length > 1 && parts[0].trim()) {
-							fragmentText = ` — ${parts[0].trim()}...`;
-						} else if (parts[0].trim()) {
+						const firstPart = parts[0]?.trim() || '';
+						if (parts.length > 1 && firstPart) {
+							fragmentText = ` — ${firstPart}...`;
+						} else if (firstPart) {
 							fragmentText = ` — ${fragmentText.trim()}`;
 						} else {
 							fragmentText = '';

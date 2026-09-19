@@ -2,6 +2,7 @@ import { BaseExtractor, ExtractorOptions } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
+import { getArray, getRecord, getString, isRecord } from '../utils/unknown';
 
 interface ThreadsPost {
 	username: string;
@@ -15,7 +16,7 @@ export class ThreadsExtractor extends BaseExtractor {
 	private pagelets: Element[] = [];
 	private regionContainer: Element | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 
 		const all = Array.from(document.querySelectorAll('[data-pagelet^="threads_post_page_"]'));
@@ -41,7 +42,9 @@ export class ThreadsExtractor extends BaseExtractor {
 			return this.extractFromRegion(this.regionContainer);
 		}
 
-		const mainAuthor = this.getUsername(this.pagelets[0]);
+		const firstPagelet = this.pagelets[0];
+		if (!firstPagelet) return { content: '', contentHtml: '' };
+		const mainAuthor = this.getUsername(firstPagelet);
 
 		// Classify pagelets into thread posts (by main author) and replies.
 		// Parse each pagelet once and cache the results.
@@ -53,8 +56,10 @@ export class ThreadsExtractor extends BaseExtractor {
 			const posts = this.getPostsFromPagelet(pagelet);
 			if (posts.length === 0) continue;
 
-			if (!threadEnded && posts[0].username === mainAuthor && posts.length === 1) {
-				threadPosts.push(posts[0]);
+			const firstPost = posts[0];
+			if (!firstPost) continue;
+			if (!threadEnded && firstPost.username === mainAuthor && posts.length === 1) {
+				threadPosts.push(firstPost);
 			} else {
 				threadEnded = true;
 				replyPosts.push(posts);
@@ -143,7 +148,7 @@ export class ThreadsExtractor extends BaseExtractor {
 			if (!raw.includes('"username"')) continue;
 
 			try {
-				const data = JSON.parse(raw);
+				const data: unknown = JSON.parse(raw);
 				for (const post of this.findPostsInJson(data, 0)) {
 					// Deduplicate by text content
 					const key = post.username + ':' + post.text.slice(0, 80);
@@ -175,13 +180,14 @@ export class ThreadsExtractor extends BaseExtractor {
 		return commentData.length > 0 ? buildCommentTree(commentData) : '';
 	}
 
-	private findPostsInJson(obj: any, depth: number, results: { username: string; text: string }[] = []): { username: string; text: string }[] {
-		if (depth > 35 || obj == null || typeof obj !== 'object') return results;
+	private findPostsInJson(obj: unknown, depth: number, results: { username: string; text: string }[] = []): { username: string; text: string }[] {
+		if (depth > 35 || !isRecord(obj)) return results;
 
-		if (obj.user?.username && typeof obj.user.username === 'string') {
+		const username = getString(getRecord(obj, 'user'), 'username');
+		if (username) {
 			const text = this.extractTextFromJson(obj, 0);
 			if (text) {
-				results.push({ username: obj.user.username, text });
+				results.push({ username, text });
 			}
 		}
 
@@ -193,15 +199,17 @@ export class ThreadsExtractor extends BaseExtractor {
 		return results;
 	}
 
-	private extractTextFromJson(obj: any, depth: number): string | null {
-		if (depth > 10 || obj == null || typeof obj !== 'object') return null;
-		if (obj.text_fragments?.fragments) {
-			return obj.text_fragments.fragments
-				.map((f: any) => {
-					if (f.plaintext) return f.plaintext;
-					if (f.mention_fragment?.username) return `@${f.mention_fragment.username}`;
-					if (f.linkified_web_url) return f.linkified_web_url;
-					return '';
+	private extractTextFromJson(obj: unknown, depth: number): string | null {
+		if (depth > 10 || !isRecord(obj)) return null;
+		const fragments = getArray(getRecord(obj, 'text_fragments'), 'fragments');
+		if (fragments) {
+			return fragments
+				.map(fragment => {
+					const plaintext = getString(fragment, 'plaintext');
+					if (plaintext) return plaintext;
+					const username = getString(getRecord(fragment, 'mention_fragment'), 'username');
+					if (username) return `@${username}`;
+					return getString(fragment, 'linkified_web_url') || '';
 				})
 				.join('');
 		}
@@ -244,8 +252,8 @@ export class ThreadsExtractor extends BaseExtractor {
 		for (const posts of replyPosts) {
 			// Single post = top-level reply (depth 0)
 			// Multiple posts = linear reply chain (depth 0, 1, 2, ...)
-			for (let i = 0; i < posts.length; i++) {
-				commentData.push(this.toCommentData(posts[i], posts.length === 1 ? 0 : i));
+				for (const [index, post] of posts.entries()) {
+					commentData.push(this.toCommentData(post, posts.length === 1 ? 0 : index));
 			}
 		}
 
@@ -275,7 +283,7 @@ export class ThreadsExtractor extends BaseExtractor {
 		const firstLink = container.querySelector('a[href^="/@"]');
 		if (firstLink) {
 			const match = firstLink.getAttribute('href')?.match(/\/@([^/]+)/);
-			return match ? match[1] : '';
+				return match?.[1] || '';
 		}
 
 		return '';
@@ -286,7 +294,7 @@ export class ThreadsExtractor extends BaseExtractor {
 		if (!timeEl) return '';
 		const datetime = timeEl.getAttribute('datetime') || '';
 		try {
-			return new Date(datetime).toISOString().split('T')[0];
+			return new Date(datetime).toISOString().split('T')[0] || '';
 		} catch {
 			return '';
 		}

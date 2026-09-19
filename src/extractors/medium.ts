@@ -4,7 +4,7 @@ import { ExtractorResult } from '../types/extractors';
 export class MediumExtractor extends BaseExtractor {
 	private article: Element | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.article = document.querySelector('article.meteredContent') || document.querySelector('article');
 	}

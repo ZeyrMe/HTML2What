@@ -2,6 +2,8 @@ import { BaseExtractor } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { parseHTML, serializeHTML, escapeHtml } from '../utils/dom';
 import { buildContentHtml } from '../utils/comments';
+import { hasBrowserLayout } from '../utils';
+import { isRecord } from '../utils/unknown';
 
 interface OembedResponse {
 	html: string;
@@ -63,6 +65,8 @@ interface FxTwitterResponse {
 	};
 }
 
+type FxTwitterArticle = NonNullable<FxTwitterResponse['tweet']['article']>;
+
 interface FxTwitterArticleMediaEntity {
 	media_id: string;
 	media_info: {
@@ -113,6 +117,138 @@ interface Marker {
 	tag: string;
 }
 
+function isOptionalString(value: unknown): value is string | undefined {
+	return value === undefined || typeof value === 'string';
+}
+
+function isOptionalNumber(value: unknown): value is number | undefined {
+	return value === undefined || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function isOembedResponse(value: unknown): value is OembedResponse {
+	return isRecord(value)
+		&& typeof value.html === 'string'
+		&& typeof value.author_name === 'string'
+		&& typeof value.author_url === 'string'
+		&& typeof value.provider_name === 'string';
+}
+
+function isFacet(value: unknown): value is FxTwitterFacet {
+	return isRecord(value)
+		&& typeof value.type === 'string'
+		&& Array.isArray(value.indices)
+		&& value.indices.length === 2
+		&& value.indices.every(index => typeof index === 'number' && Number.isFinite(index))
+		&& isOptionalString(value.id)
+		&& isOptionalString(value.display)
+		&& isOptionalString(value.original)
+		&& isOptionalString(value.replacement)
+		&& isOptionalString(value.text);
+}
+
+function isMediaItem(value: unknown): value is FxTwitterMediaItem {
+	return isRecord(value)
+		&& typeof value.type === 'string'
+		&& typeof value.id === 'string'
+		&& typeof value.url === 'string'
+		&& typeof value.width === 'number'
+		&& typeof value.height === 'number';
+}
+
+function isRange(value: unknown): value is { offset: number; length: number; style: string } {
+	return isRecord(value)
+		&& typeof value.offset === 'number'
+		&& typeof value.length === 'number'
+		&& typeof value.style === 'string';
+}
+
+function isEntityRange(value: unknown): value is { key: number; offset: number; length: number } {
+	return isRecord(value)
+		&& typeof value.key === 'number'
+		&& typeof value.offset === 'number'
+		&& typeof value.length === 'number';
+}
+
+function isTextRange(value: unknown): value is { fromIndex: number; toIndex: number; text: string } {
+	return isRecord(value)
+		&& typeof value.fromIndex === 'number'
+		&& typeof value.toIndex === 'number'
+		&& typeof value.text === 'string';
+}
+
+function isDraftBlock(value: unknown): value is DraftBlock {
+	if (!isRecord(value)
+		|| typeof value.key !== 'string'
+		|| typeof value.text !== 'string'
+		|| typeof value.type !== 'string'
+		|| !Array.isArray(value.inlineStyleRanges)
+		|| !value.inlineStyleRanges.every(isRange)
+		|| !Array.isArray(value.entityRanges)
+		|| !value.entityRanges.every(isEntityRange)
+		|| !isRecord(value.data)) return false;
+	return (value.data.mentions === undefined || (Array.isArray(value.data.mentions) && value.data.mentions.every(isTextRange)))
+		&& (value.data.urls === undefined || (Array.isArray(value.data.urls) && value.data.urls.every(isTextRange)));
+}
+
+function isEntityMapEntry(value: unknown): value is DraftEntityMapEntry {
+	if (!isRecord(value) || typeof value.key !== 'string' || !isRecord(value.value) || !isRecord(value.value.data)) return false;
+	const data = value.value.data;
+	return typeof value.value.type === 'string'
+		&& typeof value.value.mutability === 'string'
+		&& isOptionalString(data.url)
+		&& isOptionalString(data.caption)
+		&& isOptionalString(data.markdown)
+		&& (data.mediaItems === undefined || (Array.isArray(data.mediaItems) && data.mediaItems.every(item =>
+			isRecord(item) && typeof item.mediaId === 'string'
+		)));
+}
+
+function isArticleMediaEntity(value: unknown): value is FxTwitterArticleMediaEntity {
+	if (!isRecord(value) || typeof value.media_id !== 'string' || !isRecord(value.media_info)) return false;
+	const info = value.media_info;
+	return typeof info.__typename === 'string'
+		&& isOptionalString(info.original_img_url)
+		&& isOptionalNumber(info.original_img_width)
+		&& isOptionalNumber(info.original_img_height)
+		&& (info.preview_image === undefined || (isRecord(info.preview_image) && isOptionalString(info.preview_image.original_img_url)))
+		&& (info.variants === undefined || (Array.isArray(info.variants) && info.variants.every(variant =>
+			isRecord(variant)
+			&& isOptionalNumber(variant.bit_rate)
+			&& typeof variant.content_type === 'string'
+			&& typeof variant.url === 'string'
+		)));
+}
+
+function isFxTwitterResponse(value: unknown): value is FxTwitterResponse {
+	if (!isRecord(value) || typeof value.code !== 'number' || !isRecord(value.tweet)) return false;
+	const tweet = value.tweet;
+	if (typeof tweet.text !== 'string' || !isRecord(tweet.author)
+		|| typeof tweet.author.name !== 'string' || typeof tweet.author.screen_name !== 'string'
+		|| !isOptionalString(tweet.created_at)) return false;
+	if (tweet.raw_text !== undefined && (!isRecord(tweet.raw_text)
+		|| typeof tweet.raw_text.text !== 'string'
+		|| !Array.isArray(tweet.raw_text.facets)
+		|| !tweet.raw_text.facets.every(isFacet))) return false;
+	if (tweet.media !== undefined && (!isRecord(tweet.media)
+		|| (tweet.media.all !== undefined && (!Array.isArray(tweet.media.all) || !tweet.media.all.every(isMediaItem)))
+		|| (tweet.media.photos !== undefined && (!Array.isArray(tweet.media.photos) || !tweet.media.photos.every(isMediaItem))))) return false;
+	if (tweet.article === undefined) return true;
+	if (!isRecord(tweet.article)
+		|| typeof tweet.article.title !== 'string'
+		|| typeof tweet.article.preview_text !== 'string'
+		|| !isOptionalString(tweet.article.created_at)
+		|| !isRecord(tweet.article.content)
+		|| !Array.isArray(tweet.article.content.blocks)
+		|| !tweet.article.content.blocks.every(isDraftBlock)
+		|| !Array.isArray(tweet.article.content.entityMap)
+		|| !tweet.article.content.entityMap.every(isEntityMapEntry)) return false;
+	if (tweet.article.cover_media !== undefined && (!isRecord(tweet.article.cover_media)
+		|| (tweet.article.cover_media.media_info !== undefined && (!isRecord(tweet.article.cover_media.media_info)
+			|| !isOptionalString(tweet.article.cover_media.media_info.original_img_url))))) return false;
+	return tweet.article.media_entities === undefined
+		|| (Array.isArray(tweet.article.media_entities) && tweet.article.media_entities.every(isArticleMediaEntity));
+}
+
 export class XOembedExtractor extends BaseExtractor {
 	canExtract(): boolean {
 		return false;
@@ -143,8 +279,7 @@ export class XOembedExtractor extends BaseExtractor {
 		}
 
 		// Prefer async when not running in a browser window context.
-		const isBrowser = typeof window !== 'undefined' && this.document.defaultView == window;
-		return !isBrowser;
+		return !hasBrowserLayout(this.document);
 	}
 
 	async extractAsync(): Promise<ExtractorResult> {
@@ -166,7 +301,8 @@ export class XOembedExtractor extends BaseExtractor {
 			throw new Error(`oEmbed request failed: ${response.status}`);
 		}
 
-		const data: OembedResponse = await response.json();
+		const data: unknown = await response.json();
+		if (!isOembedResponse(data)) throw new Error('Invalid oEmbed response');
 
 		// Parse the oEmbed HTML to extract tweet text
 		const div = this.document.createElement('div');
@@ -203,13 +339,15 @@ export class XOembedExtractor extends BaseExtractor {
 
 	private async tryExtractFxTwitter(): Promise<ExtractorResult | null> {
 		const match = this.url.match(/\/([a-zA-Z0-9_][a-zA-Z0-9_]{0,14})\/(status|article)\/(\d+)/);
-		if (!match) return null;
+		const username = match?.[1];
+		const statusId = match?.[3];
+		if (!username || !statusId) return null;
 
 		try {
-			const data = await this.fetchFxTwitter(match[1], match[3]);
+			const data = await this.fetchFxTwitter(username, statusId);
 			// If it's an article, use the rich article renderer
 			if (data.tweet?.article) {
-				return this.buildArticleResult(data);
+				return this.buildArticleResult(data, data.tweet.article);
 			}
 			// Otherwise use the full tweet text from FxTwitter
 			if (data.tweet?.text) {
@@ -233,7 +371,9 @@ export class XOembedExtractor extends BaseExtractor {
 			throw new Error(`FxTwitter API request failed: ${response.status}`);
 		}
 
-		return response.json();
+		const data: unknown = await response.json();
+		if (!isFxTwitterResponse(data)) throw new Error('Invalid FxTwitter response');
+		return data;
 	}
 
 	private toDateString(dateStr?: string): string | undefined {
@@ -245,8 +385,7 @@ export class XOembedExtractor extends BaseExtractor {
 		}
 	}
 
-	private buildArticleResult(data: FxTwitterResponse): ExtractorResult {
-		const article = data.tweet.article!;
+	private buildArticleResult(data: FxTwitterResponse, article: FxTwitterArticle): ExtractorResult {
 		const { blocks, entityMap } = article.content;
 		const mediaEntities = article.media_entities || [];
 		const contentHtml = this.renderArticle(blocks, entityMap, article.cover_media, mediaEntities);
@@ -448,12 +587,18 @@ export class XOembedExtractor extends BaseExtractor {
 		let i = 0;
 		while (i < blocks.length) {
 			const block = blocks[i];
+			if (!block) {
+				i++;
+				continue;
+			}
 
 			if (block.type === 'unordered-list-item') {
 				// Group consecutive list items into a <ul>
 				const items: string[] = [];
-				while (i < blocks.length && blocks[i].type === 'unordered-list-item') {
-					items.push(`<li>${this.renderInlineContent(blocks[i], entityMap)}</li>`);
+				while (i < blocks.length) {
+					const listItem = blocks[i];
+					if (!listItem || listItem.type !== 'unordered-list-item') break;
+					items.push(`<li>${this.renderInlineContent(listItem, entityMap)}</li>`);
 					i++;
 				}
 				parts.push(`<ul>${items.join('')}</ul>`);
@@ -492,7 +637,9 @@ export class XOembedExtractor extends BaseExtractor {
 	private renderAtomicBlock(block: DraftBlock, entityMap: DraftEntityMapEntry[], mediaEntities?: FxTwitterArticleMediaEntity[]): string {
 		if (block.entityRanges.length === 0) return '';
 
-		const entityEntry = entityMap.find(e => e.key === String(block.entityRanges[0].key));
+		const firstRange = block.entityRanges[0];
+		if (!firstRange) return '';
+		const entityEntry = entityMap.find(e => e.key === String(firstRange.key));
 		if (!entityEntry) return '';
 
 		const entity = entityEntry.value;
@@ -538,8 +685,8 @@ export class XOembedExtractor extends BaseExtractor {
 				// Strip the wrapping ```...``` fences
 				const codeMatch = markdown.match(/^```(\w*)\n([\s\S]*?)\n?```$/);
 				if (codeMatch) {
-					const lang = codeMatch[1];
-					const code = codeMatch[2];
+					const lang = codeMatch[1] || '';
+					const code = codeMatch[2] || '';
 					const langAttr = lang ? ` class="language-${escapeHtml(lang)}" data-lang="${escapeHtml(lang)}"` : '';
 					return `<pre><code${langAttr}>${escapeHtml(code)}</code></pre>`;
 				}

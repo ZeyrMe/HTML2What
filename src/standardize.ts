@@ -20,7 +20,7 @@ import { wrapRawLatexDelimiters, extractLatexFromImageSrc, LOOKS_LIKE_LATEX_RE }
 import { codeBlockRules } from './elements/code';
 import { headingRules, removePermalinkAnchors, isPermalinkAnchor } from './elements/headings';
 import { imageRules } from './elements/images';
-import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, logDebug, normalizeText } from './utils';
+import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug, normalizeText } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
 
@@ -425,6 +425,7 @@ function standardizeHeadings(element: Element, title: string, doc: Document): vo
 	const h2s = element.getElementsByTagName('h2');
 	if (h2s.length > 0) {
 		const firstH2 = h2s[0];
+		if (!firstH2) return;
 		// Subtract permalink anchor text (e.g. ¶, #, §) which hasn't been stripped yet
 		let permalinkText = '';
 		for (const a of firstH2.querySelectorAll('a')) {
@@ -577,12 +578,14 @@ function unwrapLayoutTables(element: Element): void {
 		if (nonEmptyCells.length !== 1) continue;
 
 		const cell = nonEmptyCells[0];
+		if (!cell) continue;
 		const children = Array.from(cell.children).filter(
 			c => c.textContent?.trim()
 		);
 
-		if (children.length === 1 && BLOCK_LEVEL_ELEMENTS.has(children[0].tagName.toLowerCase())) {
-			table.replaceWith(children[0]);
+		const onlyChild = children[0];
+		if (children.length === 1 && onlyChild && BLOCK_LEVEL_ELEMENTS.has(onlyChild.tagName.toLowerCase())) {
+			table.replaceWith(onlyChild);
 			count++;
 		}
 	}
@@ -660,7 +663,8 @@ function convertDataAsSpans(element: Element, doc: Document): void {
 	const spans = Array.from(element.querySelectorAll('span[data-as]'));
 	for (const span of spans) {
 		if (!span.parentNode) continue;
-		const target = span.getAttribute('data-as')!.toLowerCase();
+		const target = span.getAttribute('data-as')?.toLowerCase();
+		if (!target) continue;
 		if (!DATA_AS_ALLOWED.has(target)) continue;
 
 		const replacement = doc.createElement(target);
@@ -739,7 +743,7 @@ function resolveSvgColors(element: Element, doc: Document): void {
 	if (svgs.length === 0) return;
 
 	const defaultView = doc.defaultView;
-	const isBrowser = typeof window !== 'undefined' && defaultView === window;
+	const canResolveStyles = hasBrowserLayout(doc);
 	const resolveCache = new Map<string, string>();
 
 	const resolveVar = (value: string, svgParent: Element | null): string => {
@@ -748,7 +752,7 @@ function resolveSvgColors(element: Element, doc: Document): void {
 
 		if (!value.includes('var(')) return value;
 
-		if (isBrowser) {
+		if (canResolveStyles && defaultView) {
 			const cached = resolveCache.get(value);
 			if (cached) return cached;
 			// Append temp div to nearest HTML ancestor (not inside SVG namespace)
@@ -757,7 +761,7 @@ function resolveSvgColors(element: Element, doc: Document): void {
 				const temp = doc.createElement('div');
 				temp.style.color = value;
 				anchor.appendChild(temp);
-				const computed = defaultView!.getComputedStyle(temp).color;
+				const computed = defaultView.getComputedStyle(temp).color;
 				temp.remove();
 				if (computed && !computed.includes('var(')) {
 					resolveCache.set(value, computed);
@@ -772,12 +776,15 @@ function resolveSvgColors(element: Element, doc: Document): void {
 			const fallback = varMatch[2]?.trim();
 			if (fallback && !fallback.includes('var(')) return fallback;
 
-			const name = varMatch[1].toLowerCase();
+			const name = varMatch[1]?.toLowerCase();
+			if (!name) return 'currentColor';
 
 			// Try to resolve from Tailwind palette (e.g. --color-amber-600)
 			const twMatch = name.match(/(?:^|-)([a-z]+)-(\d{2,3})$/);
 			if (twMatch) {
-				const hex = TAILWIND_COLORS[twMatch[1]]?.[twMatch[2]];
+				const color = twMatch[1];
+				const shade = twMatch[2];
+				const hex = color && shade ? TAILWIND_COLORS[color]?.[shade] : undefined;
 				if (hex) return hex;
 			}
 			if (name.endsWith('-black')) return '#000';
@@ -904,8 +911,8 @@ function resolveTailwindClasses(el: Element): void {
 		let match = token.match(TW_COLOR_CLASS_RE);
 		if (match) {
 			const [, prop, color, shade, opacity] = match;
-			const hex = TAILWIND_COLORS[color]?.[shade];
-			if (hex) {
+			const hex = color && shade ? TAILWIND_COLORS[color]?.[shade] : undefined;
+			if (prop && hex) {
 				if (opacity) {
 					const a = parseInt(opacity) / 100;
 					const r = parseInt(hex.slice(1, 3), 16);
@@ -921,13 +928,18 @@ function resolveTailwindClasses(el: Element): void {
 
 		match = token.match(TW_SPECIAL_CLASS_RE);
 		if (match) {
-			el.setAttribute(match[1], TAILWIND_SPECIAL[match[2]]);
-			continue;
+			const prop = match[1];
+			const special = match[2] ? TAILWIND_SPECIAL[match[2]] : undefined;
+			if (prop && special) {
+				el.setAttribute(prop, special);
+				continue;
+			}
 		}
 
 		match = token.match(TW_ARBITRARY_RE);
-		if (match && !match[1].startsWith('#') && !match[1].startsWith('rgb') && !match[1].startsWith('hsl')) {
-			styles.push(`font-size:${match[1]}`);
+		const arbitraryValue = match?.[1];
+		if (arbitraryValue && !arbitraryValue.startsWith('#') && !arbitraryValue.startsWith('rgb') && !arbitraryValue.startsWith('hsl')) {
+			styles.push(`font-size:${arbitraryValue}`);
 			continue;
 		}
 
@@ -967,6 +979,7 @@ function removeEmptyElements(element: Element): void {
 				let allCommaSpans = true;
 				for (let i = 0; i < children.length; i++) {
 					const child = children[i];
+					if (!child) continue;
 					if (child.tagName !== 'SPAN') { allCommaSpans = false; break; }
 					const content = child.textContent?.trim() || '';
 					if (content !== ',' && content !== '' && content !== ' ') { allCommaSpans = false; break; }
@@ -981,8 +994,9 @@ function removeEmptyElements(element: Element): void {
 		// Check if element has no meaningful children (no element children, only whitespace text)
 		if (!el.hasChildNodes()) return true;
 		const childNodes = el.childNodes;
-		for (let i = 0; i < childNodes.length; i++) {
-			const node = childNodes[i];
+			for (let i = 0; i < childNodes.length; i++) {
+				const node = childNodes[i];
+				if (!node) continue;
 			// <br> elements are non-content spacers — treat them as empty
 			if (isElement(node) && node.tagName.toLowerCase() === 'br') continue;
 			if (!isTextNode(node)) return false;
@@ -1020,7 +1034,9 @@ function stripExtraBrElements(element: Element): void {
 		if (consecutiveBrs.length > 2) {
 			// Keep only two br elements
 			for (let i = 2; i < consecutiveBrs.length; i++) {
-				consecutiveBrs[i].remove();
+				const extraBr = consecutiveBrs[i];
+				if (!extraBr) continue;
+				extraBr.remove();
 				processedCount++;
 			}
 		}
@@ -1069,8 +1085,11 @@ function stripExtraBrElements(element: Element): void {
 				scan = skipWhitespace(scan, 'next');
 			}
 
-			const prev = skipWhitespace(group[0], 'previous');
-			const next = skipWhitespace(group[group.length - 1], 'next');
+			const firstBr = group[0];
+			const lastBr = group[group.length - 1];
+			if (!firstBr || !lastBr) continue;
+			const prev = skipWhitespace(firstBr, 'previous');
+			const next = skipWhitespace(lastBr, 'next');
 			const prevIsBlock = prev && isElement(prev) && BLOCK_LEVEL_ELEMENTS.has(prev.tagName.toLowerCase());
 			const nextIsBlock = next && isElement(next) && BLOCK_LEVEL_ELEMENTS.has(next.tagName.toLowerCase());
 
@@ -1251,6 +1270,7 @@ function removeEmptyLines(element: Element, doc: Document): void {
 			for (let i = 0; i < children.length - 1; i++) {
 				const current = children[i];
 				const next = children[i + 1];
+				if (!current || !next) continue;
 
 				// Only add space between elements or between element and text
 				if (isElement(current) || isElement(next)) {
@@ -1561,6 +1581,7 @@ function mergeAdjacentVersoCodeBlocks(root: Element): void {
 		const children = Array.from(container.childNodes);
 		for (let i = 0; i < children.length; i++) {
 			const startNode = children[i];
+			if (!startNode) continue;
 			if (!isElement(startNode) || startNode.tagName.toLowerCase() !== 'pre') continue;
 			if ((startNode as Element).getAttribute('data-verso-code') !== 'true') continue;
 
@@ -1575,6 +1596,10 @@ function mergeAdjacentVersoCodeBlocks(root: Element): void {
 
 			while (j < children.length) {
 				const node = children[j];
+				if (!node) {
+					j++;
+					continue;
+				}
 				if (isTextNode(node) && !(node.textContent || '').trim()) {
 					betweenWhitespace.push(node);
 					j++;
@@ -1602,7 +1627,8 @@ function mergeAdjacentVersoCodeBlocks(root: Element): void {
 			startCode.textContent = merged;
 
 			for (let k = 1; k < run.length; k++) {
-				run[k].pre.remove();
+				const duplicate = run[k];
+				if (duplicate) duplicate.pre.remove();
 			}
 			for (const node of betweenWhitespace) {
 				node.parentNode?.removeChild(node);
@@ -1776,7 +1802,8 @@ function flattenWrapperElements(element: Element, doc: Document): void {
 
 		// Case 5: Element has single child - unwrap only if child is block-level
 		if (el.children.length === 1) {
-			const child = el.firstElementChild!;
+			const child = el.firstElementChild;
+			if (!child) return false;
 			const childTag = child.tagName.toLowerCase();
 			
 			// Only unwrap if the single child is a block element and not preserved

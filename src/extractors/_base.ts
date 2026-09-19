@@ -9,10 +9,10 @@ export interface ExtractorOptions {
 export abstract class BaseExtractor {
 	protected document: Document;
 	protected url: string;
-	protected schemaOrgData?: any;
+	protected schemaOrgData?: unknown;
 	protected options: ExtractorOptions;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		this.document = document;
 		this.url = url;
 		this.schemaOrgData = schemaOrgData;
@@ -22,6 +22,18 @@ export abstract class BaseExtractor {
 	protected get fetch(): typeof globalThis.fetch {
 		const fn = this.options.fetch || globalThis.fetch;
 		return fn.bind(globalThis);
+	}
+
+	get sourceDocument(): Document {
+		return this.document;
+	}
+
+	get extractorOptions(): Readonly<ExtractorOptions> {
+		return this.options;
+	}
+
+	get schemaData(): unknown {
+		return this.schemaOrgData;
 	}
 
 	abstract canExtract(): boolean;
@@ -51,4 +63,4 @@ export abstract class BaseExtractor {
 	async extractAsync(): Promise<ExtractorResult> {
 		return this.extract();
 	}
-} 
+}

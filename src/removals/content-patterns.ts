@@ -1127,7 +1127,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		// Cards whose titles were stripped by earlier steps have no text to locate,
 		// so those fall back to document order, and must every one link elsewhere —
 		// which separates related-post grids from caption-less article galleries.
-		const firstText = children[0].textContent?.trim().substring(0, 30) || '';
+		const firstText = children[0]?.textContent?.trim().substring(0, 30) || '';
 		const followsContent = firstText.length >= 5
 			? contentText.indexOf(firstText) >= 500
 			: children.every(c => c.querySelector('a[href]')) && precedingProseWords(el, mainContent) >= 100;

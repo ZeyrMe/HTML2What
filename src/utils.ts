@@ -37,29 +37,21 @@ export function getComputedStyle(element: Element): CSSStyleDeclaration | null {
 }
 
 export function getWindow(doc: Document): Window | null {
-	// First try defaultView
-	if (doc.defaultView) {
-		return doc.defaultView;
-	}
-	
-	// Then try ownerWindow
-	if ((doc as any).ownerWindow) {
-		return (doc as any).ownerWindow;
-	}
-	
-	// Finally try to get window from document
-	if ((doc as any).window) {
-		return (doc as any).window;
-	}
-	
-	return null;
+	return doc.defaultView;
+}
+
+export function hasBrowserLayout(doc: Document): boolean {
+	const view = doc.defaultView;
+	return !!view &&
+		typeof view.getComputedStyle === 'function' &&
+		typeof view.matchMedia === 'function';
 }
 
 export function textPreview(el: Element): string {
 	return (el.textContent || '').trim().substring(0, 200);
 }
 
-export function logDebug(debug: boolean, message: string, ...args: any[]): void {
+export function logDebug(debug: boolean, message: string, ...args: unknown[]): void {
 	if (debug) {
 		console.log('Defuddle:', message, ...args);
 	}

@@ -9,7 +9,7 @@ export class TwitterExtractor extends BaseExtractor {
 	private replyTweets: Element[] = [];
 	private replyDepths: number[] = [];
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 
 		this.classifyCells(this.conversationCells());
@@ -104,8 +104,12 @@ export class TwitterExtractor extends BaseExtractor {
 	}
 
 	extract(): ExtractorResult {
+		const mainTweet = this.mainTweet;
+		if (!mainTweet) {
+			throw new Error('Twitter extractor is missing the main tweet');
+		}
 		// Build post content from main tweet + thread (self-replies)
-		const parts = [this.extractTweetContent(this.mainTweet)];
+		const parts = [this.extractTweetContent(mainTweet)];
 		for (const tweet of this.threadTweets) {
 			parts.push(this.extractTweetContent(tweet));
 		}
@@ -118,8 +122,8 @@ export class TwitterExtractor extends BaseExtractor {
 		const contentHtml = buildContentHtml('twitter', postContent, comments);
 
 		const tweetId = this.getTweetId();
-		const tweetAuthor = this.getTweetAuthor();
-		const description = this.createDescription(this.mainTweet);
+		const tweetAuthor = this.getTweetAuthor(mainTweet);
+		const description = this.createDescription(mainTweet);
 		const title = this.postTitle(tweetAuthor, 'X');
 
 		return {
@@ -147,9 +151,9 @@ export class TwitterExtractor extends BaseExtractor {
 
 			return {
 				author: userInfo.fullName ? `${userInfo.fullName} ${userInfo.handle}` : userInfo.handle,
-				date: userInfo.date,
+				date: userInfo.date || '',
 				content,
-				depth: this.replyDepths[i],
+				depth: this.replyDepths[i] ?? 0,
 				url: userInfo.permalink,
 			};
 		});
@@ -185,13 +189,14 @@ export class TwitterExtractor extends BaseExtractor {
 		for (const link of links) {
 			const href = link.getAttribute('href') || '';
 			const match = href.match(/^(?:https?:\/\/[^/]+)?\/(\w{1,15})(?:\/|$)/);
-			if (match && !TwitterExtractor.RESERVED_PATHS.has(match[1].toLowerCase())) {
-				return `@${match[1]}`;
+			const handle = match?.[1];
+			if (handle && !TwitterExtractor.RESERVED_PATHS.has(handle.toLowerCase())) {
+				return `@${handle}`;
 			}
 		}
 
 		const match = (nameElement.textContent || '').match(/@(\w{1,15})/);
-		return match ? `@${match[1]}` : '';
+		return match?.[1] ? `@${match[1]}` : '';
 	}
 
 	private formatTweetText(text: string): string {
@@ -359,8 +364,8 @@ export class TwitterExtractor extends BaseExtractor {
 		return match?.[1] || '';
 	}
 
-	private getTweetAuthor(): string {
-		const handle = this.getHandle(this.mainTweet!);
+	private getTweetAuthor(mainTweet: Element): string {
+		const handle = this.getHandle(mainTweet);
 		return handle.startsWith('@') ? handle : `@${handle}`;
 	}
 

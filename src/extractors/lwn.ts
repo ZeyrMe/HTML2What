@@ -34,8 +34,10 @@ export class LwnExtractor extends BaseExtractor {
 	private parseDate(text: string): string {
 		const match = text.match(/Posted\s+(\w+\s+\d+,\s+\d{4})/);
 		if (!match) return '';
-		const date = new Date(match[1]);
-		return isNaN(date.getTime()) ? '' : date.toISOString().split('T')[0];
+		const dateText = match[1];
+		if (!dateText) return '';
+		const date = new Date(dateText);
+		return isNaN(date.getTime()) ? '' : date.toISOString().split('T')[0] || '';
 	}
 
 	private getArticleContent(main: Element): string {

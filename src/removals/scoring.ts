@@ -222,8 +222,8 @@ export class ContentScorer {
 		// avoid over-penalizing link-heavy content like blog index pages.
 		const linkElements = element.getElementsByTagName('a');
 		let linkTextLength = 0;
-		for (let i = 0; i < linkElements.length; i++) {
-			linkTextLength += (linkElements[i].textContent || '').length;
+		for (const link of Array.from(linkElements)) {
+			linkTextLength += (link.textContent || '').length;
 		}
 		const textLength = text.length || 1;
 		const linkDensity = Math.min(linkTextLength / textLength, 0.5);
@@ -375,8 +375,8 @@ export class ContentScorer {
 		if (words < 1000) {
 			const headings = element.querySelectorAll('h1, h2, h3, h4, h5, h6');
 			let hasNavigationHeading = false;
-			for (let i = 0; i < headings.length; i++) {
-				const headingText = (headings[i].textContent || '').toLowerCase().trim();
+			for (const heading of Array.from(headings)) {
+				const headingText = (heading.textContent || '').toLowerCase().trim();
 				if (navigationHeadingPattern.test(headingText)) {
 					hasNavigationHeading = true;
 					break;
@@ -410,8 +410,8 @@ export class ContentScorer {
 		// author bios or social widgets, not article content.
 		if (words < 80) {
 			const links = element.getElementsByTagName('a');
-			for (let i = 0; i < links.length; i++) {
-				const href = (links[i].getAttribute('href') || '').toLowerCase();
+			for (const link of Array.from(links)) {
+				const href = (link.getAttribute('href') || '').toLowerCase();
 				if (socialProfilePattern.test(href)) {
 					return false;
 				}
@@ -502,8 +502,8 @@ export class ContentScorer {
 		// that happen to be wrapped in a single link
 		if (links > 1 && words < 80) {
 			let linkTextLength = 0;
-			for (let i = 0; i < linkElements.length; i++) {
-				linkTextLength += (linkElements[i].textContent || '').length;
+			for (const link of Array.from(linkElements)) {
+				linkTextLength += (link.textContent || '').length;
 			}
 			const totalTextLength = text.length;
 			if (totalTextLength > 0 && linkTextLength / totalTextLength > 0.8) {
@@ -520,8 +520,8 @@ export class ContentScorer {
 		// Check for social media profile links (author bios, social widgets)
 		if (words < 80) {
 			const elLinks = element.getElementsByTagName('a');
-			for (let i = 0; i < elLinks.length; i++) {
-				const href = (elLinks[i].getAttribute('href') || '').toLowerCase();
+			for (const link of Array.from(elLinks)) {
+				const href = (link.getAttribute('href') || '').toLowerCase();
 				if (socialProfilePattern.test(href)) {
 					score -= 15;
 					break;
@@ -567,8 +567,8 @@ export class ContentScorer {
 		const images = element.querySelectorAll('img');
 		if (images.length < 2) return false;
 		let headingWordCount = 0;
-		for (let i = 0; i < headings.length; i++) {
-			headingWordCount += countWords(headings[i].textContent || '');
+		for (const heading of Array.from(headings)) {
+			headingWordCount += countWords(heading.textContent || '');
 		}
 		const prosePerHeading = (words - headingWordCount) / headings.length;
 		return prosePerHeading < 20;

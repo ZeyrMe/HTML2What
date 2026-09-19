@@ -101,7 +101,7 @@ export const headingRules = [
 
 			// If we lost all text content but had navigation text, use that instead
 			if (!textContent && navigationText.size > 0) {
-				textContent = Array.from(navigationText.values())[0];
+				textContent = Array.from(navigationText.values())[0] ?? '';
 			}
 
 			// Set the clean text content

@@ -1,6 +1,8 @@
+import { requireElement } from './dom';
+
 export function setupCopy(name: string, getValue: () => string, label = `Copy ${name}`) {
-	const button = document.querySelector<HTMLButtonElement>(`#copy-${name}`)!;
-	const copyIcon = button.firstElementChild!.cloneNode(true);
+	const button = requireElement(document.querySelector<HTMLButtonElement>(`#copy-${name}`), `#copy-${name}`);
+	const copyIcon = requireElement(button.firstElementChild, `#copy-${name} icon`).cloneNode(true);
 	let timer: number | undefined;
 	let revision = 0;
 	let previous = '';
@@ -30,7 +32,7 @@ export function setupCopy(name: string, getValue: () => string, label = `Copy ${
 			for (const [key, value] of Object.entries({ 'aria-hidden': 'true', width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) icon.setAttribute(key, value);
 			const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
 			path.setAttribute('d', 'M20 6 9 17l-5-5');
-			icon.append(path);
+			icon.appendChild(path);
 			button.replaceChildren(icon);
 		} catch {
 			if (current !== revision) return;
@@ -47,6 +49,9 @@ export function setupCodeCopy() {
 	document.querySelectorAll<HTMLButtonElement>('[data-copy-code]').forEach((button, index) => {
 		const name = `code-${index}`;
 		button.id = `copy-${name}`;
-		setupCopy(name, () => [...button.closest('[data-code-block]')!.querySelectorAll('.doc-code-source')].map(line => line.textContent ?? '').join('\n'), 'Copy code');
+		setupCopy(name, () => {
+			const block = requireElement(button.closest('[data-code-block]'), 'code block');
+			return [...block.querySelectorAll('.doc-code-source')].map(line => line.textContent ?? '').join('\n');
+		}, 'Copy code');
 	});
 }

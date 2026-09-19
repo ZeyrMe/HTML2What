@@ -3,41 +3,15 @@ import { isElement, isTextNode } from './utils';
 import { parseHTML, serializeHTML, isDirectTableChild } from './utils/dom';
 import type { DefuddleResponse, DefuddleOptions } from './types';
 
-// Define a type that works for both JSDOM and browser environments
-type GenericElement = {
-	classList?: {
-		contains: (className: string) => boolean;
-	};
-	getAttribute: (name: string) => string | null;
-	hasAttribute: (name: string) => boolean;
-	querySelector: (selector: string) => Element | null;
-	querySelectorAll: (selector: string) => NodeListOf<Element>;
-	rows?: ArrayLike<{
-		cells?: ArrayLike<{}>;
-	}>;
-	parentNode?: GenericElement | null;
-	previousSibling?: Node | null;
-	nextSibling?: GenericElement | null;
-	nodeName: string;
-	innerHTML: string;
-	outerHTML?: string;
-	children?: ArrayLike<GenericElement>;
-	childNodes?: ArrayLike<Node>;
-	cloneNode: (deep?: boolean) => Node;
-	textContent?: string | null;
-	attributes?: NamedNodeMap;
-	className?: string;
-	tagName?: string;
-	nodeType: number;
-	closest?: (selector: string) => Element | null;
-};
+type GenericElement = Element;
 
 export function isGenericElement(node: unknown): node is GenericElement {
 	return node !== null && typeof node === 'object' && 'getAttribute' in node;
 }
 
-export function asGenericElement(node: any): GenericElement {
-	return node as unknown as GenericElement;
+export function asGenericElement(node: unknown): GenericElement {
+	if (!isGenericElement(node)) throw new TypeError('Expected a DOM Element');
+	return node;
 }
 
 
@@ -86,7 +60,7 @@ function getBestImageSrc(node: GenericElement): string {
 		for (const token of tokens) {
 			const widthMatch = token.match(WIDTH_DESCRIPTOR_RE);
 			if (widthMatch) {
-				const width = parseInt(widthMatch[1], 10);
+				const width = parseInt(widthMatch[1] || '0', 10);
 				if (urlParts.length > 0 && width > bestWidth) {
 					const url = urlParts.join(' ').replace(/^,\s*/, '');
 					if (url) {
@@ -148,21 +122,21 @@ export function createMarkdownContent(content: string, url: string) {
 			// Exclude the node itself: turndown's DOM has a non-spec querySelector that
 			// matches the context element, so `node.querySelector('table')` returns the
 			// table itself — querySelectorAll with a self-filter finds only true nesting.
-			const hasNestedTables = Array.from(node.querySelectorAll('table')).some((t: any) => t !== node);
+			const hasNestedTables = Array.from(node.querySelectorAll('table')).some(t => t !== node);
 			const directCells = Array.from(node.querySelectorAll('td, th')).filter(
-				(el: any) => isDirectTableChild(el, node)
+				el => isDirectTableChild(el, node)
 			);
 
 			if (hasNestedTables || directCells.length <= 1) {
 				const directRows = Array.from(node.querySelectorAll('tr')).filter(
-					(el: any) => isDirectTableChild(el, node)
+					el => isDirectTableChild(el, node)
 				);
-				const cellCounts = directRows.map((tr: any) =>
-					directCells.filter((cell: any) => cell.parentNode === tr).length
+				const cellCounts = directRows.map(tr =>
+					directCells.filter(cell => cell.parentNode === tr).length
 				);
 				const isSingleColumn = directRows.length > 0
 					&& new Set(cellCounts).size === 1
-					&& cellCounts[0] <= 1;
+					&& (cellCounts[0] ?? 0) <= 1;
 
 				// Layout tables are used for positioning, not data: a single column, or
 				// any table whose cells embed nested tables (real data tables don't). In
@@ -171,7 +145,7 @@ export function createMarkdownContent(content: string, url: string) {
 				// pipe-escaped row (#300). Multi-column layout cells read left-to-right.
 				if (isSingleColumn || hasNestedTables) {
 					return '\n\n' + turndownService.turndown(
-						directCells.map((cell: any) => serializeHTML(cell)).join('')
+						directCells.map(cell => serializeHTML(cell)).join('')
 					) + '\n\n';
 				}
 			}
@@ -179,7 +153,7 @@ export function createMarkdownContent(content: string, url: string) {
 			// Check if the table has colspan or rowspan
 			const cells = Array.from(node.querySelectorAll('td, th'));
 			const hasComplexStructure = cells.some(cell =>
-				isGenericElement(asGenericElement(cell)) && (cell.hasAttribute('colspan') || cell.hasAttribute('rowspan'))
+				cell.hasAttribute('colspan') || cell.hasAttribute('rowspan')
 			);
 
 			if (hasComplexStructure) {
@@ -191,19 +165,14 @@ export function createMarkdownContent(content: string, url: string) {
 			// Process simple tables as before
 			// Use node.rows/row.cells when available (browser/JSDOM), fall back to
 			// querySelectorAll for environments like linkedom that lack these properties
-			const tableEl = node as any;
-			const rowElements: any[] = tableEl.rows && tableEl.rows.length > 0
-				? Array.from(tableEl.rows)
-				: Array.from(node.querySelectorAll('tr')).filter(
-					(tr: any) => isDirectTableChild(tr, node)
+			const rowElements = Array.from(node.querySelectorAll('tr')).filter(
+				row => isDirectTableChild(row, node)
+			);
+			const rows: string[][] = rowElements.map(row => {
+				const cellElements = Array.from(row.querySelectorAll('td, th')).filter(
+					cell => cell.parentNode === row
 				);
-			const rows: string[][] = rowElements.map((row: any) => {
-				const cellElements: any[] = row.cells && row.cells.length > 0
-					? Array.from(row.cells)
-					: Array.from(row.querySelectorAll('td, th')).filter(
-						(cell: any) => cell.parentNode === row
-					);
-				return cellElements.map((cell: any) => {
+				return cellElements.map(cell => {
 					// Remove newlines and trim the content
 					let cellContent = turndownService.turndown(serializeHTML(cell))
 						.replace(/\n/g, ' ')
@@ -236,7 +205,7 @@ export function createMarkdownContent(content: string, url: string) {
 
 			// Combine all rows
 			const tableContent = [
-				formatRow(rows[0]),
+				formatRow(rows[0] ?? []),
 				separatorRow,
 				...rows.slice(1).map(formatRow)
 			].join('\n');
@@ -248,8 +217,8 @@ export function createMarkdownContent(content: string, url: string) {
 	turndownService.remove(['style', 'script']);
 
 	// Keep iframes, video, audio, sup, and sub elements
-	// @ts-ignore
-	turndownService.keep(['iframe', 'video', 'audio', 'sup', 'sub', 'svg', 'math']);
+	const keptTags = new Set(['iframe', 'video', 'audio', 'sup', 'sub', 'svg', 'math']);
+	turndownService.keep(node => keptTags.has(node.nodeName.toLowerCase()));
 	turndownService.addRule('button', {
 		filter: 'button',
 		replacement: (content: string) => content
@@ -262,7 +231,8 @@ export function createMarkdownContent(content: string, url: string) {
 			content = content.trim();
 			
 			// Add a newline before the list if it's a top-level list
-			const element = node as unknown as GenericElement;
+			if (!isGenericElement(node)) return content;
+			const element = node;
 			const isTopLevel = !(element.parentNode && (element.parentNode.nodeName === 'UL' || element.parentNode.nodeName === 'OL'));
 			return (isTopLevel ? '\n' : '') + content + '\n';
 		}
@@ -365,7 +335,7 @@ export function createMarkdownContent(content: string, url: string) {
 				
 				// Process the caption content, including math elements
 				let captionContent = serializeHTML(figcaption);
-				const ownerDoc = (node as any).ownerDocument;
+				const ownerDoc = node.ownerDocument;
 				captionContent = captionContent.replace(/<math.*?>(.*?)<\/math>/g, (match, mathContent, offset, string) => {
 					let latex = '';
 					if (ownerDoc) {
@@ -492,7 +462,7 @@ export function createMarkdownContent(content: string, url: string) {
 			
 			// Extract the heading — use outerHTML to preserve the heading tag
 			const headingNode = node.querySelector('h1, h2, h3, h4, h5, h6');
-			const headingContent = headingNode ? turndownService.turndown((headingNode as any).outerHTML) : '';
+			const headingContent = headingNode ? turndownService.turndown(headingNode.outerHTML) : '';
 			
 			// Remove the heading from the content
 			if (headingNode) {
@@ -613,7 +583,7 @@ export function createMarkdownContent(content: string, url: string) {
 	});
 
 	turndownService.addRule('handleTextNodesInTables', {
-		filter: function (node: any): boolean {
+		filter: function (node): boolean {
 			return isTextNode(node) && 
 				   node.parentNode !== null && 
 				   node.parentNode.nodeName === 'TD';
@@ -854,7 +824,7 @@ export function createMarkdownContent(content: string, url: string) {
 
 	function hasMathMLChildren(element: GenericElement): boolean {
 		return Array.from(element.children || []).some(child => {
-			const namespace = (child as unknown as Element).namespaceURI;
+			const namespace = child.namespaceURI;
 			return namespace === 'http://www.w3.org/1998/Math/MathML' ||
 				MATHML_NODE_NAMES.has(child.nodeName.toLowerCase());
 		});
@@ -915,8 +885,9 @@ export function createMarkdownContent(content: string, url: string) {
 		// environment. In block math these are aligned equation systems rather
 		// than matrices, so realign at the & columns.
 		const bareMatrix = latex.match(/^\\begin\{matrix\}([\s\S]*?)\\end\{matrix\}$/);
-		if (bareMatrix && !hasLatexEnvironment(bareMatrix[1])) {
-			return `\\begin{aligned}\n${bareMatrix[1].trim()}\n\\end{aligned}`;
+		const matrixBody = bareMatrix?.[1];
+		if (matrixBody && !hasLatexEnvironment(matrixBody)) {
+			return `\\begin{aligned}\n${matrixBody.trim()}\n\\end{aligned}`;
 		}
 
 		if (hasLatexEnvironment(latex)) return latex;
@@ -939,9 +910,8 @@ export function createMarkdownContent(content: string, url: string) {
 			return false;
 		}
 
-		const currentNode = element as unknown as Node;
 		return Array.from(parent.childNodes || []).every(child => {
-			return child === currentNode || (isTextNode(child) && child.textContent?.trim() === '');
+			return child === element || (isTextNode(child) && child.textContent?.trim() === '');
 		});
 	}
 

@@ -54,7 +54,8 @@ export function renderDocsContent(source: string) {
 		figure.className = 'doc-code doc-code-unlabeled';
 		figure.setAttribute('data-code-block', '');
 		figure.innerHTML = `<span class="doc-code-actions"><button aria-label="Copy code" class="doc-code-copy" title="Copy code" type="button" data-copy-code><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg></button></span><pre><code class="language-${language}" data-language="${language}">${highlighted}</code></pre>`;
-		code.parentElement!.replaceWith(figure);
+		const parent = code.parentElement;
+		if (parent) parent.replaceWith(figure);
 	}
 	for (const table of document.querySelectorAll('table')) {
 		const wrapper = document.createElement('div');
@@ -65,7 +66,7 @@ export function renderDocsContent(source: string) {
 		while (previous && !/^H[23]$/.test(previous.tagName)) previous = previous.previousElementSibling;
 		if (previous?.id) wrapper.setAttribute('aria-labelledby', previous.id);
 		table.replaceWith(wrapper);
-		wrapper.append(table);
+		wrapper.appendChild(table);
 	}
 	return { content: document.body.innerHTML, outline };
 }

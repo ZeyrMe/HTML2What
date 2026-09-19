@@ -66,7 +66,7 @@ export function getPlaygroundPage(prefillHtml: string = ''): string {
 			</header>
 		</div>
 		<div class="playground-tabs segmented-control" style="--segment-count: 2" role="tablist" aria-label="Playground editors">
-			${['input', 'output'].map(name => `<button type="button" role="tab" id="${name}-tab" aria-controls="${name}-panel" aria-selected="${name === 'input'}" tabindex="${name === 'input' ? '0' : '-1'}" data-playground-tab="${name}">${name[0].toUpperCase() + name.slice(1)}</button>`).join('\n')}
+			${['input', 'output'].map(name => `<button type="button" role="tab" id="${name}-tab" aria-controls="${name}-panel" aria-selected="${name === 'input'}" tabindex="${name === 'input' ? '0' : '-1'}" data-playground-tab="${name}">${(name[0] || '').toUpperCase() + name.slice(1)}</button>`).join('\n')}
 		</div>
 		<div class="playground-columns">
 			${panel('input', 'Input', 'HTML', prefillHtml || exampleHtml)}

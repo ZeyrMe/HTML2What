@@ -1,8 +1,21 @@
 import { searchDocumentation, type SearchItem } from './search-model';
+import { getString, isRecord } from '../../../src/utils/unknown';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({
 	'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character] ?? character));
+
+function isSearchItem(value: unknown): value is SearchItem {
+	if (!isRecord(value)) return false;
+	const kind = getString(value, 'kind');
+	const searchTerms = value.searchTerms;
+	return typeof value.title === 'string'
+		&& (kind === 'page' || kind === 'section' || kind === 'field')
+		&& typeof value.category === 'string'
+		&& typeof value.summary === 'string'
+		&& typeof value.href === 'string'
+		&& (searchTerms === undefined || (Array.isArray(searchTerms) && searchTerms.every(term => typeof term === 'string')));
+}
 
 export function setupSearch() {
 	const trigger = document.querySelector<HTMLButtonElement>('[data-search-trigger]');
@@ -13,7 +26,9 @@ export function setupSearch() {
 	const data = document.querySelector<HTMLScriptElement>('#search-index')?.textContent;
 	if (!trigger || !backdrop || !input || !clearButton || !resultsElement || !data) return;
 
-	const items = JSON.parse(data) as SearchItem[];
+	const parsedItems: unknown = JSON.parse(data);
+	if (!Array.isArray(parsedItems) || !parsedItems.every(isSearchItem)) return;
+	const items = parsedItems;
 	const mobile = window.matchMedia('(max-width: 760px)');
 	let results: SearchItem[] = [];
 	let activeIndex = 0;
@@ -114,7 +129,8 @@ export function setupSearch() {
 		if (event.isComposing) return;
 		if (event.key === 'ArrowDown') { event.preventDefault(); setActiveIndex(activeIndex + 1, true); }
 		if (event.key === 'ArrowUp') { event.preventDefault(); setActiveIndex(activeIndex - 1, true); }
-		if (event.key === 'Enter' && results[activeIndex]) { event.preventDefault(); navigate(results[activeIndex].href); }
+		const activeResult = results[activeIndex];
+		if (event.key === 'Enter' && activeResult) { event.preventDefault(); navigate(activeResult.href); }
 	});
 	window.addEventListener('keydown', event => {
 		if (event.isComposing) return;

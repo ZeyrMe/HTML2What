@@ -28,7 +28,7 @@ import { LwnExtractor } from './extractors/lwn';
 import { MastodonExtractor } from './extractors/mastodon';
 import { GmailExtractor } from './extractors/gmail';
 
-type ExtractorConstructor = new (document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) => BaseExtractor;
+type ExtractorConstructor = new (document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) => BaseExtractor;
 
 interface ExtractorMapping {
 	patterns: (string | RegExp)[];
@@ -240,20 +240,20 @@ export class ExtractorRegistry {
 		this.mappings.push(mapping);
 	}
 
-	static findExtractor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions): BaseExtractor | null {
+	static findExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions): BaseExtractor | null {
 		return this.findByPredicate(document, url, schemaOrgData, e => e.canExtract(), options);
 	}
 
-	static findAsyncExtractor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions): BaseExtractor | null {
+	static findAsyncExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions): BaseExtractor | null {
 		return this.findByPredicate(document, url, schemaOrgData, e => e.canExtractAsync(), options);
 	}
 
-	static findPreferredAsyncExtractor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions): BaseExtractor | null {
+	static findPreferredAsyncExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions): BaseExtractor | null {
 		return this.findByPredicate(document, url, schemaOrgData, e => e.canExtractAsync() && e.prefersAsync(), options);
 	}
 
 	private static findByPredicate(
-		document: Document, url: string, schemaOrgData: any | undefined,
+		document: Document, url: string, schemaOrgData: unknown,
 		predicate: (instance: BaseExtractor) => boolean,
 		options?: ExtractorOptions
 	): BaseExtractor | null {

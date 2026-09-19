@@ -8,7 +8,7 @@ export class GeminiExtractor extends ConversationExtractor {
 	private footnotes: Footnote[];
 	private messageCount: number | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.conversationContainers = document.querySelectorAll('div.conversation-container');
 		this.footnotes = [];

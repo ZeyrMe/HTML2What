@@ -5,6 +5,7 @@ import { countWords } from '../../src/utils';
 import { buildFrontmatter } from '../../src/frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA, DEFAULT_UA, FETCH_TIMEOUT } from '../../src/fetch';
 import type { DefuddleOptions, DefuddleResponse } from '../../src/types';
+import { getString } from '../../src/utils/unknown';
 
 function createDefuddle(html: string, targetUrl: string, opts?: Partial<DefuddleOptions>) {
 	const doc = parseLinkedomHTML(html, targetUrl);
@@ -36,8 +37,8 @@ function isYouTubeUrl(url: string): boolean {
 function getYouTubeVideoId(url: string): string {
 	try {
 		const u = new URL(url);
-		if (u.hostname === 'youtu.be') return u.pathname.slice(1).split('?')[0];
-		if (u.pathname.includes('/shorts/')) return u.pathname.split('/shorts/')[1].split('/')[0];
+		if (u.hostname === 'youtu.be') return u.pathname.slice(1).split('?')[0] || '';
+		if (u.pathname.includes('/shorts/')) return u.pathname.split('/shorts/')[1]?.split('/')[0] || '';
 		return u.searchParams.get('v') || '';
 	} catch { return ''; }
 }
@@ -103,10 +104,10 @@ async function fetchYouTubeContent(targetUrl: string, language?: string): Promis
 		const oEmbedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`;
 		const resp = await fetch(oEmbedUrl, { signal: AbortSignal.timeout(4000) });
 		if (resp.ok) {
-			const data = await resp.json() as any;
-			title = data.title || '';
-			author = data.author_name || '';
-			thumbnailUrl = data.thumbnail_url || thumbnailUrl;
+			const data: unknown = await resp.json();
+			title = getString(data, 'title') || '';
+			author = getString(data, 'author_name') || '';
+			thumbnailUrl = getString(data, 'thumbnail_url') || thumbnailUrl;
 		}
 	} catch {
 		// oEmbed failed — proceed with empty metadata; transcript may still work

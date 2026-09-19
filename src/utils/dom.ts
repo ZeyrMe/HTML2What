@@ -103,15 +103,20 @@ export function isNodeBefore(node: Node, other: Node): boolean {
 	const left = ancestors(node);
 	const right = ancestors(other);
 	// Detached subtrees have no shared document order.
-	if (left[left.length - 1] !== right[right.length - 1]) return false;
+	const leftRoot = left[left.length - 1];
+	const rightRoot = right[right.length - 1];
+	if (!leftRoot || !rightRoot || leftRoot !== rightRoot) return false;
 	while (left.length && right.length && left[left.length - 1] === right[right.length - 1]) {
 		left.pop();
 		right.pop();
 	}
 	if (!left.length) return true; // node is an ancestor of other
 	if (!right.length) return false;
-	for (let sibling: Node | null = left[left.length - 1].nextSibling; sibling; sibling = sibling.nextSibling) {
-		if (sibling === right[right.length - 1]) return true;
+	const leftBranch = left[left.length - 1];
+	const rightBranch = right[right.length - 1];
+	if (!leftBranch || !rightBranch) return false;
+	for (let sibling: Node | null = leftBranch.nextSibling; sibling; sibling = sibling.nextSibling) {
+		if (sibling === rightBranch) return true;
 	}
 	return false;
 }

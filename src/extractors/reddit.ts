@@ -2,6 +2,7 @@ import { BaseExtractor, ExtractorOptions } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { parseHTML, serializeHTML } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
+import { hasBrowserLayout } from '../utils';
 
 interface FeedEntry {
 	id: string;
@@ -79,7 +80,7 @@ export class RedditExtractor extends BaseExtractor {
 	private shredditPost: Element | null;
 	private isOldReddit: boolean;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.shredditPost = document.querySelector('shreddit-post');
 		this.isOldReddit = !!document.querySelector('.thing.link');
@@ -98,8 +99,7 @@ export class RedditExtractor extends BaseExtractor {
 		// old.reddit.com, falling back to the Atom feed. In browser (real
 		// window), use the rendered DOM directly since both are CORS-blocked
 		// from www.reddit.com.
-		const isBrowser = typeof window !== 'undefined' && this.document.defaultView === window;
-		return this.isCommentsPage() && !this.isOldReddit && !isBrowser;
+		return this.isCommentsPage() && !this.isOldReddit && !hasBrowserLayout(this.document);
 	}
 
 	private isCommentsPage(): boolean {
@@ -182,7 +182,9 @@ export class RedditExtractor extends BaseExtractor {
 		page.catch(() => { entry.expires = Date.now() + REQUEST_ERROR_TTL_MS; });
 
 		while (requestCache.size > MAX_CACHE_ENTRIES) {
-			requestCache.delete(requestCache.keys().next().value!);
+			const oldestUrl = requestCache.keys().next().value;
+			if (oldestUrl === undefined) break;
+			requestCache.delete(oldestUrl);
 		}
 
 		return page;
@@ -211,7 +213,7 @@ export class RedditExtractor extends BaseExtractor {
 	}
 
 	private parseDocument(html: string): Document {
-		const Parser = this.document.defaultView?.DOMParser ?? (typeof DOMParser !== 'undefined' ? DOMParser : null);
+		const Parser = this.document.defaultView?.DOMParser;
 		if (!Parser) {
 			throw new Error('DOMParser is not available in this environment');
 		}
@@ -258,7 +260,7 @@ export class RedditExtractor extends BaseExtractor {
 			id: field(/<id>([\s\S]*?)<\/id>/),
 			author: decodeXmlEntities(field(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>/)).replace(/^\/u\//, ''),
 			title: decodeXmlEntities(field(/<title>([\s\S]*?)<\/title>/)),
-			date: field(/<updated>([\s\S]*?)<\/updated>/).split('T')[0],
+			date: field(/<updated>([\s\S]*?)<\/updated>/).split('T')[0] || '',
 			url: decodeXmlEntities(field(/<link[^>]*href="([^"]*)"/)),
 			content: this.feedContentHtml(field(/<content[^>]*>([\s\S]*?)<\/content>/)),
 		};
@@ -397,7 +399,7 @@ export class RedditExtractor extends BaseExtractor {
 			const score = comment.querySelector('.entry .tagline .score.unvoted')?.textContent?.trim() || '';
 			const timeEl = comment.querySelector('.entry .tagline time[datetime]');
 			const datetime = timeEl?.getAttribute('datetime') || '';
-			const date = datetime ? new Date(datetime).toISOString().split('T')[0] : '';
+			const date = datetime ? new Date(datetime).toISOString().split('T')[0] || '' : '';
 			const bodyEl = comment.querySelector('.entry .usertext-body .md');
 			const body = bodyEl ? serializeHTML(bodyEl) : '';
 
@@ -433,7 +435,7 @@ export class RedditExtractor extends BaseExtractor {
 			const timestamp = comment.getAttribute('created')
 				|| comment.querySelector('time')?.getAttribute('datetime')
 				|| '';
-			const date = timestamp ? new Date(timestamp).toISOString().split('T')[0] : '';
+			const date = timestamp ? new Date(timestamp).toISOString().split('T')[0] || '' : '';
 
 			commentData.push({
 				author,
@@ -447,4 +449,4 @@ export class RedditExtractor extends BaseExtractor {
 
 		return buildCommentTree(commentData);
 	}
-} 
+}

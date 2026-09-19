@@ -9,6 +9,7 @@ export type { DefuddleOptions, DefuddleResponse };
 export { createMarkdownContent };
 
 class Defuddle {
+	static readonly createMarkdownContent = createMarkdownContent;
 	private defuddle: DefuddleBase;
 	private options: DefuddleOptions;
 
@@ -29,9 +30,6 @@ class Defuddle {
 		return result;
 	}
 }
-
-// Attach named exports as static properties for UMD/CJS consumers
-(Defuddle as any).createMarkdownContent = createMarkdownContent;
 
 // Export Defuddle as default
 export default Defuddle;

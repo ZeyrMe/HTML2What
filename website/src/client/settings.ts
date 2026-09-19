@@ -1,6 +1,8 @@
+import { requireElement } from './dom';
+
 export function setupSettings() {
-	const trigger = document.querySelector<HTMLButtonElement>('#playground-settings')!;
-	const menu = document.getElementById('playground-settings-menu')!;
+	const trigger = requireElement(document.querySelector<HTMLButtonElement>('#playground-settings'), '#playground-settings');
+	const menu = requireElement(document.getElementById('playground-settings-menu'), '#playground-settings-menu');
 	const items = [...menu.querySelectorAll<HTMLButtonElement>('button')];
 	const close = (restoreFocus = false) => {
 		menu.hidden = true;
@@ -11,7 +13,7 @@ export function setupSettings() {
 		document.dispatchEvent(new CustomEvent('defuddle:overlay-open', { detail: 'playground-settings' }));
 		menu.hidden = false;
 		trigger.setAttribute('aria-expanded', 'true');
-		items[index].focus();
+		items[index]?.focus();
 	};
 	document.addEventListener('defuddle:overlay-open', event => {
 		if ((event as CustomEvent<string>).detail !== 'playground-settings') close();
@@ -36,12 +38,13 @@ export function setupSettings() {
 		else if (event.key === 'Tab') { close(true); return; }
 		else return;
 		event.preventDefault();
-		items[next].focus();
+		items[next]?.focus();
 	});
+	const triggerParent = requireElement(trigger.parentElement, '#playground-settings parent');
 	document.addEventListener('pointerdown', event => {
-		if (event.target instanceof Node && !trigger.parentElement!.contains(event.target)) close();
+		if (event.target instanceof Node && !triggerParent.contains(event.target)) close();
 	});
 	document.addEventListener('focusin', event => {
-		if (event.target instanceof Node && !trigger.parentElement!.contains(event.target)) close();
+		if (event.target instanceof Node && !triggerParent.contains(event.target)) close();
 	});
 }

@@ -1,6 +1,7 @@
 import { BaseExtractor } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { escapeHtml, isDangerousUrl } from '../utils/dom';
+import { getString } from '../utils/unknown';
 
 const C2_API = 'https://c2.com/wiki/remodel/pages/';
 
@@ -27,11 +28,13 @@ export class C2WikiExtractor extends BaseExtractor {
 		const title = this.getPageTitle();
 		if (!title) return { content: '', contentHtml: '' };
 
-		const json = await this.fetch(C2_API + title).then(res => res.json());
-		if (!json || !json.text) return { content: '', contentHtml: '' };
+		const json: unknown = await this.fetch(C2_API + title).then(res => res.json());
+		const text = getString(json, 'text');
+		if (!text) return { content: '', contentHtml: '' };
+		const date = getString(json, 'date');
 
 		const words = title.replace(/([a-z])([A-Z])/g, '$1 $2');
-		const contentHtml = this.renderPage(json);
+		const contentHtml = this.renderPage(text, date);
 
 		return {
 			content: contentHtml,
@@ -39,7 +42,7 @@ export class C2WikiExtractor extends BaseExtractor {
 			variables: {
 				title: words,
 				site: 'C2 Wiki',
-				...(json.date ? { published: json.date } : {}),
+					...(date ? { published: date } : {}),
 			},
 		};
 	}
@@ -49,16 +52,16 @@ export class C2WikiExtractor extends BaseExtractor {
 		try {
 			const search = new URL(this.url).search;
 			const match = search.match(/[?&]([A-Za-z]\w*)/);
-			this.pageTitle = match ? match[1] : 'WelcomeVisitors';
+			this.pageTitle = match?.[1] || 'WelcomeVisitors';
 		} catch {
 			this.pageTitle = null;
 		}
 		return this.pageTitle;
 	}
 
-	private renderPage(json: any): string {
-		const body = this.markup(json.text);
-		const footer = json.date ? `<hr><p>Last edit ${escapeHtml(json.date)}</p>` : '';
+	renderPage(text: string, date?: string): string {
+		const body = this.markup(text);
+		const footer = date ? `<hr><p>Last edit ${escapeHtml(date)}</p>` : '';
 		return `${body}${footer}`;
 	}
 
@@ -111,25 +114,25 @@ export class C2WikiExtractor extends BaseExtractor {
 		}
 
 		const dlMatch = text.match(/^(\t+)(.+):\t/);
-		if (dlMatch) {
+		if (dlMatch?.[1]) {
 			closeToDepth(dlMatch[1].length, 'dl');
 			return { html: prefix + `<dt>${dlMatch[2]}<dd>` + text.slice(dlMatch[0].length), openTags: newOpenTags };
 		}
 
 		const tabUlMatch = text.match(/^(\t+)\*/);
-		if (tabUlMatch) {
+		if (tabUlMatch?.[1]) {
 			closeToDepth(tabUlMatch[1].length, 'ul');
 			return { html: prefix + '<li>' + text.slice(tabUlMatch[0].length), openTags: newOpenTags };
 		}
 
 		const starUlMatch = text.match(/^(\*+)/);
-		if (starUlMatch) {
+		if (starUlMatch?.[1]) {
 			closeToDepth(starUlMatch[1].length, 'ul');
 			return { html: prefix + '<li>' + text.slice(starUlMatch[0].length), openTags: newOpenTags };
 		}
 
 		const olMatch = text.match(/^(\t+)\d+\.?/);
-		if (olMatch) {
+		if (olMatch?.[1]) {
 			closeToDepth(olMatch[1].length, 'ol');
 			return { html: prefix + '<li>' + text.slice(olMatch[0].length), openTags: newOpenTags };
 		}

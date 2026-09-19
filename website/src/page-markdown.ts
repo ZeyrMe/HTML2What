@@ -14,11 +14,13 @@ const cache = new Map<string, string>();
 
 export function pageToMarkdown(html: string, url: string): string {
 	const { document } = parseHTML(html);
-	const article = document.querySelector('.docs-content')!;
+	const article = document.querySelector('.docs-content');
+	if (!article) throw new Error('Documentation page is missing its content container');
 	article.querySelectorAll('.docs-title-actions, .site-footer, button, script, style, #error').forEach(node => node.remove());
 	// The article converter normally omits h1 because its title is metadata.
 	// Standalone documentation needs that title in the Markdown itself.
-	const heading = article.querySelector('.docs-title h1')!;
+	const heading = article.querySelector('.docs-title h1');
+	if (!heading) throw new Error('Documentation page is missing its title');
 	const title = createMarkdownContent(`<p>${heading.innerHTML}</p>`, url);
 	heading.remove();
 	const codeBlocks: [string, string][] = [];
@@ -40,7 +42,8 @@ export function pageToMarkdown(html: string, url: string): string {
 		block.replaceWith(paragraph);
 	}
 	for (const link of article.querySelectorAll('a[href]')) {
-		link.setAttribute('href', new URL(link.getAttribute('href')!, url).href);
+		const href = link.getAttribute('href');
+		if (href) link.setAttribute('href', new URL(href, url).href);
 	}
 	const content = [...article.querySelectorAll(':scope > .docs-title, :scope > .markdown-doc, :scope > .docs-updated')].map(node => node.outerHTML).join('\n');
 	let markdown = createMarkdownContent(content, url);
@@ -51,6 +54,9 @@ export function pageToMarkdown(html: string, url: string): string {
 export function getPageMarkdown(path: string): string | undefined {
 	const render = pages.get(path);
 	if (!render) return undefined;
-	if (!cache.has(path)) cache.set(path, pageToMarkdown(render(), `https://defuddle.md${path.slice(0, -3)}`));
-	return cache.get(path)!;
+	const cached = cache.get(path);
+	if (cached !== undefined) return cached;
+	const markdown = pageToMarkdown(render(), `https://defuddle.md${path.slice(0, -3)}`);
+	cache.set(path, markdown);
+	return markdown;
 }

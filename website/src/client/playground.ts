@@ -6,8 +6,9 @@ import { setupSettings } from './settings';
 import { setupCopy } from './copy';
 import { formatHTML } from './format-html';
 import { setupSearch } from './search';
+import { requireElement } from './dom';
 
-const root = document.querySelector<HTMLElement>('.playground')!;
+const root = requireElement(document.querySelector<HTMLElement>('.playground'), '.playground');
 // Prevent iOS from zooming when an editor gains focus.
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
 	|| (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -15,9 +16,9 @@ if (isIOS) {
 	const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
 	if (viewport) viewport.content += ', maximum-scale=1';
 }
-const wrapButton = document.querySelector<HTMLButtonElement>('#wrap-lines')!;
-const inputStatus = document.getElementById('input-status')!;
-const outputStatus = document.getElementById('output-status')!;
+const wrapButton = requireElement(document.querySelector<HTMLButtonElement>('#wrap-lines'), '#wrap-lines');
+const inputStatus = requireElement(document.getElementById('input-status'), '#input-status');
+const outputStatus = requireElement(document.getElementById('output-status'), '#output-status');
 const wrapStorageKey = 'defuddle:playground:wrap';
 let wrap = window.matchMedia('(max-width: 760px)').matches;
 try {
@@ -95,8 +96,10 @@ formatButtons.forEach((button, index) => button.addEventListener('keydown', even
 	const next = event.key === 'ArrowRight' ? (index + 1) % formatButtons.length : event.key === 'ArrowLeft' ? (index + formatButtons.length - 1) % formatButtons.length : event.key === 'Home' ? 0 : event.key === 'End' ? formatButtons.length - 1 : -1;
 	if (next < 0) return;
 	event.preventDefault();
-	formatButtons[next].click();
-	formatButtons[next].focus();
+	const nextButton = formatButtons[next];
+	if (!nextButton) return;
+	nextButton.click();
+	nextButton.focus();
 }));
 wrapButton.setAttribute('aria-checked', String(wrap));
 wrapButton.addEventListener('click', () => {
@@ -105,20 +108,20 @@ wrapButton.addEventListener('click', () => {
 	for (const editor of [input, output]) editor.setWrap(wrap);
 	try { localStorage.setItem(wrapStorageKey, String(wrap)); } catch { /* Keep the in-memory preference. */ }
 });
-document.getElementById('reset-example')!.addEventListener('click', () => {
+requireElement(document.getElementById('reset-example'), '#reset-example').addEventListener('click', () => {
 	fileRevision++;
 	input.setValue(initialInput);
 	parseNow();
 });
-document.getElementById('clear-playground')!.addEventListener('click', () => {
+requireElement(document.getElementById('clear-playground'), '#clear-playground').addEventListener('click', () => {
 	fileRevision++;
 	window.clearTimeout(timer);
 	input.setValue('');
 	parser.clear();
 	refreshInput();
 });
-const fileInput = document.querySelector<HTMLInputElement>('#html-file')!;
-document.getElementById('open-file')!.addEventListener('click', () => fileInput.click());
+const fileInput = requireElement(document.querySelector<HTMLInputElement>('#html-file'), '#html-file');
+requireElement(document.getElementById('open-file'), '#open-file').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', async () => {
 	const file = fileInput.files?.[0];
 	fileInput.value = '';
@@ -128,7 +131,7 @@ fileInput.addEventListener('change', async () => {
 		const text = await file.text();
 		if (revision !== fileRevision) return;
 		input.setValue(text);
-		document.querySelector<HTMLButtonElement>('[data-playground-tab="input"]')!.click();
+		requireElement(document.querySelector<HTMLButtonElement>('[data-playground-tab="input"]'), 'input playground tab').click();
 		parseNow();
 	} catch {
 		if (revision === fileRevision) setStatus(inputStatus, 'Unable to read this file.', 'error');

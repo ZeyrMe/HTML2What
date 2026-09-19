@@ -31,7 +31,7 @@ export async function Defuddle(
 		doc = input as Document;
 	}
 
-	const pageUrl = url || (doc as any).URL || 'about:blank';
+	const pageUrl = url || doc.URL || 'about:blank';
 
 	const defuddle = new DefuddleClass(doc, {
 		...options,

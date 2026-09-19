@@ -5,6 +5,7 @@
 import { isElement, isTextNode } from '../utils';
 import { transferContent, parseHTML, serializeHTML } from '../utils/dom';
 import { BLOCK_LEVEL_ELEMENTS } from '../constants';
+import { getString } from '../utils/unknown';
 
 // Pre-compile regular expressions
 const b64DataUrlRegex = /^data:image\/([^;]+);base64,/;
@@ -92,9 +93,10 @@ export const imageRules = [
 			const dataLoadingAttr = originalImg.getAttribute('data-loading');
 			if (dataLoadingAttr) {
 				try {
-					const dataLoading = JSON.parse(dataLoadingAttr);
-					if (dataLoading.desktop && isValidImageUrl(dataLoading.desktop)) {
-						bestSrc = dataLoading.desktop; // Prefer desktop URL
+					const dataLoading: unknown = JSON.parse(dataLoadingAttr);
+					const desktopSrc = getString(dataLoading, 'desktop');
+					if (desktopSrc && isValidImageUrl(desktopSrc)) {
+						bestSrc = desktopSrc; // Prefer desktop URL
 					}
 				} catch (e) {
 					// Invalid data-loading JSON, skip
@@ -167,8 +169,7 @@ export const imageRules = [
 			}
 
 			// Check for other attributes that might contain image URLs
-			for (let i = 0; i < el.attributes.length; i++) {
-				const attr = el.attributes[i];
+			for (const attr of Array.from(el.attributes)) {
 				if (attr.name === 'src' || attr.name === 'srcset' || attr.name === 'alt') {
 					continue; // Skip these attributes
 				}
@@ -344,8 +345,7 @@ function applySrcsetToImage(srcset: string, img: Element): void {
  * Copy attributes from one element to another, excluding specified attributes
  */
 function copyAttributesExcept(source: Element, target: Element, excludeAttrs: string[]): void {
-	for (let i = 0; i < source.attributes.length; i++) {
-		const attr = source.attributes[i];
+	for (const attr of Array.from(source.attributes)) {
 		if (!excludeAttrs.includes(attr.name)) {
 			target.setAttribute(attr.name, attr.value);
 		}
@@ -414,8 +414,7 @@ function hasBetterImageSource(element: Element): boolean {
 	}
 	
 	// Check for other attributes that might contain image URLs
-	for (let i = 0; i < element.attributes.length; i++) {
-		const attr = element.attributes[i];
+	for (const attr of Array.from(element.attributes)) {
 		if (attr.name === 'src') {
 			continue;
 		}
@@ -470,7 +469,7 @@ function findMainImage(element: Element): Element | null {
 	if (pictureElements.length > 0) {
 		// For picture elements, we want to return the picture itself
 		// so we can process all its sources
-		return pictureElements[0];
+		return pictureElements[0] || null;
 	}
 	
 	// Look for img elements next, but skip placeholder images
@@ -479,6 +478,7 @@ function findMainImage(element: Element): Element | null {
 	
 	for (let i = 0; i < imgElements.length; i++) {
 		const img = imgElements[i];
+		if (!img) continue;
 		// Skip placeholder images (SVG data URLs, empty alt, etc.)
 		const src = img.getAttribute('src') || '';
 		const alt = img.getAttribute('alt') || '';
@@ -503,26 +503,26 @@ function findMainImage(element: Element): Element | null {
 	}
 	
 	if (filteredImgElements.length > 0) {
-		return filteredImgElements[0];
+		return filteredImgElements[0] || null;
 	}
 	
 	// Look for video elements next
 	const videoElements = element.querySelectorAll('video');
 	if (videoElements.length > 0) {
-		return videoElements[0];
+		return videoElements[0] || null;
 	}
 	
 	// Look for any source elements as a last resort
 	const anySourceElements = element.querySelectorAll('source');
 	if (anySourceElements.length > 0) {
-		return anySourceElements[0];
+		return anySourceElements[0] || null;
 	}
 	
 	// If we still haven't found an image, try a more aggressive search
 	// This helps with deeply nested structures like Medium articles
 	const allImages = element.querySelectorAll('img, picture, source, video');
 	if (allImages.length > 0) {
-		return allImages[0];
+		return allImages[0] || null;
 	}
 	
 	return null;
@@ -562,6 +562,7 @@ function findCaption(element: Element): Element | null {
 	
 	for (let i = 0; i < captionElements.length; i++) {
 		const captionEl = captionElements[i];
+		if (!captionEl) continue;
 		// Skip if this is the image element itself
 		if (isImageElement(captionEl)) {
 			continue;
@@ -598,6 +599,7 @@ function findCaption(element: Element): Element | null {
 		
 		for (let i = 0; i < siblings.length; i++) {
 			const sibling = siblings[i];
+			if (!sibling) continue;
 			if (sibling === element) continue;
 			
 			// Check if the sibling has caption-related classes
@@ -622,6 +624,7 @@ function findCaption(element: Element): Element | null {
 	const imgElements = element.querySelectorAll('img');
 	for (let i = 0; i < imgElements.length; i++) {
 		const img = imgElements[i];
+		if (!img) continue;
 		const parent = img.parentElement;
 		if (!parent) continue;
 		
@@ -643,6 +646,7 @@ function findCaption(element: Element): Element | null {
 	// This handles cases like <span><img><em>caption</em></span>
 	for (let i = 0; i < imgElements.length; i++) {
 		const img = imgElements[i];
+		if (!img) continue;
 		const parent = img.parentElement;
 		if (!parent) continue;
 		
@@ -650,6 +654,7 @@ function findCaption(element: Element): Element | null {
 		const textElements = parent.querySelectorAll('em, strong, span, i, b, small, cite');
 		for (let j = 0; j < textElements.length; j++) {
 			const textEl = textElements[j];
+			if (!textEl) continue;
 			// Skip if this is the image itself
 			if (textEl === img) continue;
 			
@@ -683,7 +688,8 @@ function extractUniqueCaptionContent(caption: Element): string {
 			// Process child nodes
 			const childNodes = node.childNodes;
 			for (let i = 0; i < childNodes.length; i++) {
-				processNode(childNodes[i]);
+				const child = childNodes[i];
+				if (child) processNode(child);
 			}
 		}
 	};
@@ -691,7 +697,8 @@ function extractUniqueCaptionContent(caption: Element): string {
 	// Process all child nodes
 	const childNodes = caption.childNodes;
 	for (let i = 0; i < childNodes.length; i++) {
-		processNode(childNodes[i]);
+		const child = childNodes[i];
+		if (child) processNode(child);
 	}
 	
 	// If we found unique text nodes, use them
@@ -771,6 +778,7 @@ function processImgElement(element: Element, doc: Document): Element {
 			
 			for (let i = 0; i < sourceElements.length; i++) {
 				const source = sourceElements[i];
+				if (!source) continue;
 				if (source.hasAttribute('data-srcset') && source.getAttribute('data-srcset') !== '') {
 					filteredSources.push(source);
 				}
@@ -820,7 +828,7 @@ function processPictureElement(element: Element, doc: Document): Element {
 		}
 	} else if (sourceElements.length === 1) {
 		// If only one source, use it
-		const srcset = sourceElements[0].getAttribute('srcset');
+		const srcset = sourceElements[0]?.getAttribute('srcset');
 		if (srcset) {
 			applySrcsetToImage(srcset, newImg);
 		}
@@ -863,6 +871,7 @@ function processSourceElement(element: Element, doc: Document): Element {
 		
 		for (let i = 0; i < imgElements.length; i++) {
 			const img = imgElements[i];
+			if (!img) continue;
 			const src = img.getAttribute('src') || '';
 			if (!isBase64Placeholder(src) && !isSvgDataUrl(src) && src !== '') {
 				filteredImgElements.push(img);
@@ -870,11 +879,13 @@ function processSourceElement(element: Element, doc: Document): Element {
 		}
 		
 		if (filteredImgElements.length > 0) {
-			copyAttributesExcept(filteredImgElements[0], newImg, ['src', 'srcset']);
+			const relatedImg = filteredImgElements[0];
+			if (!relatedImg) return newImg;
+			copyAttributesExcept(relatedImg, newImg, ['src', 'srcset']);
 			
 			// If we still don't have a valid src, use the img's src
 			if (!newImg.hasAttribute('src') || !isValidImageUrl(newImg.getAttribute('src') || '')) {
-				const imgSrc = filteredImgElements[0].getAttribute('src');
+				const imgSrc = relatedImg.getAttribute('src');
 				if (imgSrc && isValidImageUrl(imgSrc)) {
 					newImg.setAttribute('src', imgSrc);
 				}
@@ -920,7 +931,9 @@ function extractFirstUrlFromSrcset(srcset: string): string | null {
 
 	while ((match = entryPattern.exec(trimmed)) !== null) {
 		// Extract URL from this entry, trimming any leading comma+whitespace from previous entry
-		let url = match[1].trim();
+		const rawUrl = match[1];
+		if (!rawUrl) continue;
+		let url = rawUrl.trim();
 		if (lastIndex > 0) {
 			// Remove leading comma separator from previous entry
 			url = url.replace(/^,\s*/, '');
@@ -956,13 +969,14 @@ function selectBestSource(sources: NodeListOf<Element>): Element | null {
 	
 	// If only one source, return it
 	if (sources.length === 1) {
-		return sources[0];
+		return sources[0] || null;
 	}
 	
 	// First, try to find a source without media queries (default)
 	for (let i = 0; i < sources.length; i++) {
-		if (!sources[i].hasAttribute('media')) {
-			return sources[i];
+		const source = sources[i];
+		if (source && !source.hasAttribute('media')) {
+			return source;
 		}
 	}
 	
@@ -973,6 +987,7 @@ function selectBestSource(sources: NodeListOf<Element>): Element | null {
 	
 	for (let i = 0; i < sources.length; i++) {
 		const source = sources[i];
+		if (!source) continue;
 		const srcset = source.getAttribute('srcset');
 		if (!srcset) continue;
 		
@@ -982,7 +997,7 @@ function selectBestSource(sources: NodeListOf<Element>): Element | null {
 		
 		if (widthMatch && widthMatch[1]) {
 			const width = parseInt(widthMatch[1], 10);
-			const dpr = dprMatch ? parseFloat(dprMatch[1]) : 1;
+			const dpr = dprMatch?.[1] ? parseFloat(dprMatch[1]) : 1;
 			
 			// Calculate effective resolution (width * DPR)
 			const resolution = width * dpr;
@@ -1000,5 +1015,5 @@ function selectBestSource(sources: NodeListOf<Element>): Element | null {
 	}
 	
 	// If no resolution found, return the first source
-	return sources[0];
+	return sources[0] || null;
 }

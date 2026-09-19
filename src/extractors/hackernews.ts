@@ -21,7 +21,7 @@ export class HackerNewsExtractor extends BaseExtractor {
 	private isListingPage: boolean;
 	private mainComment: Element | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.mainPost = document.querySelector('.fatitem');
 		this.isListingPage = this.detectListingPage();

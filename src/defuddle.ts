@@ -1,5 +1,5 @@
 import { MetadataExtractor } from './metadata';
-import { DefuddleOptions, DefuddleResponse, MetaTagItem, DebugRemoval } from './types';
+import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem, DebugRemoval } from './types';
 import { ExtractorRegistry } from './extractor-registry';
 import type { ExtractorOptions } from './extractors/_base';
 import { BaseExtractor } from './extractors/_base';
@@ -20,6 +20,7 @@ import { removeByContentPattern, removeEyebrowLabel } from './removals/content-p
 import { removeMetadataBlock } from './removals/metadata-block';
 import { getComputedStyle, textPreview, countWords } from './utils';
 import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassName } from './utils/dom';
+import { isRecord } from './utils/unknown';
 
 interface StyleChange {
 	selector: string;
@@ -44,10 +45,10 @@ export class Defuddle {
 	private doc: Document;
 	private options: DefuddleOptions;
 	private debug: boolean;
-	private _schemaOrgData: any = undefined;
+	private _schemaOrgData: unknown;
 	private _schemaOrgExtracted = false;
 	private _metaTags: MetaTagItem[] | undefined;
-	private _metadata: any | undefined;
+	private _metadata: DefuddleMetadata | undefined;
 	private _mobileStyles: StyleChange[] | undefined;
 	private _smallImages: Set<string> | undefined;
 	private _inExtractorPipelineRun = false;
@@ -67,7 +68,7 @@ export class Defuddle {
 	 * Lazily extract and cache schema.org data. Must be called before
 	 * parse() strips script tags from the document.
 	 */
-	private getSchemaOrgData(): any {
+	private getSchemaOrgData(): unknown {
 		if (!this._schemaOrgExtracted) {
 			this._schemaOrgData = this._extractSchemaOrgData(this.doc);
 			this._schemaOrgExtracted = true;
@@ -199,7 +200,7 @@ export class Defuddle {
 	/**
 	 * Extract text content from schema.org data (e.g. SocialMediaPosting, Article)
 	 */
-	private _getSchemaText(schemaOrgData: any, depth: number = 0): string {
+	private _getSchemaText(schemaOrgData: unknown, depth: number = 0): string {
 		if (!schemaOrgData || depth > 10) return '';
 
 		const items = Array.isArray(schemaOrgData) ? schemaOrgData : [schemaOrgData];
@@ -210,14 +211,14 @@ export class Defuddle {
 				if (found) return found;
 				continue;
 			}
-			if (item?.text && typeof item.text === 'string') {
+			if (isRecord(item) && typeof item.text === 'string') {
 				return item.text;
 			}
-			if (item?.articleBody && typeof item.articleBody === 'string') {
+			if (isRecord(item) && typeof item.articleBody === 'string') {
 				return item.articleBody;
 			}
 			// Traverse @graph arrays (common in JSON-LD with multiple entities)
-			if (item?.['@graph'] && Array.isArray(item['@graph'])) {
+			if (isRecord(item) && Array.isArray(item['@graph'])) {
 				const found = this._getSchemaText(item['@graph'], depth + 1);
 				if (found) return found;
 			}
@@ -348,8 +349,10 @@ export class Defuddle {
 
 			for (const [key, group] of groups) {
 				if (group.length < 2) continue;
+				const firstImage = group[0];
+				if (!firstImage) continue;
 				// Same-src images with alt text are legitimate repeats, not dupes
-				if (key !== null && group.every(img => img.getAttribute('src') === group[0].getAttribute('src'))) continue;
+				if (key !== null && group.every(img => img.getAttribute('src') === firstImage.getAttribute('src'))) continue;
 				this._keepBestImage(group);
 			}
 		}
@@ -363,6 +366,7 @@ export class Defuddle {
 		const imgs = Array.from(body.querySelectorAll('img'));
 		for (let i = 0; i < imgs.length - 1; i++) {
 			const img = imgs[i];
+			if (!img) continue;
 			if (!img.parentElement) continue; // already removed as a loser
 			if (img.closest('noscript') || img.closest('figure')) continue;
 
@@ -372,6 +376,7 @@ export class Defuddle {
 			if (!src || src.startsWith('data:')) continue;
 
 			const other = imgs[i + 1];
+			if (!other) continue;
 			if (!other.parentElement) continue;
 			if (other.closest('noscript') || other.closest('figure')) continue;
 
@@ -411,9 +416,12 @@ export class Defuddle {
 
 	private _keepBestImage(group: Element[]): void {
 		let best = group[0];
+		if (!best) return;
 		for (let i = 1; i < group.length; i++) {
-			const winner = this._pickBestImage(best, group[i]);
-			(winner === best ? group[i] : best).remove();
+			const candidate = group[i];
+			if (!candidate) continue;
+			const winner = this._pickBestImage(best, candidate);
+			(winner === best ? candidate : best).remove();
 			best = winner;
 		}
 	}
@@ -445,7 +453,7 @@ export class Defuddle {
 
 	/** Strip protocol and query string for loose URL comparison. */
 	private _normalizeSrc(url: string): string {
-		return url.replace(/^https?:\/\//, '').split('?')[0];
+		return url.replace(/^https?:\/\//, '').split('?')[0] || '';
 	}
 
 	/**
@@ -502,7 +510,7 @@ export class Defuddle {
 	private static _urlWidth(img: Element): number {
 		const src = img.getAttribute('src') || '';
 		const m = src.match(Defuddle._urlWidthPattern);
-		return m ? parseInt(m[1], 10) : 0;
+		return m?.[1] ? parseInt(m[1], 10) : 0;
 	}
 
 	/**
@@ -687,13 +695,16 @@ export class Defuddle {
 		let lastIndex = 0;
 
 		while ((match = entryPattern.exec(srcset)) !== null) {
-			let url = match[1].trim();
+			const rawUrl = match[1];
+			const rawWidth = match[2];
+			if (!rawUrl || !rawWidth) continue;
+			let url = rawUrl.trim();
 			if (lastIndex > 0) {
 				url = url.replace(/^,\s*/, '');
 			}
 			lastIndex = entryPattern.lastIndex;
 
-			const width = parseFloat(match[2]);
+			const width = parseFloat(rawWidth);
 			if (url && width > bestWidth) {
 				bestWidth = width;
 				bestUrl = url;
@@ -759,7 +770,7 @@ export class Defuddle {
 	}
 
 	private async tryAsyncExtractor(
-		finder: (document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) => BaseExtractor | null
+		finder: (document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) => BaseExtractor | null
 	): Promise<DefuddleResponse | null> {
 		try {
 			const url = this.options.url || this.doc.URL;
@@ -903,12 +914,12 @@ export class Defuddle {
 			const smallImages = this._smallImages;
 
 			// Clone document
-			let clone!: Document;
-			profileStep('cloneDocument', () => {
-				clone = this.doc.cloneNode(true) as Document;
+			const clone = profileStep('cloneDocument', (): Document => {
+				const clonedDocument = this.doc.cloneNode(true) as Document;
 				// Merge adjacent text nodes that some DOM implementations (e.g. linkedom)
 				// create when parsing HTML entities like &#39;
-				clone.body?.normalize();
+				clonedDocument.body?.normalize();
+				return clonedDocument;
 			});
 
 			// Flatten shadow DOM content into the clone
@@ -966,31 +977,32 @@ export class Defuddle {
 					metaTags: pageMetaTags
 				};
 			}
+			const contentElement = mainContent;
 
 			// Remove h1-adjacent date/author metadata blocks from the content.
 			// These are extracted as frontmatter but also appear in the body when a
 			// wide container (e.g. <main>) is selected as the content element.
 			profileStep('removeMetadataBlock', () => {
 				if (metadata.published || metadata.author) {
-					removeMetadataBlock(mainContent!);
+					removeMetadataBlock(contentElement);
 				}
 				// Remove <wbr> elements — word break opportunity hints that carry no
 				// content but cause unwanted whitespace during standardization.
-				mainContent!.querySelectorAll('wbr').forEach(el => el.remove());
+				contentElement.querySelectorAll('wbr').forEach(el => el.remove());
 			});
 
 			// Pull in footnote sections that live outside the main content element
 			profileStep('adoptExternalFootnotes', () => {
 				if (options.standardize) {
-					this.adoptExternalFootnotes(mainContent!, clone);
+					this.adoptExternalFootnotes(contentElement, clone);
 				}
 			});
 
 			// Standardize footnotes before cleanup (CSS sidenotes use display:none)
 			profileStep('standardizeFootnotesCallouts', () => {
 				if (options.standardize) {
-					standardizeFootnotes(mainContent!);
-					standardizeCallouts(mainContent!);
+					standardizeFootnotes(contentElement);
+					standardizeCallouts(contentElement);
 				}
 			});
 
@@ -1012,8 +1024,8 @@ export class Defuddle {
 			// are anchored on the first <h1>, which some sites strip via class
 			// (e.g. Substack's .post-title) in the selector phase.
 			profileStep('removeEyebrowLabel', () => {
-				if (options.removeContentPatterns && mainContent) {
-					removeEyebrowLabel(mainContent!, this.debug, debugRemovals);
+				if (options.removeContentPatterns) {
+					removeEyebrowLabel(contentElement, this.debug, debugRemovals);
 				}
 			});
 
@@ -1027,7 +1039,7 @@ export class Defuddle {
 						this.debug,
 						options.removeExactSelectors,
 						options.removePartialSelectors,
-						mainContent!,
+						contentElement,
 						debugRemovals,
 						options.removeHiddenElements === false
 					);
@@ -1038,35 +1050,35 @@ export class Defuddle {
 			// on link density, text ratios, and navigation indicators.
 			profileStep('removeLowScoring', () => {
 				if (options.removeLowScoring) {
-					ContentScorer.scoreAndRemove(clone, this.debug, debugRemovals, mainContent!);
+					ContentScorer.scoreAndRemove(clone, this.debug, debugRemovals, contentElement);
 				}
 			});
 
 			// Remove elements by content patterns (read time, boilerplate, article cards)
 			profileStep('removeByContentPattern', () => {
-				if (options.removeContentPatterns && mainContent) {
+				if (options.removeContentPatterns) {
 					const url = this.options.url || this.doc.URL || '';
-					removeByContentPattern(mainContent!, this.debug, url, metadata.title || '', metadata.description || '', debugRemovals);
+					removeByContentPattern(contentElement, this.debug, url, metadata.title || '', metadata.description || '', debugRemovals);
 				}
 			});
 
 			// Normalize the main content
 			profileStep('standardizeContent', () => {
 				if (options.standardize) {
-					standardizeContent(mainContent!, metadata, this.doc, this.debug, doProfile ? profile : undefined);
+					standardizeContent(contentElement, metadata, this.doc, this.debug, doProfile ? profile : undefined);
 				}
 			});
 
 			// Resolve relative URLs to absolute
-			profileStep('resolveRelativeUrls', () => this.resolveRelativeUrls(mainContent!));
+			profileStep('resolveRelativeUrls', () => this.resolveRelativeUrls(contentElement));
 
 			// Remove duplicate images (same alt, different resolution)
 			// after all image processing and URL resolution is complete
-			this._deduplicateImages(mainContent!);
+			this._deduplicateImages(contentElement);
 
 			// Remove cover/hero image that duplicates the metadata image.
 			// If the content image has a higher-resolution srcset URL, upgrade metadata.
-			const bestCoverUrl = this._removeCoverImage(mainContent!, metadata.image || '');
+			const bestCoverUrl = this._removeCoverImage(contentElement, metadata.image || '');
 			if (bestCoverUrl) {
 				metadata.image = bestCoverUrl;
 			}
@@ -1133,7 +1145,7 @@ export class Defuddle {
 		return countWords(text);
 	}
 
-	private _log(...args: any[]): void {
+	private _log(...args: unknown[]): void {
 		if (this.debug) {
 			console.log('Defuddle:', ...args);
 		}
@@ -1185,7 +1197,7 @@ export class Defuddle {
 			// Process all media rules in a single pass
 			mediaRules.forEach(rule => {
 				const match = rule.conditionText.match(maxWidthRegex);
-				if (match) {
+				if (match?.[1]) {
 					const maxWidth = parseInt(match[1]);
 					
 					if (MOBILE_WIDTH <= maxWidth) {
@@ -1275,7 +1287,9 @@ export class Defuddle {
 		}
 
 		// If we only matched body, try table-based detection
-		if (candidates.length === 1 && candidates[0].element.tagName.toLowerCase() === 'body') {
+		const top = candidates[0];
+		if (!top) return this.findContentByScoring(doc);
+		if (candidates.length === 1 && top.element.tagName.toLowerCase() === 'body') {
 			const tableContent = this.findTableBasedContent(doc);
 			if (tableContent) {
 				return tableContent;
@@ -1291,10 +1305,10 @@ export class Defuddle {
 		// Skip this when the parent contains multiple children matching the
 		// same selector — that indicates a listing/portfolio page where the
 		// parent is the real content container.
-		const top = candidates[0];
 		let best = top;
 		for (let i = 1; i < candidates.length; i++) {
 			const child = candidates[i];
+			if (!child) continue;
 			const childWords = countWords(child.element.textContent || '');
 			if (child.selectorIndex < best.selectorIndex && best.element.contains(child.element) && childWords > 50) {
 				// Count how many candidates share this selector index inside
@@ -1369,7 +1383,8 @@ export class Defuddle {
 			}
 		});
 
-		return candidates.length > 0 ? candidates.sort((a, b) => b.score - a.score)[0].element : null;
+		if (candidates.length === 0) return null;
+		return candidates.sort((a, b) => b.score - a.score)[0]?.element || null;
 	}
 
 	private getElementSelector(element: Element): string {
@@ -1400,12 +1415,12 @@ export class Defuddle {
 
 	// Move footnote sections that live outside the main content element into it.
 	private adoptExternalFootnotes(mainContent: Element, root: Document | Element): void {
-		const body = (root as any).body || root;
+		const body = root.nodeType === 9 ? (root as Document).body : root;
 		if (!body || mainContent === body) return;
 
 		body.querySelectorAll('div, section, aside').forEach((el: Element) => {
 			const className = getClassName(el);
-			const id = (el as any).id || '';
+			const id = el.id || '';
 			if (!/footnote/i.test(className) && !/footnote/i.test(id)) return;
 
 			if (mainContent.contains(el) || el.contains(mainContent)) return;
@@ -1475,12 +1490,15 @@ export class Defuddle {
 				let lastIdx = 0;
 
 				while ((match = entryPattern.exec(srcset)) !== null) {
-					let url = match[1].trim();
+					const rawUrl = match[1];
+					const descriptor = match[2];
+					if (!rawUrl || !descriptor) continue;
+					let url = rawUrl.trim();
 					if (lastIdx > 0) {
 						url = url.replace(/^,\s*/, '');
 					}
 					lastIdx = entryPattern.lastIndex;
-					entries.push(`${resolve(url)} ${match[2]}`);
+					entries.push(`${resolve(url)} ${descriptor}`);
 				}
 
 				if (entries.length > 0) {
@@ -1562,6 +1580,7 @@ export class Defuddle {
 			// Direct traversal works (main world / Node.js)
 			for (let i = origElements.length - 1; i >= 0; i--) {
 				const origEl = origElements[i];
+				if (!origEl) continue;
 				if (!origEl.shadowRoot) continue;
 
 				const cloneEl = cloneElements[i];
@@ -1578,6 +1597,7 @@ export class Defuddle {
 			const shadowData: {cloneEl: Element, html: string}[] = [];
 			for (let i = 0; i < origElements.length; i++) {
 				const origEl = origElements[i];
+				if (!origEl) continue;
 				const shadowHtml = origEl.getAttribute('data-defuddle-shadow');
 				if (!shadowHtml) continue;
 
@@ -1613,7 +1633,9 @@ export class Defuddle {
 			rcPattern.lastIndex = 0;
 			let match;
 			while ((match = rcPattern.exec(text)) !== null) {
-				swaps.push({ templateId: match[1], contentId: match[2] });
+				const templateId = match[1];
+				const contentId = match[2];
+				if (templateId && contentId) swaps.push({ templateId, contentId });
 			}
 		}
 
@@ -1693,9 +1715,9 @@ export class Defuddle {
 		return serializeHTML(container);
 	}
 
-	private _extractSchemaOrgData(doc: Document): any {
+	private _extractSchemaOrgData(doc: Document): unknown[] {
 		const schemaScripts = doc.querySelectorAll('script[type="application/ld+json"]');
-		const rawSchemaItems: any[] = [];
+		const rawSchemaItems: unknown[] = [];
 
 		schemaScripts.forEach(script => {
 			let jsonContent = script.textContent || '';
@@ -1707,9 +1729,9 @@ export class Defuddle {
 					.replace(/^\s*(\*\/|\/\*)\s*|\s*(\*\/|\/\*)\s*$/g, '')
 					.trim();
 					
-				const jsonData = JSON.parse(jsonContent);
+				const jsonData: unknown = JSON.parse(jsonContent);
 
-				if (jsonData['@graph'] && Array.isArray(jsonData['@graph'])) {
+				if (isRecord(jsonData) && Array.isArray(jsonData['@graph'])) {
 					rawSchemaItems.push(...jsonData['@graph']);
 				} else {
 					rawSchemaItems.push(jsonData);
@@ -1722,13 +1744,13 @@ export class Defuddle {
 			}
 		});
 
-		const decodeStringsInObject = (item: any): any => {
+		const decodeStringsInObject = (item: unknown): unknown => {
 			if (typeof item === 'string') {
 				return this._decodeHTMLEntities(item);
 			} else if (Array.isArray(item)) {
 				return item.map(decodeStringsInObject);
-			} else if (typeof item === 'object' && item !== null) {
-				const newItem: { [key: string]: any } = {};
+			} else if (isRecord(item)) {
+				const newItem: Record<string, unknown> = {};
 				for (const key in item) {
 					if (Object.prototype.hasOwnProperty.call(item, key)) {
 						newItem[key] = decodeStringsInObject(item[key]);

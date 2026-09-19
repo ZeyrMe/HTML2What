@@ -3,6 +3,7 @@ import { ExtractorResult } from '../types/extractors';
 import { escapeHtml } from '../utils/dom';
 import { countWords, CJK_CHAR_RANGES } from '../utils';
 import { buildTranscript } from '../utils/transcript';
+import { getArray, getNumber, getPath, getRecord, getString, isRecord } from '../utils/unknown';
 
 const CJK_SENTENCE_PUNCT = '\u3002\uFF01\uFF1F';  // 。！？
 const CJK_CLOSE_QUOTES = '\u300D\u300F\uFF09';    // 」』）
@@ -53,6 +54,21 @@ const INNERTUBE_WEB_CONTEXT = {
 
 type TranscriptResult = { html: string; text: string; languageCode?: string };
 
+export interface CaptionTrack {
+	baseUrl?: string;
+	languageCode?: string;
+	kind?: string;
+	name?: { simpleText?: string; runs?: Array<{ text?: string }> };
+}
+
+export interface VideoData {
+	name?: string;
+	author?: string;
+	description?: string;
+	thumbnailUrl?: string | string[];
+	uploadDate?: string;
+}
+
 interface TranscriptSelectors {
 	segments: string;
 	timestamp: string;
@@ -75,13 +91,11 @@ const MOBILE_TRANSCRIPT_SELECTORS: TranscriptSelectors = {
 
 export class YoutubeExtractor extends BaseExtractor {
 	private videoElement: HTMLVideoElement | null;
-	private inlineJsonCache = new Map<string, any>();
-	protected override schemaOrgData: any;
+	private inlineJsonCache = new Map<string, unknown>();
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.videoElement = document.querySelector('video');
-		this.schemaOrgData = schemaOrgData;
 	}
 
 	canExtract(): boolean {
@@ -138,21 +152,35 @@ export class YoutubeExtractor extends BaseExtractor {
 		return this.languageCodeMatchesPreference(transcript.languageCode, this.options.language);
 	}
 
-	private getCaptionTracks(playerData: any): any[] {
-		const captionTracks = playerData?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-		return Array.isArray(captionTracks) ? captionTracks : [];
+	getCaptionTracks(playerData: unknown): CaptionTrack[] {
+		const captionTracks = getPath(playerData, ['captions', 'playerCaptionsTracklistRenderer', 'captionTracks']);
+		if (!Array.isArray(captionTracks)) return [];
+		return captionTracks.filter(isRecord).map(track => {
+			const runs = getArray(getRecord(track, 'name'), 'runs')
+				?.filter(isRecord)
+				.map(run => ({ text: getString(run, 'text') }));
+			return {
+				baseUrl: getString(track, 'baseUrl'),
+				languageCode: getString(track, 'languageCode'),
+				kind: getString(track, 'kind'),
+				name: {
+					simpleText: getString(getRecord(track, 'name'), 'simpleText'),
+					runs,
+				},
+			};
+		});
 	}
 
 	// More permissive than languageCodeMatchesPreference: also matches across regional variants
 	// (zh-Hant satisfies zh-CN) as a last resort, since any Chinese is better than English.
-	private findPreferredCaptionTrack(captionTracks: any[], preferredLang?: string): any | undefined {
+	private findPreferredCaptionTrack(captionTracks: CaptionTrack[], preferredLang?: string): CaptionTrack | undefined {
 		const norm = this.normalizeLanguageCode(preferredLang);
 		if (!norm) return undefined;
 		const base = norm.split('-')[0];
 		const normalized = captionTracks.map(t => ({ t, code: this.normalizeLanguageCode(t.languageCode) }));
 
 		// At each specificity level, prefer non-ASR tracks
-		const findBest = (predicate: (item: { t: any; code: string }) => boolean) => {
+		const findBest = (predicate: (item: { t: CaptionTrack; code: string }) => boolean) => {
 			const matches = normalized.filter(predicate);
 			return (matches.find(({ t }) => t.kind !== 'asr') ?? matches[0])?.t;
 		};
@@ -163,26 +191,24 @@ export class YoutubeExtractor extends BaseExtractor {
 	}
 
 	private languageBase(code?: string): string {
-		return this.normalizeLanguageCode(code).split('-')[0];
+		return this.normalizeLanguageCode(code).split('-')[0] || '';
 	}
 
-	private isEnglishTrack(track: any): boolean {
+	private isEnglishTrack(track: CaptionTrack): boolean {
 		return this.languageBase(track?.languageCode) === 'en';
 	}
 
 	// YouTube's default caption for the current audio track. Translation
 	// tracks are listed alphabetically (Afrikaans, Arabic, …), so index 0
 	// is usually a translation rather than the spoken language.
-	private getDefaultCaptionTrack(captionTracks: any[], playerData?: any): any | undefined {
-		const renderer = playerData?.captions?.playerCaptionsTracklistRenderer;
-		if (!renderer || captionTracks.length === 0) return undefined;
+	private getDefaultCaptionTrack(captionTracks: CaptionTrack[], playerData?: unknown): CaptionTrack | undefined {
+		const renderer = getPath(playerData, ['captions', 'playerCaptionsTracklistRenderer']);
+		if (!isRecord(renderer) || captionTracks.length === 0) return undefined;
 
-		const audioTracks = Array.isArray(renderer.audioTracks) ? renderer.audioTracks : [];
-		const defaultAudioIndex = typeof renderer.defaultAudioTrackIndex === 'number'
-			? renderer.defaultAudioTrackIndex
-			: 0;
+		const audioTracks = getArray(renderer, 'audioTracks') ?? [];
+		const defaultAudioIndex = getNumber(renderer, 'defaultAudioTrackIndex') ?? 0;
 		const audioTrack = audioTracks[defaultAudioIndex] ?? audioTracks[0];
-		const index = audioTrack?.defaultCaptionTrackIndex ?? renderer.defaultCaptionTrackIndex;
+		const index = getNumber(audioTrack, 'defaultCaptionTrackIndex') ?? getNumber(renderer, 'defaultCaptionTrackIndex');
 		if (typeof index !== 'number' || index < 0 || index >= captionTracks.length) {
 			return undefined;
 		}
@@ -191,18 +217,18 @@ export class YoutubeExtractor extends BaseExtractor {
 
 	// ASR language is the spoken language. Prefer a manual track in that
 	// family (en-US, en-GB) over the auto-generated track itself.
-	private getOriginalLanguageTrack(captionTracks: any[]): any | undefined {
-		const asrTrack = captionTracks.find((track: any) => track.kind === 'asr');
+	private getOriginalLanguageTrack(captionTracks: CaptionTrack[]): CaptionTrack | undefined {
+		const asrTrack = captionTracks.find(track => track.kind === 'asr');
 		const base = this.languageBase(asrTrack?.languageCode);
 		if (!base) return undefined;
 
-		const manualOriginal = captionTracks.find((track: any) =>
+		const manualOriginal = captionTracks.find(track =>
 			track.kind !== 'asr' && this.languageBase(track.languageCode) === base
 		);
 		return manualOriginal ?? asrTrack;
 	}
 
-	private pickCaptionTrack(captionTracks: any[], playerData?: any): any | undefined {
+	pickCaptionTrack(captionTracks: CaptionTrack[], playerData?: unknown): CaptionTrack | undefined {
 		if (!captionTracks.length) return undefined;
 
 		const preferredLang = this.options.language;
@@ -220,14 +246,14 @@ export class YoutubeExtractor extends BaseExtractor {
 		// Prefer English including regional variants (en-US, en-GB). The
 		// previous exact `languageCode === 'en'` check missed those and
 		// fell through to the first translation track.
-		const nonAsr = captionTracks.filter((track: any) => track.kind !== 'asr');
+		const nonAsr = captionTracks.filter(track => track.kind !== 'asr');
 		const pool = nonAsr.length > 0 ? nonAsr : captionTracks;
-		return pool.find((track: any) => this.isEnglishTrack(track)) || pool[0];
+		return pool.find(track => this.isEnglishTrack(track)) || pool[0];
 	}
 
-	private getTrackDisplayName(track: any): string {
-		return track?.name?.simpleText
-			|| track?.name?.runs?.map((run: any) => run?.text || '').join('').trim()
+	private getTrackDisplayName(track: CaptionTrack): string {
+		return track.name?.simpleText
+			|| track.name?.runs?.map(run => run.text || '').join('').trim()
 			|| '';
 	}
 
@@ -252,7 +278,7 @@ export class YoutubeExtractor extends BaseExtractor {
 		}
 
 		const normalizedSelectedLabel = this.normalizeLanguageLabel(selectedLabel);
-		const matchingTrack = captionTracks.find((track: any) =>
+		const matchingTrack = captionTracks.find(track =>
 			this.normalizeLanguageLabel(this.getTrackDisplayName(track)) === normalizedSelectedLabel
 		);
 
@@ -267,8 +293,8 @@ export class YoutubeExtractor extends BaseExtractor {
 		// After YouTube SPA navigation, ytInitialData is stale from the previous page load.
 		// Validate it belongs to the current video before using it.
 		if (videoId) {
-			const currentVideoId = inlineData?.currentVideoEndpoint?.watchEndpoint?.videoId;
-			const endpointVideoId = inlineData?.endpoint?.watchEndpoint?.videoId;
+			const currentVideoId = getString(getPath(inlineData, ['currentVideoEndpoint', 'watchEndpoint']), 'videoId');
+			const endpointVideoId = getString(getPath(inlineData, ['endpoint', 'watchEndpoint']), 'videoId');
 			if (currentVideoId !== videoId && endpointVideoId !== videoId) return [];
 		}
 
@@ -372,7 +398,7 @@ export class YoutubeExtractor extends BaseExtractor {
 		}
 	}
 
-	private canOpenTranscriptPanel(): boolean {
+	canOpenTranscriptPanel(): boolean {
 		return typeof this.document.defaultView?.MutationObserver === 'function';
 	}
 
@@ -392,7 +418,7 @@ export class YoutubeExtractor extends BaseExtractor {
 			author: channelName,
 			site: 'YouTube',
 			image: Array.isArray(videoData.thumbnailUrl) ? videoData.thumbnailUrl[0] || '' : '',
-			published: videoData.uploadDate,
+			published: videoData.uploadDate || '',
 			description: description.slice(0, 200).trim(),
 		};
 
@@ -419,32 +445,46 @@ export class YoutubeExtractor extends BaseExtractor {
 		return `<p>${escapeHtml(description).replace(/\n/g, '<br>')}</p>`;
 	}
 
-	private getVideoData(): any {
+	getVideoData(): VideoData {
 		const videoId = this.getVideoId();
 
 		// Read ld+json directly from the DOM so we can validate it against the current video ID.
 		// schemaOrgData (passed in at construction) may be absent or stale after YouTube SPA
 		// navigation because YouTube removes the VideoObject ld+json block on client-side nav.
 		const scripts = Array.from(this.document.querySelectorAll('script[type="application/ld+json"]'));
-		let fallbackVideoObject: any | undefined;
+		let fallbackVideoObject: VideoData | undefined;
 
 		for (const script of scripts) {
 			try {
-				const data = JSON.parse(script.textContent || '');
+				const data: unknown = JSON.parse(script.textContent || '');
 				const items = Array.isArray(data) ? data : [data];
-				const videoObject = items.find((item: any) => {
-					if (item['@type'] !== 'VideoObject') return false;
+				const rawVideoObject = items.find(item => {
+					if (getString(item, '@type') !== 'VideoObject') return false;
 					if (!videoId) return true;
-					const id: string = item['@id'] || item['url'] || item['embedUrl'] || '';
+					const id = getString(item, '@id') || getString(item, 'url') || getString(item, 'embedUrl') || '';
 					return id.includes(videoId);
 				});
+				if (!rawVideoObject) continue;
+				const thumbnailValue = isRecord(rawVideoObject) ? rawVideoObject.thumbnailUrl : undefined;
+				const thumbnailUrl = typeof thumbnailValue === 'string'
+					? thumbnailValue
+					: Array.isArray(thumbnailValue)
+						? thumbnailValue.filter((value): value is string => typeof value === 'string')
+						: undefined;
+				const videoObject: VideoData = {
+					name: getString(rawVideoObject, 'name'),
+					author: getString(rawVideoObject, 'author'),
+					description: getString(rawVideoObject, 'description'),
+					thumbnailUrl,
+					uploadDate: getString(rawVideoObject, 'uploadDate'),
+				};
 				// If the VideoObject contains a "description" property, it is the main video metadata block. Use it directly.
 				// It contains: "@id", "name", "author", "description", "duration", "embedUrl", "uploadDate", "genre", "thumbnailUrl", and "interactionStatistic" properties.
-				if (videoObject && videoObject.description) return videoObject;
+				if (videoObject.description) return videoObject;
 				// If the VideoObject contains a "comment" property, it contains data related to the first comment rendered on the page.
 				// It also contains: "@id", "name", "thumbnailUrl", and "uploadDate" properties of the video.
 				// Use it as a fallback if can't find a better match.
-				if (videoObject && (videoObject.comment || !fallbackVideoObject)) fallbackVideoObject = videoObject;
+				if ((isRecord(rawVideoObject) && 'comment' in rawVideoObject) || !fallbackVideoObject) fallbackVideoObject = videoObject;
 
 			} catch {
 				// ignore invalid JSON
@@ -470,7 +510,7 @@ export class YoutubeExtractor extends BaseExtractor {
 		return {};
 	}
 
-	private getChannelName(videoData: any): string {
+	private getChannelName(videoData: VideoData): string {
 		const fromDom = this.getChannelNameFromDom();
 		if (fromDom) {
 			return fromDom;
@@ -481,7 +521,7 @@ export class YoutubeExtractor extends BaseExtractor {
 			return fromPlayer;
 		}
 
-		return videoData?.author || '';
+		return videoData.author || '';
 	}
 
 	private getChannelNameFromDom(): string {
@@ -506,14 +546,12 @@ export class YoutubeExtractor extends BaseExtractor {
 		if (!authorRoot) return '';
 
 		const metaName = authorRoot.querySelector('meta[itemprop="name"]');
-		if (metaName?.getAttribute('content')) {
-			return metaName.getAttribute('content')!.trim();
-		}
+		const metaContent = metaName?.getAttribute('content');
+		if (metaContent) return metaContent.trim();
 
 		const linkName = authorRoot.querySelector('link[itemprop="name"]');
-		if (linkName?.getAttribute('content')) {
-			return linkName.getAttribute('content')!.trim();
-		}
+		const linkContent = linkName?.getAttribute('content');
+		if (linkContent) return linkContent.trim();
 
 		const text = authorRoot.querySelector('[itemprop="name"], a, span');
 		return text?.textContent?.trim() || '';
@@ -523,24 +561,24 @@ export class YoutubeExtractor extends BaseExtractor {
 		const data = this.getValidatedPlayerResponse();
 		if (!data) return '';
 
-		return data.videoDetails?.author
-			|| data.videoDetails?.ownerChannelName
-			|| data.microformat?.playerMicroformatRenderer?.ownerChannelName
+		return getString(getRecord(data, 'videoDetails'), 'author')
+			|| getString(getRecord(data, 'videoDetails'), 'ownerChannelName')
+			|| getString(getPath(data, ['microformat', 'playerMicroformatRenderer']), 'ownerChannelName')
 			|| '';
 	}
 
 	/** Returns ytInitialPlayerResponse only if its video ID matches the current URL (stale after SPA navigation). */
-	private getValidatedPlayerResponse(): any | null {
+	private getValidatedPlayerResponse(): unknown | null {
 		const videoId = this.getVideoId();
 		if (!videoId) return null;
 		const data = this.parseInlineJson('ytInitialPlayerResponse');
 		if (!data) return null;
-		const detailVideoId = data.videoDetails?.videoId;
-		const microformatVideoId = data.microformat?.playerMicroformatRenderer?.externalVideoId;
+		const detailVideoId = getString(getRecord(data, 'videoDetails'), 'videoId');
+		const microformatVideoId = getString(getPath(data, ['microformat', 'playerMicroformatRenderer']), 'externalVideoId');
 		return (detailVideoId === videoId || microformatVideoId === videoId) ? data : null;
 	}
 
-	private parseInlineJson(globalName: string): any | null {
+	private parseInlineJson(globalName: string): unknown | null {
 		if (this.inlineJsonCache.has(globalName)) {
 			return this.inlineJsonCache.get(globalName);
 		}
@@ -563,7 +601,7 @@ export class YoutubeExtractor extends BaseExtractor {
 					if (depth === 0) {
 						const jsonText = text.slice(startIndex, i + 1);
 						try {
-							const parsed = JSON.parse(jsonText);
+						const parsed: unknown = JSON.parse(jsonText);
 							this.inlineJsonCache.set(globalName, parsed);
 							return parsed;
 						} catch (error) {
@@ -578,7 +616,7 @@ export class YoutubeExtractor extends BaseExtractor {
 		return null;
 	}
 
-	private async fetchTranscript(): Promise<TranscriptResult | undefined> {
+	async fetchTranscript(): Promise<TranscriptResult | undefined> {
 		try {
 			const videoId = this.getVideoId();
 			if (!videoId) return undefined;
@@ -588,8 +626,8 @@ export class YoutubeExtractor extends BaseExtractor {
 			// Start caption XML fetch from inline data immediately (no API needed).
 			// Runs in parallel with the API-based path below.
 			const inlineTrack = this.getInlineCaptionTrack();
-			const inlineXmlPromise = inlineTrack
-				? this.fetchCaptionXml(inlineTrack, chaptersPromise)
+			const inlineXmlPromise = inlineTrack?.baseUrl
+				? this.fetchCaptionXml({ baseUrl: inlineTrack.baseUrl, languageCode: inlineTrack.languageCode }, chaptersPromise)
 				: undefined;
 
 			// API-based path: fetch player data for fresh caption tracks
@@ -601,7 +639,7 @@ export class YoutubeExtractor extends BaseExtractor {
 			// If the API returned a different/better track, fetch its XML.
 			// Skip if it's the same URL the inline path is already fetching.
 			const apiXmlPromise = apiTrack?.baseUrl && apiTrack.baseUrl !== inlineTrack?.baseUrl
-				? this.fetchCaptionXml(apiTrack, chaptersPromise)
+				? this.fetchCaptionXml({ baseUrl: apiTrack.baseUrl, languageCode: apiTrack.languageCode }, chaptersPromise)
 				: undefined;
 
 			// Prefer API result, fall back to inline
@@ -615,7 +653,7 @@ export class YoutubeExtractor extends BaseExtractor {
 		}
 	}
 
-	private getInlineCaptionTrack(): any | undefined {
+	private getInlineCaptionTrack(): CaptionTrack | undefined {
 		const data = this.getValidatedPlayerResponse();
 		const tracks = this.getCaptionTracks(data);
 		if (tracks.length === 0) return undefined;
@@ -770,7 +808,7 @@ export class YoutubeExtractor extends BaseExtractor {
 		}
 	}
 
-	private async fetchPlayerData(videoId: string): Promise<any> {
+	async fetchPlayerData(videoId: string): Promise<unknown> {
 		// Try iOS client first — doesn't require a special User-Agent header,
 		// so it works in browser extensions where User-Agent is a forbidden header.
 		try {
@@ -790,7 +828,7 @@ export class YoutubeExtractor extends BaseExtractor {
 				})
 			});
 			if (resp.ok) {
-				const data = await resp.json();
+				const data: unknown = await resp.json();
 				if (this.getCaptionTracks(data).length > 0) {
 					return data;
 				}
@@ -819,7 +857,7 @@ export class YoutubeExtractor extends BaseExtractor {
 				})
 			});
 			if (resp.ok) {
-				const data = await resp.json();
+				const data: unknown = await resp.json();
 				if (this.getCaptionTracks(data).length > 0) {
 					return data;
 				}
@@ -846,7 +884,7 @@ export class YoutubeExtractor extends BaseExtractor {
 				})
 			});
 			if (resp.ok) {
-				const data = await resp.json();
+				const data: unknown = await resp.json();
 				if (this.getCaptionTracks(data).length > 0) {
 					return data;
 				}
@@ -865,7 +903,7 @@ export class YoutubeExtractor extends BaseExtractor {
 		return undefined;
 	}
 
-	private async fetchChapters(videoId: string): Promise<{ title: string; start: number }[]> {
+	async fetchChapters(videoId: string): Promise<{ title: string; start: number }[]> {
 		const inlineChapters = this.getInlineChapters();
 		if (inlineChapters.length > 0) return inlineChapters;
 
@@ -884,7 +922,7 @@ export class YoutubeExtractor extends BaseExtractor {
 				})
 			});
 			if (!resp.ok) return [];
-			const data = await resp.json() as any;
+			const data: unknown = await resp.json();
 
 			// Try chapterRenderer from the player bar (explicit chapters)
 			const chapters = this.extractChaptersFromPlayerBar(data);
@@ -898,22 +936,23 @@ export class YoutubeExtractor extends BaseExtractor {
 		}
 	}
 
-	private extractChaptersFromPlayerBar(data: any): { title: string; start: number }[] {
+	private extractChaptersFromPlayerBar(data: unknown): { title: string; start: number }[] {
 		const chapters: { title: string; start: number }[] = [];
-		const panels = data?.playerOverlays?.playerOverlayRenderer
-			?.decoratedPlayerBarRenderer?.decoratedPlayerBarRenderer?.playerBar
-			?.multiMarkersPlayerBarRenderer?.markersMap;
+		const panels = getPath(data, [
+			'playerOverlays', 'playerOverlayRenderer', 'decoratedPlayerBarRenderer',
+			'decoratedPlayerBarRenderer', 'playerBar', 'multiMarkersPlayerBarRenderer', 'markersMap',
+		]);
 
 		if (!Array.isArray(panels)) return chapters;
 
 		for (const panel of panels) {
-			const markers = panel?.value?.chapters;
+			const markers = getPath(panel, ['value', 'chapters']);
 			if (!Array.isArray(markers)) continue;
 			for (const marker of markers) {
-				const ch = marker?.chapterRenderer;
-				if (!ch) continue;
-				const title = ch.title?.simpleText || '';
-				const startMs = ch.timeRangeStartMillis;
+				const chapter = getRecord(marker, 'chapterRenderer');
+				if (!chapter) continue;
+				const title = getString(getRecord(chapter, 'title'), 'simpleText') || '';
+				const startMs = getNumber(chapter, 'timeRangeStartMillis');
 				if (title && typeof startMs === 'number') {
 					chapters.push({ title, start: startMs / 1000 });
 				}
@@ -923,21 +962,22 @@ export class YoutubeExtractor extends BaseExtractor {
 		return chapters;
 	}
 
-	private extractChaptersFromEngagementPanels(data: any): { title: string; start: number }[] {
+	private extractChaptersFromEngagementPanels(data: unknown): { title: string; start: number }[] {
 		const chapters: { title: string; start: number }[] = [];
-		const panels = data?.engagementPanels;
+		const panels = getArray(data, 'engagementPanels');
 		if (!Array.isArray(panels)) return chapters;
 
 		for (const panel of panels) {
-			const content = panel?.engagementPanelSectionListRenderer?.content;
-			const items = content?.macroMarkersListRenderer?.contents;
+			const items = getPath(panel, [
+				'engagementPanelSectionListRenderer', 'content', 'macroMarkersListRenderer', 'contents',
+			]);
 			if (!Array.isArray(items)) continue;
 
 			for (const item of items) {
-				const renderer = item?.macroMarkersListItemRenderer;
+				const renderer = getRecord(item, 'macroMarkersListItemRenderer');
 				if (!renderer) continue;
-				const title = renderer.title?.simpleText || '';
-				const timeStr = renderer.timeDescription?.simpleText || '';
+				const title = getString(getRecord(renderer, 'title'), 'simpleText') || '';
+				const timeStr = getString(getRecord(renderer, 'timeDescription'), 'simpleText') || '';
 				if (!title || !timeStr) continue;
 
 				const seconds = this.parseTimestamp(timeStr);
@@ -953,27 +993,37 @@ export class YoutubeExtractor extends BaseExtractor {
 	private parseTimestamp(ts: string): number | null {
 		const parts = ts.split(':').map(Number);
 		if (parts.some(isNaN)) return null;
-		if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-		if (parts.length === 2) return parts[0] * 60 + parts[1];
+		if (parts.length === 3) {
+			const [hours, minutes, seconds] = parts;
+			if (hours === undefined || minutes === undefined || seconds === undefined) return null;
+			return hours * 3600 + minutes * 60 + seconds;
+		}
+		if (parts.length === 2) {
+			const [minutes, seconds] = parts;
+			if (minutes === undefined || seconds === undefined) return null;
+			return minutes * 60 + seconds;
+		}
 		return null;
 	}
 
-	private parseTranscriptXml(xml: string, languageCode: string, chapters: { title: string; start: number }[] = []): TranscriptResult | undefined {
+	parseTranscriptXml(xml: string, languageCode: string, chapters: { title: string; start: number }[] = []): TranscriptResult | undefined {
 		const segments: { start: number; text: string }[] = [];
 
 		// Handle srv3 format: <p t="ms" d="ms"><s>word</s>...</p>
 		const pRegex = /<p\s+t="(\d+)"[^>]*>([\s\S]*?)<\/p>/g;
 		let match;
 		while ((match = pRegex.exec(xml)) !== null) {
-			const startMs = parseInt(match[1], 10);
+			const startValue = match[1];
 			const inner = match[2];
+			if (startValue === undefined || inner === undefined) continue;
+			const startMs = parseInt(startValue, 10);
 
 			// Extract text from <s> children, or use raw text
 			let text = '';
 			const sRegex = /<s[^>]*>([^<]*)<\/s>/g;
 			let sMatch;
 			while ((sMatch = sRegex.exec(inner)) !== null) {
-				text += sMatch[1];
+				text += sMatch[1] || '';
 			}
 
 			// Fall back to stripping all tags if no <s> elements
@@ -996,8 +1046,11 @@ export class YoutubeExtractor extends BaseExtractor {
 		if (segments.length === 0) {
 			const textRegex = /<text\s+start="([^"]*)"[^>]*>([\s\S]*?)<\/text>/g;
 			while ((match = textRegex.exec(xml)) !== null) {
-				const start = parseFloat(match[1]);
-				let text = this.decodeEntities(match[2].replace(/<[^>]+>/g, '').replace(/\n/g, ' ').replace(/\s{2,}/g, ' '));
+				const startValue = match[1];
+				const rawText = match[2];
+				if (startValue === undefined || rawText === undefined) continue;
+				const start = parseFloat(startValue);
+				let text = this.decodeEntities(rawText.replace(/<[^>]+>/g, '').replace(/\n/g, ' ').replace(/\s{2,}/g, ' '));
 				if (text.trim()) {
 					segments.push({ start, text: text.trim() });
 				}
@@ -1031,10 +1084,10 @@ export class YoutubeExtractor extends BaseExtractor {
 			this._videoId = url.hostname === 'youtu.be'
 				? url.pathname.slice(1)
 				: url.pathname.includes('/shorts/')
-					? url.pathname.split('/shorts/')[1].split('/')[0]
+					? url.pathname.split('/shorts/')[1]?.split('/')[0] || ''
 				: new URLSearchParams(url.search).get('v') || '';
 		}
-		return this._videoId;
+		return this._videoId || '';
 	}
 
 	/**
@@ -1100,10 +1153,10 @@ export class YoutubeExtractor extends BaseExtractor {
 			const sentenceGroups = turn.speaker === undefined
 				? this.groupBySentence(turn.segments)
 				: this.mergeSentenceGroupsWithinTurn(this.groupBySentence(turn.segments));
-			for (let i = 0; i < sentenceGroups.length; i++) {
+			for (const [index, sentenceGroup] of sentenceGroups.entries()) {
 				groups.push({
-					...sentenceGroups[i],
-					speakerChange: i === 0 && turn.speakerChange,
+					...sentenceGroup,
+					speakerChange: index === 0 && turn.speakerChange,
 					speaker: turn.speaker,
 				});
 			}
@@ -1122,9 +1175,11 @@ export class YoutubeExtractor extends BaseExtractor {
 
 		for (let i = 0; i < turns.length; i++) {
 			const turn = turns[i];
+			if (!turn) continue;
 			if (turn.speaker === undefined || turn.segments.length === 0) continue;
 
 			const firstSeg = turn.segments[0];
+			if (!firstSeg) continue;
 			const match = affirmativePattern.exec(firstSeg.text);
 			if (!match) continue;
 
@@ -1153,7 +1208,7 @@ export class YoutubeExtractor extends BaseExtractor {
 				speaker: turn.speaker,
 			};
 			const restTurn = {
-				start: newRestSegments[0].start,
+				start: newRestSegments[0]?.start ?? firstSeg.start,
 				segments: newRestSegments,
 				speakerChange: true,
 				speaker: turn.speaker === 0 ? 1 : 0,
@@ -1170,11 +1225,14 @@ export class YoutubeExtractor extends BaseExtractor {
 		if (groups.length <= 1) return groups;
 
 		const merged: typeof groups = [];
-		let current = { ...groups[0] };
+		const firstGroup = groups[0];
+		if (!firstGroup) return groups;
+		let current = { ...firstGroup };
 		let currentIsFirstInTurn = true;
 
 		for (let i = 1; i < groups.length; i++) {
 			const next = groups[i];
+			if (!next) continue;
 			if (this.shouldMergeSentenceGroups(current, next, currentIsFirstInTurn)) {
 				current.text = `${current.text} ${next.text}`;
 				continue;
@@ -1236,8 +1294,9 @@ export class YoutubeExtractor extends BaseExtractor {
 
 		const pushGroup = (segs: { start: number; text: string }[]) => {
 			const text = segs.map(s => s.text).join(' ').trim();
-			if (text) {
-				groups.push({ start: segs[0].start, text, speakerChange: false });
+			const firstSegment = segs[0];
+			if (text && firstSegment) {
+				groups.push({ start: firstSegment.start, text, speakerChange: false });
 			}
 		};
 
@@ -1255,7 +1314,8 @@ export class YoutubeExtractor extends BaseExtractor {
 		for (const seg of segments) {
 			// YouTube often emits sparse caption windows 10-15s apart even when the
 			// sentence is still continuing, so only treat very large gaps as breaks.
-			if (pending.length > 0 && seg.start - pending[pending.length - 1].start > TRANSCRIPT_GROUP_GAP_SECONDS) {
+			const previousPending = pending[pending.length - 1];
+			if (previousPending && seg.start - previousPending.start > TRANSCRIPT_GROUP_GAP_SECONDS) {
 				flushAll();
 			}
 
@@ -1268,7 +1328,8 @@ export class YoutubeExtractor extends BaseExtractor {
 
 			// For unpunctuated ASR transcripts, break at the best natural
 			// point once the group exceeds TRANSCRIPT_MAX_GROUP_SECONDS.
-			if (seg.start - pending[0].start >= TRANSCRIPT_MAX_GROUP_SECONDS) {
+			const firstPending = pending[0];
+			if (firstPending && seg.start - firstPending.start >= TRANSCRIPT_MAX_GROUP_SECONDS) {
 				const breakIdx = this.findNaturalBreak(pending);
 				if (breakIdx > 0 && breakIdx < pending.length) {
 					flushUpTo(breakIdx);
@@ -1291,17 +1352,22 @@ export class YoutubeExtractor extends BaseExtractor {
 	private findNaturalBreak(segments: { start: number; text: string }[]): number {
 		if (segments.length <= 1) return -1;
 
-		const minStart = segments[0].start + TRANSCRIPT_MAX_GROUP_SECONDS / 2;
+		const firstSegment = segments[0];
+		if (!firstSegment) return -1;
+		const minStart = firstSegment.start + TRANSCRIPT_MAX_GROUP_SECONDS / 2;
 
 		// Priority 1: last segment containing a mid-text sentence boundary.
 		// Split that segment so the boundary falls at a clean edge.
 		for (let i = segments.length - 1; i >= 0; i--) {
-			if (segments[i].start < minStart) break;
-			const match = segments[i].text.match(MID_TEXT_SENTENCE_BOUNDARY);
+			const segment = segments[i];
+			if (!segment) continue;
+			if (segment.start < minStart) break;
+			const match = segment.text.match(MID_TEXT_SENTENCE_BOUNDARY);
 			if (match) {
 				const before = match[1] ?? match[3];
 				const after = match[2] ?? match[4];
-				const start = segments[i].start;
+				if (before === undefined || after === undefined) continue;
+				const start = segment.start;
 				segments.splice(i, 1,
 					{ start, text: before },
 					{ start, text: after },
@@ -1315,8 +1381,10 @@ export class YoutubeExtractor extends BaseExtractor {
 		let bestGap = 0;
 
 		for (let i = 1; i < segments.length; i++) {
-			if (segments[i].start < minStart) continue;
-			const gap = segments[i].start - segments[i - 1].start;
+			const current = segments[i];
+			const previous = segments[i - 1];
+			if (!current || !previous || current.start < minStart) continue;
+			const gap = current.start - previous.start;
 			if (gap >= bestGap) {
 				bestGap = gap;
 				bestIdx = i;

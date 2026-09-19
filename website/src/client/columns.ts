@@ -1,8 +1,16 @@
+import { requireElement } from './dom';
+
 export const storageKey = 'defuddle:playground:column-widths';
 export const minimumWidth = 180;
 
+function isStoredWidths(value: unknown, expectedLength: number): value is number[] {
+  return Array.isArray(value)
+    && value.length === expectedLength
+    && value.every(item => typeof item === 'number' && Number.isFinite(item) && item > 0 && item <= 1);
+}
+
 export function setupPlaygroundColumns() {
-  const columns = document.querySelector<HTMLElement>('.playground-columns')!;
+  const columns = requireElement(document.querySelector<HTMLElement>('.playground-columns'), '.playground-columns');
   const panels = [...columns.querySelectorAll<HTMLElement>('.playground-panel')];
   const handles = [...columns.querySelectorAll<HTMLElement>('.playground-resizer')];
   const desktop = window.matchMedia('(min-width: 761px)');
@@ -28,17 +36,23 @@ export function setupPlaygroundColumns() {
   function updateHandles() {
     const values = widths();
     handles.forEach((handle, index) => {
-      const pairWidth = values[index] + values[index + 1];
+      const left = values[index];
+      const right = values[index + 1];
+      if (left === undefined || right === undefined) return;
+      const pairWidth = left + right;
       handle.setAttribute('aria-valuemin', String(Math.round(minimumWidth / pairWidth * 100)));
       handle.setAttribute('aria-valuemax', String(Math.round((pairWidth - minimumWidth) / pairWidth * 100)));
-      handle.setAttribute('aria-valuenow', String(Math.round(values[index] / pairWidth * 100)));
-      handle.setAttribute('aria-valuetext', `${Math.round(values[index])} pixels, ${Math.round(values[index + 1])} pixels`);
+      handle.setAttribute('aria-valuenow', String(Math.round(left / pairWidth * 100)));
+      handle.setAttribute('aria-valuetext', `${Math.round(left)} pixels, ${Math.round(right)} pixels`);
     });
   }
 
   function resize(index: number, values: number[], delta: number) {
-    const pairWidth = values[index] + values[index + 1];
-    const leftWidth = Math.min(pairWidth - minimumWidth, Math.max(minimumWidth, values[index] + delta));
+    const left = values[index];
+    const right = values[index + 1];
+    if (left === undefined || right === undefined) return;
+    const pairWidth = left + right;
+    const leftWidth = Math.min(pairWidth - minimumWidth, Math.max(minimumWidth, left + delta));
     const next = [...values];
     next[index] = leftWidth;
     next[index + 1] = pairWidth - leftWidth;
@@ -81,8 +95,8 @@ export function setupPlaygroundColumns() {
       let delta: number;
       if (event.key === 'ArrowLeft') delta = -step;
       else if (event.key === 'ArrowRight') delta = step;
-      else if (event.key === 'Home') delta = -values[index];
-      else if (event.key === 'End') delta = values[index + 1];
+      else if (event.key === 'Home') delta = -(values[index] ?? 0);
+      else if (event.key === 'End') delta = values[index + 1] ?? 0;
       else return;
       event.preventDefault();
       resize(index, values, delta);
@@ -91,14 +105,17 @@ export function setupPlaygroundColumns() {
     handle.addEventListener('dblclick', () => {
       if (!desktop.matches) return;
       const values = widths();
-      resize(index, values, (values[index + 1] - values[index]) / 2);
+      const left = values[index];
+      const right = values[index + 1];
+      if (left === undefined || right === undefined) return;
+      resize(index, values, (right - left) / 2);
       save();
     });
   });
 
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-    if (Array.isArray(saved) && saved.length === panels.length && saved.every(value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1)) apply(saved);
+    const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+    if (isStoredWidths(saved, panels.length)) apply(saved);
   } catch {
     // Keep equal columns if storage is unavailable or invalid.
   }

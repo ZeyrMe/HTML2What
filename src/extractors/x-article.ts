@@ -23,7 +23,7 @@ const SELECTORS = {
 export class XArticleExtractor extends BaseExtractor {
 	private articleContainer: Element | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.articleContainer = document.querySelector(SELECTORS.ARTICLE_CONTAINER);
 	}
@@ -72,19 +72,19 @@ export class XArticleExtractor extends BaseExtractor {
 	private getAuthorFromUrl(): string {
 		// match username before /article/ or /status/, excluding system paths like /i/
 		const match = this.url.match(/\/([a-zA-Z0-9_][a-zA-Z0-9_]{0,14})\/(article|status)\/\d+/);
-		return match ? `@${match[1]}` : this.getAuthorFromOgTitle();
+		return match?.[1] ? `@${match[1]}` : this.getAuthorFromOgTitle();
 	}
 
 	private getAuthorFromOgTitle(): string {
 		const ogTitle = this.document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
 		// Match patterns like "(4) Heinrich on X: ..." or "Heinrich on X: ..."
 		const match = ogTitle.match(/^(?:\(\d+\)\s+)?(.+?)\s+on\s+X\s*:/);
-		return match ? match[1].trim() : 'Unknown';
+		return match?.[1]?.trim() || 'Unknown';
 	}
 
 	private getArticleId(): string {
 		const match = this.url.match(/article\/(\d+)/);
-		return match ? match[1] : '';
+		return match?.[1] || '';
 	}
 
 	private extractContent(): string {
@@ -98,13 +98,15 @@ export class XArticleExtractor extends BaseExtractor {
 	}
 
 	private extractHeaderImage(): string {
+		const articleContainer = this.articleContainer;
+		if (!articleContainer) return '';
 		const readView = this.document.querySelector(SELECTORS.ARTICLE_READ_VIEW);
 		if (!readView) return '';
 
 		const headerPhoto = readView.querySelector(SELECTORS.IMAGES);
 		if (!headerPhoto) return '';
 
-		if (this.articleContainer!.contains(headerPhoto)) return '';
+		if (articleContainer.contains(headerPhoto)) return '';
 
 		const src = headerPhoto.getAttribute('src');
 		if (!src) return '';
@@ -171,8 +173,8 @@ export class XArticleExtractor extends BaseExtractor {
 			// extract language from class (e.g., "language-bash") or from span
 			let language = '';
 			const langClass = code.className.match(/language-(\w+)/);
-			if (langClass) {
-				language = langClass[1];
+				if (langClass?.[1]) {
+					language = langClass[1];
 			} else {
 				// fallback: look for language label in the block header
 				const langSpan = block.querySelector('span');

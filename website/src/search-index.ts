@@ -18,12 +18,14 @@ export function buildSearchIndex(content: string): SearchItem[] {
 		for (const block of blocks) {
 			for (const row of block.querySelectorAll('tbody tr')) {
 				const cells = [...row.querySelectorAll('td')];
-				if (cells.length < 2) continue;
+				const firstCell = cells[0];
+				const lastCell = cells[cells.length - 1];
+				if (!firstCell || !lastCell || cells.length < 2) continue;
 				items.push({
-					title: plainText(cells[0].textContent),
-					kind: cells[0].querySelector('code') ? 'field' : 'section',
+					title: plainText(firstCell.textContent),
+					kind: firstCell.querySelector('code') ? 'field' : 'section',
 					category: title,
-					summary: `${title} · ${plainText(cells.at(-1)!.textContent)}`,
+					summary: `${title} · ${plainText(lastCell.textContent)}`,
 					href,
 					searchTerms: cells.slice(1).map(cell => plainText(cell.textContent)),
 				});

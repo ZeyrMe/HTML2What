@@ -2,6 +2,7 @@ import { BaseExtractor, ExtractorOptions } from './_base';
 import { ExtractorResult } from '../types/extractors';
 import { escapeHtml } from '../utils/dom';
 import { buildTranscript, TranscriptSegment, TranscriptResult as BuiltTranscript } from '../utils/transcript';
+import { getArray, getBoolean, getNumber, getPath, getString, isRecord } from '../utils/unknown';
 
 const FETCH_TIMEOUT_MS = 4000;
 const TRANSCRIPT_GROUP_GAP_SECONDS = 20;
@@ -15,7 +16,7 @@ type ViewApiPage = {
 	duration?: number;
 };
 
-type ViewApiData = {
+export type ViewApiData = {
 	bvid: string;
 	aid: number;
 	title?: string;
@@ -26,13 +27,7 @@ type ViewApiData = {
 	pages?: ViewApiPage[];
 };
 
-type ViewApiResponse = {
-	code: number;
-	message?: string;
-	data?: ViewApiData;
-};
-
-type PlayerSubtitleTrack = {
+export type PlayerSubtitleTrack = {
 	lan: string;
 	lan_doc?: string;
 	subtitle_url: string;
@@ -50,23 +45,42 @@ type PlayerV2Response = {
 	};
 };
 
-type SubtitleLine = {
-	from: number;
-	to?: number;
-	content: string;
-};
-
-type SubtitleJson = {
-	body?: SubtitleLine[];
-};
-
 type TranscriptResult = BuiltTranscript & { languageCode?: string };
 
+function parseViewApiData(value: unknown): ViewApiData | undefined {
+	const bvid = getString(value, 'bvid');
+	const aid = getNumber(value, 'aid');
+	if (!bvid || aid === undefined) return undefined;
+	const ownerValue = getPath(value, ['owner']);
+	const ownerName = getString(ownerValue, 'name');
+	const pages = getArray(value, 'pages')?.flatMap(page => {
+		const cid = getNumber(page, 'cid');
+		const pageNumber = getNumber(page, 'page');
+		if (cid === undefined || pageNumber === undefined) return [];
+		return [{
+			cid,
+			page: pageNumber,
+			...(getString(page, 'part') ? { part: getString(page, 'part') } : {}),
+			...(getNumber(page, 'duration') !== undefined ? { duration: getNumber(page, 'duration') } : {}),
+		}];
+	});
+	return {
+		bvid,
+		aid,
+		...(getString(value, 'title') ? { title: getString(value, 'title') } : {}),
+		...(getString(value, 'desc') ? { desc: getString(value, 'desc') } : {}),
+		...(getString(value, 'pic') ? { pic: getString(value, 'pic') } : {}),
+		...(getNumber(value, 'pubdate') !== undefined ? { pubdate: getNumber(value, 'pubdate') } : {}),
+		...(ownerName ? { owner: { name: ownerName } } : {}),
+		...(pages ? { pages } : {}),
+	};
+}
+
 export class BilibiliExtractor extends BaseExtractor {
-	private static transcriptCache = new Map<string, TranscriptResult | null>();
+	static transcriptCache = new Map<string, TranscriptResult | null>();
 	private _bvid: string | undefined;
 
-	constructor(document: Document, url: string, schemaOrgData?: any, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 	}
 
@@ -120,7 +134,7 @@ export class BilibiliExtractor extends BaseExtractor {
 		return this.buildResult(transcript, view, pageInfo, pageNumber);
 	}
 
-	private getBvid(): string {
+	getBvid(): string {
 		if (this._bvid !== undefined) return this._bvid;
 		try {
 			const url = new URL(this.url);
@@ -132,7 +146,7 @@ export class BilibiliExtractor extends BaseExtractor {
 		return this._bvid;
 	}
 
-	private getPageNumber(): number {
+	getPageNumber(): number {
 		try {
 			const url = new URL(this.url);
 			const p = parseInt(new URLSearchParams(url.search).get('p') || '1', 10);
@@ -209,11 +223,11 @@ export class BilibiliExtractor extends BaseExtractor {
 	}
 
 
-	private normalizeLanguageCode(code?: string): string {
+	normalizeLanguageCode(code?: string): string {
 		return (code || '').trim().replace(/_/g, '-').toLocaleLowerCase();
 	}
 
-	private pickSubtitleTrack(tracks: PlayerSubtitleTrack[], preferredLang?: string): PlayerSubtitleTrack | undefined {
+	pickSubtitleTrack(tracks: PlayerSubtitleTrack[], preferredLang?: string): PlayerSubtitleTrack | undefined {
 		if (tracks.length === 0) return undefined;
 
 		const pref = this.normalizeLanguageCode(preferredLang);
@@ -227,7 +241,7 @@ export class BilibiliExtractor extends BaseExtractor {
 				const parsed = new URL(normalized);
 				return `${parsed.hostname.toLocaleLowerCase()}${parsed.pathname}`;
 			} catch {
-				return input.split('?')[0].split('#')[0];
+				return input.split('?')[0]?.split('#')[0] || '';
 			}
 		};
 
@@ -277,7 +291,7 @@ export class BilibiliExtractor extends BaseExtractor {
 		return ranked[0]?.t;
 	}
 
-	private async fetchViewData(bvid: string): Promise<ViewApiData | undefined> {
+	async fetchViewData(bvid: string): Promise<ViewApiData | undefined> {
 		try {
 			const url = `https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`;
 			const response = await this.fetch(url, {
@@ -289,38 +303,40 @@ export class BilibiliExtractor extends BaseExtractor {
 				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 			});
 			if (!response.ok) return undefined;
-			const json = await response.json() as ViewApiResponse;
-			if (json?.code !== 0) return undefined;
-			return json.data;
+			const json: unknown = await response.json();
+			if (getNumber(json, 'code') !== 0) return undefined;
+			return parseViewApiData(getPath(json, ['data']));
 		} catch {
 			return undefined;
 		}
 	}
 
-	private parseSubtitleTracks(json: any): PlayerSubtitleTrack[] {
+	parseSubtitleTracks(json: unknown): PlayerSubtitleTrack[] {
 		const candidates = [
-			json?.data?.subtitle?.subtitles,
-			json?.data?.subtitle?.list,
-			json?.data?.subtitle?.tracks,
+			getPath(json, ['data', 'subtitle', 'subtitles']),
+			getPath(json, ['data', 'subtitle', 'list']),
+			getPath(json, ['data', 'subtitle', 'tracks']),
 		];
 		for (const cand of candidates) {
 			if (!Array.isArray(cand)) continue;
 			return cand
-				.map((t: any) => ({
-					lan: String(t?.lan ?? t?.lang ?? t?.language ?? ''),
-					lan_doc: t?.lan_doc ? String(t.lan_doc) : undefined,
-					subtitle_url: String(t?.subtitle_url ?? t?.subtitleUrl ?? t?.url ?? ''),
-					id: typeof t?.id === 'number' ? t.id : (typeof t?.subtitle_id === 'number' ? t.subtitle_id : undefined),
-					is_ai_subtitle: typeof t?.is_ai_subtitle === 'boolean'
-						? t.is_ai_subtitle
-						: (typeof t?.ai_type === 'number' ? t.ai_type > 0 : undefined),
-				}))
+				.filter(isRecord)
+				.map(track => {
+					const aiType = getNumber(track, 'ai_type');
+					return {
+						lan: getString(track, 'lan') ?? getString(track, 'lang') ?? getString(track, 'language') ?? '',
+						lan_doc: getString(track, 'lan_doc'),
+						subtitle_url: getString(track, 'subtitle_url') ?? getString(track, 'subtitleUrl') ?? getString(track, 'url') ?? '',
+						id: getNumber(track, 'id') ?? getNumber(track, 'subtitle_id'),
+						is_ai_subtitle: getBoolean(track, 'is_ai_subtitle') ?? (aiType === undefined ? undefined : aiType > 0),
+					};
+				})
 				.filter((t: PlayerSubtitleTrack) => !!t.lan && !!t.subtitle_url);
 		}
 		return [];
 	}
 
-	private async fetchPlayerV2(url: string): Promise<{ tracks: PlayerSubtitleTrack[]; code?: number; message?: string }> {
+	async fetchPlayerV2(url: string): Promise<{ tracks: PlayerSubtitleTrack[]; code?: number; message?: string }> {
 		const response = await this.fetch(url, {
 			headers: {
 				'Accept': 'application/json',
@@ -332,16 +348,16 @@ export class BilibiliExtractor extends BaseExtractor {
 		if (!response.ok) {
 			return { tracks: [], code: response.status, message: `http_${response.status}` };
 		}
-		const json = await response.json() as PlayerV2Response;
-		const code = typeof (json as any)?.code === 'number' ? (json as any).code : undefined;
-		const message = typeof (json as any)?.message === 'string' ? (json as any).message : undefined;
+		const json: unknown = await response.json();
+		const code = getNumber(json, 'code');
+		const message = getString(json, 'message');
 		if (code !== 0) {
 			return { tracks: [], code, message };
 		}
 		return { tracks: this.parseSubtitleTracks(json), code, message };
 	}
 
-	private async fetchTranscript(aid: number, cid: number, bvid: string): Promise<TranscriptResult | undefined> {
+	async fetchTranscript(aid: number, cid: number, bvid: string): Promise<TranscriptResult | undefined> {
 		try {
 			// Deterministic API order to minimize drift across repeated extraction:
 			// 1) wbi/v2 (most complete), 2) v2 with bvid+cid, 3) v2 with aid+cid.
@@ -389,7 +405,7 @@ export class BilibiliExtractor extends BaseExtractor {
 			if (!subtitleResponse.ok) {
 				return undefined;
 			}
-			const subtitleJson = await subtitleResponse.json() as SubtitleJson;
+			const subtitleJson: unknown = await subtitleResponse.json();
 			const transcript = this.parseSubtitleJson(subtitleJson);
 			if (!transcript) {
 				return undefined;
@@ -400,7 +416,7 @@ export class BilibiliExtractor extends BaseExtractor {
 		}
 	}
 
-	private normalizeSubtitleUrl(url: string): URL | null {
+	normalizeSubtitleUrl(url: string): URL | null {
 		try {
 			const trimmed = (url || '').trim();
 			if (!trimmed) return null;
@@ -414,18 +430,18 @@ export class BilibiliExtractor extends BaseExtractor {
 		}
 	}
 
-	private isAllowedSubtitleHost(url: URL): boolean {
+	isAllowedSubtitleHost(url: URL): boolean {
 		const host = url.hostname.toLocaleLowerCase();
 		return host.endsWith('.hdslb.com') || host.endsWith('.bilibili.com');
 	}
 
-	private parseSubtitleJson(json: SubtitleJson): BuiltTranscript | undefined {
-		const lines = Array.isArray(json?.body) ? json.body : [];
+	parseSubtitleJson(json: unknown): BuiltTranscript | undefined {
+		const lines = getArray(json, 'body') ?? [];
 		const cleaned = lines
 			.map(l => ({
-				start: typeof l.from === 'number' ? l.from : NaN,
-				end: typeof l.to === 'number' ? l.to : (typeof l.from === 'number' ? l.from : NaN),
-				text: (l.content || '').trim(),
+				start: getNumber(l, 'from') ?? NaN,
+				end: getNumber(l, 'to') ?? getNumber(l, 'from') ?? NaN,
+				text: (getString(l, 'content') || '').trim(),
 			}))
 			.filter(l => Number.isFinite(l.start) && l.text.length > 0)
 			.sort((a, b) => a.start - b.start);
@@ -437,11 +453,13 @@ export class BilibiliExtractor extends BaseExtractor {
 		return { html, text };
 	}
 
-	private groupSubtitleLines(lines: Array<{ start: number; end: number; text: string }>): TranscriptSegment[] {
+	groupSubtitleLines(lines: Array<{ start: number; end: number; text: string }>): TranscriptSegment[] {
 		const groups: TranscriptSegment[] = [];
-		let currentStart = lines[0].start;
-		let currentEnd = lines[0].end;
-		let currentText = lines[0].text;
+		const firstLine = lines[0];
+		if (!firstLine) return groups;
+		let currentStart = firstLine.start;
+		let currentEnd = firstLine.end;
+		let currentText = firstLine.text;
 
 		const flush = () => {
 			const normalized = currentText.replace(/\s+/g, ' ').trim();
@@ -455,6 +473,7 @@ export class BilibiliExtractor extends BaseExtractor {
 
 		for (let i = 1; i < lines.length; i++) {
 			const line = lines[i];
+			if (!line) continue;
 			const gap = line.start - currentEnd;
 			const span = Math.max(line.end, line.start) - currentStart;
 			const shouldSplit = gap > TRANSCRIPT_GROUP_GAP_SECONDS || span > TRANSCRIPT_MAX_GROUP_SECONDS;
@@ -475,14 +494,14 @@ export class BilibiliExtractor extends BaseExtractor {
 		return groups;
 	}
 
-	private concatTranscriptText(prev: string, next: string): string {
+	concatTranscriptText(prev: string, next: string): string {
 		const a = (prev || '').trimEnd();
 		const b = (next || '').trimStart();
 		if (!a) return b;
 		if (!b) return a;
 
-		const aLast = a[a.length - 1];
-		const bFirst = b[0];
+		const aLast = a[a.length - 1] || '';
+		const bFirst = b[0] || '';
 		const aHan = HAN_CHAR.test(aLast);
 		const bHan = HAN_CHAR.test(bFirst);
 		if (aHan && bHan) return a + b;

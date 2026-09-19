@@ -6,6 +6,7 @@ import { html } from '@codemirror/lang-html';
 import { syntaxHighlighting } from '@codemirror/language';
 import { htmlHighlightStyle } from './html-highlighting';
 import { editorHighlighting } from './editor-highlighting';
+import { requireElement } from './dom';
 
 const htmlHighlighting = syntaxHighlighting(htmlHighlightStyle);
 export type EditorLanguage = 'html' | 'markdown' | 'json';
@@ -15,8 +16,8 @@ const language = (name: EditorLanguage): Extension => name === 'html'
 const silentChange = Annotation.define<boolean>();
 
 export function createEditor(name: 'input' | 'output', mode: EditorLanguage, wrap: boolean) {
-	const root = document.querySelector<HTMLElement>(`[data-editor="${name}"]`)!;
-	const initialValue = root.querySelector('textarea')!.value;
+	const root = requireElement(document.querySelector<HTMLElement>(`[data-editor="${name}"]`), `${name} editor`);
+	const initialValue = requireElement(root.querySelector('textarea'), `${name} editor textarea`).value;
 	const readonly = name !== 'input';
 	const wrapping = new Compartment();
 	const syntax = new Compartment();
