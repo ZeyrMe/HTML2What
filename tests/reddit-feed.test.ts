@@ -36,18 +36,15 @@ function feed(postId: string, comments: Array<{ id: string; author: string; body
 
 const LOGIN_HTML = '<html><head><title>Welcome to Reddit</title></head><body><form id="login"></form></body></html>';
 
-function page(body: string, init: { ok?: boolean; status?: number; url?: string } = {}) {
-	return {
-		ok: init.ok ?? true,
-		status: init.status ?? 200,
-		url: init.url ?? '',
-		text: () => Promise.resolve(body),
-	};
+function page(body: string, init: { ok?: boolean; status?: number; url?: string } = {}): Response {
+	const status = init.status ?? (init.ok === false ? 500 : 200);
+	return new Response(body, { status });
 }
 
 // Mirrors Reddit today: old.reddit.com redirects to /login/, the feed serves content.
 function redditFetch(postId: string, comments: Array<{ id: string; author: string; body: string }> = []) {
-	return vi.fn(async (url: string) => {
+	return vi.fn<typeof globalThis.fetch>(async input => {
+		const url = String(input);
 		if (url.includes('old.reddit.com')) {
 			return page(LOGIN_HTML, { url: 'https://old.reddit.com/login/?reason=lor2' });
 		}
@@ -56,7 +53,7 @@ function redditFetch(postId: string, comments: Array<{ id: string; author: strin
 	});
 }
 
-function extractorFor(postId: string, fetch: any) {
+function extractorFor(postId: string, fetch: typeof globalThis.fetch) {
 	const document = parseLinkedomHTML('<html><body><shreddit-post></shreddit-post></body></html>');
 	const url = `https://www.reddit.com/r/testsub/comments/${postId}/a_post/`;
 	return new RedditExtractor(document, url, undefined, { fetch });
@@ -69,10 +66,12 @@ describe('reddit feed fallback', () => {
 			{ id: 'c2', author: 'commenter_two', body: 'MARKER_SECOND_COMMENT' },
 		]);
 		const result = await extractorFor('aaa001', fetch).extractAsync();
+		const variables = result.variables;
+		if (!variables) throw new Error('Expected Reddit result variables');
 
-		expect(result.variables.title).toBe('A post title');
-		expect(result.variables.author).toBe('postauthor');
-		expect(result.variables.site).toBe('r/testsub');
+		expect(variables.title).toBe('A post title');
+		expect(variables.author).toBe('postauthor');
+		expect(variables.site).toBe('r/testsub');
 		expect(result.content).toContain('The original post body.');
 		expect(result.content).toContain('MARKER_FIRST_COMMENT');
 		expect(result.content).toContain('MARKER_SECOND_COMMENT');
@@ -96,7 +95,8 @@ describe('reddit feed fallback', () => {
 	test('prefers old.reddit.com when it returns real content', async () => {
 		// An authenticated options.fetch still reaches the post, which carries
 		// scores and nesting the feed lacks.
-		const fetch = vi.fn(async (url: string) => {
+		const fetch = vi.fn<typeof globalThis.fetch>(async input => {
+			const url = String(input);
 			if (url.includes('old.reddit.com')) {
 				return page(`<html><body>
 					<div class="thing link" data-author="postauthor" data-subreddit="testsub">
@@ -134,7 +134,7 @@ describe('reddit feed fallback', () => {
 			vi.unstubAllGlobals();
 		}
 
-		const requested = fetch.mock.calls.map(c => c[0] as string);
+		const requested = fetch.mock.calls.map(c => String(c[0]));
 		expect(requested.filter(u => u.includes('.rss'))).toHaveLength(1);
 		expect(requested.filter(u => u.includes('old.reddit.com'))).toHaveLength(1);
 	});
@@ -148,7 +148,7 @@ describe('reddit feed fallback', () => {
 		await extractorFor('aaa008', fetch).extractAsync();
 		await extractorFor('aaa008', fetch).extractAsync();
 
-		const requested = fetch.mock.calls.map(c => c[0] as string);
+		const requested = fetch.mock.calls.map(c => String(c[0]));
 		expect(requested.filter(u => u.includes('.rss'))).toHaveLength(2);
 	});
 
@@ -160,9 +160,8 @@ describe('reddit feed fallback', () => {
 		await extractorFor('aaa006', fetch).extractAsync();
 
 		expect(fetch.mock.calls.length).toBeGreaterThan(0);
-		for (const [, init] of fetch.mock.calls as unknown as Array<[string, RequestInit]>) {
-			const headers = init?.headers as Record<string, string> | undefined;
-			expect(headers?.['User-Agent']).toBeTruthy();
+		for (const [, init] of fetch.mock.calls) {
+			expect(new Headers(init?.headers).get('User-Agent')).toBeTruthy();
 		}
 	});
 
@@ -170,14 +169,14 @@ describe('reddit feed fallback', () => {
 		const fetch = redditFetch('aaa007');
 		await extractorFor('aaa007', fetch).extractAsync();
 
-		const feedCall = (fetch.mock.calls as unknown as Array<[string, RequestInit]>)
-			.find(([requested]) => requested.includes('.rss'));
-		const headers = feedCall?.[1]?.headers as Record<string, string>;
-		expect(headers['Accept']).toContain('atom');
+		const feedCall = fetch.mock.calls.find(([requested]) => String(requested).includes('.rss'));
+		const headers = new Headers(feedCall?.[1]?.headers);
+		expect(headers.get('Accept')).toContain('atom');
 	});
 
 	test('surfaces the feed status when Reddit blocks the request', async () => {
-		const fetch = vi.fn(async (url: string) => {
+		const fetch = vi.fn<typeof globalThis.fetch>(async input => {
+			const url = String(input);
 			if (url.includes('old.reddit.com')) {
 				return page(LOGIN_HTML, { url: 'https://old.reddit.com/login/' });
 			}

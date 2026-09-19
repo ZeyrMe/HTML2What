@@ -45,7 +45,7 @@ describe('YouTube videoData selection', () => {
 		};
 		const html = `<html><body>${ldJson(commentObject)}${ldJson(mainObject)}</body></html>`;
 
-		const videoData = (createExtractor(html) as any).getVideoData();
+		const videoData = createExtractor(html).getVideoData();
 
 		expect(videoData.description).toBe('The real description that should appear in the content.');
 		expect(videoData.name).toBe('Real video title');
@@ -63,7 +63,7 @@ describe('YouTube videoData selection', () => {
 		};
 		const html = `<html><body>${ldJson(commentObject)}</body></html>`;
 
-		const videoData = (createExtractor(html) as any).getVideoData();
+		const videoData = createExtractor(html).getVideoData();
 
 		// Still returns title/thumbnail so the result is not empty.
 		expect(videoData.name).toBe('Comment-derived title');

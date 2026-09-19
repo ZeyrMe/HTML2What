@@ -12,6 +12,12 @@ function createExtractor(
 	return new YoutubeExtractor(doc, url, undefined, options);
 }
 
+function expectValue<T>(value: T | null | undefined, message: string): T {
+	expect(value, message).toBeDefined();
+	if (value === null || value === undefined) throw new Error(message);
+	return value;
+}
+
 function getTranscriptPanelHtml() {
 	return `
 		<ytd-engagement-panel-section-list-renderer target-id="engagement-panel-searchable-transcript">
@@ -61,8 +67,7 @@ describe('YouTube transcript parsing', () => {
 </body>
 </timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
-		expect(result).toBeDefined();
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected srv3 transcript');
 		expect(result.languageCode).toBe('en');
 
 		// Check text format — sentences are grouped, paragraphs with (timestamp)
@@ -86,8 +91,7 @@ describe('YouTube transcript parsing', () => {
 <text start="3661" dur="2">Hour mark</text>
 </transcript>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'es');
-		expect(result).toBeDefined();
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'es'), 'Expected simple transcript');
 		expect(result.languageCode).toBe('es');
 
 		const lines = result.text.split('\n');
@@ -103,8 +107,7 @@ describe('YouTube transcript parsing', () => {
 <p t="1000" d="1000"><s>&#x2019;smart&#x2019; &#8212; dash</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
-		expect(result).toBeDefined();
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected decoded transcript');
 
 		const lines = result.text.split('\n');
 		expect(lines[0]).toBe('**0:00** · it\'s & that\'s "quoted."');
@@ -115,7 +118,7 @@ describe('YouTube transcript parsing', () => {
 		const extractor = createExtractor();
 		const xml = `<?xml version="1.0" encoding="utf-8"?><timedtext><body></body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
+		const result = extractor.parseTranscriptXml(xml, 'en');
 		expect(result).toBeUndefined();
 	});
 
@@ -125,8 +128,7 @@ describe('YouTube transcript parsing', () => {
 <p t="0" d="5000">Plain text without s tags</p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
-		expect(result).toBeDefined();
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected plain-text transcript');
 		expect(result.text).toBe('**0:00** · Plain text without s tags');
 	});
 
@@ -140,7 +142,7 @@ describe('YouTube transcript parsing', () => {
 <p t="12000" d="3000"><s>&gt;&gt; That's interesting.</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected speaker transcript');
 		const lines = result.text.split('\n');
 
 		// Preamble (no speaker marker)
@@ -165,7 +167,7 @@ describe('YouTube transcript parsing', () => {
 <p t="27000" d="3000"><s>That seems weird.</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected dash-speaker transcript');
 		const lines = result.text.split('\n');
 
 		// First speaker — dash stripped, first short sentence stays separate
@@ -202,7 +204,7 @@ describe('YouTube transcript parsing', () => {
 <p t="32000" d="2000"><s>about it and then I just started</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected ASR transcript');
 		const lines = result.text.split('\n');
 
 		// Should break at a sentence boundary, not at the 30s mark mid-sentence
@@ -220,7 +222,7 @@ describe('YouTube transcript parsing', () => {
 <p t="2000" d="2000"><s>这是第二句关于机器学习。</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'zh');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'zh'), 'Expected CJK transcript');
 		const lines = result.text.split('\n');
 
 		// Should split at 。 (ideographic period) at end of each segment
@@ -239,7 +241,7 @@ describe('YouTube transcript parsing', () => {
 		}
 		const xml = `<timedtext><body>${segs.join('\n')}</body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'zh');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'zh'), 'Expected long CJK transcript');
 		const lines = result.text.split('\n');
 
 		// First group should end at the 。 boundary, not at an arbitrary 30s cut
@@ -255,7 +257,7 @@ describe('YouTube transcript parsing', () => {
 <p t="6000" d="2000"><s>away quickly.</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected grouped transcript');
 		const lines = result.text.split('\n');
 
 		// Sentences grouped together
@@ -274,7 +276,7 @@ describe('YouTube transcript parsing', () => {
 <p t="103000" d="3000"><s>a year, every year, or more?</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected sparse transcript');
 		const lines = result.text.split('\n');
 
 		expect(lines[0]).toBe('**0:43** · Today I have the pleasure of interviewing George Church.');
@@ -292,7 +294,7 @@ describe('YouTube transcript parsing', () => {
 <p t="13000" d="3000"><s>So we need to invent slurring for LLMs.</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected merged speaker transcript');
 		const lines = result.text.split('\n');
 
 		expect(lines[0]).toBe('**0:00** · Welcome to the show.');
@@ -308,7 +310,7 @@ describe('YouTube transcript parsing', () => {
 <p t="6000" d="3000"><s>I think this approach is promising in a narrow set of cases.</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected short-response transcript');
 		const lines = result.text.split('\n');
 
 		expect(lines[0]).toBe('**0:00** · Can that work?');
@@ -323,8 +325,7 @@ describe('YouTube transcript parsing', () => {
 <p t="0" d="1000"><s>a &lt;script&gt; tag</s></p>
 </body></timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
-		expect(result).toBeDefined();
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected escaped transcript');
 		// HTML output should have escaped the angle brackets
 		expect(result.html).toContain('a &lt;script&gt; tag');
 		// Text output should have the decoded version
@@ -358,14 +359,15 @@ describe('YouTube transcript parsing', () => {
 			</html>
 		`);
 
-		const document = (extractor as any).document as Document;
+		const document = extractor.sourceDocument;
 		const openButton = document.querySelector('#open-transcript') as HTMLButtonElement;
 		const clickSpy = vi.spyOn(openButton, 'click');
 
 		const result = extractor.extract();
+		const variables = expectValue(result.variables, 'Expected YouTube result variables');
 
-		expect(result.variables.language).toBe('en');
-		expect(result.variables.transcript).toContain('**0:00** · Hello world.');
+		expect(variables.language).toBe('en');
+		expect(variables.transcript).toContain('**0:00** · Hello world.');
 		expect(clickSpy).not.toHaveBeenCalled();
 	});
 
@@ -411,11 +413,11 @@ describe('YouTube transcript parsing', () => {
 		});
 		vi.stubGlobal('fetch', fetchMock);
 		try {
-			const playerData = await (extractor as any).fetchPlayerData('test123');
-			const tracks = (extractor as any).getCaptionTracks(playerData);
+			const playerData = await extractor.fetchPlayerData('test123');
+			const tracks = extractor.getCaptionTracks(playerData);
 
 			expect(tracks).toHaveLength(1);
-			expect(tracks[0].baseUrl).toContain('fmt=srv3');
+			expect(expectValue(tracks[0], 'Expected API caption track').baseUrl).toContain('fmt=srv3');
 		} finally {
 			vi.unstubAllGlobals();
 		}
@@ -448,12 +450,12 @@ describe('YouTube transcript parsing', () => {
 		const fetchMock = vi.fn().mockRejectedValue(timeoutError);
 		vi.stubGlobal('fetch', fetchMock);
 		try {
-			const playerData = await (extractor as any).fetchPlayerData('test123');
-			const tracks = (extractor as any).getCaptionTracks(playerData);
+			const playerData = await extractor.fetchPlayerData('test123');
+			const tracks = extractor.getCaptionTracks(playerData);
 
 			// Should fall back to inline data when API times out
 			expect(tracks).toHaveLength(1);
-			expect(tracks[0].baseUrl).toContain('v=test123');
+			expect(expectValue(tracks[0], 'Expected inline caption track').baseUrl).toContain('v=test123');
 		} finally {
 			vi.unstubAllGlobals();
 		}
@@ -486,18 +488,19 @@ describe('YouTube transcript parsing', () => {
 			</html>
 		`);
 
-		const document = (extractor as any).document as Document;
+		const document = extractor.sourceDocument;
 		const openButton = document.querySelector('#open-transcript') as HTMLButtonElement;
 		const clickSpy = vi.spyOn(openButton, 'click');
 
-		(extractor as any).fetchTranscript = vi.fn().mockResolvedValue(undefined);
+		extractor.fetchTranscript = vi.fn().mockResolvedValue(undefined);
 
 		const result = await extractor.extractAsync();
+		const variables = expectValue(result.variables, 'Expected YouTube result variables');
 
-		expect(result.variables.language).toBe('en');
-		expect(result.variables.transcript).toContain('**0:00** · Hello world.');
+		expect(variables.language).toBe('en');
+		expect(variables.transcript).toContain('**0:00** · Hello world.');
 		expect(clickSpy).not.toHaveBeenCalled();
-		expect((extractor as any).fetchTranscript).not.toHaveBeenCalled();
+		expect(extractor.fetchTranscript).not.toHaveBeenCalled();
 	});
 
 	test('extractAsync prefers requested transcript language over an existing DOM transcript', async () => {
@@ -531,20 +534,21 @@ describe('YouTube transcript parsing', () => {
 			</html>
 		`, 'https://www.youtube.com/watch?v=test123', { language: 'zh'});
 
-		const document = (extractor as any).document as Document;
+		const document = extractor.sourceDocument;
 		const openButton = document.querySelector('#open-transcript') as HTMLButtonElement;
 		const clickSpy = vi.spyOn(openButton, 'click');
-		(extractor as any).fetchTranscript = vi.fn().mockResolvedValue({
+		extractor.fetchTranscript = vi.fn().mockResolvedValue({
 			html: '<div class="youtube transcript"><h2>Transcript</h2><p class="transcript-segment"><strong><span class="timestamp" data-timestamp="0">0:00</span></strong> · 你好，世界。</p></div>',
 			text: '**0:00** · 你好，世界。',
 			languageCode: 'zh',
 		});
 
 		const result = await extractor.extractAsync();
+		const variables = expectValue(result.variables, 'Expected requested-language result variables');
 
-		expect(result.variables.language).toBe('zh');
-		expect(result.variables.transcript).toContain('**0:00** · 你好，世界。');
-		expect((extractor as any).fetchTranscript).toHaveBeenCalledTimes(1);
+		expect(variables.language).toBe('zh');
+		expect(variables.transcript).toContain('**0:00** · 你好，世界。');
+		expect(extractor.fetchTranscript).toHaveBeenCalledTimes(1);
 		expect(clickSpy).not.toHaveBeenCalled();
 	});
 
@@ -579,22 +583,23 @@ describe('YouTube transcript parsing', () => {
 			</html>
 		`, 'https://www.youtube.com/watch?v=test123', { language: 'zh'});
 
-		(extractor as any).fetchTranscript = vi.fn().mockResolvedValue({
+		extractor.fetchTranscript = vi.fn().mockResolvedValue({
 			html: '<div class="youtube transcript"><h2>Transcript</h2><p class="transcript-segment"><strong><span class="timestamp" data-timestamp="0">0:00</span></strong> · 你好，世界。</p></div>',
 			text: '**0:00** · 你好，世界。',
 			languageCode: 'zh',
 		});
 
 		const result = await extractor.extractAsync();
+		const variables = expectValue(result.variables, 'Expected inferred-language result variables');
 
-		expect(result.variables.language).toBe('zh');
-		expect(result.variables.transcript).toContain('**0:00** · 你好，世界。');
-		expect((extractor as any).fetchTranscript).toHaveBeenCalledTimes(1);
+		expect(variables.language).toBe('zh');
+		expect(variables.transcript).toContain('**0:00** · 你好，世界。');
+		expect(extractor.fetchTranscript).toHaveBeenCalledTimes(1);
 	});
 
 	test('pickCaptionTrack falls back from regional language tags to base language tracks', () => {
 		const extractor = createExtractor(undefined, undefined, { language: 'zh-CN' });
-		const track = (extractor as any).pickCaptionTrack([
+		const track = extractor.pickCaptionTrack([
 			{ languageCode: 'en' },
 			{ languageCode: 'zh' },
 			{ languageCode: 'zh-Hant' },
@@ -605,7 +610,7 @@ describe('YouTube transcript parsing', () => {
 
 	test('pickCaptionTrack prefers an exact base-language track over earlier regional variants', () => {
 		const extractor = createExtractor(undefined, undefined, { language: 'zh' });
-		const track = (extractor as any).pickCaptionTrack([
+		const track = extractor.pickCaptionTrack([
 			{ languageCode: 'zh-Hant' },
 			{ languageCode: 'zh' },
 			{ languageCode: 'en' },
@@ -616,7 +621,7 @@ describe('YouTube transcript parsing', () => {
 
 	test('pickCaptionTrack prefers non-ASR tracks over auto-generated ones', () => {
 		const extractor = createExtractor();
-		const track = (extractor as any).pickCaptionTrack([
+		const track = extractor.pickCaptionTrack([
 			{ languageCode: 'en', kind: 'asr' },
 			{ languageCode: 'en' },
 		]);
@@ -627,7 +632,7 @@ describe('YouTube transcript parsing', () => {
 
 	test('pickCaptionTrack falls back to ASR when no manual tracks exist', () => {
 		const extractor = createExtractor();
-		const track = (extractor as any).pickCaptionTrack([
+		const track = extractor.pickCaptionTrack([
 			{ languageCode: 'en', kind: 'asr' },
 		]);
 
@@ -636,14 +641,14 @@ describe('YouTube transcript parsing', () => {
 
 	test('pickCaptionTrack treats en-US and en-GB as English instead of taking the first translation', () => {
 		const extractor = createExtractor();
-		const arabicFirst = (extractor as any).pickCaptionTrack([
+		const arabicFirst = extractor.pickCaptionTrack([
 			{ languageCode: 'ar' },
 			{ languageCode: 'en', kind: 'asr' },
 			{ languageCode: 'en-GB' },
 		]);
 		expect(arabicFirst?.languageCode).toBe('en-GB');
 
-		const afrikaansFirst = (extractor as any).pickCaptionTrack([
+		const afrikaansFirst = extractor.pickCaptionTrack([
 			{ languageCode: 'af' },
 			{ languageCode: 'ar' },
 			{ languageCode: 'en', kind: 'asr' },
@@ -670,13 +675,13 @@ describe('YouTube transcript parsing', () => {
 			},
 		};
 
-		const track = (extractor as any).pickCaptionTrack(captionTracks, playerData);
+		const track = extractor.pickCaptionTrack(captionTracks, playerData);
 		expect(track?.languageCode).toBe('ja');
 	});
 
 	test('pickCaptionTrack prefers the spoken ASR language over English translations', () => {
 		const extractor = createExtractor();
-		const track = (extractor as any).pickCaptionTrack([
+		const track = extractor.pickCaptionTrack([
 			{ languageCode: 'en' },
 			{ languageCode: 'ja', kind: 'asr' },
 		]);
@@ -700,7 +705,7 @@ describe('YouTube transcript parsing', () => {
 			},
 		};
 
-		const track = (extractor as any).pickCaptionTrack(captionTracks, playerData);
+		const track = extractor.pickCaptionTrack(captionTracks, playerData);
 		expect(track?.languageCode).toBe('ar');
 	});
 
@@ -717,8 +722,7 @@ get all of the hype.</p>
 </body>
 </timedtext>`;
 
-		const result = (extractor as any).parseTranscriptXml(xml, 'en');
-		expect(result).toBeDefined();
+		const result = expectValue(extractor.parseTranscriptXml(xml, 'en'), 'Expected newline-normalized transcript');
 		expect(result.text).toContain("I couldn't quite get it to do what I wanted.");
 		expect(result.text).toContain("And frankly, I just didn't get all of the hype.");
 		expect(result.text).not.toContain('\n\n');
@@ -733,22 +737,23 @@ get all of the hype.</p>
 					</ytd-video-description-transcript-section-renderer>
 				</body>
 			</html>
-		`, 'https://www.youtube.com/watch?v=test123', { useDomTranscript: false });
+			`, 'https://www.youtube.com/watch?v=test123');
 
-		const document = (extractor as any).document as Document;
+		const document = extractor.sourceDocument;
 		const openButton = document.querySelector('#open-transcript') as HTMLButtonElement;
 		const clickSpy = vi.spyOn(openButton, 'click');
 
-		(extractor as any).fetchTranscript = vi.fn().mockResolvedValue({
+		extractor.fetchTranscript = vi.fn().mockResolvedValue({
 			html: '<div class="youtube transcript"><h2>Transcript</h2></div>',
 			text: '**0:00** · Hello world.',
 			languageCode: 'en',
 		});
 
 		const result = await extractor.extractAsync();
+		const variables = expectValue(result.variables, 'Expected API transcript result variables');
 
-		expect(result.variables.language).toBe('en');
-		expect(result.variables.transcript).toContain('**0:00** · Hello world.');
+		expect(variables.language).toBe('en');
+		expect(variables.transcript).toContain('**0:00** · Hello world.');
 		expect(clickSpy).not.toHaveBeenCalled();
 	});
 
@@ -784,23 +789,26 @@ get all of the hype.</p>
 			</html>
 		`);
 
-		const document = (extractor as any).document as Document;
+		const document = extractor.sourceDocument;
 		const openButton = document.querySelector('#open-transcript') as HTMLButtonElement;
 		const clickSpy = vi.spyOn(openButton, 'click');
 		openButton.addEventListener('click', () => {
 			if (document.querySelector('#segments-container')) return;
 			const panel = document.createElement('div');
 			panel.innerHTML = getTranscriptPanelHtml();
-			document.body.appendChild(panel.firstElementChild!);
+			const transcriptPanel = panel.firstElementChild;
+			if (!transcriptPanel) throw new Error('Expected transcript panel');
+			document.body.appendChild(transcriptPanel);
 		});
 
-		(extractor as any).fetchTranscript = vi.fn().mockResolvedValue(undefined);
-		(extractor as any).fetchChapters = vi.fn().mockResolvedValue([]);
+		extractor.fetchTranscript = vi.fn().mockResolvedValue(undefined);
+		extractor.fetchChapters = vi.fn().mockResolvedValue([]);
 
 		const result = await extractor.extractAsync();
+		const variables = expectValue(result.variables, 'Expected DOM transcript result variables');
 
-		expect(result.variables.language).toBe('en');
-		expect(result.variables.transcript).toContain('**0:00** · Hello world.');
+		expect(variables.language).toBe('en');
+		expect(variables.transcript).toContain('**0:00** · Hello world.');
 		expect(result.content).toContain('<h2>Transcript</h2>');
 		expect(clickSpy).toHaveBeenCalledTimes(1);
 	});
@@ -878,11 +886,12 @@ get all of the hype.</p>
 
 		const extractor = createExtractor(mobileHtml, 'https://m.youtube.com/watch?v=test123');
 		const result = extractor.extract();
+		const variables = expectValue(result.variables, 'Expected mobile YouTube result variables');
 
-		expect(result.variables.language).toBe('en');
-		expect(result.variables.transcript).toContain('**0:00** · Hello and welcome to the show.');
-		expect(result.variables.transcript).toContain('**0:05** · Today we discuss design.');
-		expect(result.variables.transcript).toContain('**1:00** · The design process has changed.');
+		expect(variables.language).toBe('en');
+		expect(variables.transcript).toContain('**0:00** · Hello and welcome to the show.');
+		expect(variables.transcript).toContain('**0:05** · Today we discuss design.');
+		expect(variables.transcript).toContain('**1:00** · The design process has changed.');
 
 		// Chapters should be extracted from mobile DOM
 		expect(result.content).toContain('Introduction');
@@ -901,17 +910,18 @@ get all of the hype.</p>
 		`);
 
 		// Mock canOpenTranscriptPanel to simulate a non-browser context
-		(extractor as any).canOpenTranscriptPanel = () => false;
+		extractor.canOpenTranscriptPanel = () => false;
 
-		const document = (extractor as any).document as Document;
+		const document = extractor.sourceDocument;
 		const openButton = document.querySelector('#open-transcript') as HTMLButtonElement;
 		const clickSpy = vi.spyOn(openButton, 'click');
 
-		(extractor as any).fetchTranscript = vi.fn().mockResolvedValue(undefined);
+		extractor.fetchTranscript = vi.fn().mockResolvedValue(undefined);
 
 		const result = await extractor.extractAsync();
+		const variables = expectValue(result.variables, 'Expected YouTube result variables');
 
-		expect(result.variables.transcript).toBeUndefined();
+		expect(variables.transcript).toBeUndefined();
 		expect(clickSpy).not.toHaveBeenCalled();
 	});
 });

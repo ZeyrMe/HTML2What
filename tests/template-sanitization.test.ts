@@ -55,7 +55,7 @@ describe.each(['linkedom', 'jsdom'])('Unsafe root element sanitization (%s)', im
 	const URL_ = 'https://example.com/root';
 
 	function parse(html: string): Document {
-		if (implementation === 'jsdom') return new JSDOM(html, { url: URL_ }).window.document as any;
+		if (implementation === 'jsdom') return new JSDOM(html, { url: URL_ }).window.document;
 		return parseLinkedomHTML(html, URL_);
 	}
 

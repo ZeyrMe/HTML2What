@@ -8,7 +8,10 @@ describe.each(['linkedom', 'jsdom'])('heading serialization with %s', implementa
 		const html = `<!doctype html><html><body><h${level} id="section"><a href="#section">#</a> Keep what matters</h${level}></body></html>`;
 		const dom = implementation === 'jsdom' ? new JSDOM(html) : null;
 		const doc = dom?.window.document ?? parseLinkedomHTML(html);
-		const heading = headingRules[0].transform(doc.querySelector(`h${level}`)!);
+		const rule = headingRules[0];
+		const sourceHeading = doc.querySelector(`h${level}`);
+		if (!rule || !sourceHeading) throw new Error('Expected heading rule and source heading');
+		const heading = rule.transform(sourceHeading);
 		expect(heading.outerHTML).toBe(`<h${level}>Keep what matters</h${level}>`);
 		dom?.window.close();
 	});

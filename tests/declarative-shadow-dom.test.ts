@@ -9,7 +9,7 @@ describe.each(['linkedom', 'jsdom'])('Declarative shadow DOM (%s)', implementati
 	const URL_ = 'https://example.com/dsd';
 
 	function parse(html: string): Document {
-		if (implementation === 'jsdom') return new JSDOM(html, { url: URL_ }).window.document as any;
+		if (implementation === 'jsdom') return new JSDOM(html, { url: URL_ }).window.document;
 		return parseLinkedomHTML(html, URL_);
 	}
 

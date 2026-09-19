@@ -53,12 +53,14 @@ export function normalizeMarkdownHtml(markdown: string): string {
 	};
 	for (const line of markdown.match(/[^\n]*\n|[^\n]+$/g) || []) {
 		const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)/);
+		const markerToken = marker?.[1] || '';
+		const markerSuffix = marker?.[2] || '';
 		if (fence) {
 			result += line;
-			if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = '';
+			if (markerToken[0] === fence[0] && markerToken.length >= fence.length && !markerSuffix.trim()) fence = '';
 		} else if (marker) {
 			flush();
-			fence = marker[1];
+			fence = markerToken;
 			result += line;
 		} else {
 			prose += line;

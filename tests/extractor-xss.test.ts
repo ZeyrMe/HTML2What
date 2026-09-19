@@ -79,6 +79,7 @@ describe('ConversationExtractor markup escaping', () => {
 	// Minimal concrete subclass: createContentHtml is protected and takes its
 	// inputs directly, so no DOM is needed to exercise it.
 	class TestConversationExtractor extends ConversationExtractor {
+		canExtract(): boolean { return true; }
 		protected extractMessages(): ConversationMessage[] { return []; }
 		protected getMetadata(): ConversationMetadata {
 			return { title: 'T', site: 'S', url: 'about:blank', messageCount: 0 };
@@ -141,8 +142,8 @@ describe('ConversationExtractor markup escaping', () => {
 // C2 wiki source is public and must be escaped before it becomes HTML.
 describe('C2 wiki markup escaping', () => {
 	const render = (text: string): string =>
-		(new C2WikiExtractor({} as Document, 'https://wiki.c2.com/?TestPage') as any)
-			.renderPage({ text });
+		new C2WikiExtractor(parseLinkedomHTML('<html><body></body></html>'), 'https://wiki.c2.com/?TestPage')
+			.renderPage(text);
 
 	test('wiki source cannot inject an element with an event handler', () => {
 		const html = render('Some text <img src=x onerror=alert(1)> more text');

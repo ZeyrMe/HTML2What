@@ -14,12 +14,12 @@ function mockFetch(contentType: string) {
 
 beforeEach(() => {
 	// Ensure fetchPage uses the mocked global fetch, not a real proxy
-	vi.stubEnv('HTTPS_PROXY', undefined as any);
-	vi.stubEnv('https_proxy', undefined as any);
-	vi.stubEnv('HTTP_PROXY', undefined as any);
-	vi.stubEnv('http_proxy', undefined as any);
-	vi.stubEnv('ALL_PROXY', undefined as any);
-	vi.stubEnv('all_proxy', undefined as any);
+	vi.stubEnv('HTTPS_PROXY', '');
+	vi.stubEnv('https_proxy', '');
+	vi.stubEnv('HTTP_PROXY', '');
+	vi.stubEnv('http_proxy', '');
+	vi.stubEnv('ALL_PROXY', '');
+	vi.stubEnv('all_proxy', '');
 });
 
 afterEach(() => {

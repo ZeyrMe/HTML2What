@@ -75,7 +75,7 @@ const TWEET_NO_EMOJI = {
 	},
 };
 
-function mockFetchForTweet(tweetData: any) {
+function mockFetchForTweet(tweetData: unknown): typeof fetch {
 	return async (input: RequestInfo | URL, _init?: RequestInit) => {
 		const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
 		if (url.includes('api.fxtwitter.com')) {

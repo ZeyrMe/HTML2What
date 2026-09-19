@@ -10,7 +10,9 @@ describe('documentation search', () => {
 		const entries = searchIndex.filter(item => item.href.startsWith('/docs#'));
 		expect(entries.length).toBeGreaterThan(50);
 		for (const item of entries) {
-			expect(dom.window.document.getElementById(item.href.split('#')[1]), item.title).not.toBeNull();
+			const headingId = item.href.split('#')[1];
+			if (!headingId) throw new Error(`Expected heading fragment for ${item.title}`);
+			expect(dom.window.document.getElementById(headingId), item.title).not.toBeNull();
 		}
 		dom.window.close();
 	});

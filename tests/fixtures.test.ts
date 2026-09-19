@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'vitest';
-import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { getString, isRecord } from '../src/utils/unknown';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { join, basename, extname } from 'path';
 import { Defuddle, DefuddleResponse } from '../src/node';
 import { getFixtures, parseDocument, normalizeHtmlAttributes, normalizeMarkdownHtml } from './helpers';
@@ -14,7 +15,7 @@ import { getFixtures, parseDocument, normalizeHtmlAttributes, normalizeMarkdownH
  * How it works:
  * 1. Processes all .html files in tests/fixtures/ with Defuddle
  * 2. Compares against saved expected results in tests/expected/
- * 3. If no expected result exists, creates a baseline
+ * 3. Fails if no expected result exists
  * 4. If results differ, fails the test
  * 
  * Output format:
@@ -24,13 +25,12 @@ import { getFixtures, parseDocument, normalizeHtmlAttributes, normalizeMarkdownH
  * 
  * To add new fixtures:
  * 1. Add .html files to tests/fixtures/
- * 2. Run `npm test` - this will create baseline expected results
+ * 2. Run `npm run test:update-fixtures` to create baseline expected results
  * 3. Review the generated files in tests/expected/
  * 
  * To update expected results:
- * 1. Delete the expected result file in tests/expected/
- * 2. Run `npm test`
- * 3. Review the updated files in tests/expected/
+ * 1. Run `npm run test:update-fixtures`
+ * 2. Review the updated files in tests/expected/
  */
 
 // Helper function to save/load expected results
@@ -45,7 +45,7 @@ function getExpectedHtmlPath(fixtureName: string): string {
 function saveExpectedResult(fixtureName: string, result: string): void {
   const expectedDir = join(__dirname, 'expected');
   if (!existsSync(expectedDir)) {
-    require('fs').mkdirSync(expectedDir, { recursive: true });
+    mkdirSync(expectedDir, { recursive: true });
   }
 
   writeFileSync(getExpectedMarkdownPath(fixtureName), result, 'utf-8');
@@ -81,6 +81,7 @@ function createComparableResult(response: DefuddleResponse): string {
 
 describe('Fixtures Tests', () => {
   const fixtures = getFixtures();
+  const shouldUpdateFixtures = process.env.UPDATE_FIXTURES === '1';
   
   test('should have fixtures to test', () => {
     expect(fixtures.length).toBeGreaterThan(0);
@@ -92,16 +93,20 @@ describe('Fixtures Tests', () => {
     
     // Extract test URL from JSON frontmatter comment, fall back to filename
     const frontmatterMatch = html.match(/<!--\s*(\{"url":.*?\})\s*-->/);
-    const frontmatter = frontmatterMatch ? JSON.parse(frontmatterMatch[1]) : {};
-    const urlName = basename(path, '.html').replace(/^[a-z]+--/, '');
-    const url = frontmatter.url || `https://${urlName}`;
+	    const frontmatterJson = frontmatterMatch?.[1];
+	    const parsedFrontmatter: unknown = frontmatterJson ? JSON.parse(frontmatterJson) : {};
+	    const frontmatter = isRecord(parsedFrontmatter) ? parsedFrontmatter : {};
+	    const urlName = basename(path, '.html').replace(/^[a-z]+--/, '');
+	    const url = getString(frontmatter, 'url') || `https://${urlName}`;
     const doc = parseDocument(html, url);
     // Keep fixtures hermetic: extractors for /status/<id> URLs (e.g. X) otherwise
     // hit publish.twitter.com/api.fxtwitter.com over the live network, which is slow
     // and nondeterministic — a placeholder id can collide with a real tweet (see #272,
     // where 1234567890 resolved to a real account). Failing the fetch forces the
     // deterministic DOM-extraction path the fixtures are written to exercise.
-    const offlineFetch = (() => Promise.reject(new Error('network disabled in fixture tests'))) as unknown as typeof fetch;
+	    const offlineFetch: typeof fetch = async () => {
+	      throw new Error('network disabled in fixture tests');
+	    };
     const response = await Defuddle(doc, url, { separateMarkdown: true, fetch: offlineFetch });
     const result = createComparableResult(response);
     const expected = loadExpectedResult(name);
@@ -110,13 +115,13 @@ describe('Fixtures Tests', () => {
     expect(response.content.length).toBeGreaterThan(0);
     expect(response.contentMarkdown?.length).toBeGreaterThan(0);
 
-    if (!expected) {
-      // No expected result exists, save this as the baseline
-      console.log(`Creating baseline expected result for ${name}`);
+    if (shouldUpdateFixtures) {
       saveExpectedResult(name, result);
+    } else {
+      expect(expected, `Missing expected result for ${name}; run npm run test:update-fixtures`).not.toBeNull();
     }
 
-    if (expected) {
+    if (expected && !shouldUpdateFixtures) {
       expect(normalizeMarkdownHtml(result.trim())).toEqual(normalizeMarkdownHtml(expected.trim()));
     }
 

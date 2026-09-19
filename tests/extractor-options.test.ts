@@ -21,7 +21,7 @@ import { GrokExtractor } from '../src/extractors/grok';
 type ExtractorConstructor = new (
 	document: Document,
 	url: string,
-	schemaOrgData?: any,
+	schemaOrgData?: unknown,
 	options?: ExtractorOptions
 ) => BaseExtractor;
 
@@ -61,10 +61,10 @@ describe('extractor constructors forward schemaOrgData and options', () => {
 		const schemaOrgData = { '@type': 'Article' };
 		const options: ExtractorOptions = { includeReplies: false, language: 'fr' };
 
-		const instance = new Extractor(document, 'https://example.com/', schemaOrgData, options) as any;
+		const instance = new Extractor(document, 'https://example.com/', schemaOrgData, options);
 
-		expect(instance.options).toEqual(options);
-		expect(instance.schemaOrgData).toBe(schemaOrgData);
+		expect(instance.extractorOptions).toEqual(options);
+		expect(instance.schemaData).toBe(schemaOrgData);
 	});
 });
 
@@ -89,14 +89,9 @@ describe('includeReplies', () => {
 describe('options.fetch', () => {
 	test('RedditExtractor routes its requests through an injected fetch', async () => {
 		const document = parseLinkedomHTML('<html><body><shreddit-post></shreddit-post></body></html>');
-		const fetch = vi.fn().mockResolvedValue({
-			ok: false,
-			status: 403,
-			url: '',
-			text: () => Promise.resolve(''),
-		});
+		const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response('', { status: 403 }));
 
-		const extractor = new RedditExtractor(document, REDDIT_URL, undefined, { fetch: fetch as any });
+		const extractor = new RedditExtractor(document, REDDIT_URL, undefined, { fetch });
 
 		// Both sources refuse, so extraction fails — the assertion is that the
 		// injected fetch was reached at all rather than globalThis.fetch.

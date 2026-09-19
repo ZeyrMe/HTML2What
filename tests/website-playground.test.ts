@@ -5,9 +5,15 @@ import { getPlaygroundPage } from '../website/src/playground';
 
 const result = (content: string) => Response.json({ content, contentHtml: `<p>${content}</p>`, title: content });
 function deferred() {
-	let resolve!: (value: Response) => void;
-	const promise = new Promise<Response>(done => { resolve = done; });
-	return { promise, resolve };
+	let settle: ((value: Response) => void) | undefined;
+	const promise = new Promise<Response>(done => { settle = done; });
+	return {
+		promise,
+		resolve(value: Response) {
+			if (!settle) throw new Error('Deferred response is not initialized');
+			settle(value);
+		},
+	};
 }
 
 describe('playground live parsing', () => {
@@ -18,13 +24,17 @@ describe('playground live parsing', () => {
 		const parser = createParser({ onResult, onState }, request);
 		const old = parser.parse('<p>old</p>');
 		const current = parser.parse('<p>current</p>');
-		expect(request.mock.calls[0][1].signal.aborted).toBe(true);
+		const firstRequest = request.mock.calls[0]?.[1];
+		if (!firstRequest) throw new Error('Expected first parser request');
+		expect(firstRequest.signal.aborted).toBe(true);
 		second.resolve(result('current'));
 		await current;
 		first.resolve(result('old'));
 		await old;
 		expect(onResult).toHaveBeenCalledTimes(1);
-		expect(onResult.mock.calls[0][0].content).toBe('current');
+		const parsedResult = onResult.mock.calls[0]?.[0];
+		if (!parsedResult) throw new Error('Expected parser result');
+		expect(parsedResult.content).toBe('current');
 		expect(onState).toHaveBeenLastCalledWith('success');
 	});
 	it('does not restore output after clearing a pending parse', async () => {

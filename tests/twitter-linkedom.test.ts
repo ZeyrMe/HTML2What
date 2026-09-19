@@ -47,7 +47,9 @@ const url = 'https://x.com/examplename/status/1001';
 // otherwise hit publish.twitter.com/api.fxtwitter.com over the live network,
 // which is slow and nondeterministic — a placeholder id can collide with a real
 // tweet (see #272). Failing the fetch forces the DOM-extraction path under test.
-const offlineFetch = (() => Promise.reject(new Error('network disabled in tests'))) as unknown as typeof fetch;
+const offlineFetch: typeof fetch = async () => {
+	throw new Error('network disabled in tests');
+};
 
 async function parse(body: string) {
 	const doc = parseLinkedomHTML(page(body), url);
@@ -139,23 +141,19 @@ describe('TwitterExtractor markup resilience', () => {
 		// silently dropped — the popup showed the whole thread but the reader
 		// showed just the first post. Here the async fetch SUCCEEDS (unlike the
 		// other hermetic tests): the DOM still has to win because it is richer.
-		const singleTweetFetch = (async (input: string | URL) => {
+		const singleTweetFetch: typeof fetch = async (input) => {
 			const target = String(input);
 			if (target.includes('api.fxtwitter.com')) {
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({
+				return new Response(JSON.stringify({
 						code: 200,
 						tweet: {
 							text: 'Durable formats outlast the apps that read them.',
 							author: { name: 'Example Name', screen_name: 'examplename' },
 						},
-					}),
-				};
+					}), { status: 200, headers: { 'Content-Type': 'application/json' } });
 			}
-			return { ok: false, status: 404, json: async () => ({}) };
-		}) as unknown as typeof fetch;
+			return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } });
+		};
 
 		const doc = parseLinkedomHTML(page(`
 			<div aria-label="Timeline: Conversation">${MAIN}${SELF_REPLY}${REPLY}</div>`), url);
