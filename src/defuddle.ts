@@ -23,6 +23,8 @@ import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassN
 import { isRecord } from './utils/unknown';
 import { createProcessingContext, type ProcessingContext } from './core/input/create-context';
 import type { InputError, InputErrorCode } from './core/input/contracts';
+import { cloneDocument } from './dom/clone-document';
+import type { CloneError, CloneErrorCode } from './dom/contracts';
 
 interface StyleChange {
 	selector: string;
@@ -67,15 +69,36 @@ export class DefuddleInputError extends Error {
 	}
 }
 
+/**
+ * Structured clone error thrown when the engine-owned working document cannot
+ * be created (RFC-2102 Story B). Callers must treat the input document as
+ * untouched — a failed clone never falls back to mutating the source.
+ */
+export class DefuddleCloneError extends Error {
+	readonly code: CloneErrorCode;
+
+	constructor(error: CloneError) {
+		super(`[defuddle] clone-${error.code}: ${error.message}`);
+		this.name = 'DefuddleCloneError';
+		this.code = error.code;
+	}
+}
+
 /** Legacy callers may pass an empty URL meaning "unspecified"; the context treats it as absent. */
 function normalizeExplicitUrl(url: string | undefined): string | undefined {
 	return typeof url === 'string' && url !== '' ? url : undefined;
 }
 
 export class Defuddle {
-	// Reassigned briefly during the schema.org fallback so re-extraction runs
-	// against a sanitized clone instead of the caller's live document.
+	// this.doc is the engine-owned working document (RFC-2102 Story B):
+	// parse() replaces the caller's document with a clone before the first
+	// mutation, and is briefly reassigned to a sanitized clone during the
+	// schema.org fallback so re-extraction runs against stripped content.
 	private doc: Document;
+	// Caller-owned, read-only input document. Kept for reads that need the
+	// live document's window (styleSheets, computed layout, shadow roots);
+	// nothing may ever write to it.
+	private readonly sourceDoc: Document;
 	private options: DefuddleOptions;
 	private readonly context: ProcessingContext;
 	private debug: boolean;
@@ -109,6 +132,7 @@ export class Defuddle {
 		}
 
 		this.doc = doc;
+		this.sourceDoc = doc;
 		this.context = contextResult.context;
 		this.options = {
 			...DEFAULT_PARSE_OPTIONS,
@@ -142,6 +166,25 @@ export class Defuddle {
 	 * Parse the document and extract its main content
 	 */
 	parse(): DefuddleResponse {
+		// RFC-2102 Story B: take ownership of a working document before any
+		// mutation — srcSet normalization, noscript/lazy image resolution,
+		// removeImages, and every later pipeline stage write only to the
+		// clone. The caller's document is read-only from here on; clone
+		// failures throw a structured error and never fall back to mutating
+		// the source.
+		const cloneResult = cloneDocument(this.sourceDoc);
+		if (!cloneResult.ok) {
+			throw new DefuddleCloneError(cloneResult.error);
+		}
+		this.doc = cloneResult.document;
+
+		// Flatten live shadow DOM before any structural mutation (srcSet
+		// normalization, noscript/lazy image resolution, removeImages): the
+		// shadow reads must come from the caller's read-only document (cloneNode
+		// does not copy attached shadow roots), and the source→working mapping
+		// is only exact while the working copy is still pristine.
+		this.flattenShadowRoots(this.sourceDoc, this.doc);
+
 		// Normalize non-standard attribute casing (e.g. React SSR outputs
 		// "srcSet" instead of "srcset") before any image processing.
 		if (this.doc.body) {
@@ -229,9 +272,10 @@ export class Defuddle {
 		if (schemaText && this.countHtmlWords(schemaText) > result.wordCount * 1.5) {
 			// Re-extract from a sanitized clone so dangerous elements and URI
 			// attributes (e.g. data:text/html in an img src) in the matched
-			// element are stripped, without mutating the caller's live document.
-			// Mobile styles / small images were cached during the first parse, so
-			// the clone (which has no window) doesn't need to be re-measured.
+			// element are stripped before the retry search, without corrupting
+			// the working document for any later attempt. Mobile styles / small
+			// images were cached during the first parse, so the clone (which has
+			// no window) doesn't need to be re-measured.
 			const liveDoc = this.doc;
 			const safeDoc = liveDoc.cloneNode(true) as Document;
 			this._stripUnsafeElements(safeDoc.body);
@@ -955,15 +999,18 @@ export class Defuddle {
 
 			// Continue if there is no extractor...
 
-			// Evaluate mobile styles and sizes on original document (cached across retries)
+			// Evaluate mobile styles on the live source document: the working
+		// clone carries no CSSOM (styleSheets) of its own (cached across retries).
 			if (!this._mobileStyles) {
-				this._mobileStyles = this._evaluateMediaQueries(this.doc);
+				this._mobileStyles = this._evaluateMediaQueries(this.sourceDoc);
 			}
 			const mobileStyles = this._mobileStyles;
 
-			// Find small images in original document (cached across retries)
+			// Measure small images on the live source document: computed layout
+		// needs the source's window, which clones do not carry (cached across
+		// retries; removal itself runs on the clone by attribute match).
 			if (!this._smallImages) {
-				this._smallImages = findSmallImages(this.doc, this.debug);
+				this._smallImages = findSmallImages(this.sourceDoc, this.debug);
 			}
 			const smallImages = this._smallImages;
 
@@ -976,7 +1023,10 @@ export class Defuddle {
 				return clonedDocument;
 			});
 
-			// Flatten shadow DOM content into the clone
+			// Flatten shadow DOM into the per-attempt clone. Shadow roots were
+			// already flattened from the read-only source into the working document
+			// at parse() entry (RFC-2102 Story B), so this is normally a no-op
+			// safety net for callers that bypass the entry path.
 			profileStep('flattenShadowRoots', () => this.flattenShadowRoots(this.doc, clone));
 
 			// Resolve React streaming SSR suspense boundaries
@@ -1116,10 +1166,13 @@ export class Defuddle {
 				}
 			});
 
-			// Normalize the main content
+			// Normalize the main content. The doc argument preserves its historical
+		// value — the caller's live document — because resolveSvgColors measures
+		// CSS var() colors through the live window, which working clones lack.
+			// Element factories accept either document.
 			profileStep('standardizeContent', () => {
 				if (options.standardize) {
-					standardizeContent(contentElement, metadata, this.doc, this.debug, doProfile ? profile : undefined);
+					standardizeContent(contentElement, metadata, this.sourceDoc, this.debug, doProfile ? profile : undefined);
 				}
 			});
 
@@ -1609,15 +1662,45 @@ export class Defuddle {
 	}
 
 	/**
+	 * List elements in document order, skipping <template> subtrees.
+	 *
+	 * flattenShadowRoots pairs source and clone elements by index, so both
+	 * lists must observe the same nodes. Template children are the one place
+	 * where backends disagree: linkedom keeps them as regular children while
+	 * jsdom and browsers isolate them in the template's content fragment
+	 * (invisible to querySelectorAll) — and the working clone then mirrors
+	 * those fragment children back as regular nodes (cloneDocument). Skipping
+	 * template subtrees on both sides keeps the source→clone indices aligned
+	 * on every backend. The template element itself is listed; only its
+	 * descendants are skipped (they are inert until hoisted declarative
+	 * content or a later shadow read resolves them positionally).
+	 */
+	private lightDomElements(root: Element): Element[] {
+		const elements: Element[] = [];
+		const visit = (parent: Element): void => {
+			for (const child of Array.from(parent.children)) {
+				elements.push(child);
+				if (child.tagName.toUpperCase() === 'TEMPLATE') continue;
+				visit(child);
+			}
+		};
+		visit(root);
+		return elements;
+	}
+
+	/**
 	 * Flatten shadow DOM content into a cloned document.
 	 * Walks both trees in parallel so positional correspondence is exact.
 	 */
 	private flattenShadowRoots(original: Document, clone: Document): void {
 		if (!original.body || !clone.body) return;
 
-		// Capture references before hoisting shifts positional indices.
-		const origElements = Array.from(original.body.querySelectorAll('*'));
-		const cloneElements = Array.from(clone.body.querySelectorAll('*'));
+		// Capture references before hoisting shifts positional indices. Template
+		// subtrees are skipped on both sides (see lightDomElements) so the
+		// indices cannot drift apart when the working clone mirrors template
+		// fragment children that the source keeps invisible to tree queries.
+		const origElements = this.lightDomElements(original.body);
+		const cloneElements = this.lightDomElements(clone.body);
 
 		// Server DOMs leave declarative roots as inert templates; browsers do not.
 		this.flattenDeclarativeShadowRoots(clone);
@@ -1659,8 +1742,10 @@ export class Defuddle {
 				if (!cloneEl) continue;
 
 				shadowData.push({cloneEl, html: shadowHtml});
-				// Clean up temporary attributes from both original and clone
-				origEl.removeAttribute('data-defuddle-shadow');
+				// Clean up the temporary attribute on the working side only: the
+				// original may be the caller's read-only document (RFC-2102 Story
+				// B), which must never be written to. Each parse() clones a fresh
+				// working copy, so the attribute is re-read every time.
 				cloneEl.removeAttribute('data-defuddle-shadow');
 			}
 			for (const {cloneEl, html} of shadowData) {

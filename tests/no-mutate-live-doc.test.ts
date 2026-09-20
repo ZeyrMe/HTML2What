@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import Defuddle from '../src/index';
-import { parseDocument } from './helpers';
+import { normalizeHtmlAttributes, parseDocument } from './helpers';
 
 /**
  * parse() must never mutate the caller's live document. The clipper hands
@@ -71,5 +71,37 @@ describe('parse() does not mutate the live document', () => {
 		expect(result.content).toContain('full post body');
 		expect(doc.querySelectorAll('style').length).toBe(1);
 		expect(doc.getElementById('page-style')).not.toBeNull();
+	});
+
+	test('does not mutate srcSet, lazy attributes, noscript, or images across repeated parses', () => {
+		const html = `
+		<!DOCTYPE html>
+		<html>
+		<head><title>Media page</title></head>
+		<body>
+			<article>
+				<h1>Media article</h1>
+				<p>This article has enough text for extraction while exercising image normalization and lazy media recovery without changing the caller document.</p>
+				<p>A second paragraph makes repeated extraction stable and gives the content scorer a deterministic body.</p>
+				<img src="/placeholder.png" data-src="https://cdn.example/real.png" srcSet="https://cdn.example/real-1x.png 1x, https://cdn.example/real-2x.png 2x" alt="hero">
+				<noscript><img src="https://cdn.example/noscript.png" alt="fallback"></noscript>
+			</article>
+		</body>
+		</html>`;
+		const doc = parseDocument(html, 'https://example.com/media');
+		const before = normalizeHtmlAttributes(doc.documentElement.outerHTML);
+		const beforeImg = doc.querySelector('img');
+		const beforeSrcSet = beforeImg?.getAttribute('srcset');
+		const beforeLazy = beforeImg?.getAttribute('data-src');
+		const beforeNoscriptCount = doc.querySelectorAll('noscript').length;
+
+		const first = new Defuddle(doc, { removeImages: true }).parse();
+		const second = new Defuddle(doc, { removeImages: true }).parse();
+
+		expect(second.content).toBe(first.content);
+		expect(normalizeHtmlAttributes(doc.documentElement.outerHTML)).toBe(before);
+		expect(doc.querySelector('img')?.getAttribute('srcset')).toBe(beforeSrcSet);
+		expect(doc.querySelector('img')?.getAttribute('data-src')).toBe(beforeLazy);
+		expect(doc.querySelectorAll('noscript').length).toBe(beforeNoscriptCount);
 	});
 });

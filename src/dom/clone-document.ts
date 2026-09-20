@@ -64,6 +64,12 @@ export function cloneDocument(source: Document): DocumentCloneResult<Document> {
 		return failure('clone-failed', `template contents could not be mirrored: ${describeThrownError(error)}`);
 	}
 
+	try {
+		installWorkingWindow(source, clone);
+	} catch (error) {
+		return failure('clone-failed', `working window could not be installed: ${describeThrownError(error)}`);
+	}
+
 	return { ok: true, document: clone };
 }
 
@@ -98,6 +104,47 @@ function mirrorIsolatedTemplateContents(clone: Document): void {
 				return;
 			}
 		}
+	}
+}
+
+/**
+ * Window members the engine reads off a working document's `defaultView`
+ * (scratch-document parsing in extractors, MutationObserver capability
+ * probes). Clone windows are unreliable across backends: linkedom clones
+ * return a proxy whose known-member reads yield `null`, and JSDOM/browser
+ * clones have `defaultView === null` entirely. The working document instead
+ * gets a minimal frozen window carrying these members by reference from the
+ * source window — never fewer capabilities than the source, and never more:
+ * layout-only members (`getComputedStyle`, `matchMedia`) are deliberately
+ * excluded so detached working documents stay unmeasured, exactly like the
+ * per-attempt clones before RFC-2102.
+ */
+const CARRIED_WINDOW_MEMBERS: readonly string[] = ['DOMParser', 'MutationObserver'];
+
+/** Throw (caught by `cloneDocument`) when the working window cannot be installed. */
+function installWorkingWindow(source: Document, clone: Document): void {
+	const sourceWindow = source.defaultView;
+	if (!sourceWindow) return; // source has no window: nothing to carry
+
+	const workingWindow: Record<string, unknown> = {};
+	for (const key of CARRIED_WINDOW_MEMBERS) {
+		const value: unknown = Reflect.get(sourceWindow, key);
+		if (typeof value === 'function') workingWindow[key] = value;
+	}
+	Object.freeze(workingWindow);
+
+	Object.defineProperty(clone, 'defaultView', {
+		value: workingWindow,
+		writable: false,
+		configurable: true,
+		enumerable: false
+	});
+	// The DOM types model `defaultView` as `Window | null`, but the installed
+	// working window is a plain frozen record; read it through `unknown` so the
+	// identity check type-checks without a cast and without narrowing.
+	const installedView: unknown = clone.defaultView;
+	if (installedView !== workingWindow) {
+		throw new Error('clone defaultView could not be replaced with the working window');
 	}
 }
 
