@@ -23,6 +23,7 @@ import { getComputedStyle, countWords } from './utils';
 import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassName } from './utils/dom';
 import { isRecord } from './utils/unknown';
 import { createRemovalDiagnosticsSink, type RemovalDiagnosticsSink } from './diagnostics/removal-sink';
+import { aggregateRemovalSnapshot, createDiagnosticAggregator } from './diagnostics/aggregate';
 import { createProcessingContext, type ProcessingContext } from './core/input/create-context';
 import type { InputError, InputErrorCode } from './core/input/contracts';
 import {
@@ -1473,9 +1474,17 @@ export class Defuddle {
 				};
 
 				if (this.debug) {
+					const removals = input.removalSink.snapshot();
+					// RFC-3301 Story C: aggregate the removal snapshot through the
+					// DOM-free diagnostic aggregator (stable key/count/order) and
+					// expose it additively; the legacy `removals` projection is kept
+					// unchanged. Fully lazy: nothing runs when debug is off.
+					const aggregator = createDiagnosticAggregator();
+					aggregateRemovalSnapshot(aggregator, removals);
 					result.debug = {
 						contentSelector: debugSelector,
-						removals: input.removalSink.snapshot()
+						removals,
+						diagnostics: aggregator.snapshot()
 					};
 				}
 

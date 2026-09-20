@@ -1,3 +1,5 @@
+import type { DiagnosticAggregate } from './diagnostics/aggregate';
+
 export interface DefuddleMetadata {
 	title: string;
 	description: string;
@@ -35,6 +37,12 @@ export interface DebugRemoval {
 export interface DebugInfo {
 	contentSelector: string;
 	removals: DebugRemoval[];
+	/**
+	 * Aggregated diagnostics (RFC-3301 Story C): removal records grouped by
+	 * code + location + handler with stable `count` and first-seen order.
+	 * Optional and additive; `removals` remains the legacy projection.
+	 */
+	diagnostics?: readonly DiagnosticAggregate[];
 }
 
 export interface DefuddleResponse extends DefuddleMetadata {

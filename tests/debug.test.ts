@@ -21,6 +21,8 @@ describe('Debug options', () => {
 		expect(result.debug).toBeDefined();
 		expect(result.debug!.contentSelector).toBeTruthy();
 		expect(Array.isArray(result.debug!.removals)).toBe(true);
+		expect(Array.isArray(result.debug!.diagnostics)).toBe(true);
+		expect(result.debug!.diagnostics!.every(entry => entry.count > 0)).toBe(true);
 	});
 
 	test('debug: false does not include debug field', async () => {
