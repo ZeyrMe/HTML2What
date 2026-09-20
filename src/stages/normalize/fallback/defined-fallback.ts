@@ -53,6 +53,10 @@ import {
 	type UnknownNodeContext,
 	type UnknownNodeHandler
 } from '../profile-canonicalizer';
+import {
+	isProfileAcceptableUrl,
+	type ProfileUrlField
+} from '../../../profile/security';
 import type { CanonicalDomNode } from '../dom-adapter';
 
 /**
@@ -81,15 +85,6 @@ export interface DefinedFallbackIssue {
 
 /** Elements whose subtree is never promoted (RFC-3203 closed set). */
 const DANGEROUS_ELEMENTS: ReadonlySet<string> = new Set(['script', 'style', 'template']);
-
-/** URL schemes that may never penetrate the Profile (defensive depth). */
-const DANGEROUS_URL_SCHEMES: ReadonlySet<string> = new Set([
-	'javascript',
-	'data',
-	'blob',
-	'vbscript',
-	'file'
-]);
 
 /**
  * Invisible / control characters that carry no readable content. Everything
@@ -121,31 +116,16 @@ export interface DefinedFallbackHandler {
 }
 
 /** Extract the URL-carrying field of `link`/`image` semantics, if any. */
-function semanticUrl(node: CanonicalDomNode): string | undefined {
+function semanticUrl(
+	node: CanonicalDomNode
+): { url: string; field: ProfileUrlField } | undefined {
 	const semantics = node.semantics;
 	if (semantics === undefined) return undefined;
-	if (semantics.role === 'link') return semantics.href;
-	if (semantics.role === 'image') return semantics.src;
+	if (semantics.role === 'link') return { url: semantics.href, field: 'href' };
+	if (semantics.role === 'image') return { url: semantics.src, field: 'src' };
 	return undefined;
 }
 
-/**
- * Defensive scheme check on an adapter-provided URL. Relative references,
- * anchors and the ordinary web schemes are safe; the listed dangerous
- * schemes are rejected outright. (RFC-3203 Story B centralizes this policy
- * in `src/profile/security/`; this local mirror exists so the fallback
- * itself can never be the penetration path.)
- */
-function isDangerousUrlLoose(url: string): boolean {
-	const trimmed = url.trim().toLowerCase();
-	const colon = trimmed.indexOf(':');
-	if (colon <= 0) return false; // relative, anchor, or scheme-less
-	const scheme = trimmed.slice(0, colon);
-	if (DANGEROUS_URL_SCHEMES.has(scheme)) return true;
-	// A leading scheme-like token that is not a known-safe scheme (e.g.
-	// `vbscript:`, exotic `x javascript:` forms) is rejected.
-	return !(scheme === 'http' || scheme === 'https' || scheme === 'mailto' || scheme === 'tel' || scheme === 'ftp');
-}
 
 /** Does this subtree contain any element child anywhere? */
 function hasElementChild(node: CanonicalDomNode): boolean {
@@ -208,8 +188,8 @@ export function createDefinedFallback(): DefinedFallbackHandler {
 
 		// 2. Dangerous URL semantics (defensive depth; normally consumed by
 		// the canonicalizer before the fallback runs).
-		const url = semanticUrl(node);
-		if (url !== undefined && isDangerousUrlLoose(url)) {
+		const urlField = semanticUrl(node);
+		if (urlField !== undefined && !isProfileAcceptableUrl(urlField.url, urlField.field)) {
 			report(
 				'fallback-dropped-dangerous-url',
 				slot,

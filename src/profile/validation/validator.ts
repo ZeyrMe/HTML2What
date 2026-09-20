@@ -34,6 +34,12 @@
 
 import type { ProfileNodeKind } from "../nodes";
 import { isProfileNodeKind, isValidNodeId } from "../nodes";
+// RFC-3203 Story B: the URL scheme policy (allowed set + evasion-proof
+// scheme extraction) is centralized in the DOM-free security policy module;
+// the validator enforces exactly the same scheme set as Profile admission
+// (VALIDATOR_ALLOWED_URL_SCHEMES), so an admitted URL can never be flagged
+// here and the two layers cannot drift apart silently.
+import { extractUrlScheme, VALIDATOR_ALLOWED_URL_SCHEMES } from "../security";
 
 /** Closed set of stable validator issue codes. */
 export type ProfileValidationIssueCode =
@@ -72,12 +78,6 @@ export interface ProfileValidationIssue {
 	readonly path: string;
 	readonly message: string;
 }
-
-/** URL schemes allowed in Profile link `href` / image `src` fields. */
-const ALLOWED_URL_SCHEMES = new Set(["http:", "https:", "mailto:"]);
-
-/** A URL must be a scheme-less relative reference or use an allowed scheme. */
-const URL_SCHEME_PATTERN = /^[ \t\r\n]*([a-zA-Z][a-zA-Z0-9+.\-]*):/;
 
 /** Basic language tag shape for `codeBlock.language` (letters, digits, `+ # . - _`). */
 const LANGUAGE_PATTERN = /^[a-zA-Z0-9+#._\-]{1,64}$/;
@@ -509,15 +509,15 @@ function checkUrlField(
 		return;
 	}
 	// WHATWG URL parsing strips ASCII tabs/newlines before scheme detection,
-	// so `java\nscript:` is a scheme URL in browsers. Strip them here too, or
-	// a payload could smuggle a dangerous scheme past this allow list.
-	const normalized = value.replace(/[\t\n\r]/g, "");
-	const match = URL_SCHEME_PATTERN.exec(normalized);
-	if (match === null) {
+	// so `java\nscript:` is a scheme URL in browsers. The shared extractor in
+	// `profile/security` strips every whitespace/control character (including
+	// interior ones) before matching, so evasion payloads are always seen as
+	// the scheme they decode to — or rejected as malformed.
+	const scheme = extractUrlScheme(value);
+	if (scheme === undefined) {
 		return; // relative reference or fragment-only URL
 	}
-	const scheme = `${match[1]?.toLowerCase() ?? ""}:`;
-	if (!ALLOWED_URL_SCHEMES.has(scheme)) {
+	if (!VALIDATOR_ALLOWED_URL_SCHEMES.includes(`${scheme}:`)) {
 		issues.push(
 			issue(
 				"dangerous-url",

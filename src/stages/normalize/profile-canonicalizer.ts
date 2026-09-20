@@ -80,6 +80,7 @@ import {
 	type ProfileValidationIssue
 } from '../../profile/validation/validator';
 import { createDocumentProfile, type FrozenDocumentProfile } from '../../profile/document';
+import { findLeakedDomAttributeKeys, isProfileAcceptableUrl } from '../../profile/security';
 import type {
 	CanonicalDomNode,
 	CanonicalElementSemantics,
@@ -106,6 +107,10 @@ export type CanonicalizationIssueCode =
 	| 'invalid-adapter-node'
 	/** The adapter produced element semantics with an invalid shape or value. */
 	| 'invalid-adapter-semantics'
+	/** The adapter provided a link `href` / image `src` the Profile URL policy rejects. */
+	| 'unsafe-adapter-url'
+	/** A DOM attribute-shaped key (class, style, data-, on-prefixed) reached the Profile backstop. */
+	| 'leaked-dom-attribute'
 	/** A callout carried a `calloutKind` outside the closed Profile set. */
 	| 'invalid-callout-kind'
 	/** A footnote reference carried an empty reference id. */
@@ -338,7 +343,9 @@ class Canonicalizer {
 		return minted.id;
 	}
 
-	private report(
+	/** Record one typed issue. Public so the module-level entry point can
+	 * feed the RFC-3203 Story B attribute backstop into the same channel. */
+	report(
 		code: CanonicalizationIssueCode,
 		slot: ProfileSlot,
 		tagName: string | undefined,
@@ -370,12 +377,32 @@ class Canonicalizer {
 				break;
 			case 'link':
 				valid = typeof semantics.href === 'string' &&
+					isProfileAcceptableUrl(semantics.href, 'href') &&
 					(semantics.title === undefined || typeof semantics.title === 'string');
+				if (!valid && typeof semantics.href === 'string') {
+					this.report(
+						'unsafe-adapter-url',
+						'inline',
+						tag,
+						`adapter provided a link href on <${tag ?? '?'}> that the Profile URL policy rejects and it was dropped`
+					);
+					return undefined;
+				}
 				break;
 			case 'image':
 				valid = typeof semantics.src === 'string' &&
+					isProfileAcceptableUrl(semantics.src, 'src') &&
 					(semantics.alt === undefined || typeof semantics.alt === 'string') &&
 					(semantics.title === undefined || typeof semantics.title === 'string');
+				if (!valid && typeof semantics.src === 'string') {
+					this.report(
+						'unsafe-adapter-url',
+						'inline',
+						tag,
+						`adapter provided an image src on <${tag ?? '?'}> that the Profile URL policy rejects and it was dropped`
+					);
+					return undefined;
+				}
 				break;
 			case 'table-cell':
 				valid = typeof semantics.header === 'boolean';
@@ -1027,6 +1054,16 @@ export function canonicalizeProfile<THostNode>(
 	const adaptedRoot = adapter.adapt(root);
 	const documentRoot = canonicalizer.canonicalizeRoot(adaptedRoot);
 	const validationIssues = validateProfileNode(documentRoot);
+	// RFC-3203 Story B backstop: no DOM attribute (class/style/data-*/on*) may
+	// ever appear as a key in the finished Profile, whatever produced it.
+	for (const leaked of findLeakedDomAttributeKeys(documentRoot)) {
+		canonicalizer.report(
+			'leaked-dom-attribute',
+			'block',
+			undefined,
+			`a DOM attribute-shaped key leaked into the Profile at '${leaked}'`
+		);
+	}
 	const profile = createDocumentProfile({ claims: [] }, documentRoot);
 	return Object.freeze({
 		root: documentRoot,

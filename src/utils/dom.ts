@@ -62,22 +62,13 @@ export function hasResponsiveShowClass(className: string): boolean {
 
 /**
  * Check if a URL uses a dangerous protocol (javascript:, blob:, non-image data:).
- * Strips whitespace and control characters before checking.
  *
- * data: and blob: smuggle a whole document into an attribute, bypassing the
- * script and event-handler stripping done elsewhere. Inline images are the one
- * benign use of data:, so those are allowed and every other media type is
- * rejected. Relative URLs (no scheme) are always allowed — the bbcode and
- * comment builders pass them.
+ * RFC-3203 Story B: the policy itself now lives in the DOM-free
+ * `src/profile/security/` module; this re-export keeps the historical
+ * `src/utils/dom.ts` API (and every extractor that imports it) working
+ * unchanged. See `isDangerousUrl` there for the exact semantics.
  */
-export function isDangerousUrl(url: string, allowInlineImage: boolean = true): boolean {
-	const normalized = url.replace(/[\s\u0000-\u001F]+/g, '').toLowerCase();
-	if (normalized.startsWith('javascript:') || normalized.startsWith('blob:')) return true;
-	if (normalized.startsWith('data:')) {
-		return !(allowInlineImage && normalized.startsWith('data:image/'));
-	}
-	return false;
-}
+export { isDangerousUrl } from '../profile/security';
 
 /**
  * Check if an element belongs directly to an ancestor table,
