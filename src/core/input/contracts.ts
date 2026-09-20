@@ -133,6 +133,14 @@ export function getInputErrorCode(error: InputError): InputErrorCode {
 }
 
 /**
+ * Construct a frozen, structured `InputError`. Single construction path so
+ * shape and immutability policy stay centralized.
+ */
+export function createInputError(code: InputErrorCode, field: InputField, message: string): InputError {
+	return Object.freeze({ code, field, message });
+}
+
+/**
  * Closed-set round trip for URL sources. The exhaustive switch (no default
  * branch) makes adding a `UrlSource` member a compile error until this
  * function handles it explicitly.
@@ -148,11 +156,11 @@ export function getInputUrlSource(source: UrlSource): UrlSource {
 }
 
 function invalid(code: InputErrorCode, field: InputField, message: string): ReadInputValidation {
-	return { ok: false, error: Object.freeze({ code, field, message }) };
+	return { ok: false, error: createInputError(code, field, message) };
 }
 
 /** WHATWG `URL` is available in every supported host (Node, browsers, workers). */
-function isValidAbsoluteUrl(value: string): boolean {
+export function isValidAbsoluteUrl(value: string): boolean {
 	try {
 		new URL(value);
 		return true;
