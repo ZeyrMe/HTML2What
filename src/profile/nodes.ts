@@ -10,10 +10,13 @@
  *   `unknownInline`) with readonly `children` rules and safe (freezing,
  *   copying) constructors.
  *
- * Story B adds the block closed set and Story C the inline closed set plus the
- * exhaustiveness gate; neither is implemented here. Metadata, resources and
- * document-level schema belong to RFC-3102; runtime validation beyond ID and
- * location format belongs to RFC-3103.
+ * Story B adds the block closed set (in this module): headings, paragraphs,
+ * blockquotes, lists, code, math, tables, figures, callouts and thematic
+ * breaks, with child types restricted to the legal block/inline foundation.
+ * Story C adds the inline closed set plus the exhaustiveness gate. Metadata,
+ * resources and document-level schema belong to RFC-3102; runtime validation
+ * beyond ID and location format (e.g. heading levels or callout kinds from
+ * untrusted input) belongs to RFC-3103.
  *
  * Module constraints:
  * - DOM-free: no imports at all (no Document/Element/host globals, no
@@ -76,8 +79,11 @@ export interface ProfileTextNode extends ProfileNodeBase {
 }
 
 /**
- * Root node of a document Profile's `content` tree. Children are the top
- * content nodes; the block closed set constraining them arrives in Story B.
+ * Root node of a document Profile's `content` tree. The root intentionally
+ * keeps the widest node union: extraction may surface stray top-level nodes
+ * before canonicalization, and structural validation is RFC-3103 work. The
+ * tight `ProfileBlockNode` contract is enforced by the Story B block
+ * constructors instead.
  */
 export interface ProfileDocumentNode extends ProfileNodeBase {
 	readonly kind: 'document';
@@ -111,8 +117,133 @@ export interface ProfileUnknownInlineNode extends ProfileNodeBase {
 }
 
 /**
- * The Profile node algebra. Story A ships only the primitive members; Story B
- * adds block kinds and Story C inline kinds to this same union. Exhaustive
+ * Inline content foundation exposed to Story B block containers: the Story A
+ * inline primitives. Story C will extend this union with the real inline
+ * kinds (emphasis, links, ...). Constraining inline slots to this type means
+ * `document` and block nodes can never occupy them, and the only "unknown"
+ * allowed inline is the defined inline degradation — no arbitrary primitive
+ * or block can bypass the contract.
+ */
+export type ProfileInlineNode = ProfileTextNode | ProfileUnknownInlineNode;
+
+/**
+ * Block content closed set as of Story B. Block containers (blockquotes,
+ * callouts, figures, list items) accept only members of this union, so no raw
+ * primitive or inline node can occupy a block slot. `document` is
+ * root-only and `listItem` is legal only inside a `list`, so both are
+ * deliberately absent; the only "unknown" allowed is the defined block
+ * degradation.
+ */
+export type ProfileBlockNode =
+	| ProfileHeadingNode
+	| ProfileParagraphNode
+	| ProfileBlockquoteNode
+	| ProfileListNode
+	| ProfileCodeBlockNode
+	| ProfileMathBlockNode
+	| ProfileTableNode
+	| ProfileFigureNode
+	| ProfileCalloutNode
+	| ProfileThematicBreakNode
+	| ProfileUnknownBlockNode;
+
+/** Closed set of ATX heading levels, mirroring CommonMark 1-6. */
+export type ProfileHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+
+/** Closed set of callout categories (GFM alert kinds). */
+export type ProfileCalloutKind = 'note' | 'tip' | 'important' | 'warning' | 'caution';
+
+/** A section heading. Children are inline content. */
+export interface ProfileHeadingNode extends ProfileNodeBase {
+	readonly kind: 'heading';
+	readonly level: ProfileHeadingLevel;
+	readonly children: readonly ProfileInlineNode[];
+}
+
+/** A paragraph of inline content. */
+export interface ProfileParagraphNode extends ProfileNodeBase {
+	readonly kind: 'paragraph';
+	readonly children: readonly ProfileInlineNode[];
+}
+
+/** A quoted block whose children are block content. */
+export interface ProfileBlockquoteNode extends ProfileNodeBase {
+	readonly kind: 'blockquote';
+	readonly children: readonly ProfileBlockNode[];
+}
+
+/**
+ * An ordered (`<ol>`) or unordered (`<ul>`) list. `items` accepts only
+ * {@link ProfileListItemNode}s, so a bare list item can never appear outside
+ * a list.
+ */
+export interface ProfileListNode extends ProfileNodeBase {
+	readonly kind: 'list';
+	readonly ordered: boolean;
+	readonly items: readonly ProfileListItemNode[];
+}
+
+/**
+ * One list entry. Children are block content so nested lists, code blocks and
+ * multi-paragraph items stay representable; a tight item wraps its run in a
+ * `paragraph`, decided by the normalizer.
+ */
+export interface ProfileListItemNode extends ProfileNodeBase {
+	readonly kind: 'listItem';
+	readonly children: readonly ProfileBlockNode[];
+}
+
+/** A preformatted code block. `language` is omitted when unknown. */
+export interface ProfileCodeBlockNode extends ProfileNodeBase {
+	readonly kind: 'codeBlock';
+	readonly value: string;
+	readonly language?: string;
+}
+
+/** A display-math block holding its serialized formula (e.g. TeX source). */
+export interface ProfileMathBlockNode extends ProfileNodeBase {
+	readonly kind: 'mathBlock';
+	readonly value: string;
+}
+
+/** One table cell: inline content in reading order. */
+export type ProfileTableCell = readonly ProfileInlineNode[];
+
+/** One table row of cells; column-count consistency is RFC-3103 validation. */
+export type ProfileTableRow = readonly ProfileTableCell[];
+
+/** A table with an explicit header row and zero or more body rows. */
+export interface ProfileTableNode extends ProfileNodeBase {
+	readonly kind: 'table';
+	readonly header: ProfileTableRow;
+	readonly rows: readonly ProfileTableRow[];
+}
+
+/**
+ * A self-contained exhibit (code, math, table, ...) with an optional inline
+ * caption. Embedded resources (images, audio) belong to RFC-3102.
+ */
+export interface ProfileFigureNode extends ProfileNodeBase {
+	readonly kind: 'figure';
+	readonly children: readonly ProfileBlockNode[];
+	readonly caption?: readonly ProfileInlineNode[];
+}
+
+/** An admonition box with a closed-set category and block content. */
+export interface ProfileCalloutNode extends ProfileNodeBase {
+	readonly kind: 'callout';
+	readonly calloutKind: ProfileCalloutKind;
+	readonly children: readonly ProfileBlockNode[];
+}
+
+/** A horizontal rule. Leaf node: thematic breaks never have `children`. */
+export interface ProfileThematicBreakNode extends ProfileNodeBase {
+	readonly kind: 'thematicBreak';
+}
+
+/**
+ * The Profile node algebra. Story A shipped the primitives, Story B the block
+ * kinds, and Story C will add the inline kinds to this same union. Exhaustive
  * switches over it must use {@link normalizeProfileNodeKind} (and, from
  * Story C on, the `assertNeverProfileNode` gate) so new kinds fail loudly.
  */
@@ -120,10 +251,36 @@ export type ProfileNode =
 	| ProfileTextNode
 	| ProfileDocumentNode
 	| ProfileUnknownBlockNode
-	| ProfileUnknownInlineNode;
+	| ProfileUnknownInlineNode
+	| ProfileHeadingNode
+	| ProfileParagraphNode
+	| ProfileBlockquoteNode
+	| ProfileListNode
+	| ProfileListItemNode
+	| ProfileCodeBlockNode
+	| ProfileMathBlockNode
+	| ProfileTableNode
+	| ProfileFigureNode
+	| ProfileCalloutNode
+	| ProfileThematicBreakNode;
 
-/** Closed set of Profile node kinds defined in Story A. */
-export type ProfileNodeKind = 'text' | 'document' | 'unknownBlock' | 'unknownInline';
+/** Closed set of Profile node kinds: Story A primitives + Story B blocks. */
+export type ProfileNodeKind =
+	| 'text'
+	| 'document'
+	| 'unknownBlock'
+	| 'unknownInline'
+	| 'heading'
+	| 'paragraph'
+	| 'blockquote'
+	| 'list'
+	| 'listItem'
+	| 'codeBlock'
+	| 'mathBlock'
+	| 'table'
+	| 'figure'
+	| 'callout'
+	| 'thematicBreak';
 
 /** Closed set of machine-readable construction/validation issue codes. */
 export type ProfileNodeIssueCode = 'invalid-node-id' | 'invalid-source-location';
@@ -277,6 +434,144 @@ export function createUnknownInlineNode(
 }
 
 /**
+ * Create a frozen heading node. `level` is constrained 1-6 at the type level;
+ * validating untrusted runtime levels belongs to RFC-3103.
+ */
+export function createHeadingNode(
+	id: NodeId,
+	level: ProfileHeadingLevel,
+	children: readonly ProfileInlineNode[],
+	location?: ProfileSourceLocation
+): ProfileHeadingNode {
+	const node: ProfileHeadingNode = {
+		kind: 'heading',
+		id,
+		level,
+		children: frozenChildren(children)
+	};
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen paragraph node with copied, frozen inline children. */
+export function createParagraphNode(
+	id: NodeId,
+	children: readonly ProfileInlineNode[],
+	location?: ProfileSourceLocation
+): ProfileParagraphNode {
+	const node: ProfileParagraphNode = { kind: 'paragraph', id, children: frozenChildren(children) };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen blockquote node with copied, frozen block children. */
+export function createBlockquoteNode(
+	id: NodeId,
+	children: readonly ProfileBlockNode[],
+	location?: ProfileSourceLocation
+): ProfileBlockquoteNode {
+	const node: ProfileBlockquoteNode = { kind: 'blockquote', id, children: frozenChildren(children) };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen list node; `items` is copied into a frozen array. */
+export function createListNode(
+	id: NodeId,
+	ordered: boolean,
+	items: readonly ProfileListItemNode[],
+	location?: ProfileSourceLocation
+): ProfileListNode {
+	const node: ProfileListNode = { kind: 'list', id, ordered, items: frozenChildren(items) };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen list item node with copied, frozen block children. */
+export function createListItemNode(
+	id: NodeId,
+	children: readonly ProfileBlockNode[],
+	location?: ProfileSourceLocation
+): ProfileListItemNode {
+	const node: ProfileListItemNode = { kind: 'listItem', id, children: frozenChildren(children) };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen code block node. `language` is omitted when not given. */
+export function createCodeBlockNode(
+	id: NodeId,
+	value: string,
+	language?: string,
+	location?: ProfileSourceLocation
+): ProfileCodeBlockNode {
+	const node: ProfileCodeBlockNode =
+		language === undefined
+			? { kind: 'codeBlock', id, value }
+			: { kind: 'codeBlock', id, value, language };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen display-math block node. */
+export function createMathBlockNode(
+	id: NodeId,
+	value: string,
+	location?: ProfileSourceLocation
+): ProfileMathBlockNode {
+	const node: ProfileMathBlockNode = { kind: 'mathBlock', id, value };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/**
+ * Create a frozen table node. `header` and every row of `rows` are deep-copied
+ * into frozen arrays, never aliasing caller data.
+ */
+export function createTableNode(
+	id: NodeId,
+	header: ProfileTableRow,
+	rows: readonly ProfileTableRow[],
+	location?: ProfileSourceLocation
+): ProfileTableNode {
+	const node: ProfileTableNode = {
+		kind: 'table',
+		id,
+		header: frozenTableRow(header),
+		rows: frozenTableRows(rows)
+	};
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen figure node. `caption` is omitted when not given. */
+export function createFigureNode(
+	id: NodeId,
+	children: readonly ProfileBlockNode[],
+	caption?: readonly ProfileInlineNode[],
+	location?: ProfileSourceLocation
+): ProfileFigureNode {
+	const uncaptioned: ProfileFigureNode = { kind: 'figure', id, children: frozenChildren(children) };
+	const node: ProfileFigureNode =
+		caption === undefined ? uncaptioned : { ...uncaptioned, caption: frozenChildren(caption) };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen callout node with a closed-set `calloutKind`. */
+export function createCalloutNode(
+	id: NodeId,
+	calloutKind: ProfileCalloutKind,
+	children: readonly ProfileBlockNode[],
+	location?: ProfileSourceLocation
+): ProfileCalloutNode {
+	const node: ProfileCalloutNode = {
+		kind: 'callout',
+		id,
+		calloutKind,
+		children: frozenChildren(children)
+	};
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen thematic break node. Leaf: it carries no `children`. */
+export function createThematicBreakNode(id: NodeId, location?: ProfileSourceLocation): ProfileThematicBreakNode {
+	const node: ProfileThematicBreakNode = { kind: 'thematicBreak', id };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/**
  * Closed-set round trip for node kinds. The exhaustive switch (no default
  * branch) makes adding a `ProfileNodeKind` member a compile error until this
  * function — and every other exhaustive switch — handles it explicitly.
@@ -287,13 +582,24 @@ export function normalizeProfileNodeKind(kind: ProfileNodeKind): ProfileNodeKind
 		case 'document':
 		case 'unknownBlock':
 		case 'unknownInline':
+		case 'heading':
+		case 'paragraph':
+		case 'blockquote':
+		case 'list':
+		case 'listItem':
+		case 'codeBlock':
+		case 'mathBlock':
+		case 'table':
+		case 'figure':
+		case 'callout':
+		case 'thematicBreak':
 			return kind;
 	}
 }
 
 /**
  * Type guard for untrusted kind strings (e.g. from serialized Profiles).
- * Returns `false` for anything outside the Story A closed set.
+ * Returns `false` for anything outside the Profile node kind closed set.
  */
 export function isProfileNodeKind(value: string): value is ProfileNodeKind {
 	switch (value) {
@@ -301,6 +607,17 @@ export function isProfileNodeKind(value: string): value is ProfileNodeKind {
 		case 'document':
 		case 'unknownBlock':
 		case 'unknownInline':
+		case 'heading':
+		case 'paragraph':
+		case 'blockquote':
+		case 'list':
+		case 'listItem':
+		case 'codeBlock':
+		case 'mathBlock':
+		case 'table':
+		case 'figure':
+		case 'callout':
+		case 'thematicBreak':
 			return true;
 		default:
 			return false;
@@ -321,6 +638,16 @@ export function createProfileNodeIssue(code: ProfileNodeIssueCode, message: stri
 }
 
 /** Copy a children list into a frozen array; never aliases caller data. */
-function frozenChildren(children: readonly ProfileNode[]): readonly ProfileNode[] {
+function frozenChildren<T extends ProfileNode>(children: readonly T[]): readonly T[] {
 	return Object.freeze([...children]);
+}
+
+/** Copy one table row into a frozen row of frozen cells. */
+function frozenTableRow(row: ProfileTableRow): ProfileTableRow {
+	return Object.freeze(row.map((cell) => Object.freeze([...cell])));
+}
+
+/** Copy a table body into frozen rows of frozen cells. */
+function frozenTableRows(rows: readonly ProfileTableRow[]): readonly ProfileTableRow[] {
+	return Object.freeze(rows.map((row) => frozenTableRow(row)));
 }

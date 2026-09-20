@@ -87,7 +87,7 @@ describe('RFC-3101 Story A profile node primitives', () => {
 			expect(isProfileNodeKind(kind)).toBe(true);
 			expect(normalizeProfileNodeKind(kind)).toBe(kind);
 		}
-		expect(isProfileNodeKind('paragraph')).toBe(false);
+		expect(isProfileNodeKind('not-a-profile-kind')).toBe(false);
 	});
 
 	test('is DOM-free at the module boundary', () => {
