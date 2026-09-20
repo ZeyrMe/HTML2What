@@ -24,7 +24,7 @@ function expectDeeplyFrozen(value: unknown): void {
 
 describe('RFC-3301 Story A diagnostic catalog', () => {
 	test('contains a unique, namespace-aligned closed code set', () => {
-		expect(DIAGNOSTIC_CODES).toHaveLength(19);
+		expect(DIAGNOSTIC_CODES).toHaveLength(25);
 		expect(new Set(DIAGNOSTIC_CODES).size).toBe(DIAGNOSTIC_CODES.length);
 		expect([...DIAGNOSTIC_CODES]).toEqual([...DIAGNOSTIC_CODES].sort());
 

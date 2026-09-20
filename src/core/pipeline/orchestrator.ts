@@ -42,6 +42,14 @@
  * Listener failures are isolated — they never alter stage output, the
  * original stage error, or timings, and nothing is written to the console.
  * Without an observer no clock is read and no event is constructed.
+ *
+ * RFC-3301 Story B adds the unknown-catch-value error boundary: when an
+ * observer supplies `onFailure`, every failed stage attempt additionally
+ * produces an immutable terminal `PipelineFailure` through the pure catalog
+ * mapper (`mapThrownToPipelineFailure`). Hook failures are isolated exactly
+ * like listener failures, and — critically — the original thrown value still
+ * propagates unchanged to the caller, so no exception is swallowed and
+ * existing behavior/API stay compatible.
  */
 
 import type {
@@ -57,6 +65,10 @@ import {
 	mapStageError,
 	type StageEvent
 } from './stage-events';
+import {
+	mapThrownToPipelineFailure,
+	type PipelineFailure
+} from '../../diagnostics/error-mapper';
 import {
 	completeStage,
 	createStageState,
@@ -131,6 +143,14 @@ export interface StageObserver {
 	readonly clock: MonotonicClock;
 	/** Optional synchronous event sink. Its failures are swallowed. */
 	readonly listener?: (event: StageEvent) => void;
+	/**
+	 * Optional terminal-failure sink (RFC-3301 Story B). Called once for
+	 * every failed stage attempt with an immutable `PipelineFailure` mapped
+	 * from the caught value through the Story A catalog. The original error
+	 * is still rethrown by the orchestrator; this hook only makes the stable
+	 * diagnostic observable. Its failures are swallowed.
+	 */
+	readonly onFailure?: (failure: PipelineFailure) => void;
 }
 
 /** Options for one orchestrator run. */
@@ -297,7 +317,12 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 	const timings = createTimingsRecord();
 	const instrumentation = createStageInstrumentation(options.observer, timings);
 
-	const pipelineInput = await resolvePipelineInput(input, options.sources, signal);
+	const pipelineInput = await resolvePipelineInput(
+		input,
+		options.sources,
+		signal,
+		options.observer?.onFailure
+	);
 
 	const located = await executeStageWithPolicy(
 		'find',
@@ -364,18 +389,32 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 async function resolvePipelineInput<I>(
 	input: I,
 	sources: readonly OrchestratorSource<I>[] | undefined,
-	signal: AbortSignal | undefined
+	signal: AbortSignal | undefined,
+	onFailure: ((failure: PipelineFailure) => void) | undefined
 ): Promise<I> {
 	if (!sources || sources.length === 0) {
 		return input;
 	}
 	let lastError: unknown;
+	let lastSourceId: string | undefined;
 	for (const source of sources) {
 		throwIfAborted(signal, `before source '${source.id}'`);
 		try {
 			return await Promise.resolve(source.run(signal));
 		} catch (error) {
 			lastError = error;
+			lastSourceId = source.id;
+		}
+	}
+	if (onFailure !== undefined) {
+		try {
+			onFailure(
+				mapThrownToPipelineFailure(lastError, 'source', {
+					attemptId: lastSourceId === undefined ? undefined : `source-${lastSourceId}`
+				})
+			);
+		} catch {
+			// A failure observer is diagnostic-only and cannot change propagation.
 		}
 	}
 	throw lastError;
@@ -599,6 +638,11 @@ function createTimingsRecord(): Record<StageName, number> {
  * stage output, the original stage error, timings, or the console. Events
  * are built with `createStageEvent`/`mapStageError`, so they never carry DOM
  * nodes or full document bodies.
+ *
+ * RFC-3301 Story B: when `observer.onFailure` is supplied, every failed
+ * attempt also maps the caught value through the catalog-backed mapper and
+ * hands the immutable terminal failure to the hook. The mapping and the
+ * hook are both isolated, and the original value still propagates unchanged.
  */
 function createStageInstrumentation(
 	observer: StageObserver | undefined,
@@ -609,6 +653,7 @@ function createStageInstrumentation(
 	}
 	const clock = observer.clock;
 	const listener = observer.listener;
+	const onFailure = observer.onFailure;
 	const publish = (event: StageEvent): void => {
 		if (listener === undefined) {
 			return;
@@ -619,6 +664,19 @@ function createStageInstrumentation(
 			// Isolated by contract: a failing listener must not change the stage
 			// output, the original stage error, the recorded timings, or produce
 			// any console side effect (RFC-2203 Story B).
+		}
+	};
+	const reportFailure = (stage: StageName, attempt: string, cause: unknown): void => {
+		if (onFailure === undefined) {
+			return;
+		}
+		try {
+			// RFC-3301 Story B error boundary: map the unknown catch value to a
+			// stable, immutable terminal failure. The original `cause` is retained
+			// on the failure and still rethrown by the stage execution above.
+			onFailure(mapThrownToPipelineFailure(cause, stage, { attemptId: attempt }));
+		} catch {
+			// Isolated by contract, same as `publish` above.
 		}
 	};
 	return {
@@ -649,6 +707,7 @@ function createStageInstrumentation(
 							error: mapStageError(cause)
 						})
 					);
+					reportFailure(stage, attempt, cause);
 				}
 			};
 		}

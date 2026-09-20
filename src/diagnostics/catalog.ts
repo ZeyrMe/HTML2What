@@ -62,7 +62,13 @@ export type PipelineDiagnosticCode =
 	| 'PIPELINE_CONTENT_FALLBACK'
 	| 'PIPELINE_EXTRACTOR_APPLIED'
 	| 'PIPELINE_ASYNC_FETCH_FAILED'
-	| 'PIPELINE_REMOVAL_RECORDED';
+	| 'PIPELINE_REMOVAL_RECORDED'
+	| 'PIPELINE_SOURCE_FAILED'
+	| 'PIPELINE_FIND_FAILED'
+	| 'PIPELINE_RECOVER_FAILED'
+	| 'PIPELINE_FILTER_FAILED'
+	| 'PIPELINE_NORMALIZE_FAILED'
+	| 'PIPELINE_EXPORT_FAILED';
 
 /** Closed set of Profile-domain diagnostic codes. */
 export type ProfileDiagnosticCode =
@@ -187,6 +193,71 @@ const PIPELINE_ENTRIES: Readonly<
 			{ name: 'reason', type: 'string', required: false }
 		],
 		message: 'A non-content element was removed during filtering.'
+	},
+	// RFC-3301 Story B: terminal failure codes emitted by the unknown-catch
+	// value mapper (`src/diagnostics/error-mapper.ts`). One code per error
+	// boundary so the catalog's fixed `stage` is always exact; `causeKind`
+	// classifies the thrown value shape (never its text) and `attemptId`
+	// identifies the failed orchestrator attempt when known.
+	PIPELINE_SOURCE_FAILED: {
+		severity: 'error',
+		recoverable: false,
+		stage: 'parse',
+		details: [
+			{ name: 'causeKind', type: 'string', required: true },
+			{ name: 'attemptId', type: 'string', required: false }
+		],
+		message: 'A pipeline input source failed and no fallback source remained.'
+	},
+	PIPELINE_FIND_FAILED: {
+		severity: 'error',
+		recoverable: false,
+		stage: 'find',
+		details: [
+			{ name: 'causeKind', type: 'string', required: true },
+			{ name: 'attemptId', type: 'string', required: false }
+		],
+		message: 'The find stage failed with an unhandled error.'
+	},
+	PIPELINE_RECOVER_FAILED: {
+		severity: 'error',
+		recoverable: false,
+		stage: 'recover',
+		details: [
+			{ name: 'causeKind', type: 'string', required: true },
+			{ name: 'attemptId', type: 'string', required: false }
+		],
+		message: 'The recover stage failed with an unhandled error.'
+	},
+	PIPELINE_FILTER_FAILED: {
+		severity: 'error',
+		recoverable: false,
+		stage: 'filter',
+		details: [
+			{ name: 'causeKind', type: 'string', required: true },
+			{ name: 'attemptId', type: 'string', required: false }
+		],
+		message: 'The filter stage failed with an unhandled error.'
+	},
+	PIPELINE_NORMALIZE_FAILED: {
+		severity: 'error',
+		recoverable: false,
+		stage: 'normalize',
+		details: [
+			{ name: 'causeKind', type: 'string', required: true },
+			{ name: 'attemptId', type: 'string', required: false }
+		],
+		message: 'The normalize stage failed with an unhandled error.'
+	},
+	PIPELINE_EXPORT_FAILED: {
+		severity: 'error',
+		recoverable: false,
+		stage: 'export',
+		details: [
+			{ name: 'causeKind', type: 'string', required: true },
+			{ name: 'attemptId', type: 'string', required: false }
+		],
+		message: 'The export stage failed with an unhandled error.'
 	}
 };
 
