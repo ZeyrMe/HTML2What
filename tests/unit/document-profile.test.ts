@@ -6,7 +6,8 @@ import {
 	type MetadataClaim,
 	PROFILE_SCHEMA_VERSION
 } from '../../src/profile/document';
-import { createNodeId, createTextNode } from '../../src/profile/nodes';
+import { createNodeId, createTextNode, withNodeProvenanceRefs } from '../../src/profile/nodes';
+import { createProvenanceStore } from '../../src/diagnostics/provenance';
 
 function content() {
 	const result = createNodeId('n1');
@@ -77,5 +78,49 @@ describe('RFC-3102 Story A document profile', () => {
 		expect(source).not.toMatch(/^\s*import\s+(?!type)/m);
 		expect(source).not.toMatch(/from\s+['"][^'"]*dom[^'"]*['"]/i);
 		expect(source).not.toContain('[key: string]');
+	});
+
+	test('freezes multi-source claim refs and the top-level provenance registry', () => {
+		const store = createProvenanceStore();
+		const first = store.record({ source: 'dom', stage: 'find', status: 'exact', evidence: [{ kind: 'text', summary: 'DOM title' }] });
+		const second = store.record({ source: 'api', stage: 'recover', status: 'reconstructed', evidence: [{ kind: 'api-field', summary: 'API title' }] });
+		if (!first.ok || !second.ok) throw new Error('expected provenance records');
+		const refs = [first.id, second.id];
+		const claim: MetadataClaim = { key: 'title', value: 'Merged title', source: 'merged', provenanceRefs: refs };
+		const node = withNodeProvenanceRefs(content(), refs);
+		const registry = store.snapshot();
+		const profile = createDocumentProfile({ claims: [claim] }, node, registry);
+
+		refs.push('prov1_0000000000000000');
+		expect(profile.metadata.claims[0]?.provenanceRefs).toEqual([first.id, second.id]);
+		expect(Object.isFrozen(profile.metadata.claims[0]?.provenanceRefs)).toBe(true);
+		expect(Object.isFrozen(profile.provenance)).toBe(true);
+		expect(profile.provenance).toEqual(registry);
+		expect(Object.isFrozen(profile.provenance[0])).toBe(true);
+		expect(Object.isFrozen(profile.provenance[0]?.evidence)).toBe(true);
+		expect(Object.isFrozen(profile.provenance[0]?.evidence?.[0])).toBe(true);
+		expect(Object.isFrozen(profile.content.provenanceRefs)).toBe(true);
+		expect(profile.content.provenanceRefs).toEqual([first.id, second.id]);
+
+		const serialized = JSON.parse(serializeDocumentProfile(profile));
+		expect(serialized.metadata.claims[0]).toEqual({
+			key: 'title',
+			value: 'Merged title',
+			source: 'merged',
+			provenanceRefs: [first.id, second.id]
+		});
+		expect(serialized.provenance).toHaveLength(2);
+		expect(serialized.metadata.claims[0]).not.toHaveProperty('evidence');
+	});
+
+	test('keeps legacy confidence claims and profiles without provenance compatible', () => {
+		const profile = createDocumentProfile({
+			claims: [{ key: 'title', value: 'Legacy', source: 'title', confidence: 1 }]
+		}, content());
+
+		expect(profile.provenance).toEqual([]);
+		expect(JSON.parse(serializeDocumentProfile(profile)).metadata.claims[0]).toEqual({
+			key: 'title', value: 'Legacy', source: 'title', confidence: 1
+		});
 	});
 });

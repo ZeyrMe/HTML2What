@@ -72,11 +72,20 @@ export interface ProfileSourceLocation {
 interface ProfileNodeBase {
 	readonly id: NodeId;
 	readonly location?: ProfileSourceLocation;
+	/**
+	 * Stable provenance entry ids (RFC-3302 Story B). Nodes carry references
+	 * only — never entry history, evidence or DOM data; the referenced
+	 * entries live in the document profile's top-level provenance registry.
+	 * Omitted (not `undefined`) when the node has no provenance, so
+	 * serialized Profiles stay stable. Ref format validation belongs to the
+	 * RFC-3103 validator.
+	 */
+	readonly provenanceRefs?: readonly string[];
 }
 
 /** A text run. Leaf node: text never has `children`. */
 export interface ProfileTextNode extends ProfileNodeBase {
-	readonly kind: 'text';
+	readonly kind: "text";
 	/** Raw text content. Whitespace collapsing is the canonicalizer's job. */
 	readonly value: string;
 }
@@ -89,7 +98,7 @@ export interface ProfileTextNode extends ProfileNodeBase {
  * constructors instead.
  */
 export interface ProfileDocumentNode extends ProfileNodeBase {
-	readonly kind: 'document';
+	readonly kind: "document";
 	/** Frozen node list; copied on construction, never aliased to caller data. */
 	readonly children: readonly ProfileNode[];
 }
@@ -100,7 +109,7 @@ export interface ProfileDocumentNode extends ProfileNodeBase {
  * machine-readable code assigned by the normalizer, not free-form DOM data.
  */
 export interface ProfileUnknownBlockNode extends ProfileNodeBase {
-	readonly kind: 'unknownBlock';
+	readonly kind: "unknownBlock";
 	/** Stable machine-readable reason code (e.g. `unsupported-element`). */
 	readonly reason: string;
 	/** Preserved subtree so nested content is not lost by the downgrade. */
@@ -112,7 +121,7 @@ export interface ProfileUnknownBlockNode extends ProfileNodeBase {
  * degradation for unknown inline content, preserving the nested subtree.
  */
 export interface ProfileUnknownInlineNode extends ProfileNodeBase {
-	readonly kind: 'unknownInline';
+	readonly kind: "unknownInline";
 	/** Stable machine-readable reason code (e.g. `unsupported-element`). */
 	readonly reason: string;
 	/** Preserved subtree so nested content is not lost by the downgrade. */
@@ -124,19 +133,19 @@ export interface ProfileUnknownInlineNode extends ProfileNodeBase {
  * so block nodes are structurally impossible inside emphasis.
  */
 export interface ProfileEmphasisNode extends ProfileNodeBase {
-	readonly kind: 'emphasis';
+	readonly kind: "emphasis";
 	readonly children: readonly ProfileInlineNode[];
 }
 
 /** Inline strong importance (`<strong>`-style). Children are inline-only. */
 export interface ProfileStrongNode extends ProfileNodeBase {
-	readonly kind: 'strong';
+	readonly kind: "strong";
 	readonly children: readonly ProfileInlineNode[];
 }
 
 /** Inline strikethrough/deletion (`<del>`/`<s>`). Children are inline-only. */
 export interface ProfileDeleteNode extends ProfileNodeBase {
-	readonly kind: 'delete';
+	readonly kind: "delete";
 	readonly children: readonly ProfileInlineNode[];
 }
 
@@ -145,7 +154,7 @@ export interface ProfileDeleteNode extends ProfileNodeBase {
  * mirroring CommonMark code spans, nested inline nodes are unrepresentable.
  */
 export interface ProfileCodeInlineNode extends ProfileNodeBase {
-	readonly kind: 'codeInline';
+	readonly kind: "codeInline";
 	readonly value: string;
 }
 
@@ -154,7 +163,7 @@ export interface ProfileCodeInlineNode extends ProfileNodeBase {
  * Leaf node: it carries no `children`.
  */
 export interface ProfileMathInlineNode extends ProfileNodeBase {
-	readonly kind: 'mathInline';
+	readonly kind: "mathInline";
 	readonly value: string;
 }
 
@@ -167,7 +176,7 @@ export interface ProfileMathInlineNode extends ProfileNodeBase {
  * deduplication belong to RFC-3102.
  */
 export interface ProfileLinkNode extends ProfileNodeBase {
-	readonly kind: 'link';
+	readonly kind: "link";
 	readonly href: string;
 	readonly title?: string;
 	readonly children: readonly ProfileInlineNode[];
@@ -181,7 +190,7 @@ export interface ProfileLinkNode extends ProfileNodeBase {
  * never nest inline content; resource deduplication belongs to RFC-3102.
  */
 export interface ProfileImageNode extends ProfileNodeBase {
-	readonly kind: 'image';
+	readonly kind: "image";
 	readonly src: string;
 	readonly alt?: string;
 	readonly title?: string;
@@ -189,7 +198,7 @@ export interface ProfileImageNode extends ProfileNodeBase {
 
 /** A hard line break inside inline content. Leaf: it carries no `children`. */
 export interface ProfileBreakNode extends ProfileNodeBase {
-	readonly kind: 'break';
+	readonly kind: "break";
 }
 
 /**
@@ -199,7 +208,7 @@ export interface ProfileBreakNode extends ProfileNodeBase {
  * RFC-3102/3103 work, so Story C only fixes the inline shape.
  */
 export interface ProfileFootnoteRefNode extends ProfileNodeBase {
-	readonly kind: 'footnoteRef';
+	readonly kind: "footnoteRef";
 	readonly reference: string;
 }
 
@@ -249,24 +258,25 @@ export type ProfileBlockNode =
 export type ProfileHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 /** Closed set of callout categories (GFM alert kinds). */
-export type ProfileCalloutKind = 'note' | 'tip' | 'important' | 'warning' | 'caution';
+export type ProfileCalloutKind =
+	"note" | "tip" | "important" | "warning" | "caution";
 
 /** A section heading. Children are inline content. */
 export interface ProfileHeadingNode extends ProfileNodeBase {
-	readonly kind: 'heading';
+	readonly kind: "heading";
 	readonly level: ProfileHeadingLevel;
 	readonly children: readonly ProfileInlineNode[];
 }
 
 /** A paragraph of inline content. */
 export interface ProfileParagraphNode extends ProfileNodeBase {
-	readonly kind: 'paragraph';
+	readonly kind: "paragraph";
 	readonly children: readonly ProfileInlineNode[];
 }
 
 /** A quoted block whose children are block content. */
 export interface ProfileBlockquoteNode extends ProfileNodeBase {
-	readonly kind: 'blockquote';
+	readonly kind: "blockquote";
 	readonly children: readonly ProfileBlockNode[];
 }
 
@@ -276,7 +286,7 @@ export interface ProfileBlockquoteNode extends ProfileNodeBase {
  * a list.
  */
 export interface ProfileListNode extends ProfileNodeBase {
-	readonly kind: 'list';
+	readonly kind: "list";
 	readonly ordered: boolean;
 	readonly items: readonly ProfileListItemNode[];
 }
@@ -287,20 +297,20 @@ export interface ProfileListNode extends ProfileNodeBase {
  * `paragraph`, decided by the normalizer.
  */
 export interface ProfileListItemNode extends ProfileNodeBase {
-	readonly kind: 'listItem';
+	readonly kind: "listItem";
 	readonly children: readonly ProfileBlockNode[];
 }
 
 /** A preformatted code block. `language` is omitted when unknown. */
 export interface ProfileCodeBlockNode extends ProfileNodeBase {
-	readonly kind: 'codeBlock';
+	readonly kind: "codeBlock";
 	readonly value: string;
 	readonly language?: string;
 }
 
 /** A display-math block holding its serialized formula (e.g. TeX source). */
 export interface ProfileMathBlockNode extends ProfileNodeBase {
-	readonly kind: 'mathBlock';
+	readonly kind: "mathBlock";
 	readonly value: string;
 }
 
@@ -312,7 +322,7 @@ export type ProfileTableRow = readonly ProfileTableCell[];
 
 /** A table with an explicit header row and zero or more body rows. */
 export interface ProfileTableNode extends ProfileNodeBase {
-	readonly kind: 'table';
+	readonly kind: "table";
 	readonly header: ProfileTableRow;
 	readonly rows: readonly ProfileTableRow[];
 }
@@ -322,21 +332,21 @@ export interface ProfileTableNode extends ProfileNodeBase {
  * caption. Embedded resources (images, audio) belong to RFC-3102.
  */
 export interface ProfileFigureNode extends ProfileNodeBase {
-	readonly kind: 'figure';
+	readonly kind: "figure";
 	readonly children: readonly ProfileBlockNode[];
 	readonly caption?: readonly ProfileInlineNode[];
 }
 
 /** An admonition box with a closed-set category and block content. */
 export interface ProfileCalloutNode extends ProfileNodeBase {
-	readonly kind: 'callout';
+	readonly kind: "callout";
 	readonly calloutKind: ProfileCalloutKind;
 	readonly children: readonly ProfileBlockNode[];
 }
 
 /** A horizontal rule. Leaf node: thematic breaks never have `children`. */
 export interface ProfileThematicBreakNode extends ProfileNodeBase {
-	readonly kind: 'thematicBreak';
+	readonly kind: "thematicBreak";
 }
 
 /**
@@ -375,33 +385,34 @@ export type ProfileNode =
 
 /** Closed set of Profile node kinds: primitives, Story B blocks, Story C inlines. */
 export type ProfileNodeKind =
-	| 'text'
-	| 'document'
-	| 'unknownBlock'
-	| 'unknownInline'
-	| 'heading'
-	| 'paragraph'
-	| 'blockquote'
-	| 'list'
-	| 'listItem'
-	| 'codeBlock'
-	| 'mathBlock'
-	| 'table'
-	| 'figure'
-	| 'callout'
-	| 'thematicBreak'
-	| 'emphasis'
-	| 'strong'
-	| 'delete'
-	| 'codeInline'
-	| 'mathInline'
-	| 'link'
-	| 'image'
-	| 'break'
-	| 'footnoteRef';
+	| "text"
+	| "document"
+	| "unknownBlock"
+	| "unknownInline"
+	| "heading"
+	| "paragraph"
+	| "blockquote"
+	| "list"
+	| "listItem"
+	| "codeBlock"
+	| "mathBlock"
+	| "table"
+	| "figure"
+	| "callout"
+	| "thematicBreak"
+	| "emphasis"
+	| "strong"
+	| "delete"
+	| "codeInline"
+	| "mathInline"
+	| "link"
+	| "image"
+	| "break"
+	| "footnoteRef";
 
 /** Closed set of machine-readable construction/validation issue codes. */
-export type ProfileNodeIssueCode = 'invalid-node-id' | 'invalid-source-location';
+export type ProfileNodeIssueCode =
+	"invalid-node-id" | "invalid-source-location";
 
 /** Structured, stable construction issue. Never thrown. */
 export interface ProfileNodeIssue {
@@ -439,9 +450,9 @@ export function createNodeId(value: string): NodeIdValidation {
 		return {
 			ok: false,
 			error: createProfileNodeIssue(
-				'invalid-node-id',
-				`node id must match n<positive integer> without leading zeros, got '${value}'`
-			)
+				"invalid-node-id",
+				`node id must match n<positive integer> without leading zeros, got '${value}'`,
+			),
 		};
 	}
 	return { ok: true, id: value as NodeId };
@@ -457,45 +468,55 @@ export function createNodeId(value: string): NodeIdValidation {
  *
  * The returned location is a frozen copy; the caller's object is never aliased.
  */
-export function createSourceLocation(location: ProfileSourceLocation): SourceLocationValidation {
+export function createSourceLocation(
+	location: ProfileSourceLocation,
+): SourceLocationValidation {
 	const { startLine, startColumn, endLine, endColumn } = location;
 	const coordinates: ReadonlyArray<[number, string]> = [
-		[startLine, 'startLine'],
-		[startColumn, 'startColumn'],
-		[endLine, 'endLine'],
-		[endColumn, 'endColumn']
+		[startLine, "startLine"],
+		[startColumn, "startColumn"],
+		[endLine, "endLine"],
+		[endColumn, "endColumn"],
 	];
 	for (const [value, name] of coordinates) {
 		if (!Number.isInteger(value) || value < 1) {
 			return {
 				ok: false,
 				error: createProfileNodeIssue(
-					'invalid-source-location',
-					`source location ${name} must be an integer >= 1, got ${value}`
-				)
+					"invalid-source-location",
+					`source location ${name} must be an integer >= 1, got ${value}`,
+				),
 			};
 		}
 	}
 	const ordered =
-		startLine < endLine || (startLine === endLine && startColumn <= endColumn);
+		startLine < endLine ||
+		(startLine === endLine && startColumn <= endColumn);
 	if (!ordered) {
 		return {
 			ok: false,
 			error: createProfileNodeIssue(
-				'invalid-source-location',
-				`source location end (${endLine}:${endColumn}) must not precede start (${startLine}:${startColumn})`
-			)
+				"invalid-source-location",
+				`source location end (${endLine}:${endColumn}) must not precede start (${startLine}:${startColumn})`,
+			),
 		};
 	}
-	return { ok: true, location: Object.freeze({ startLine, startColumn, endLine, endColumn }) };
+	return {
+		ok: true,
+		location: Object.freeze({ startLine, startColumn, endLine, endColumn }),
+	};
 }
 
 /**
  * Create a frozen text node. The node itself is frozen; text nodes are leaves
  * and carry no `children`.
  */
-export function createTextNode(id: NodeId, value: string, location?: ProfileSourceLocation): ProfileTextNode {
-	const node: ProfileTextNode = { kind: 'text', id, value };
+export function createTextNode(
+	id: NodeId,
+	value: string,
+	location?: ProfileSourceLocation,
+): ProfileTextNode {
+	const node: ProfileTextNode = { kind: "text", id, value };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -506,9 +527,13 @@ export function createTextNode(id: NodeId, value: string, location?: ProfileSour
 export function createDocumentNode(
 	id: NodeId,
 	children: readonly ProfileNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileDocumentNode {
-	const node: ProfileDocumentNode = { kind: 'document', id, children: frozenChildren(children) };
+	const node: ProfileDocumentNode = {
+		kind: "document",
+		id,
+		children: frozenChildren(children),
+	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -521,13 +546,13 @@ export function createUnknownBlockNode(
 	id: NodeId,
 	reason: string,
 	children?: readonly ProfileNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileUnknownBlockNode {
 	const node: ProfileUnknownBlockNode = {
-		kind: 'unknownBlock',
+		kind: "unknownBlock",
 		id,
 		reason,
-		children: frozenChildren(children ?? [])
+		children: frozenChildren(children ?? []),
 	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
@@ -540,13 +565,13 @@ export function createUnknownInlineNode(
 	id: NodeId,
 	reason: string,
 	children?: readonly ProfileNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileUnknownInlineNode {
 	const node: ProfileUnknownInlineNode = {
-		kind: 'unknownInline',
+		kind: "unknownInline",
 		id,
 		reason,
-		children: frozenChildren(children ?? [])
+		children: frozenChildren(children ?? []),
 	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
@@ -558,9 +583,13 @@ export function createUnknownInlineNode(
 export function createEmphasisNode(
 	id: NodeId,
 	children: readonly ProfileInlineNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileEmphasisNode {
-	const node: ProfileEmphasisNode = { kind: 'emphasis', id, children: frozenChildren(children) };
+	const node: ProfileEmphasisNode = {
+		kind: "emphasis",
+		id,
+		children: frozenChildren(children),
+	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -568,9 +597,13 @@ export function createEmphasisNode(
 export function createStrongNode(
 	id: NodeId,
 	children: readonly ProfileInlineNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileStrongNode {
-	const node: ProfileStrongNode = { kind: 'strong', id, children: frozenChildren(children) };
+	const node: ProfileStrongNode = {
+		kind: "strong",
+		id,
+		children: frozenChildren(children),
+	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -578,9 +611,13 @@ export function createStrongNode(
 export function createDeleteNode(
 	id: NodeId,
 	children: readonly ProfileInlineNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileDeleteNode {
-	const node: ProfileDeleteNode = { kind: 'delete', id, children: frozenChildren(children) };
+	const node: ProfileDeleteNode = {
+		kind: "delete",
+		id,
+		children: frozenChildren(children),
+	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -591,9 +628,9 @@ export function createDeleteNode(
 export function createCodeInlineNode(
 	id: NodeId,
 	value: string,
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileCodeInlineNode {
-	const node: ProfileCodeInlineNode = { kind: 'codeInline', id, value };
+	const node: ProfileCodeInlineNode = { kind: "codeInline", id, value };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -601,9 +638,9 @@ export function createCodeInlineNode(
 export function createMathInlineNode(
 	id: NodeId,
 	value: string,
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileMathInlineNode {
-	const node: ProfileMathInlineNode = { kind: 'mathInline', id, value };
+	const node: ProfileMathInlineNode = { kind: "mathInline", id, value };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -619,10 +656,16 @@ export function createLinkNode(
 	href: string,
 	children: readonly ProfileInlineNode[],
 	title?: string,
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileLinkNode {
-	const untitled: ProfileLinkNode = { kind: 'link', id, href, children: frozenChildren(children) };
-	const node: ProfileLinkNode = title === undefined ? untitled : { ...untitled, title };
+	const untitled: ProfileLinkNode = {
+		kind: "link",
+		id,
+		href,
+		children: frozenChildren(children),
+	};
+	const node: ProfileLinkNode =
+		title === undefined ? untitled : { ...untitled, title };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -636,9 +679,9 @@ export function createImageNode(
 	src: string,
 	alt?: string,
 	title?: string,
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileImageNode {
-	let node: ProfileImageNode = { kind: 'image', id, src };
+	let node: ProfileImageNode = { kind: "image", id, src };
 	if (alt !== undefined) {
 		node = { ...node, alt };
 	}
@@ -649,8 +692,11 @@ export function createImageNode(
 }
 
 /** Create a frozen hard break node. Leaf: it carries no `children`. */
-export function createBreakNode(id: NodeId, location?: ProfileSourceLocation): ProfileBreakNode {
-	const node: ProfileBreakNode = { kind: 'break', id };
+export function createBreakNode(
+	id: NodeId,
+	location?: ProfileSourceLocation,
+): ProfileBreakNode {
+	const node: ProfileBreakNode = { kind: "break", id };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -658,9 +704,9 @@ export function createBreakNode(id: NodeId, location?: ProfileSourceLocation): P
 export function createFootnoteRefNode(
 	id: NodeId,
 	reference: string,
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileFootnoteRefNode {
-	const node: ProfileFootnoteRefNode = { kind: 'footnoteRef', id, reference };
+	const node: ProfileFootnoteRefNode = { kind: "footnoteRef", id, reference };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -672,13 +718,13 @@ export function createHeadingNode(
 	id: NodeId,
 	level: ProfileHeadingLevel,
 	children: readonly ProfileInlineNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileHeadingNode {
 	const node: ProfileHeadingNode = {
-		kind: 'heading',
+		kind: "heading",
 		id,
 		level,
-		children: frozenChildren(children)
+		children: frozenChildren(children),
 	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
@@ -687,9 +733,13 @@ export function createHeadingNode(
 export function createParagraphNode(
 	id: NodeId,
 	children: readonly ProfileInlineNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileParagraphNode {
-	const node: ProfileParagraphNode = { kind: 'paragraph', id, children: frozenChildren(children) };
+	const node: ProfileParagraphNode = {
+		kind: "paragraph",
+		id,
+		children: frozenChildren(children),
+	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -697,9 +747,13 @@ export function createParagraphNode(
 export function createBlockquoteNode(
 	id: NodeId,
 	children: readonly ProfileBlockNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileBlockquoteNode {
-	const node: ProfileBlockquoteNode = { kind: 'blockquote', id, children: frozenChildren(children) };
+	const node: ProfileBlockquoteNode = {
+		kind: "blockquote",
+		id,
+		children: frozenChildren(children),
+	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -708,9 +762,14 @@ export function createListNode(
 	id: NodeId,
 	ordered: boolean,
 	items: readonly ProfileListItemNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileListNode {
-	const node: ProfileListNode = { kind: 'list', id, ordered, items: frozenChildren(items) };
+	const node: ProfileListNode = {
+		kind: "list",
+		id,
+		ordered,
+		items: frozenChildren(items),
+	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -718,9 +777,13 @@ export function createListNode(
 export function createListItemNode(
 	id: NodeId,
 	children: readonly ProfileBlockNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileListItemNode {
-	const node: ProfileListItemNode = { kind: 'listItem', id, children: frozenChildren(children) };
+	const node: ProfileListItemNode = {
+		kind: "listItem",
+		id,
+		children: frozenChildren(children),
+	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -729,12 +792,12 @@ export function createCodeBlockNode(
 	id: NodeId,
 	value: string,
 	language?: string,
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileCodeBlockNode {
 	const node: ProfileCodeBlockNode =
 		language === undefined
-			? { kind: 'codeBlock', id, value }
-			: { kind: 'codeBlock', id, value, language };
+			? { kind: "codeBlock", id, value }
+			: { kind: "codeBlock", id, value, language };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -742,9 +805,9 @@ export function createCodeBlockNode(
 export function createMathBlockNode(
 	id: NodeId,
 	value: string,
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileMathBlockNode {
-	const node: ProfileMathBlockNode = { kind: 'mathBlock', id, value };
+	const node: ProfileMathBlockNode = { kind: "mathBlock", id, value };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -756,13 +819,13 @@ export function createTableNode(
 	id: NodeId,
 	header: ProfileTableRow,
 	rows: readonly ProfileTableRow[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileTableNode {
 	const node: ProfileTableNode = {
-		kind: 'table',
+		kind: "table",
 		id,
 		header: frozenTableRow(header),
-		rows: frozenTableRows(rows)
+		rows: frozenTableRows(rows),
 	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
@@ -772,11 +835,17 @@ export function createFigureNode(
 	id: NodeId,
 	children: readonly ProfileBlockNode[],
 	caption?: readonly ProfileInlineNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileFigureNode {
-	const uncaptioned: ProfileFigureNode = { kind: 'figure', id, children: frozenChildren(children) };
+	const uncaptioned: ProfileFigureNode = {
+		kind: "figure",
+		id,
+		children: frozenChildren(children),
+	};
 	const node: ProfileFigureNode =
-		caption === undefined ? uncaptioned : { ...uncaptioned, caption: frozenChildren(caption) };
+		caption === undefined
+			? uncaptioned
+			: { ...uncaptioned, caption: frozenChildren(caption) };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -785,20 +854,23 @@ export function createCalloutNode(
 	id: NodeId,
 	calloutKind: ProfileCalloutKind,
 	children: readonly ProfileBlockNode[],
-	location?: ProfileSourceLocation
+	location?: ProfileSourceLocation,
 ): ProfileCalloutNode {
 	const node: ProfileCalloutNode = {
-		kind: 'callout',
+		kind: "callout",
 		id,
 		calloutKind,
-		children: frozenChildren(children)
+		children: frozenChildren(children),
 	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
 /** Create a frozen thematic break node. Leaf: it carries no `children`. */
-export function createThematicBreakNode(id: NodeId, location?: ProfileSourceLocation): ProfileThematicBreakNode {
-	const node: ProfileThematicBreakNode = { kind: 'thematicBreak', id };
+export function createThematicBreakNode(
+	id: NodeId,
+	location?: ProfileSourceLocation,
+): ProfileThematicBreakNode {
+	const node: ProfileThematicBreakNode = { kind: "thematicBreak", id };
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
@@ -811,7 +883,9 @@ export function createThematicBreakNode(id: NodeId, location?: ProfileSourceLoca
  * diagnostic dump instead of being silently mishandled.
  */
 export function assertNeverProfileNode(value: never): never {
-	throw new Error(`Unhandled ProfileNode value reached an exhaustive switch: ${JSON.stringify(value)}`);
+	throw new Error(
+		`Unhandled ProfileNode value reached an exhaustive switch: ${JSON.stringify(value)}`,
+	);
 }
 
 /**
@@ -821,32 +895,34 @@ export function assertNeverProfileNode(value: never): never {
  * compile error until this function — and every other switch gated the same
  * way — handles it.
  */
-export function normalizeProfileNodeKind(kind: ProfileNodeKind): ProfileNodeKind {
+export function normalizeProfileNodeKind(
+	kind: ProfileNodeKind,
+): ProfileNodeKind {
 	switch (kind) {
-		case 'text':
-		case 'document':
-		case 'unknownBlock':
-		case 'unknownInline':
-		case 'heading':
-		case 'paragraph':
-		case 'blockquote':
-		case 'list':
-		case 'listItem':
-		case 'codeBlock':
-		case 'mathBlock':
-		case 'table':
-		case 'figure':
-		case 'callout':
-		case 'thematicBreak':
-		case 'emphasis':
-		case 'strong':
-		case 'delete':
-		case 'codeInline':
-		case 'mathInline':
-		case 'link':
-		case 'image':
-		case 'break':
-		case 'footnoteRef':
+		case "text":
+		case "document":
+		case "unknownBlock":
+		case "unknownInline":
+		case "heading":
+		case "paragraph":
+		case "blockquote":
+		case "list":
+		case "listItem":
+		case "codeBlock":
+		case "mathBlock":
+		case "table":
+		case "figure":
+		case "callout":
+		case "thematicBreak":
+		case "emphasis":
+		case "strong":
+		case "delete":
+		case "codeInline":
+		case "mathInline":
+		case "link":
+		case "image":
+		case "break":
+		case "footnoteRef":
 			return kind;
 		default:
 			return assertNeverProfileNode(kind);
@@ -860,30 +936,30 @@ export function normalizeProfileNodeKind(kind: ProfileNodeKind): ProfileNodeKind
  * union member is missing. Order matches the union declaration order.
  */
 const PROFILE_NODE_KIND_LIST = [
-	'text',
-	'document',
-	'unknownBlock',
-	'unknownInline',
-	'heading',
-	'paragraph',
-	'blockquote',
-	'list',
-	'listItem',
-	'codeBlock',
-	'mathBlock',
-	'table',
-	'figure',
-	'callout',
-	'thematicBreak',
-	'emphasis',
-	'strong',
-	'delete',
-	'codeInline',
-	'mathInline',
-	'link',
-	'image',
-	'break',
-	'footnoteRef',
+	"text",
+	"document",
+	"unknownBlock",
+	"unknownInline",
+	"heading",
+	"paragraph",
+	"blockquote",
+	"list",
+	"listItem",
+	"codeBlock",
+	"mathBlock",
+	"table",
+	"figure",
+	"callout",
+	"thematicBreak",
+	"emphasis",
+	"strong",
+	"delete",
+	"codeInline",
+	"mathInline",
+	"link",
+	"image",
+	"break",
+	"footnoteRef",
 ] as const satisfies readonly ProfileNodeKind[];
 
 type AssertKindSetExhaustive<T extends never> = T;
@@ -893,7 +969,7 @@ export type KindSetCoversUnion = AssertKindSetExhaustive<
 >;
 /** Frozen runtime list of the closed kind set, in union declaration order. */
 export const PROFILE_NODE_KINDS: readonly ProfileNodeKind[] = Object.freeze(
-	PROFILE_NODE_KIND_LIST
+	PROFILE_NODE_KIND_LIST,
 );
 
 /**
@@ -902,30 +978,30 @@ export const PROFILE_NODE_KINDS: readonly ProfileNodeKind[] = Object.freeze(
  */
 export function isProfileNodeKind(value: string): value is ProfileNodeKind {
 	switch (value) {
-		case 'text':
-		case 'document':
-		case 'unknownBlock':
-		case 'unknownInline':
-		case 'heading':
-		case 'paragraph':
-		case 'blockquote':
-		case 'list':
-		case 'listItem':
-		case 'codeBlock':
-		case 'mathBlock':
-		case 'table':
-		case 'figure':
-		case 'callout':
-		case 'thematicBreak':
-		case 'emphasis':
-		case 'strong':
-		case 'delete':
-		case 'codeInline':
-		case 'mathInline':
-		case 'link':
-		case 'image':
-		case 'break':
-		case 'footnoteRef':
+		case "text":
+		case "document":
+		case "unknownBlock":
+		case "unknownInline":
+		case "heading":
+		case "paragraph":
+		case "blockquote":
+		case "list":
+		case "listItem":
+		case "codeBlock":
+		case "mathBlock":
+		case "table":
+		case "figure":
+		case "callout":
+		case "thematicBreak":
+		case "emphasis":
+		case "strong":
+		case "delete":
+		case "codeInline":
+		case "mathInline":
+		case "link":
+		case "image":
+		case "break":
+		case "footnoteRef":
 			return true;
 		default:
 			return false;
@@ -933,7 +1009,9 @@ export function isProfileNodeKind(value: string): value is ProfileNodeKind {
 }
 
 /** Stable accessor for the issue code; avoids reaching into issue internals. */
-export function getProfileNodeIssueCode(issue: ProfileNodeIssue): ProfileNodeIssueCode {
+export function getProfileNodeIssueCode(
+	issue: ProfileNodeIssue,
+): ProfileNodeIssueCode {
 	return issue.code;
 }
 
@@ -941,12 +1019,39 @@ export function getProfileNodeIssueCode(issue: ProfileNodeIssue): ProfileNodeIss
  * Construct a frozen `ProfileNodeIssue`. Single construction path so shape
  * and immutability policy stay centralized.
  */
-export function createProfileNodeIssue(code: ProfileNodeIssueCode, message: string): ProfileNodeIssue {
+export function createProfileNodeIssue(
+	code: ProfileNodeIssueCode,
+	message: string,
+): ProfileNodeIssue {
 	return Object.freeze({ code, message });
 }
 
+/**
+ * Attach stable provenance entry ids to an already-constructed node
+ * (RFC-3302 Story B). Returns a new frozen node; the original is untouched.
+ * `provenanceRefs` is copied into a frozen array — never aliasing caller
+ * data — and is omitted from the returned node when the list is empty. Refs
+ * are stored exactly as given; format and registry consistency are the
+ * validator's job (RFC-3103), matching the `location`/`level` philosophy.
+ */
+export function withNodeProvenanceRefs<T extends ProfileNode>(
+	node: T,
+	provenanceRefs: readonly string[],
+): T {
+	if (provenanceRefs.length === 0) {
+		return node;
+	}
+	const attached: T & { readonly provenanceRefs: readonly string[] } = {
+		...node,
+		provenanceRefs: Object.freeze([...provenanceRefs]),
+	};
+	return Object.freeze(attached);
+}
+
 /** Copy a children list into a frozen array; never aliases caller data. */
-function frozenChildren<T extends ProfileNode>(children: readonly T[]): readonly T[] {
+function frozenChildren<T extends ProfileNode>(
+	children: readonly T[],
+): readonly T[] {
 	return Object.freeze([...children]);
 }
 
@@ -956,6 +1061,8 @@ function frozenTableRow(row: ProfileTableRow): ProfileTableRow {
 }
 
 /** Copy a table body into frozen rows of frozen cells. */
-function frozenTableRows(rows: readonly ProfileTableRow[]): readonly ProfileTableRow[] {
+function frozenTableRows(
+	rows: readonly ProfileTableRow[],
+): readonly ProfileTableRow[] {
 	return Object.freeze(rows.map((row) => frozenTableRow(row)));
 }

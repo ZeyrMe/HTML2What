@@ -8,7 +8,11 @@
  * on plain data only.
  */
 
-import type { ProfileNode } from './nodes';
+import type { ProfileNode } from "./nodes";
+// RFC-3302 Story B: the top-level provenance registry is a stable read-only
+// projection of the DOM-free provenance store's snapshot. Type-only import:
+// this module stays free of runtime imports (see the DOM-free test).
+import type { ProvenanceEntry } from "../diagnostics/provenance";
 
 /**
  * Profile schema version: an independent data contract version, explicitly
@@ -18,51 +22,72 @@ import type { ProfileNode } from './nodes';
  * `PROFILE_SCHEMA_VERSION`.
  */
 export interface ProfileSchemaVersion {
-  readonly major: number;
-  readonly minor: number;
+	readonly major: number;
+	readonly minor: number;
 }
 
 /** The profile schema version written by this factory and serializer. */
 export const PROFILE_SCHEMA_VERSION: Readonly<ProfileSchemaVersion> =
-  Object.freeze({ major: 1, minor: 0 });
+	Object.freeze({ major: 1, minor: 0 });
 
 /** Closed set of metadata keys extracted from a document. */
 export type MetadataClaimKey =
-  | 'title'
-  | 'description'
-  | 'author'
-  | 'published'
-  | 'language'
-  | 'site'
-  | 'image';
+	| "title"
+	| "description"
+	| "author"
+	| "published"
+	| "language"
+	| "site"
+	| "image";
 
-/** A single piece of metadata with its origin and a confidence score. */
-export interface MetadataClaim {
-  key: MetadataClaimKey;
-  value: string | null;
-  source: string;
-  confidence: number;
-}
+/**
+ * A single piece of metadata with its origin and a confidence score.
+ *
+ * RFC-3302 Story B: a claim may alternatively cite one or more stable
+ * provenance entry ids via `provenanceRefs` — this is how multi-source
+ * claims (e.g. a title merged from DOM and API evidence) explain themselves.
+ * Refs are ids only, never entry history; `confidence` and `provenanceRefs`
+ * are mutually exclusive (enforced by the RFC-3103 validator).
+ */
+export type MetadataClaim = {
+	key: MetadataClaimKey;
+	value: string | null;
+	source: string;
+} &
+	(
+		| {
+				confidence: number;
+				provenanceRefs?: never;
+		  }
+		| {
+				confidence?: never;
+				provenanceRefs: readonly string[];
+		  }
+	);
 
 /** Metadata layer of a document profile: an immutable claim list. */
 export interface DocumentMetadata {
-  claims: readonly MetadataClaim[];
+	claims: readonly MetadataClaim[];
 }
 
 /**
  * Complete profile for one extracted document.
  *
- * `resources`, `diagnostics`, and `provenance` are intentionally empty
- * placeholder collections; later Stories will flesh them out.
+ * `resources` and `diagnostics` are intentionally empty placeholder
+ * collections; later Stories will flesh them out. `provenance` is the
+ * RFC-3302 Story B registry: the stable read-only projection of the
+ * provenance store snapshot (bounded, sanitized summaries only — never DOM
+ * objects or full evidence), which node and claim `provenanceRefs` resolve
+ * against.
  */
 export interface DocumentProfile {
-  /** Data-contract schema version (RFC-3103 Story C); independent of the NPM version. */
-  readonly schemaVersion: Readonly<ProfileSchemaVersion>;
-  metadata: DocumentMetadata;
-  content: import('./nodes').ProfileNode;
-  resources: readonly [];
-  diagnostics: readonly [];
-  provenance: readonly [];
+	/** Data-contract schema version (RFC-3103 Story C); independent of the NPM version. */
+	readonly schemaVersion: Readonly<ProfileSchemaVersion>;
+	metadata: DocumentMetadata;
+	content: import("./nodes").ProfileNode;
+	resources: readonly [];
+	diagnostics: readonly [];
+	provenance: readonly ProvenanceEntry[];
 }
 
 /** Read-only view returned by the profile factory. */
@@ -70,50 +95,110 @@ export type FrozenDocumentProfile = Readonly<DocumentProfile>;
 
 /** Code-unit string ordering (locale-independent, deterministic). */
 function compareStrings(a: string | null, b: string | null): number {
-  if (a === null && b === null) return 0;
-  if (a === null) return -1;
-  if (b === null) return 1;
-  return a < b ? -1 : a > b ? 1 : 0;
+	if (a === null && b === null) return 0;
+	if (a === null) return -1;
+	if (b === null) return 1;
+	return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Deterministic claim ordering: key, then source, then value. */
 function compareClaims(a: MetadataClaim, b: MetadataClaim): number {
-  const byKey = compareStrings(a.key, b.key);
-  if (byKey !== 0) return byKey;
-  const bySource = compareStrings(a.source, b.source);
-  if (bySource !== 0) return bySource;
-  return compareStrings(a.value, b.value);
+	const byKey = compareStrings(a.key, b.key);
+	if (byKey !== 0) return byKey;
+	const bySource = compareStrings(a.source, b.source);
+	if (bySource !== 0) return bySource;
+	return compareStrings(a.value, b.value);
+}
+
+/** Copy one claim with a frozen `provenanceRefs` array (RFC-3302 Story B). */
+function copyClaim(claim: MetadataClaim): MetadataClaim {
+	const copy: MetadataClaim = { ...claim };
+	if (claim.provenanceRefs !== undefined) {
+		copy.provenanceRefs = Object.freeze([...claim.provenanceRefs]);
+	}
+	return copy;
+}
+
+/**
+ * Canonical, order-stable projection of one provenance entry for
+ * serialization. Field order is fixed (`id`, `kind`, `source`, `stage`,
+ * `status`, `ruleId`, `handlerId`, `selector`, `location`, `evidence`);
+ * optional fields are emitted only when defined. Mirrors
+ * `serializeProvenanceEntry` without a runtime import (this module stays
+ * import-free at runtime).
+ */
+function provenanceProjection(entry: ProvenanceEntry): Record<string, unknown> {
+	return {
+		id: entry.id,
+		kind: entry.kind,
+		source: entry.source,
+		stage: entry.stage,
+		status: entry.status,
+		...(entry.ruleId !== undefined ? { ruleId: entry.ruleId } : {}),
+		...(entry.handlerId !== undefined
+			? { handlerId: entry.handlerId }
+			: {}),
+		...(entry.selector !== undefined ? { selector: entry.selector } : {}),
+		...(entry.location !== undefined ? { location: entry.location } : {}),
+		...(entry.evidence !== undefined ? { evidence: entry.evidence } : {}),
+	};
+}
+
+/** Copy and freeze a registry entry so callers cannot mutate nested evidence. */
+function copyProvenanceEntry(entry: ProvenanceEntry): ProvenanceEntry {
+	const location =
+		entry.location === undefined
+			? undefined
+			: Object.freeze({ ...entry.location });
+	const evidence =
+		entry.evidence === undefined
+			? undefined
+			: Object.freeze(
+					entry.evidence.map((item) => Object.freeze({ ...item })),
+				);
+	return Object.freeze({
+		...entry,
+		...(location === undefined ? {} : { location }),
+		...(evidence === undefined ? {} : { evidence }),
+	});
 }
 
 /**
  * Build a deeply frozen `DocumentProfile`.
  *
- * Claims are copied, sorted by (key, source, value), and frozen — both the
- * claim objects and the claim list. The profile object itself and its empty
- * `resources` / `diagnostics` / `provenance` collections are frozen too, so
- * the returned profile is fully immutable.
+ * Claims are copied (with frozen `provenanceRefs` arrays), sorted by (key,
+ * source, value), and frozen — both the claim objects and the claim list.
+ * `provenance` (optional, RFC-3302 Story B) is copied into a frozen array of
+ * the store's already-frozen entries; omitting it yields an empty registry,
+ * so profiles without provenance stay legal. The profile object itself and
+ * its empty `resources` / `diagnostics` collections are frozen too, so the
+ * returned profile is fully immutable.
  */
 export function createDocumentProfile(
-  metadata: DocumentMetadata,
-  content: ProfileNode,
+	metadata: DocumentMetadata,
+	content: ProfileNode,
+	provenance?: readonly ProvenanceEntry[],
 ): FrozenDocumentProfile {
-  const claims: readonly MetadataClaim[] = Object.freeze(
-    metadata.claims
-      .map((claim): MetadataClaim => ({ ...claim }))
-      .sort(compareClaims)
-      .map((claim) => Object.freeze(claim)),
-  );
+	const claims: readonly MetadataClaim[] = Object.freeze(
+		metadata.claims
+			.map(copyClaim)
+			.sort(compareClaims)
+			.map((claim) => Object.freeze(claim)),
+	);
 
-  const frozenMetadata: DocumentMetadata = Object.freeze({ claims });
-  const frozenProfile: DocumentProfile = Object.freeze({
-    schemaVersion: PROFILE_SCHEMA_VERSION,
-    metadata: frozenMetadata,
-    content,
-    resources: Object.freeze([]) as readonly [],
-    diagnostics: Object.freeze([]) as readonly [],
-    provenance: Object.freeze([]) as readonly [],
-  });
-  return frozenProfile;
+	const frozenMetadata: DocumentMetadata = Object.freeze({ claims });
+	const frozenProvenance: readonly ProvenanceEntry[] = Object.freeze(
+		provenance === undefined ? [] : provenance.map(copyProvenanceEntry),
+	);
+	const frozenProfile: DocumentProfile = Object.freeze({
+		schemaVersion: PROFILE_SCHEMA_VERSION,
+		metadata: frozenMetadata,
+		content,
+		resources: Object.freeze([]) as readonly [],
+		diagnostics: Object.freeze([]) as readonly [],
+		provenance: frozenProvenance,
+	});
+	return frozenProfile;
 }
 
 /**
@@ -123,21 +208,34 @@ export function createDocumentProfile(
  * before stringification, so two profiles with equal content always produce
  * byte-identical JSON regardless of input claim order.
  */
-export function serializeDocumentProfile(profile: Readonly<DocumentProfile>): string {
-  const canonical = {
-    schemaVersion: {
-      major: profile.schemaVersion.major,
-      minor: profile.schemaVersion.minor,
-    },
-    metadata: {
-      claims: profile.metadata.claims
-        .map((claim): MetadataClaim => ({ ...claim }))
-        .sort(compareClaims),
-    },
-    content: profile.content,
-    resources: [],
-    diagnostics: [],
-    provenance: [],
-  };
-  return JSON.stringify(canonical);
+export function serializeDocumentProfile(
+	profile: Readonly<DocumentProfile>,
+): string {
+	const canonical = {
+		schemaVersion: {
+			major: profile.schemaVersion.major,
+			minor: profile.schemaVersion.minor,
+		},
+		metadata: {
+			claims: profile.metadata.claims
+				.slice()
+				.sort(compareClaims)
+				.map((claim) => ({
+					key: claim.key,
+					value: claim.value,
+					source: claim.source,
+					...(claim.confidence !== undefined
+						? { confidence: claim.confidence }
+						: {}),
+					...(claim.provenanceRefs !== undefined
+						? { provenanceRefs: [...claim.provenanceRefs] }
+						: {}),
+				})),
+		},
+		content: profile.content,
+		resources: [],
+		diagnostics: [],
+		provenance: profile.provenance.map(provenanceProjection),
+	};
+	return JSON.stringify(canonical);
 }

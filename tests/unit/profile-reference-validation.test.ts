@@ -4,6 +4,7 @@ import {
 	validateProfileGlobalInvariants,
 	type ProfileGlobalContext
 } from '../../src/profile/validation/validator';
+import { computeProvenanceId } from '../../src/diagnostics/provenance';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -31,6 +32,10 @@ function baseProfile(overrides: UnknownRecord = {}): UnknownRecord {
 function paths(input: unknown, context?: ProfileGlobalContext): readonly string[] {
 	return validateProfileGlobalInvariants(input, context).map((entry) => `${entry.code}:${entry.path}`);
 }
+
+const validProvenanceId = computeProvenanceId(JSON.stringify({
+	kind: 'provenance', source: 'dom', stage: 'find', status: 'exact', ruleId: '', handlerId: '', selector: '', location: '', evidence: ''
+}));
 
 describe('RFC-3103 Story B profile reference validation', () => {
 	test('detects duplicate node IDs across the content tree', () => {
@@ -168,5 +173,76 @@ describe('RFC-3103 Story B profile reference validation', () => {
 		expect(Object.isFrozen(first)).toBe(true);
 		for (const entry of first) expect(Object.isFrozen(entry)).toBe(true);
 		expect(content.kind).toBe('document');
+	});
+
+	test('accepts canonical provenance refs on nodes and refs-only metadata claims', () => {
+		const profile = baseProfile({
+			metadata: {
+				claims: [{ key: 'title', value: 'Title', source: 'merged', provenanceRefs: [validProvenanceId] }]
+			},
+			content: {
+				kind: 'document', id: 'n1', provenanceRefs: [validProvenanceId], children: []
+			},
+			provenance: [{ id: validProvenanceId }]
+		});
+
+		expect(paths(profile)).toEqual([]);
+	});
+
+	test('rejects malformed and dangling node and claim refs deterministically', () => {
+		const profile = baseProfile({
+			metadata: {
+				claims: [
+					{ key: 'title', value: 'Title', source: 'merged', provenanceRefs: ['bad-id'] },
+					{ key: 'description', value: 'Description', source: 'merged', provenanceRefs: [validProvenanceId], confidence: 0.5 }
+				]
+			},
+			content: {
+				kind: 'document', id: 'n1', provenanceRefs: [validProvenanceId, 'prov1_NOT_HEX'], children: []
+			},
+			provenance: [{ id: validProvenanceId }]
+		});
+
+		const profileIssues = validateDocumentProfile(profile).map((entry) => `${entry.code}:${entry.path}`);
+		expect(profileIssues).toEqual([
+			'invalid-provenance-ref:/metadata/claims/0/provenanceRefs/0',
+			'provenance-confidence-conflict:/metadata/claims/1/confidence',
+			'invalid-provenance-ref:/content/provenanceRefs/1'
+		]);
+
+		const dangling = baseProfile({
+			metadata: { claims: [{ key: 'title', value: 'Title', source: 'merged', provenanceRefs: [validProvenanceId] }] },
+			content: { kind: 'document', id: 'n1', provenanceRefs: [validProvenanceId], children: [] },
+			provenance: []
+		});
+		expect(paths(dangling)).toEqual([
+			'dangling-provenance-reference:/content/provenanceRefs/0',
+			'dangling-provenance-reference:/metadata/claims/0/provenanceRefs/0'
+		]);
+	});
+
+	test('fails closed when the provenance registry is malformed or absent', () => {
+		const withWrongRegistry = baseProfile({
+			content: { kind: 'document', id: 'n1', provenanceRefs: [validProvenanceId], children: [] },
+			provenance: { id: validProvenanceId }
+		});
+		expect(paths(withWrongRegistry)).toContain('invalid-field-type:/provenance');
+		expect(paths(withWrongRegistry)).toContain('dangling-provenance-reference:/content/provenanceRefs/0');
+
+		const withoutRegistry = {
+			metadata: { claims: [] },
+			content: { kind: 'document', id: 'n1', provenanceRefs: [validProvenanceId], children: [] },
+			resources: [], diagnostics: []
+		};
+		expect(validateDocumentProfile(withoutRegistry).map((entry) => `${entry.code}:${entry.path}`)).toContain('missing-field:/provenance');
+		expect(paths(withoutRegistry)).toContain('dangling-provenance-reference:/content/provenanceRefs/0');
+	});
+
+	test('keeps provenance registry fields closed and duplicate ids diagnosed', () => {
+		const profile = baseProfile({ provenance: [{ id: validProvenanceId, history: 'copied' }, { id: validProvenanceId }] });
+		expect(paths(profile)).toEqual(['duplicate-provenance-id:/provenance/1/id']);
+		const claimWithExtra = baseProfile({ metadata: { claims: [{ key: 'title', value: 'Title', source: 'merged', provenanceRefs: [validProvenanceId], history: [] }] }, provenance: [{ id: validProvenanceId }] });
+		expect(validateDocumentProfile(claimWithExtra).map((entry) => `${entry.code}:${entry.path}`)).toContain('unexpected-property:/metadata/claims/0/history');
+		expect(validateDocumentProfile(profile).map((entry) => `${entry.code}:${entry.path}`)).toContain('unexpected-property:/provenance/0/history');
 	});
 });

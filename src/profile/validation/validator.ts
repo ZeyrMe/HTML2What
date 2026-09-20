@@ -40,6 +40,10 @@ import { isProfileNodeKind, isValidNodeId } from "../nodes";
 // (VALIDATOR_ALLOWED_URL_SCHEMES), so an admitted URL can never be flagged
 // here and the two layers cannot drift apart silently.
 import { extractUrlScheme, VALIDATOR_ALLOWED_URL_SCHEMES } from "../security";
+// RFC-3302 Story B: provenance ref format policy lives with the provenance
+// model (DOM-free, pure), so the validator enforces exactly the stable-id
+// format the store mints and the two layers cannot drift apart.
+import { isValidProvenanceId } from "../../diagnostics/provenance";
 
 /** Closed set of stable validator issue codes. */
 export type ProfileValidationIssueCode =
@@ -63,6 +67,9 @@ export type ProfileValidationIssueCode =
 	| "duplicate-resource-id"
 	| "duplicate-footnote-id"
 	| "duplicate-provenance-id"
+	| "invalid-provenance-ref"
+	| "dangling-provenance-reference"
+	| "provenance-confidence-conflict"
 	| "dangling-node-reference"
 	| "dangling-footnote-reference"
 	| "depth-exceeded"
@@ -685,30 +692,66 @@ function checkChildren(
 
 /** Known properties per kind; anything else is an `unexpected-property` issue. */
 const KIND_PROPERTIES: Readonly<Record<ProfileNodeKind, readonly string[]>> = {
-	text: ["kind", "id", "location", "value"],
-	document: ["kind", "id", "location", "children"],
-	unknownBlock: ["kind", "id", "location", "reason", "children"],
-	unknownInline: ["kind", "id", "location", "reason", "children"],
-	heading: ["kind", "id", "location", "level", "children"],
-	paragraph: ["kind", "id", "location", "children"],
-	blockquote: ["kind", "id", "location", "children"],
-	list: ["kind", "id", "location", "ordered", "items"],
-	listItem: ["kind", "id", "location", "children"],
-	codeBlock: ["kind", "id", "location", "value", "language"],
-	mathBlock: ["kind", "id", "location", "value"],
-	table: ["kind", "id", "location", "header", "rows"],
-	figure: ["kind", "id", "location", "children", "caption"],
-	callout: ["kind", "id", "location", "calloutKind", "children"],
-	thematicBreak: ["kind", "id", "location"],
-	emphasis: ["kind", "id", "location", "children"],
-	strong: ["kind", "id", "location", "children"],
-	delete: ["kind", "id", "location", "children"],
-	codeInline: ["kind", "id", "location", "value"],
-	mathInline: ["kind", "id", "location", "value"],
-	link: ["kind", "id", "location", "href", "title", "children"],
-	image: ["kind", "id", "location", "src", "alt", "title"],
-	break: ["kind", "id", "location"],
-	footnoteRef: ["kind", "id", "location", "reference"],
+	text: ["kind", "id", "location", "value", "provenanceRefs"],
+	document: ["kind", "id", "location", "children", "provenanceRefs"],
+	unknownBlock: [
+		"kind",
+		"id",
+		"location",
+		"reason",
+		"children",
+		"provenanceRefs",
+	],
+	unknownInline: [
+		"kind",
+		"id",
+		"location",
+		"reason",
+		"children",
+		"provenanceRefs",
+	],
+	heading: ["kind", "id", "location", "level", "children", "provenanceRefs"],
+	paragraph: ["kind", "id", "location", "children", "provenanceRefs"],
+	blockquote: ["kind", "id", "location", "children", "provenanceRefs"],
+	list: ["kind", "id", "location", "ordered", "items", "provenanceRefs"],
+	listItem: ["kind", "id", "location", "children", "provenanceRefs"],
+	codeBlock: [
+		"kind",
+		"id",
+		"location",
+		"value",
+		"language",
+		"provenanceRefs",
+	],
+	mathBlock: ["kind", "id", "location", "value", "provenanceRefs"],
+	table: ["kind", "id", "location", "header", "rows", "provenanceRefs"],
+	figure: ["kind", "id", "location", "children", "caption", "provenanceRefs"],
+	callout: [
+		"kind",
+		"id",
+		"location",
+		"calloutKind",
+		"children",
+		"provenanceRefs",
+	],
+	thematicBreak: ["kind", "id", "location", "provenanceRefs"],
+	emphasis: ["kind", "id", "location", "children", "provenanceRefs"],
+	strong: ["kind", "id", "location", "children", "provenanceRefs"],
+	delete: ["kind", "id", "location", "children", "provenanceRefs"],
+	codeInline: ["kind", "id", "location", "value", "provenanceRefs"],
+	mathInline: ["kind", "id", "location", "value", "provenanceRefs"],
+	link: [
+		"kind",
+		"id",
+		"location",
+		"href",
+		"title",
+		"children",
+		"provenanceRefs",
+	],
+	image: ["kind", "id", "location", "src", "alt", "title", "provenanceRefs"],
+	break: ["kind", "id", "location", "provenanceRefs"],
+	footnoteRef: ["kind", "id", "location", "reference", "provenanceRefs"],
 };
 
 const CALLOUT_KINDS: ReadonlySet<string> = new Set([
@@ -1014,6 +1057,40 @@ const ALL_NODE_KINDS: ReadonlySet<string> = new Set<string>([
 	"footnoteRef",
 ]);
 
+/** Validate the optional `provenanceRefs` field of a node or claim (RFC-3302 Story B). */
+function checkProvenanceRefs(
+	record: Record<string, unknown>,
+	path: string,
+	issues: ProfileValidationIssue[],
+): boolean {
+	const refs = propertyOf(record, "provenanceRefs");
+	if (refs === undefined) {
+		return false;
+	}
+	if (Array.isArray(refs)) {
+		for (const [index, ref] of refs.entries()) {
+			if (typeof ref !== "string" || !isValidProvenanceId(ref)) {
+				issues.push(
+					issue(
+						"invalid-provenance-ref",
+						`${path}/provenanceRefs/${index}`,
+						`provenance ref must be a canonical provenance id (prov1_<16 hex digits), got '${String(ref)}'`,
+					),
+				);
+			}
+		}
+		return true;
+	}
+	issues.push(
+		issue(
+			"invalid-field-type",
+			`${path}/provenanceRefs`,
+			"field 'provenanceRefs' must be an array of provenance ids",
+		),
+	);
+	return false;
+}
+
 /** Report an optional field that must be a string when present. */
 function checkOptionalString(
 	record: Record<string, unknown>,
@@ -1149,6 +1226,21 @@ const CLAIM_FIELDS: readonly string[] = [
 	"value",
 	"source",
 	"confidence",
+	"provenanceRefs",
+];
+
+/** Closed projection fields accepted in the top-level provenance registry. */
+const PROVENANCE_ENTRY_FIELDS: readonly string[] = [
+	"id",
+	"kind",
+	"source",
+	"stage",
+	"status",
+	"ruleId",
+	"handlerId",
+	"selector",
+	"location",
+	"evidence",
 ];
 
 /** Report closed-set violations on an already-narrowed record, in sorted order. */
@@ -1314,6 +1406,21 @@ export function validateDocumentProfile(
 			);
 		}
 	}
+	const provenance = propertyOf(profile, "provenance");
+	if (Array.isArray(provenance)) {
+		for (const [index, entry] of provenance.entries()) {
+			const entryRecord = asRecord(entry);
+			if (entryRecord !== undefined) {
+				checkClosedProperties(
+					entryRecord,
+					PROVENANCE_ENTRY_FIELDS,
+					`/provenance/${index}`,
+					"provenance entry",
+					issues,
+				);
+			}
+		}
+	}
 
 	// Story B: global duplicate-id / dangling-reference / depth checks run
 	// after the structural pass so structural issues always come first.
@@ -1386,18 +1493,32 @@ function validateClaims(
 				),
 			);
 		}
+		// RFC-3302 Story B: a claim may cite stable provenance entry ids
+		// instead of a numeric confidence, never both — the provenance model
+		// deliberately cannot represent a numeric confidence. So `confidence`
+		// is required exactly when the claim carries no `provenanceRefs`.
+		const hasProvenanceRefs = checkProvenanceRefs(claim, claimPath, issues);
 		const confidence = propertyOf(claim, "confidence");
-		if (
-			typeof confidence !== "number" ||
-			!Number.isFinite(confidence) ||
-			confidence < 0 ||
-			confidence > 1
-		) {
+		const confidenceValid =
+			typeof confidence === "number" &&
+			Number.isFinite(confidence) &&
+			confidence >= 0 &&
+			confidence <= 1;
+		if (!hasProvenanceRefs && !confidenceValid) {
 			issues.push(
 				issue(
 					"invalid-metadata-confidence",
 					`${claimPath}/confidence`,
 					"confidence must be a number in [0, 1]",
+				),
+			);
+		}
+		if (hasProvenanceRefs && confidence !== undefined) {
+			issues.push(
+				issue(
+					"provenance-confidence-conflict",
+					`${claimPath}/confidence`,
+					"metadata claim must not mix numeric confidence with provenanceRefs",
 				),
 			);
 		}
@@ -1441,6 +1562,11 @@ function validateNode(
 
 	// location (optional)
 	checkLocation(record, path, issues);
+
+	// provenanceRefs (optional, RFC-3302 Story B; format only — registry
+	// consistency is a global invariant checked against the profile's
+	// provenance collection)
+	checkProvenanceRefs(record, path, issues);
 
 	// kind (required, closed set)
 	const kind = propertyOf(record, "kind");
@@ -1731,6 +1857,31 @@ function collectProfileGlobalInvariants(
 	const checkDanglingFootnotes =
 		footnotes !== undefined || context?.footnoteDefinitionIds !== undefined;
 
+	// RFC-3302 Story B: the profile's top-level provenance registry. Ids are
+	// collected up front (silently; shape issues for the collection itself
+	// are reported by the structural pass) so node and claim refs can be
+	// checked for dangling-ness during the walks below. A missing or malformed
+	// registry is treated as empty whenever refs are present, so validation is
+	// fail-closed while legacy profiles with no refs remain compatible.
+	const provenanceCollection = optionalArray(profile, "provenance", issues);
+	const provenanceIds = new Set<string>();
+	if (provenanceCollection !== undefined) {
+		for (const entry of provenanceCollection) {
+			const record = asRecord(entry);
+			if (record === undefined) {
+				continue; // already reported by the structural pass
+			}
+			const id = propertyOf(record, "id");
+			if (typeof id === "string") {
+				provenanceIds.add(id);
+			}
+		}
+	}
+	// A profile carrying refs but no usable registry must fail closed. A
+	// profile with neither refs nor registry remains compatible with legacy
+	// callers because there is nothing to resolve.
+	const checkDanglingProvenance = true;
+
 	// Content walk: duplicate NodeIds + dangling footnoteRefs, depth-bounded.
 	const content = propertyOf(profile, "content");
 	const nodeIds = new Set<string>();
@@ -1745,6 +1896,7 @@ function collectProfileGlobalInvariants(
 			seenNodePaths,
 			reportedDuplicateIds,
 			checkDanglingFootnotes ? definitionIds : undefined,
+			checkDanglingProvenance ? provenanceIds : undefined,
 			budget,
 			emitDepthIssue,
 			issues,
@@ -1863,10 +2015,9 @@ function collectProfileGlobalInvariants(
 	}
 
 	// provenance: duplicate ids.
-	const provenance = optionalArray(profile, "provenance", issues);
-	if (provenance !== undefined) {
+	if (provenanceCollection !== undefined) {
 		const seen = new Map<string, string>();
-		for (const [index, entry] of provenance.entries()) {
+		for (const [index, entry] of provenanceCollection.entries()) {
 			const id = collectionEntryId(
 				entry,
 				`/provenance/${index}`,
@@ -1890,6 +2041,42 @@ function collectProfileGlobalInvariants(
 			}
 		}
 	}
+
+	// RFC-3302 Story B: dangling provenance refs on metadata claims. Claims
+	// precede the registry declaration-wise; emitted here (after the registry
+	// checks) so the issue order stays deterministic.
+	if (checkDanglingProvenance) {
+		const metadata = asRecord(propertyOf(profile, "metadata"));
+		const claims =
+			metadata === undefined ? undefined : propertyOf(metadata, "claims");
+		if (Array.isArray(claims)) {
+			for (const [index, claimValue] of claims.entries()) {
+				const claim = asRecord(claimValue);
+				if (claim === undefined) {
+					continue; // already reported by the structural pass
+				}
+				const refs = propertyOf(claim, "provenanceRefs");
+				if (!Array.isArray(refs)) {
+					continue;
+				}
+				for (const [refIndex, ref] of refs.entries()) {
+					if (
+						typeof ref === "string" &&
+						isValidProvenanceId(ref) &&
+						!provenanceIds.has(ref)
+					) {
+						issues.push(
+							issue(
+								"dangling-provenance-reference",
+								`/metadata/claims/${index}/provenanceRefs/${refIndex}`,
+								`provenance ref '${ref}' has no matching registry entry`,
+							),
+						);
+					}
+				}
+			}
+		}
+	}
 }
 
 /**
@@ -1907,6 +2094,7 @@ function collectContentInvariants(
 	seenNodePaths: Map<string, string>,
 	reportedDuplicateIds: Set<string>,
 	footnoteDefinitionIds: ReadonlySet<string> | undefined,
+	provenanceIds: ReadonlySet<string> | undefined,
 	budget: TraversalBudget,
 	emitDepthIssue: boolean,
 	issues: ProfileValidationIssue[],
@@ -1959,6 +2147,28 @@ function collectContentInvariants(
 		}
 	}
 
+	// RFC-3302 Story B: dangling provenance refs on content nodes.
+	if (provenanceIds !== undefined) {
+		const refs = propertyOf(record, "provenanceRefs");
+		if (Array.isArray(refs)) {
+			for (const [refIndex, ref] of refs.entries()) {
+				if (
+					typeof ref === "string" &&
+					isValidProvenanceId(ref) &&
+					!provenanceIds.has(ref)
+				) {
+					issues.push(
+						issue(
+							"dangling-provenance-reference",
+							`${path}/provenanceRefs/${refIndex}`,
+							`provenance ref '${ref}' has no matching registry entry`,
+						),
+					);
+				}
+			}
+		}
+	}
+
 	for (const field of ["children", "items", "caption"]) {
 		const children = propertyOf(record, field);
 		if (Array.isArray(children)) {
@@ -1971,6 +2181,7 @@ function collectContentInvariants(
 					seenNodePaths,
 					reportedDuplicateIds,
 					footnoteDefinitionIds,
+					provenanceIds,
 					budget,
 					emitDepthIssue,
 					issues,
@@ -1990,6 +2201,7 @@ function collectContentInvariants(
 					seenNodePaths,
 					reportedDuplicateIds,
 					footnoteDefinitionIds,
+					provenanceIds,
 					budget,
 					emitDepthIssue,
 					issues,
@@ -2011,6 +2223,7 @@ function collectContentInvariants(
 						seenNodePaths,
 						reportedDuplicateIds,
 						footnoteDefinitionIds,
+						provenanceIds,
 						budget,
 						emitDepthIssue,
 						issues,
@@ -2030,6 +2243,7 @@ function collectTableCellInvariants(
 	seenNodePaths: Map<string, string>,
 	reportedDuplicateIds: Set<string>,
 	footnoteDefinitionIds: ReadonlySet<string> | undefined,
+	provenanceIds: ReadonlySet<string> | undefined,
 	budget: TraversalBudget,
 	emitDepthIssue: boolean,
 	issues: ProfileValidationIssue[],
@@ -2046,6 +2260,7 @@ function collectTableCellInvariants(
 			seenNodePaths,
 			reportedDuplicateIds,
 			footnoteDefinitionIds,
+			provenanceIds,
 			budget,
 			emitDepthIssue,
 			issues,

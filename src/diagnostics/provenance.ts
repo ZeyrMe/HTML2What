@@ -48,38 +48,39 @@
  *   emitted only when defined. Safe for golden tests.
  */
 
-import { redactUrlCredentials } from '../core/pipeline/removal-events';
-import type { DiagnosticStage } from './catalog';
+import { redactUrlCredentials } from "../core/pipeline/removal-events";
+import type { DiagnosticStage } from "./catalog";
 
 // ---------------------------------------------------------------------------
 // Vocabulary
 // ---------------------------------------------------------------------------
 
 /** Closed set of provenance sources. */
-export type ProvenanceSource = 'dom' | 'api' | 'extractor' | 'rule' | 'fallback';
+export type ProvenanceSource =
+	"dom" | "api" | "extractor" | "rule" | "fallback";
 
 /**
  * Recovery status. Extendable by widening this union in one place — but it
  * must stay a small closed vocabulary; a numeric `confidence` is deliberately
  * NOT representable (RFC-3302 / P3.3).
  */
-export type RecoveryStatus = 'exact' | 'reconstructed' | 'failed';
+export type RecoveryStatus = "exact" | "reconstructed" | "failed";
 
 /** Where the original data lived, as a bounded summary. */
 export interface ProvenanceLocation {
-	readonly kind: 'dom-path' | 'profile-path' | 'source-ref';
+	readonly kind: "dom-path" | "profile-path" | "source-ref";
 	readonly value: string;
 }
 
 /** One bounded piece of evidence supporting an entry's claim. */
 export interface ProvenanceEvidence {
 	readonly kind:
-		| 'text'
-		| 'attribute'
-		| 'metadata'
-		| 'api-field'
-		| 'rule-input'
-		| 'handler-output';
+		| "text"
+		| "attribute"
+		| "metadata"
+		| "api-field"
+		| "rule-input"
+		| "handler-output";
 	/** Bounded summary; never full original content. */
 	readonly summary: string;
 	/** Whether the summary was clipped to its cap. */
@@ -89,7 +90,7 @@ export interface ProvenanceEvidence {
 /** A canonical provenance entry: everything above plus its stable id. */
 export interface ProvenanceEntry {
 	readonly id: string;
-	readonly kind: 'provenance';
+	readonly kind: "provenance";
 	readonly source: ProvenanceSource;
 	readonly stage: DiagnosticStage;
 	readonly status: RecoveryStatus;
@@ -124,15 +125,15 @@ export type ProvenanceRecordResult =
 /** Why an input was rejected; the offending field is named when known. */
 export interface ProvenanceValidationError {
 	readonly reason:
-		| 'not-an-object'
-		| 'undeclared-field'
-		| 'missing-required-field'
-		| 'wrong-type'
-		| 'unknown-source'
-		| 'unknown-stage'
-		| 'unknown-status'
-		| 'too-many-evidence'
-		| 'budget-exhausted';
+		| "not-an-object"
+		| "undeclared-field"
+		| "missing-required-field"
+		| "wrong-type"
+		| "unknown-source"
+		| "unknown-stage"
+		| "unknown-status"
+		| "too-many-evidence"
+		| "budget-exhausted";
 	readonly field?: string;
 }
 
@@ -158,66 +159,81 @@ export const MAX_PROVENANCE_EVIDENCE_LENGTH = 256;
 /** Maximum number of evidence items per entry. */
 export const MAX_PROVENANCE_EVIDENCE_ITEMS = 4;
 
-const CONTROL_CHARACTER_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+const CONTROL_CHARACTER_PATTERN =
+	/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
-const PROVENANCE_SOURCES = new Set<string>(['dom', 'api', 'extractor', 'rule', 'fallback']);
-
-const PROVENANCE_STATUSES = new Set<string>(['exact', 'reconstructed', 'failed']);
-
-const PROVENANCE_STAGES = new Set<string>([
-	'parse',
-	'find',
-	'recover',
-	'filter',
-	'normalize',
-	'profile',
-	'security',
-	'export'
+const PROVENANCE_SOURCES = new Set<string>([
+	"dom",
+	"api",
+	"extractor",
+	"rule",
+	"fallback",
 ]);
 
-const PROVENANCE_LOCATION_KINDS = new Set<string>(['dom-path', 'profile-path', 'source-ref']);
+const PROVENANCE_STATUSES = new Set<string>([
+	"exact",
+	"reconstructed",
+	"failed",
+]);
+
+const PROVENANCE_STAGES = new Set<string>([
+	"parse",
+	"find",
+	"recover",
+	"filter",
+	"normalize",
+	"profile",
+	"security",
+	"export",
+]);
+
+const PROVENANCE_LOCATION_KINDS = new Set<string>([
+	"dom-path",
+	"profile-path",
+	"source-ref",
+]);
 
 const PROVENANCE_EVIDENCE_KINDS = new Set<string>([
-	'text',
-	'attribute',
-	'metadata',
-	'api-field',
-	'rule-input',
-	'handler-output'
+	"text",
+	"attribute",
+	"metadata",
+	"api-field",
+	"rule-input",
+	"handler-output",
 ]);
 
 /** Declared input fields; anything else (stack, cause, node, …) is rejected. */
 const DECLARED_FIELDS = new Set<string>([
-	'source',
-	'stage',
-	'status',
-	'ruleId',
-	'handlerId',
-	'selector',
-	'location',
-	'evidence'
+	"source",
+	"stage",
+	"status",
+	"ruleId",
+	"handlerId",
+	"selector",
+	"location",
+	"evidence",
 ]);
 
 /** Query parameter names (case-insensitive) masked in summaries. */
 const SENSITIVE_QUERY_KEYS = new Set<string>([
-	'token',
-	'access_token',
-	'auth',
-	'key',
-	'apikey',
-	'api_key',
-	'secret',
-	'password',
-	'passwd',
-	'session',
-	'sessionid',
-	'sig',
-	'signature',
-	'cookie',
-	'credential'
+	"token",
+	"access_token",
+	"auth",
+	"key",
+	"apikey",
+	"api_key",
+	"secret",
+	"password",
+	"passwd",
+	"session",
+	"sessionid",
+	"sig",
+	"signature",
+	"cookie",
+	"credential",
 ]);
 
-const REDACTED_SENSITIVE_VALUE = '[redacted]';
+const REDACTED_SENSITIVE_VALUE = "[redacted]";
 
 /**
  * Masks values of sensitive query parameters (`?token=…&signature=…`).
@@ -225,34 +241,52 @@ const REDACTED_SENSITIVE_VALUE = '[redacted]';
  * reach a provenance summary.
  */
 function redactSensitiveQueryParams(value: string): string {
-	return value.replace(/(^|[?&;\s])([A-Za-z0-9_-]+)=([^&#\s]*)/g, (match, lead, key, val) =>
-		SENSITIVE_QUERY_KEYS.has(String(key).toLowerCase())
-			? `${lead}${key}=${REDACTED_SENSITIVE_VALUE}`
-			: match
+	return value.replace(
+		/(^|[?&;\s])([A-Za-z0-9_-]+)=([^&#\s]*)/g,
+		(match, lead, key, val) =>
+			SENSITIVE_QUERY_KEYS.has(String(key).toLowerCase())
+				? `${lead}${key}=${REDACTED_SENSITIVE_VALUE}`
+				: match,
 	);
 }
 
 /** Full summary sanitizer: credentials, sensitive params, control chars, cap. */
-function sanitizeSummary(value: string, maxLength: number): { text: string; truncated: boolean } {
-	const cleaned = redactSensitiveQueryParams(redactUrlCredentials(value)).replace(
-		CONTROL_CHARACTER_PATTERN,
-		''
-	);
+function sanitizeSummary(
+	value: string,
+	maxLength: number,
+): { text: string; truncated: boolean } {
+	const cleaned = redactSensitiveQueryParams(
+		redactUrlCredentials(value),
+	).replace(CONTROL_CHARACTER_PATTERN, "");
 	return {
 		text: cleaned.slice(0, maxLength),
-		truncated: cleaned.length > maxLength
+		truncated: cleaned.length > maxLength,
 	};
 }
 
 function sanitizeIdentifier(value: string, maxLength: number): string {
-	return redactUrlCredentials(value).replace(CONTROL_CHARACTER_PATTERN, '').slice(0, maxLength);
+	return redactUrlCredentials(value)
+		.replace(CONTROL_CHARACTER_PATTERN, "")
+		.slice(0, maxLength);
 }
 
 // ---------------------------------------------------------------------------
 // Stable id generation (pure, deterministic, host-free)
 // ---------------------------------------------------------------------------
 
-const ID_PREFIX = 'prov1';
+const ID_PREFIX = "prov1";
+
+/** Canonical stable-id wire format: `prov1_` + 16 lowercase hex digits. */
+const PROVENANCE_ID_PATTERN = /^prov1_[0-9a-f]{16}$/;
+
+/**
+ * Pure predicate over untrusted strings (e.g. `provenanceRefs` on Profile
+ * nodes and metadata claims, RFC-3302 Story B): does the value match the
+ * canonical stable-id format minted by {@link computeProvenanceId}?
+ */
+export function isValidProvenanceId(value: string): boolean {
+	return PROVENANCE_ID_PATTERN.test(value);
+}
 
 /** Round a byte into the two running FNV-1a states. */
 function hashRound(state: [number, number], byte: number): void {
@@ -282,7 +316,7 @@ export function computeProvenanceId(semanticKey: string): string {
 	const state: [number, number] = [0x811c9dc5, 0x01935913];
 	hashString(state, semanticKey);
 	const [a, b] = state;
-	return `${ID_PREFIX}_${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}`;
+	return `${ID_PREFIX}_${a.toString(16).padStart(8, "0")}${b.toString(16).padStart(8, "0")}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -290,7 +324,7 @@ export function computeProvenanceId(semanticKey: string): string {
 // ---------------------------------------------------------------------------
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== 'object' || value === null) return false;
+	if (typeof value !== "object" || value === null) return false;
 	try {
 		return !Array.isArray(value);
 	} catch {
@@ -299,20 +333,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function validationError(
-	reason: ProvenanceValidationError['reason'],
-	field?: string
+	reason: ProvenanceValidationError["reason"],
+	field?: string,
 ): { ok: false; error: ProvenanceValidationError } {
-	return { ok: false, error: Object.freeze({ reason, ...(field !== undefined ? { field } : {}) }) };
+	return {
+		ok: false,
+		error: Object.freeze({
+			reason,
+			...(field !== undefined ? { field } : {}),
+		}),
+	};
 }
 
 type FieldResult =
 	| { readonly ok: true; readonly value: string | undefined }
-	| { readonly ok: false; readonly error: { ok: false; error: ProvenanceValidationError } };
+	| {
+			readonly ok: false;
+			readonly error: { ok: false; error: ProvenanceValidationError };
+	  };
 
-function readString(record: Record<string, unknown>, field: string): FieldResult {
+function readString(
+	record: Record<string, unknown>,
+	field: string,
+): FieldResult {
 	const raw = record[field];
 	if (raw === undefined) return { ok: true, value: undefined };
-	if (typeof raw !== 'string') return { ok: false, error: validationError('wrong-type', field) };
+	if (typeof raw !== "string")
+		return { ok: false, error: validationError("wrong-type", field) };
 	return { ok: true, value: raw };
 }
 
@@ -323,102 +370,142 @@ function readString(record: Record<string, unknown>, field: string): FieldResult
  * wrong types, and unknown enum values. Strings are sanitized and truncated,
  * never rejected for length.
  */
-export function createCanonicalProvenanceEntry(input: unknown): ProvenanceEntryResult {
+export function createCanonicalProvenanceEntry(
+	input: unknown,
+): ProvenanceEntryResult {
 	try {
-		if (!isRecord(input)) return validationError('not-an-object');
+		if (!isRecord(input)) return validationError("not-an-object");
 
-	for (const key of Object.keys(input)) {
-		if (!DECLARED_FIELDS.has(key)) return validationError('undeclared-field', key);
-	}
-
-	const source = input['source'];
-	if (typeof source !== 'string' || !PROVENANCE_SOURCES.has(source)) {
-		return validationError('unknown-source', 'source');
-	}
-	const stage = input['stage'];
-	if (typeof stage !== 'string' || !PROVENANCE_STAGES.has(stage)) {
-		return validationError('unknown-stage', 'stage');
-	}
-	const status = input['status'];
-	if (typeof status !== 'string' || !PROVENANCE_STATUSES.has(status)) {
-		return validationError('unknown-status', 'status');
-	}
-
-	const ruleId = readString(input, 'ruleId');
-	if (!ruleId.ok) return ruleId.error;
-	const handlerId = readString(input, 'handlerId');
-	if (!handlerId.ok) return handlerId.error;
-	const selector = readString(input, 'selector');
-	if (!selector.ok) return selector.error;
-
-	// Location
-	const rawLocation = input['location'];
-	let location: ProvenanceLocation | undefined;
-	if (rawLocation !== undefined) {
-		if (!isRecord(rawLocation)) return validationError('wrong-type', 'location');
-		const kind = rawLocation['kind'];
-		const value = rawLocation['value'];
-		if (typeof kind !== 'string' || !PROVENANCE_LOCATION_KINDS.has(kind)) {
-			return validationError('wrong-type', 'location.kind');
+		for (const key of Object.keys(input)) {
+			if (!DECLARED_FIELDS.has(key))
+				return validationError("undeclared-field", key);
 		}
-		if (typeof value !== 'string') return validationError('wrong-type', 'location.value');
-		const sanitized = sanitizeSummary(value, MAX_PROVENANCE_LOCATION_LENGTH);
-		location = Object.freeze({
-			kind: kind as ProvenanceLocation['kind'],
-			value: sanitized.text
-		});
-	}
 
-	// Evidence
-	const rawEvidence = input['evidence'];
-	let evidence: ProvenanceEvidence[] | undefined;
-	if (rawEvidence !== undefined) {
-		if (!Array.isArray(rawEvidence)) return validationError('wrong-type', 'evidence');
-		if (rawEvidence.length > MAX_PROVENANCE_EVIDENCE_ITEMS) {
-			return validationError('too-many-evidence', 'evidence');
+		const source = input["source"];
+		if (typeof source !== "string" || !PROVENANCE_SOURCES.has(source)) {
+			return validationError("unknown-source", "source");
 		}
-		evidence = [];
-		for (const item of rawEvidence) {
-			if (!isRecord(item)) return validationError('wrong-type', 'evidence');
-			const kind = item['kind'];
-			const summary = item['summary'];
-			if (typeof kind !== 'string' || !PROVENANCE_EVIDENCE_KINDS.has(kind)) {
-				return validationError('wrong-type', 'evidence.kind');
+		const stage = input["stage"];
+		if (typeof stage !== "string" || !PROVENANCE_STAGES.has(stage)) {
+			return validationError("unknown-stage", "stage");
+		}
+		const status = input["status"];
+		if (typeof status !== "string" || !PROVENANCE_STATUSES.has(status)) {
+			return validationError("unknown-status", "status");
+		}
+
+		const ruleId = readString(input, "ruleId");
+		if (!ruleId.ok) return ruleId.error;
+		const handlerId = readString(input, "handlerId");
+		if (!handlerId.ok) return handlerId.error;
+		const selector = readString(input, "selector");
+		if (!selector.ok) return selector.error;
+
+		// Location
+		const rawLocation = input["location"];
+		let location: ProvenanceLocation | undefined;
+		if (rawLocation !== undefined) {
+			if (!isRecord(rawLocation))
+				return validationError("wrong-type", "location");
+			const kind = rawLocation["kind"];
+			const value = rawLocation["value"];
+			if (
+				typeof kind !== "string" ||
+				!PROVENANCE_LOCATION_KINDS.has(kind)
+			) {
+				return validationError("wrong-type", "location.kind");
 			}
-			if (typeof summary !== 'string') return validationError('wrong-type', 'evidence.summary');
-			const sanitized = sanitizeSummary(summary, MAX_PROVENANCE_EVIDENCE_LENGTH);
-			evidence.push(
-				Object.freeze({
-					kind: kind as ProvenanceEvidence['kind'],
-					summary: sanitized.text,
-					truncated: sanitized.truncated
-				})
+			if (typeof value !== "string")
+				return validationError("wrong-type", "location.value");
+			const sanitized = sanitizeSummary(
+				value,
+				MAX_PROVENANCE_LOCATION_LENGTH,
 			);
+			location = Object.freeze({
+				kind: kind as ProvenanceLocation["kind"],
+				value: sanitized.text,
+			});
 		}
-	}
 
-	const entryWithoutId = {
-		kind: 'provenance' as const,
-		source: source as ProvenanceSource,
-		stage: stage as DiagnosticStage,
-		status: status as RecoveryStatus,
-		...(ruleId.value !== undefined
-			? { ruleId: sanitizeIdentifier(ruleId.value, MAX_PROVENANCE_IDENTIFIER_LENGTH) }
-			: {}),
-		...(handlerId.value !== undefined
-			? { handlerId: sanitizeIdentifier(handlerId.value, MAX_PROVENANCE_IDENTIFIER_LENGTH) }
-			: {}),
-		...(selector.value !== undefined
-			? { selector: sanitizeIdentifier(selector.value, MAX_PROVENANCE_SELECTOR_LENGTH) }
-			: {}),
-		...(location !== undefined ? { location } : {}),
-		...(evidence !== undefined ? { evidence: Object.freeze(evidence) } : {})
-	};
+		// Evidence
+		const rawEvidence = input["evidence"];
+		let evidence: ProvenanceEvidence[] | undefined;
+		if (rawEvidence !== undefined) {
+			if (!Array.isArray(rawEvidence))
+				return validationError("wrong-type", "evidence");
+			if (rawEvidence.length > MAX_PROVENANCE_EVIDENCE_ITEMS) {
+				return validationError("too-many-evidence", "evidence");
+			}
+			evidence = [];
+			for (const item of rawEvidence) {
+				if (!isRecord(item))
+					return validationError("wrong-type", "evidence");
+				const kind = item["kind"];
+				const summary = item["summary"];
+				if (
+					typeof kind !== "string" ||
+					!PROVENANCE_EVIDENCE_KINDS.has(kind)
+				) {
+					return validationError("wrong-type", "evidence.kind");
+				}
+				if (typeof summary !== "string")
+					return validationError("wrong-type", "evidence.summary");
+				const sanitized = sanitizeSummary(
+					summary,
+					MAX_PROVENANCE_EVIDENCE_LENGTH,
+				);
+				evidence.push(
+					Object.freeze({
+						kind: kind as ProvenanceEvidence["kind"],
+						summary: sanitized.text,
+						truncated: sanitized.truncated,
+					}),
+				);
+			}
+		}
 
-	const id = computeProvenanceId(serializeCanonicalKey(entryWithoutId));
-		return { ok: true, value: deepFreeze({ id, ...entryWithoutId }) as ProvenanceEntry };
+		const entryWithoutId = {
+			kind: "provenance" as const,
+			source: source as ProvenanceSource,
+			stage: stage as DiagnosticStage,
+			status: status as RecoveryStatus,
+			...(ruleId.value !== undefined
+				? {
+						ruleId: sanitizeIdentifier(
+							ruleId.value,
+							MAX_PROVENANCE_IDENTIFIER_LENGTH,
+						),
+					}
+				: {}),
+			...(handlerId.value !== undefined
+				? {
+						handlerId: sanitizeIdentifier(
+							handlerId.value,
+							MAX_PROVENANCE_IDENTIFIER_LENGTH,
+						),
+					}
+				: {}),
+			...(selector.value !== undefined
+				? {
+						selector: sanitizeIdentifier(
+							selector.value,
+							MAX_PROVENANCE_SELECTOR_LENGTH,
+						),
+					}
+				: {}),
+			...(location !== undefined ? { location } : {}),
+			...(evidence !== undefined
+				? { evidence: Object.freeze(evidence) }
+				: {}),
+		};
+
+		const id = computeProvenanceId(serializeCanonicalKey(entryWithoutId));
+		return {
+			ok: true,
+			value: deepFreeze({ id, ...entryWithoutId }) as ProvenanceEntry,
+		};
 	} catch {
-		return validationError('wrong-type');
+		return validationError("wrong-type");
 	}
 }
 
@@ -427,20 +514,28 @@ export function createCanonicalProvenanceEntry(input: unknown): ProvenanceEntryR
  * excluded). Two inputs with the same canonical key are the same provenance
  * claim and deduplicate to one entry.
  */
-function serializeCanonicalKey(entry: Omit<ProvenanceEntry, 'id'>): string {
+function serializeCanonicalKey(entry: Omit<ProvenanceEntry, "id">): string {
 	const key: Record<string, unknown> = {
 		kind: entry.kind,
 		source: entry.source,
 		stage: entry.stage,
 		status: entry.status,
-		ruleId: entry.ruleId ?? '',
-		handlerId: entry.handlerId ?? '',
-		selector: entry.selector ?? '',
-		location: entry.location === undefined ? '' : `${entry.location.kind}:${entry.location.value}`,
+		ruleId: entry.ruleId ?? "",
+		handlerId: entry.handlerId ?? "",
+		selector: entry.selector ?? "",
+		location:
+			entry.location === undefined
+				? ""
+				: `${entry.location.kind}:${entry.location.value}`,
 		evidence:
 			entry.evidence === undefined
-				? ''
-				: entry.evidence.map(e => `${e.kind}=${e.summary}(${e.truncated ? 1 : 0})`).join('|')
+				? ""
+				: entry.evidence
+						.map(
+							(e) =>
+								`${e.kind}=${e.summary}(${e.truncated ? 1 : 0})`,
+						)
+						.join("|"),
 	};
 	return JSON.stringify(key);
 }
@@ -485,11 +580,17 @@ export function createProvenanceStore(): ProvenanceStore {
 	let invalid = 0;
 
 	function reject(
-		reason: ProvenanceValidationError['reason'],
-		field?: string
+		reason: ProvenanceValidationError["reason"],
+		field?: string,
 	): ProvenanceRecordResult {
 		invalid += 1;
-		return { ok: false, error: Object.freeze({ reason, ...(field !== undefined ? { field } : {}) }) };
+		return {
+			ok: false,
+			error: Object.freeze({
+				reason,
+				...(field !== undefined ? { field } : {}),
+			}),
+		};
 	}
 
 	return {
@@ -506,17 +607,17 @@ export function createProvenanceStore(): ProvenanceStore {
 				return { ok: true, id: existingId, deduplicated: true };
 			}
 			if (byId.size >= MAX_PROVENANCE_ENTRIES) {
-				return reject('budget-exhausted');
+				return reject("budget-exhausted");
 			}
 			byKey.set(key, entry.id);
 			byId.set(entry.id, entry);
 			return { ok: true, id: entry.id, deduplicated: false };
 		},
-		get: id => byId.get(id),
-		has: id => byId.has(id),
+		get: (id) => byId.get(id),
+		has: (id) => byId.has(id),
 		snapshot: () => Object.freeze(Array.from(byId.values())),
 		size: () => byId.size,
-		invalidCount: () => invalid
+		invalidCount: () => invalid,
 	};
 }
 
@@ -538,10 +639,12 @@ export function serializeProvenanceEntry(entry: ProvenanceEntry): string {
 		stage: entry.stage,
 		status: entry.status,
 		...(entry.ruleId !== undefined ? { ruleId: entry.ruleId } : {}),
-		...(entry.handlerId !== undefined ? { handlerId: entry.handlerId } : {}),
+		...(entry.handlerId !== undefined
+			? { handlerId: entry.handlerId }
+			: {}),
 		...(entry.selector !== undefined ? { selector: entry.selector } : {}),
 		...(entry.location !== undefined ? { location: entry.location } : {}),
-		...(entry.evidence !== undefined ? { evidence: entry.evidence } : {})
+		...(entry.evidence !== undefined ? { evidence: entry.evidence } : {}),
 	});
 }
 
@@ -557,7 +660,7 @@ function deepFreeze<T>(value: T): T {
 		}
 		return Object.freeze(value);
 	}
-	if (typeof value === 'object' && value !== null) {
+	if (typeof value === "object" && value !== null) {
 		for (const key of Object.keys(value)) {
 			deepFreeze((value as Record<string, unknown>)[key]);
 		}
