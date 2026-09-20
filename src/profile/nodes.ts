@@ -854,6 +854,49 @@ export function normalizeProfileNodeKind(kind: ProfileNodeKind): ProfileNodeKind
 }
 
 /**
+ * The closed kind set as runtime data, exhaustively checked against the
+ * {@link ProfileNodeKind} union at compile time: `satisfies` rejects unknown
+ * entries and the `AssertKindSetExhaustive` line fails to compile if any
+ * union member is missing. Order matches the union declaration order.
+ */
+const PROFILE_NODE_KIND_LIST = [
+	'text',
+	'document',
+	'unknownBlock',
+	'unknownInline',
+	'heading',
+	'paragraph',
+	'blockquote',
+	'list',
+	'listItem',
+	'codeBlock',
+	'mathBlock',
+	'table',
+	'figure',
+	'callout',
+	'thematicBreak',
+	'emphasis',
+	'strong',
+	'delete',
+	'codeInline',
+	'mathInline',
+	'link',
+	'image',
+	'break',
+	'footnoteRef',
+] as const satisfies readonly ProfileNodeKind[];
+
+type AssertKindSetExhaustive<T extends never> = T;
+/** Compile-time-only guard: fails to compile if the list misses a union member. */
+export type KindSetCoversUnion = AssertKindSetExhaustive<
+	Exclude<ProfileNodeKind, (typeof PROFILE_NODE_KIND_LIST)[number]>
+>;
+/** Frozen runtime list of the closed kind set, in union declaration order. */
+export const PROFILE_NODE_KINDS: readonly ProfileNodeKind[] = Object.freeze(
+	PROFILE_NODE_KIND_LIST
+);
+
+/**
  * Type guard for untrusted kind strings (e.g. from serialized Profiles).
  * Returns `false` for anything outside the Profile node kind closed set.
  */

@@ -54,6 +54,7 @@
 		"test:update-intermediate-goldens": "UPDATE_INTERMEDIATE_GOLDENS=1 TZ=UTC vitest run tests/intermediate-golden.test.ts",
 		"typecheck": "tsc --noEmit --project tsconfig.json && tsc --project tsconfig.tests.json && tsc --noEmit --project website/tsconfig.json",
 		"lint:types": "node scripts/check-type-safety.mjs",
+		"lint:behaviors": "node scripts/check-behavior-contract.mjs",
 		"lint:boundaries": "node scripts/check-dom-boundaries.mjs",
 		"lint:module-boundaries": "node scripts/check-module-boundaries.mjs",
 		"lint:innerhtml": "node scripts/check-no-innerhtml.mjs",
