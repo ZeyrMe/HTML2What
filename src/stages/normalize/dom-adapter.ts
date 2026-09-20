@@ -20,7 +20,7 @@
  *   canonicalizer observed.
  */
 
-import type { ProfileSourceLocation } from '../../profile/nodes';
+import type { ProfileCalloutKind, ProfileSourceLocation } from '../../profile/nodes';
 
 /**
  * Structural node kinds the port can express. Mirrors the DOM node type
@@ -37,13 +37,19 @@ export type CanonicalDomNodeKind =
 	| 'processing-instruction';
 
 /**
- * Restricted, semantic-only element payload (RFC-3202 Story B).
+ * Restricted, semantic-only element payload (RFC-3202 Story B/C).
  *
  * The port deliberately exposes *no* arbitrary DOM attributes
  * (`class`, `id`, `data-*`, `style`, event handlers): adapters map the
  * elements they adapt onto one closed semantic role, or omit `semantics`
  * entirely. The canonicalizer consumes these roles as-is and never
  * re-reads raw attributes.
+ *
+ * Story C adds the verbatim-value roles. The DOM-facing adapter derives
+ * them from already-protected evidence (e.g. `data-lang`, `data-latex`,
+ * `data-callout`, footnote backlink ids resolved by the footnote handler)
+ * before adaptation; the canonicalizer never inspects raw attributes
+ * itself and never parses URLs.
  *
  * Field rules:
  * - `href` / `src` are the adapter-provided safe semantic strings — already
@@ -66,7 +72,39 @@ export type CanonicalElementSemantics =
 			readonly alt?: string;
 			readonly title?: string;
 		}
-	| { readonly role: 'table-cell'; readonly header: boolean };
+	| { readonly role: 'table-cell'; readonly header: boolean }
+	| {
+			/** Verbatim code text: whitespace is preserved exactly, never collapsed. */
+			readonly role: 'code-block';
+			readonly value: string;
+			/** Language identifier mapped from safe evidence (e.g. `data-lang`); omitted when unknown. */
+			readonly language?: string;
+		}
+	| {
+			/** Verbatim inline code span text; whitespace is preserved exactly. */
+			readonly role: 'code-inline';
+			readonly value: string;
+		}
+	| {
+			/** Verbatim display-math LaTeX value; the canonicalizer never parses it. */
+			readonly role: 'math-block';
+			readonly value: string;
+		}
+	| {
+			/** Verbatim inline LaTeX value; the canonicalizer never parses it. */
+			readonly role: 'math-inline';
+			readonly value: string;
+		}
+	| {
+			/** Footnote reference id as resolved by the DOM-facing footnote handler. */
+			readonly role: 'footnote-ref';
+			readonly reference: string;
+		}
+	| {
+			/** Callout kind mapped from safe evidence (e.g. `data-callout`) onto the closed Profile set. */
+			readonly role: 'callout';
+			readonly calloutKind: ProfileCalloutKind;
+		};
 
 /**
  * One adapted DOM node: a plain, host-implementation-free record.

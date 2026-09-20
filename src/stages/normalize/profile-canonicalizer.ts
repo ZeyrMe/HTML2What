@@ -6,6 +6,12 @@
  * blockquotes, nested lists/list items, tables (ragged rows allowed),
  * figures with captions, links and images.
  *
+ * Story C adds the stable semantic fields: code blocks (verbatim value +
+ * language), inline code, display/inline math (verbatim LaTeX value),
+ * footnote references and callouts (closed kind set) — all delivered as
+ * explicit semantic roles by the DOM-facing adapter; the canonicalizer
+ * itself never reads `class`/`id`/`data-*`.
+ *
  * Everything is read exclusively through the {@link DomCanonicalizerAdapter}
  * port; semantic fields (heading level, ordered list, safe href/src/alt/title,
  * table-cell grouping) come only from the port's restricted
@@ -42,13 +48,19 @@
 
 import {
 	createBlockquoteNode,
+	createCalloutNode,
+	createCodeBlockNode,
+	createCodeInlineNode,
 	createDocumentNode,
 	createFigureNode,
+	createFootnoteRefNode,
 	createHeadingNode,
 	createImageNode,
 	createLinkNode,
 	createListItemNode,
 	createListNode,
+	createMathBlockNode,
+	createMathInlineNode,
 	createNodeId,
 	createParagraphNode,
 	createTableNode,
@@ -94,6 +106,10 @@ export type CanonicalizationIssueCode =
 	| 'invalid-adapter-node'
 	/** The adapter produced element semantics with an invalid shape or value. */
 	| 'invalid-adapter-semantics'
+	/** A callout carried a `calloutKind` outside the closed Profile set. */
+	| 'invalid-callout-kind'
+	/** A footnote reference carried an empty reference id. */
+	| 'invalid-footnote-reference'
 	/** A heading carried a level outside the closed 1-6 range. */
 	| 'invalid-heading-level'
 	/** Content appeared directly inside a list outside an `<li>` and could not be represented. */
@@ -204,7 +220,8 @@ const BLOCK_STRUCTURE_TAGS: ReadonlySet<string> = new Set([
 	'ul',
 	'ol',
 	'table',
-	'figure'
+	'figure',
+	'pre'
 ]);
 
 /** Tags the visitor treats as structural, content-free table scaffolding. */
@@ -246,9 +263,46 @@ function headingLevelFromTag(tagName: string): ProfileHeadingLevel | undefined {
 	return undefined;
 }
 
+/** Semantic roles that are block-producing regardless of tag name. */
+const BLOCK_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
+	'heading',
+	'list',
+	'code-block',
+	'math-block',
+	'callout'
+]);
+
+/** Semantic roles legal in inline slots. */
+const INLINE_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
+	'link',
+	'image',
+	'code-inline',
+	'math-inline',
+	'footnote-ref'
+]);
+
+/** The closed Profile callout kind set (mirrors `ProfileCalloutKind`). */
+const CALLOUT_KINDS: ReadonlySet<string> = new Set([
+	'note',
+	'tip',
+	'important',
+	'warning',
+	'caution'
+]);
+
+/** Collect the verbatim text of a subtree: no collapsing, no trimming. */
+function collectRawText(node: CanonicalDomNode): string {
+	if (isTextKind(node.kind)) return node.text ?? '';
+	let value = '';
+	for (const child of node.childNodes) {
+		value += collectRawText(child);
+	}
+	return value;
+}
+
 /** Is this element block-producing by tag or by semantic role? */
 function isBlockProducing(element: CanonicalDomNode, semantics: CanonicalElementSemantics | undefined): boolean {
-	if (semantics !== undefined && (semantics.role === 'heading' || semantics.role === 'list')) {
+	if (semantics !== undefined && BLOCK_SEMANTIC_ROLES.has(semantics.role)) {
 		return true;
 	}
 	return BLOCK_STRUCTURE_TAGS.has(element.tagName ?? '');
@@ -323,6 +377,40 @@ class Canonicalizer {
 			case 'table-cell':
 				valid = typeof semantics.header === 'boolean';
 				break;
+			case 'code-block':
+				valid = typeof semantics.value === 'string' &&
+					(semantics.language === undefined || typeof semantics.language === 'string');
+				break;
+			case 'code-inline':
+				valid = typeof semantics.value === 'string';
+				break;
+			case 'math-block':
+				valid = typeof semantics.value === 'string';
+				break;
+			case 'math-inline':
+				valid = typeof semantics.value === 'string';
+				break;
+			case 'footnote-ref':
+				valid = typeof semantics.reference === 'string' && semantics.reference.length > 0;
+				if (valid) break;
+				this.report(
+					'invalid-footnote-reference',
+					'inline',
+					tag,
+					`footnote reference on <${tag ?? '?'}> carried an empty reference id and was dropped`
+				);
+				return undefined;
+			case 'callout':
+				valid = typeof semantics.calloutKind === 'string' &&
+					CALLOUT_KINDS.has(semantics.calloutKind);
+				if (valid) break;
+				this.report(
+					'invalid-callout-kind',
+					'block',
+					tag,
+					`callout <${tag ?? '?'}> carried kind '${String(semantics.calloutKind)}' outside the closed set {note, tip, important, warning, caution} and was dropped`
+				);
+				return undefined;
 			default:
 				valid = false;
 				break;
@@ -415,14 +503,28 @@ class Canonicalizer {
 		if (semantics?.role === 'list') {
 			return [this.canonicalizeList(element, semantics.ordered)];
 		}
-		// Inline semantic roles (link/image) appearing directly in a block
-		// slot are wrapped into one paragraph — the defined block-level
-		// representation of inline content, mirroring top-level text runs.
-		if (semantics?.role === 'image' || semantics?.role === 'link') {
+		// Inline semantic roles (link/image/code/math/footnote) appearing
+		// directly in a block slot are wrapped into one paragraph — the defined
+		// block-level representation of inline content, mirroring top-level
+		// text runs.
+		if (semantics !== undefined && INLINE_SEMANTIC_ROLES.has(semantics.role)) {
 			const paragraphId = this.mintNodeId();
 			const inline = this.canonicalizeInline([element]);
 			if (inline.length === 0) return [];
 			return [createParagraphNode(paragraphId, inline, element.location)];
+		}
+		// Verbatim block roles: values are stored exactly as adapted — no
+		// whitespace collapsing, no URL or attribute re-reading.
+		if (semantics?.role === 'code-block') {
+			return [createCodeBlockNode(this.mintNodeId(), semantics.value, semantics.language, element.location)];
+		}
+		if (semantics?.role === 'math-block') {
+			return [createMathBlockNode(this.mintNodeId(), semantics.value, element.location)];
+		}
+		if (semantics?.role === 'callout') {
+			const calloutId = this.mintNodeId();
+			const children = this.canonicalizeBlock(element.childNodes);
+			return [createCalloutNode(calloutId, semantics.calloutKind, children, element.location)];
 		}
 
 		switch (tag) {
@@ -448,6 +550,12 @@ class Canonicalizer {
 				return [this.canonicalizeTable(element)];
 			case 'figure':
 				return [this.canonicalizeFigure(element)];
+			case 'pre':
+				// Tag fallback: `<pre>` always produces a code block. Language
+				// evidence (`data-lang`, Prism/highlight.js classes) is mapped by
+				// the DOM-facing adapter onto `code-block` semantics; without it
+				// the language field stays omitted.
+				return [createCodeBlockNode(this.mintNodeId(), collectRawText(element), undefined, element.location)];
 			default:
 				break;
 		}
@@ -772,6 +880,24 @@ class Canonicalizer {
 			if (semantics?.role === 'image') {
 				const imageId = this.mintNodeId();
 				parts.push(createImageNode(imageId, semantics.src, semantics.alt, semantics.title, child.location));
+				continue;
+			}
+			if (semantics?.role === 'code-inline') {
+				parts.push(createCodeInlineNode(this.mintNodeId(), semantics.value, child.location));
+				continue;
+			}
+			if (semantics?.role === 'math-inline') {
+				parts.push(createMathInlineNode(this.mintNodeId(), semantics.value, child.location));
+				continue;
+			}
+			if (semantics?.role === 'footnote-ref') {
+				parts.push(createFootnoteRefNode(this.mintNodeId(), semantics.reference, child.location));
+				continue;
+			}
+			// Tag fallback: a bare `<code>` element is an inline code span with
+			// verbatim (never collapsed) text.
+			if (child.tagName === 'code') {
+				parts.push(createCodeInlineNode(this.mintNodeId(), collectRawText(child), child.location));
 				continue;
 			}
 
