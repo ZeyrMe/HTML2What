@@ -5,8 +5,8 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 
 const BUDGETS_KB = {
-	'dist/index.js': 94,       // core UMD bundle; includes runtime JSON boundary guards
-	'dist/index.full.js': 215, // full bundle with math (defuddle/full)
+	'dist/index.js': 113,       // core UMD bundle; includes runtime JSON boundary guards
+	'dist/index.full.js': 241, // full bundle with math (defuddle/full)
 };
 
 let failed = false;

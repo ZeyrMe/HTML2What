@@ -62,7 +62,8 @@
 		"playground": "node playground/server.js",
 		"release:metadata": "node scripts/release/check-metadata.mjs --write",
 		"release:pack": "node scripts/release/check-pack.mjs",
-		"release:check": "node scripts/release/check-metadata.mjs --write && node scripts/release/check-pack.mjs"
+		"release:check": "node scripts/release/check-metadata.mjs --write && node scripts/release/check-pack.mjs",
+		"release:pipeline": "node scripts/release/pipeline.mjs"
 	},
 	"keywords": [
 		"readability",
@@ -76,6 +77,9 @@
 	],
 	"author": "kepano",
 	"license": "MIT",
+	"engines": {
+		"node": ">=20"
+	},
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/kepano/defuddle.git"

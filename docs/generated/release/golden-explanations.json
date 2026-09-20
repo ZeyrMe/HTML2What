@@ -1,0 +1,5 @@
+{
+	"version": 1,
+	"description": "Intentional golden changes must be explained here before the release pipeline can pass. Key: path relative to repo root (files under tests/expected/). Value: { reason: string }. Remove entries once the change is released.",
+	"explanations": {}
+}

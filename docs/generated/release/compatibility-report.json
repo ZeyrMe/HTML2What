@@ -1,0 +1,63 @@
+{
+	"tool": "scripts/release/compatibility-report.mjs",
+	"story": "RFC-5304/Story-B",
+	"package": {
+		"name": "defuddle",
+		"version": "0.19.4",
+		"license": "MIT"
+	},
+	"node": {
+		"pinnedReleaseMajor": 24,
+		"pinnedBy": ".nvmrc (workflow uses node-version-file)",
+		"supportedRange": ">=20",
+		"lockfileVersion": 3
+	},
+	"dom": {
+		"nodeEntry": "./dist/node.js (accepts any DOM Document implementation)",
+		"adapters": [
+			{
+				"name": "linkedom",
+				"version": "^0.18.12",
+				"status": "used by CLI; optional consumer-side adapter"
+			},
+			{
+				"name": "jsdom",
+				"version": "^24.0.0",
+				"status": "second CI test environment"
+			},
+			{
+				"name": "temml",
+				"version": "^0.13.3",
+				"status": "optional math rendering dependency"
+			},
+			{
+				"name": "turndown",
+				"version": "^7.2.0",
+				"status": "optional legacy markdown exporter dependency"
+			}
+		],
+		"abi": "engine consumes a standard DOM Document; no linkedom/JSDOM concrete types in contracts"
+	},
+	"exporter": {
+		"entrypoints": [
+			".",
+			"./full",
+			"./node"
+		],
+		"markdownLegacy": "frozen per RFC-5103 (markdown compatibility freeze)",
+		"matrix": "planned per RFC-5201 (capability matrix); legacy markdown is the only shipped exporter today"
+	},
+	"profile": {
+		"schemaVersion": "1.0",
+		"source": "PROFILE_SCHEMA_VERSION in src/profile/document.ts"
+	},
+	"ruleAbi": {
+		"version": null,
+		"status": "planned (RFC-4301 rule schema/packaging); no shipped rule ABI yet"
+	},
+	"provenance": {
+		"pipeline": "scripts/release/pipeline.mjs (never publishes)",
+		"publish": "tag-triggered workflow only: .github/workflows/release.yml",
+		"sbom": "docs/generated/release/sbom.json (Story A)"
+	}
+}

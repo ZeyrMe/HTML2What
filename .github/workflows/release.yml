@@ -1,5 +1,10 @@
 name: Release Defuddle
 
+# RFC-5304 Story B: releases run through the shared reproducible pipeline
+# (scripts/release/pipeline.mjs) — first as a dry-run plan gate, then in
+# execute mode. This workflow is the ONLY place that publishes, and only on
+# an explicit tag push; the pipeline itself never publishes.
+
 on:
   push:
     tags:
@@ -17,7 +22,9 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
+          # Release Node major is pinned via .nvmrc (mirror of the pipeline's
+          # toolchain gate). Do not override with a bare number here.
+          node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
           cache: npm
           cache-dependency-path: |
@@ -31,20 +38,23 @@ jobs:
         run: |
           package_version="$(node -p "require('./package.json').version")"
           test "${GITHUB_REF_NAME#v}" = "$package_version"
-      # The CI workflow gates every push to main, but a tag can point at any
-      # commit — re-run the same checks so a release can never ship code that
-      # never passed them.
-      - name: Test
-        run: npm test
-      - name: Build
-        run: npm run build
-      - name: Bundle size budget
-        run: npm run size
-      - name: Security lint
-        run: npm run lint:innerhtml
-      # Build already ran above, so pack with --ignore-scripts to guarantee the
-      # tarball contains exactly those artifacts and no lifecycle hook can
-      # rebuild or mutate dist/ between here and publish.
+      # Gate 1: plan must be valid (fixed step order, no unexplained golden
+      # diffs) before anything expensive runs.
+      - name: Release pipeline (dry-run gate)
+        run: node scripts/release/pipeline.mjs --dry-run --json > pipeline-plan.json
+      - name: Release pipeline (execute)
+        run: node scripts/release/pipeline.mjs --json > pipeline-report.json
+      - name: Upload pipeline plan and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-pipeline
+          path: |
+            pipeline-plan.json
+            pipeline-report.json
+            docs/generated/release/
+      # The pipeline's pack step is the content gate (dry-run); produce the
+      # real tarball here, after the full gate passed. --ignore-scripts
+      # guarantees no lifecycle hook can rebuild or mutate dist/.
       - name: Pack release
         run: |
           mkdir release
