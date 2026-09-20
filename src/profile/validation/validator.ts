@@ -13,8 +13,12 @@
  * - No DOM, network, rules or exporter dependencies; no module-level mutable
  *   state; no `any`, nested assertions or non-null assertions.
  *
- * Story B (global duplicate/dangling id indexes) and Story C (schema
- * versioning, fuzz depth gates) are deliberately out of scope.
+ * Story B adds cross-cutting global checks in
+ * {@link validateProfileGlobalInvariants}: duplicate NodeId detection across
+ * the content tree, duplicate ids in the `resources` / `footnotes` /
+ * `provenance` collections, dangling footnote/node references, and a bounded
+ * depth (cycle) guard. Story C (schema versioning, fuzz gates) remains out
+ * of scope.
  */
 
 import type { ProfileNodeKind } from "../nodes";
@@ -37,7 +41,14 @@ export type ProfileValidationIssueCode =
 	| "invalid-language"
 	| "invalid-latex"
 	| "invalid-footnote-reference"
-	| "invalid-child";
+	| "invalid-child"
+	| "duplicate-node-id"
+	| "duplicate-resource-id"
+	| "duplicate-footnote-id"
+	| "duplicate-provenance-id"
+	| "dangling-node-reference"
+	| "dangling-footnote-reference"
+	| "depth-exceeded";
 
 /** One frozen validation issue: stable code, JSON Pointer path, message. */
 export interface ProfileValidationIssue {
@@ -1062,6 +1073,10 @@ export function validateDocumentProfile(
 		}
 	}
 
+	// Story B: global duplicate-id / dangling-reference / depth checks run
+	// after the structural pass so structural issues always come first.
+	collectProfileGlobalInvariants(profile, undefined, issues, false);
+
 	return Object.freeze(issues);
 }
 
@@ -1152,7 +1167,18 @@ function validateNode(
 	input: unknown,
 	path: string,
 	issues: ProfileValidationIssue[],
+	depth = 0,
 ): void {
+	if (depth > MAX_GLOBAL_NODE_DEPTH) {
+		issues.push(
+			issue(
+				"depth-exceeded",
+				path,
+				`content tree exceeds maximum depth ${MAX_GLOBAL_NODE_DEPTH}`,
+			),
+		);
+		return;
+	}
 	const record = asRecord(input);
 	if (record === undefined) {
 		issues.push(
@@ -1213,14 +1239,14 @@ function validateNode(
 		case "strong":
 		case "delete":
 		case "link":
-			recurseChildren(record, "children", path, issues);
+			recurseChildren(record, "children", path, issues, depth);
 			break;
 		case "list":
-			recurseChildren(record, "items", path, issues);
+			recurseChildren(record, "items", path, issues, depth);
 			break;
 		case "figure":
-			recurseChildren(record, "children", path, issues);
-			recurseChildren(record, "caption", path, issues);
+			recurseChildren(record, "children", path, issues, depth);
+			recurseChildren(record, "caption", path, issues, depth);
 			break;
 		case "table": {
 			const header = propertyOf(record, "header");
@@ -1230,6 +1256,7 @@ function validateNode(
 						cell,
 						`${path}/header/${cellIndex}`,
 						issues,
+						depth,
 					);
 				}
 			}
@@ -1241,10 +1268,11 @@ function validateNode(
 					}
 					for (const [cellIndex, cell] of row.entries()) {
 						recurseTableCell(
-							cell,
-							`${path}/rows/${rowIndex}/${cellIndex}`,
-							issues,
-						);
+						cell,
+						`${path}/rows/${rowIndex}/${cellIndex}`,
+						issues,
+						depth,
+					);
 					}
 				}
 			}
@@ -1261,6 +1289,7 @@ function recurseChildren(
 	field: string,
 	path: string,
 	issues: ProfileValidationIssue[],
+	depth: number,
 ): void {
 	const children = propertyOf(record, field);
 	if (!Array.isArray(children)) {
@@ -1271,6 +1300,7 @@ function recurseChildren(
 			child,
 			`${path}/${pointerSegment(field)}/${index}`,
 			issues,
+			depth + 1,
 		);
 	}
 }
@@ -1280,11 +1310,501 @@ function recurseTableCell(
 	cell: unknown,
 	cellPath: string,
 	issues: ProfileValidationIssue[],
+	depth: number,
 ): void {
 	if (!Array.isArray(cell)) {
 		return;
 	}
 	for (const [nodeIndex, nodeValue] of cell.entries()) {
-		validateNode(nodeValue, `${cellPath}/${nodeIndex}`, issues);
+		validateNode(nodeValue, `${cellPath}/${nodeIndex}`, issues, depth + 1);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Story B — global invariants (duplicate ids, dangling references, depth)
+// ---------------------------------------------------------------------------
+
+/**
+ * Optional context for {@link validateProfileGlobalInvariants}.
+ *
+ * Footnote definitions may live outside the profile object itself (e.g. in an
+ * RFC-3102 `ReferenceIndex` built alongside it); pass their ids here so
+ * `footnoteRef` references inside the content tree can be checked for
+ * dangling-ness. When omitted (or when the profile carries its own
+ * `footnotes` collection), the available definition ids are used.
+ */
+export interface ProfileGlobalContext {
+	/** Canonical footnote definition ids (e.g. `fn1`, `fn2`). */
+	readonly footnoteDefinitionIds?: readonly string[];
+}
+
+/**
+ * Maximum accepted content-tree depth (the `document` root is depth 0).
+ * Doubles as a cycle guard: a self-referential children chain exhausts the
+ * budget and is reported instead of looping. This is a conservative bound,
+ * not the Story C fuzz gate.
+ */
+const MAX_GLOBAL_NODE_DEPTH = 256;
+
+/** Collect the string `id` of a collection entry, if present and a string. */
+function collectionEntryId(
+	entry: unknown,
+	entryPath: string,
+	what: string,
+	issues: ProfileValidationIssue[],
+): string | undefined {
+	const record = asRecord(entry);
+	if (record === undefined) {
+		issues.push(
+			issue("invalid-field-type", entryPath, `${what} must be an object`),
+		);
+		return undefined;
+	}
+	const id = propertyOf(record, "id");
+	if (id === undefined) {
+		issues.push(
+			issue(
+				"missing-field",
+				`${entryPath}/id`,
+				`missing required field 'id' on ${what}`,
+			),
+		);
+		return undefined;
+	}
+	if (typeof id !== "string") {
+		issues.push(
+			issue(
+				"invalid-field-type",
+				`${entryPath}/id`,
+				`field 'id' on ${what} must be a string`,
+			),
+		);
+		return undefined;
+	}
+	return id;
+}
+
+/** Read an optional array field; report non-array shapes once and skip. */
+function optionalArray(
+	record: Record<string, unknown>,
+	field: string,
+	issues: ProfileValidationIssue[],
+): readonly unknown[] | undefined {
+	const value = propertyOf(record, field);
+	if (value === undefined) {
+		return undefined;
+	}
+	if (!Array.isArray(value)) {
+		issues.push(
+			issue(
+				"invalid-field-type",
+				`/${pointerSegment(field)}`,
+				`field '${field}' must be an array`,
+			),
+		);
+		return undefined;
+	}
+	return value;
+}
+
+/**
+ * Validate cross-cutting invariants of an RFC-3102 `DocumentProfile` that
+ * per-node (Story A) checks cannot see:
+ *
+ * 1. **Duplicate NodeIds** — the same `n<positive integer>` id used by two
+ *    nodes in the content tree (reported at every later occurrence).
+ * 2. **Duplicate collection ids** — repeated `id` values inside `resources`,
+ *    `footnotes`, and `provenance`.
+ * 3. **Dangling references** — `footnoteRef.reference` values in the content
+ *    tree and `references[].definitionId` values that resolve to no known
+ *    footnote definition; `references[].nodeId` values that resolve to no
+ *    node in the content tree.
+ * 4. **Depth/cycle guard** — content deeper than
+ *    {@link MAX_GLOBAL_NODE_DEPTH} (which also covers cyclic children
+ *    chains) is reported, never traversed.
+ *
+ * Issues use stable codes and JSON Pointer paths and are emitted in
+ * deterministic order: content tree (depth-first, declaration order), then
+ * `resources`, `footnotes`, `references`, `provenance`. Structural per-node
+ * and per-field issues remain Story A's job; malformed shapes are reported
+ * once at the collection level and skipped. Fail closed: nothing is removed,
+ * repaired or coerced.
+ */
+export function validateProfileGlobalInvariants(
+	input: unknown,
+	context?: ProfileGlobalContext,
+): readonly ProfileValidationIssue[] {
+	const issues: ProfileValidationIssue[] = [];
+	const profile = asRecord(input);
+	if (profile === undefined) {
+		issues.push(
+			issue("not-an-object", "$", "document profile must be an object"),
+		);
+		return Object.freeze(issues);
+	}
+	collectProfileGlobalInvariants(profile, context, issues);
+	return Object.freeze(issues);
+}
+
+/**
+ * Append all Story B global-invariant issues for an already-narrowed profile
+ * record to `issues`, in the deterministic order documented above. Shared by
+ * {@link validateProfileGlobalInvariants} and
+ * {@link validateDocumentProfile} (which runs it after the Story A structural
+ * pass, so structural issues always come first in the combined list).
+ */
+function collectProfileGlobalInvariants(
+	profile: Record<string, unknown>,
+	context: ProfileGlobalContext | undefined,
+	issues: ProfileValidationIssue[],
+	emitDepthIssue = true,
+): void {
+	// Known footnote definition ids: profile `footnotes` first, then context.
+	const definitionIds = new Set<string>();
+	const footnotes = optionalArray(profile, "footnotes", issues);
+	if (footnotes !== undefined) {
+		for (const [index, entry] of footnotes.entries()) {
+			const id = collectionEntryId(
+				entry,
+				`/footnotes/${index}`,
+				"footnote definition",
+				issues,
+			);
+			if (id !== undefined) {
+				definitionIds.add(id);
+			}
+		}
+	}
+	for (const id of context?.footnoteDefinitionIds ?? []) {
+		definitionIds.add(id);
+	}
+	// An explicitly supplied footnote collection (including an empty one) is
+	// authoritative: references must resolve against it. With neither a local
+	// collection nor an external context, definitions may live outside this
+	// profile and the standalone helper cannot infer dangling-ness.
+	const checkDanglingFootnotes =
+		footnotes !== undefined || context?.footnoteDefinitionIds !== undefined;
+
+	// Content walk: duplicate NodeIds + dangling footnoteRefs, depth-bounded.
+	const content = propertyOf(profile, "content");
+	const nodeIds = new Set<string>();
+	const seenNodePaths = new Map<string, string>();
+	const reportedDuplicateIds = new Set<string>();
+	if (asRecord(content) !== undefined) {
+		collectContentInvariants(
+			content,
+			"/content",
+			0,
+			nodeIds,
+			seenNodePaths,
+				reportedDuplicateIds,
+			checkDanglingFootnotes ? definitionIds : undefined,
+			emitDepthIssue,
+			issues,
+		);
+	}
+
+	// resources: duplicate ids.
+	const resources = optionalArray(profile, "resources", issues);
+	if (resources !== undefined) {
+		const seen = new Map<string, string>();
+		for (const [index, entry] of resources.entries()) {
+			const id = collectionEntryId(
+				entry,
+				`/resources/${index}`,
+				"resource",
+				issues,
+			);
+			if (id === undefined) {
+				continue;
+			}
+			const firstPath = seen.get(id);
+			if (firstPath === undefined) {
+				seen.set(id, `/resources/${index}`);
+			} else {
+				issues.push(
+					issue(
+						"duplicate-resource-id",
+						`/resources/${index}/id`,
+						`duplicate resource id '${id}' (first used at ${firstPath})`,
+					),
+				);
+			}
+		}
+	}
+
+	// footnotes: duplicate ids.
+	if (footnotes !== undefined) {
+		const seen = new Map<string, string>();
+		for (const [index, entry] of footnotes.entries()) {
+			const record = asRecord(entry);
+			if (record === undefined) {
+				continue; // already reported above
+			}
+			const id = propertyOf(record, "id");
+			if (typeof id !== "string") {
+				continue; // already reported above
+			}
+			const firstPath = seen.get(id);
+			if (firstPath === undefined) {
+				seen.set(id, `/footnotes/${index}`);
+			} else {
+				issues.push(
+					issue(
+						"duplicate-footnote-id",
+						`/footnotes/${index}/id`,
+						`duplicate footnote definition id '${id}' (first defined at ${firstPath})`,
+					),
+				);
+			}
+		}
+	}
+
+	// references: dangling definitionId / nodeId.
+	const references = optionalArray(profile, "references", issues);
+	if (references !== undefined) {
+		for (const [index, entry] of references.entries()) {
+			const referencePath = `/references/${index}`;
+			const record = asRecord(entry);
+			if (record === undefined) {
+				issues.push(
+					issue(
+						"invalid-field-type",
+						referencePath,
+						"reference must be an object",
+					),
+				);
+				continue;
+			}
+			const definitionId = propertyOf(record, "definitionId");
+			if (typeof definitionId !== "string") {
+				issues.push(
+					issue(
+						"invalid-field-type",
+						`${referencePath}/definitionId`,
+						"field 'definitionId' must be a string",
+					),
+				);
+			} else if (!definitionIds.has(definitionId)) {
+				issues.push(
+					issue(
+						"dangling-footnote-reference",
+						`${referencePath}/definitionId`,
+						`reference points at undefined footnote definition '${definitionId}'`,
+					),
+				);
+			}
+			const nodeId = propertyOf(record, "nodeId");
+			if (typeof nodeId !== "string") {
+				issues.push(
+					issue(
+						"invalid-field-type",
+						`${referencePath}/nodeId`,
+						"field 'nodeId' must be a string",
+					),
+				);
+			} else if (!nodeIds.has(nodeId)) {
+				issues.push(
+					issue(
+						"dangling-node-reference",
+						`${referencePath}/nodeId`,
+						`reference points at node id '${nodeId}' not present in content`,
+					),
+				);
+			}
+		}
+	}
+
+	// provenance: duplicate ids.
+	const provenance = optionalArray(profile, "provenance", issues);
+	if (provenance !== undefined) {
+		const seen = new Map<string, string>();
+		for (const [index, entry] of provenance.entries()) {
+			const id = collectionEntryId(
+				entry,
+				`/provenance/${index}`,
+				"provenance entry",
+				issues,
+			);
+			if (id === undefined) {
+				continue;
+			}
+			const firstPath = seen.get(id);
+			if (firstPath === undefined) {
+				seen.set(id, `/provenance/${index}`);
+			} else {
+				issues.push(
+					issue(
+						"duplicate-provenance-id",
+						`/provenance/${index}/id`,
+						`duplicate provenance id '${id}' (first used at ${firstPath})`,
+					),
+				);
+			}
+		}
+	}
+}
+
+/**
+ * Depth-first content walk mirroring {@link validateNode}'s traversal order
+ * (children → items → caption → table header/rows). Collects node ids for
+ * duplicate detection and later dangling-node checks, reports duplicate ids
+ * and dangling `footnoteRef` values at their occurrence paths, and stops
+ * descending past {@link MAX_GLOBAL_NODE_DEPTH}.
+ */
+function collectContentInvariants(
+	node: unknown,
+	path: string,
+	depth: number,
+	nodeIds: Set<string>,
+	seenNodePaths: Map<string, string>,
+	reportedDuplicateIds: Set<string>,
+	footnoteDefinitionIds: ReadonlySet<string> | undefined,
+	emitDepthIssue: boolean,
+	issues: ProfileValidationIssue[],
+): void {
+	if (depth > MAX_GLOBAL_NODE_DEPTH) {
+		if (emitDepthIssue) {
+			issues.push(
+				issue(
+					"depth-exceeded",
+					path,
+					`content tree exceeds maximum depth ${MAX_GLOBAL_NODE_DEPTH}`,
+				),
+			);
+		}
+		return;
+	}
+	const record = asRecord(node);
+	if (record === undefined) {
+		return; // structural issue reported by Story A
+	}
+
+	const id = propertyOf(record, "id");
+	if (typeof id === "string") {
+		nodeIds.add(id);
+		const firstPath = seenNodePaths.get(id);
+		if (firstPath === undefined) {
+			seenNodePaths.set(id, path);
+		} else if (!reportedDuplicateIds.has(id)) {
+			// Report each duplicated id at most once (first duplicate
+			// occurrence), so cyclic structures yield one issue per id plus
+			// the depth guard instead of an unbounded issue stream.
+			reportedDuplicateIds.add(id);
+			issues.push(
+				issue(
+					"duplicate-node-id",
+					`${path}/id`,
+					`duplicate node id '${id}' (first used at ${firstPath})`,
+				),
+			);
+		}
+	}
+
+	const kind = propertyOf(record, "kind");
+	if (kind === "footnoteRef") {
+		const reference = propertyOf(record, "reference");
+		if (
+			footnoteDefinitionIds !== undefined &&
+			typeof reference === "string" &&
+			reference.length > 0 &&
+			!footnoteDefinitionIds.has(reference)
+		) {
+			issues.push(
+				issue(
+					"dangling-footnote-reference",
+					`${path}/reference`,
+					`footnote reference '${reference}' has no matching definition`,
+				),
+			);
+		}
+	}
+
+	for (const field of ["children", "items", "caption"]) {
+		const children = propertyOf(record, field);
+		if (Array.isArray(children)) {
+			for (const [index, child] of children.entries()) {
+				collectContentInvariants(
+					child,
+					`${path}/${field}/${index}`,
+					depth + 1,
+					nodeIds,
+					seenNodePaths,
+					reportedDuplicateIds,
+					footnoteDefinitionIds,
+					emitDepthIssue,
+					issues,
+				);
+			}
+		}
+	}
+	if (kind === "table") {
+		const header = propertyOf(record, "header");
+		if (Array.isArray(header)) {
+			for (const [cellIndex, cell] of header.entries()) {
+				collectTableCellInvariants(
+					cell,
+					`${path}/header/${cellIndex}`,
+					depth + 1,
+					nodeIds,
+					seenNodePaths,
+					reportedDuplicateIds,
+					footnoteDefinitionIds,
+					emitDepthIssue,
+					issues,
+				);
+			}
+		}
+		const rows = propertyOf(record, "rows");
+		if (Array.isArray(rows)) {
+			for (const [rowIndex, row] of rows.entries()) {
+				if (!Array.isArray(row)) {
+					continue;
+				}
+				for (const [cellIndex, cell] of row.entries()) {
+					collectTableCellInvariants(
+						cell,
+						`${path}/rows/${rowIndex}/${cellIndex}`,
+						depth + 1,
+						nodeIds,
+						seenNodePaths,
+						reportedDuplicateIds,
+						footnoteDefinitionIds,
+						emitDepthIssue,
+						issues,
+					);
+				}
+			}
+		}
+	}
+}
+
+/** Depth-bounded walk over one table cell's inline nodes. */
+function collectTableCellInvariants(
+	cell: unknown,
+	cellPath: string,
+	depth: number,
+	nodeIds: Set<string>,
+	seenNodePaths: Map<string, string>,
+	reportedDuplicateIds: Set<string>,
+	footnoteDefinitionIds: ReadonlySet<string> | undefined,
+	emitDepthIssue: boolean,
+	issues: ProfileValidationIssue[],
+): void {
+	if (!Array.isArray(cell)) {
+		return;
+	}
+	for (const [nodeIndex, nodeValue] of cell.entries()) {
+		collectContentInvariants(
+			nodeValue,
+			`${cellPath}/${nodeIndex}`,
+			depth,
+			nodeIds,
+			seenNodePaths,
+			reportedDuplicateIds,
+			footnoteDefinitionIds,
+			emitDepthIssue,
+			issues,
+		);
 	}
 }
