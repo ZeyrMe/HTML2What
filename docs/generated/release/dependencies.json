@@ -1,0 +1,155 @@
+{
+	"name": "defuddle",
+	"version": "0.19.4",
+	"license": "MIT",
+	"dependencyCount": 21,
+	"dependencies": [
+		{
+			"name": "@mixmark-io/domino",
+			"version": "2.2.0",
+			"license": "BSD-2-Clause",
+			"licenseSource": "curated-override",
+			"allowed": true
+		},
+		{
+			"name": "@xmldom/xmldom",
+			"version": "0.9.12",
+			"license": "MIT",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "boolbase",
+			"version": "1.0.0",
+			"license": "ISC",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "commander",
+			"version": "12.1.0",
+			"license": "MIT",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "css-select",
+			"version": "5.2.2",
+			"license": "BSD-2-Clause",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "css-what",
+			"version": "6.2.2",
+			"license": "BSD-2-Clause",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "cssom",
+			"version": "0.5.0",
+			"license": "MIT",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "dom-serializer",
+			"version": "2.0.0",
+			"license": "MIT",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "domelementtype",
+			"version": "2.3.0",
+			"license": "BSD-2-Clause",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "domhandler",
+			"version": "5.0.3",
+			"license": "BSD-2-Clause",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "domutils",
+			"version": "3.2.2",
+			"license": "BSD-2-Clause",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "entities",
+			"version": "4.5.0",
+			"license": "BSD-2-Clause",
+			"licenseSource": "curated-override",
+			"allowed": true
+		},
+		{
+			"name": "entities",
+			"version": "7.0.1",
+			"license": "BSD-2-Clause",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "html-escaper",
+			"version": "3.0.3",
+			"license": "MIT",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "htmlparser2",
+			"version": "10.1.0",
+			"license": "MIT",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "linkedom",
+			"version": "0.18.12",
+			"license": "ISC",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "mathml-to-latex",
+			"version": "1.8.0",
+			"license": "MIT",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "nth-check",
+			"version": "2.1.1",
+			"license": "BSD-2-Clause",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "temml",
+			"version": "0.13.3",
+			"license": "MIT",
+			"licenseSource": "package-lock",
+			"allowed": true
+		},
+		{
+			"name": "turndown",
+			"version": "7.2.0",
+			"license": "MIT",
+			"licenseSource": "curated-override",
+			"allowed": true
+		},
+		{
+			"name": "uhyphen",
+			"version": "0.2.0",
+			"license": "ISC",
+			"licenseSource": "package-lock",
+			"allowed": true
+		}
+	]
+}

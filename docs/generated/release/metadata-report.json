@@ -1,0 +1,49 @@
+{
+	"ok": true,
+	"tool": "scripts/release/check-metadata.mjs",
+	"story": "RFC-5304/Story-A",
+	"package": {
+		"name": "defuddle",
+		"version": "0.19.4",
+		"license": "MIT"
+	},
+	"upstream": {
+		"repository": "https://github.com/kepano/defuddle.git",
+		"version": "0.19.4",
+		"frozenCommit": "d4c4bad0dc96ca31b2383328e38061cc1490db47"
+	},
+	"productionDependencyCount": 21,
+	"warnings": [],
+	"checks": [
+		{
+			"id": "package-license",
+			"status": "pass",
+			"detail": "package.json license = MIT"
+		},
+		{
+			"id": "license-file",
+			"status": "pass",
+			"detail": "LICENSE starts with \"MIT License\" and contains the MIT grant text"
+		},
+		{
+			"id": "attribution-fields",
+			"status": "pass",
+			"detail": "all 7 attribution fields valid"
+		},
+		{
+			"id": "package-lock-sync",
+			"status": "pass",
+			"detail": "package.json/lock name=defuddle version=0.19.4"
+		},
+		{
+			"id": "production-dependency-licenses",
+			"status": "pass",
+			"detail": "21 production dependencies, all licenses present and allowed"
+		},
+		{
+			"id": "sbom-shape",
+			"status": "pass",
+			"detail": "SBOM has no dev deps and no absolute paths"
+		}
+	]
+}

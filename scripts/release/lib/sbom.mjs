@@ -1,0 +1,174 @@
+// RFC-5304 Story A: SBOM + dependency manifest generation from package-lock.json.
+// Offline and deterministic. Development dependencies are excluded; no absolute
+// paths are emitted. node_modules is a supplementary source only - the lockfile
+// and the curated overrides below are the committed sources of truth.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * SPDX expressions accepted for production dependencies.
+ * Extend only via an explicit governance decision (RFC-5304).
+ */
+export const ALLOWED_LICENSES = /** @type {const} */ ([
+	'MIT',
+	'ISC',
+	'BSD-2-Clause',
+	'BSD-3-Clause',
+	'Apache-2.0',
+	'0BSD'
+]);
+
+/**
+ * Curated license declarations for production dependencies whose lockfile
+ * entry has no `license` field. These are committed metadata, not guesses.
+ */
+const LICENSE_OVERRIDES = /** @type {const} */ ({
+	'@mixmark-io/domino': { license: 'BSD-2-Clause', reason: 'lockfile entry omits license; upstream package is BSD-2-Clause' },
+	entities: { license: 'BSD-2-Clause', reason: 'lockfile entry omits license; upstream package is BSD-2-Clause' },
+	turndown: { license: 'MIT', reason: 'lockfile entry omits license; upstream package is MIT' }
+});
+
+/**
+ * @param {string} lockKey e.g. "node_modules/a/node_modules/b"
+ * @returns {string} package name "b"
+ */
+export function packageNameFromLockKey(lockKey) {
+	const idx = lockKey.lastIndexOf('node_modules/');
+	return idx === -1 ? lockKey : lockKey.slice(idx + 'node_modules/'.length);
+}
+
+/** SPDX expression check: must match the allowlist exactly (no compound forms yet). */
+export function isAllowedLicense(expr) {
+	return ALLOWED_LICENSES.indexOf(expr) !== -1;
+}
+
+/**
+ * Build the production SBOM.
+ * @param {{
+ *   pkgJson: Record<string, unknown>,
+ *   lock: { name?: string, version?: string, packages?: Record<string, Record<string, unknown>> },
+ *   repoRoot: string
+ * }} input
+ * @returns {{ sbom: object, manifest: object, errors: string[], warnings: string[], dependencies: Array<{name: string, version: string, license: string|null, licenseSource: string, allowed: boolean}> }}
+ */
+export function buildSbom({ pkgJson, lock, repoRoot }) {
+	/** @type {string[]} */
+	const errors = [];
+	/** @type {string[]} */
+	const warnings = [];
+	/** @type {Array<{name: string, version: string, license: string|null, licenseSource: string, allowed: boolean}>} */
+	const dependencies = [];
+	const packages = lock.packages ?? {};
+
+	for (const [key, entry] of Object.entries(packages)) {
+		if (key === '') continue; // root package, recorded separately
+		if (entry.dev) continue; // development dependencies never enter the SBOM
+		const name = packageNameFromLockKey(key);
+		const version = typeof entry.version === 'string' ? entry.version : 'unknown';
+		let license = typeof entry.license === 'string' ? entry.license : null;
+		/** @type {string} */
+		let licenseSource = license ? 'package-lock' : '';
+
+		if (!license && Object.prototype.hasOwnProperty.call(LICENSE_OVERRIDES, name)) {
+			const override = LICENSE_OVERRIDES[name];
+			license = override.license;
+			licenseSource = 'curated-override';
+		}
+
+		// Supplementary cross-check against installed metadata. Never the sole source.
+		const installedPath = path.join(repoRoot, 'node_modules', name, 'package.json');
+		if (fs.existsSync(installedPath)) {
+			const installed = JSON.parse(fs.readFileSync(installedPath, 'utf8'));
+			const installedLicense = typeof installed.license === 'string' ? installed.license : null;
+			if (license && installedLicense && installedLicense !== license) {
+				errors.push(
+					`license conflict for ${name}: declared ${license} (${licenseSource}) but installed package says ${installedLicense}`
+				);
+			} else if (!license && installedLicense) {
+				license = installedLicense;
+				licenseSource = 'node_modules-supplementary';
+				warnings.push(
+					`${name}: license only available from node_modules (no lockfile field, no curated override)`
+				);
+			}
+		}
+
+		if (!license) {
+			errors.push(
+				`${name}@${version}: no license found (lockfile, curated override, node_modules all missing) - add a curated override`
+			);
+		} else if (!isAllowedLicense(license)) {
+			errors.push(`${name}@${version}: license ${license} is not in the allowed SPDX set`);
+		}
+
+		dependencies.push({
+			name,
+			version,
+			license,
+			licenseSource,
+			allowed: license !== null && isAllowedLicense(license)
+		});
+	}
+
+	dependencies.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+	const rootName = typeof pkgJson.name === 'string' ? pkgJson.name : '';
+	const rootVersion = typeof pkgJson.version === 'string' ? pkgJson.version : '';
+
+	const sbom = {
+		spdxVersion: 'SPDX-2.3',
+		dataLicense: 'CC0-1.0',
+		SPDXID: 'SPDXRef-DOCUMENT',
+		name: `${rootName}@${rootVersion}`,
+		documentNamespace: `https://github.com/ZeyrMe/HTML2What/attribution/sbom/${rootName}/${rootVersion}`,
+		creationInfo: { licenseListVersion: 'no-network', comment: 'generated by scripts/release/check-metadata.mjs from package-lock.json' },
+		packages: [
+			{
+				SPDXID: 'SPDXRef-Package-Root',
+				name: rootName,
+				versionInfo: rootVersion,
+				licenseConcluded: 'MIT',
+				licenseDeclared: 'MIT',
+				downloadLocation: 'NOASSERTION',
+				filesAnalyzed: false
+			},
+			...dependencies.map((dep, index) => ({
+				SPDXID: `SPDXRef-Package-${index + 1}`,
+				name: dep.name,
+				versionInfo: dep.version,
+				licenseConcluded: dep.license ?? 'NOASSERTION',
+				licenseDeclared: dep.license ?? 'NOASSERTION',
+				downloadLocation: 'NOASSERTION',
+				filesAnalyzed: false,
+				comment: `license source: ${dep.licenseSource}`
+			}))
+		],
+		relationships: dependencies.map((_, index) => ({
+			spdxElementId: 'SPDXRef-DOCUMENT',
+			relationshipType: 'DESCRIBES',
+			relatedSpdxElement: `SPDXRef-Package-${index + 1}`
+		}))
+	};
+
+	const manifest = {
+		name: rootName,
+		version: rootVersion,
+		license: 'MIT',
+		dependencyCount: dependencies.length,
+		dependencies: dependencies.map((dep) => ({
+			name: dep.name,
+			version: dep.version,
+			license: dep.license,
+			licenseSource: dep.licenseSource,
+			allowed: dep.allowed
+		}))
+	};
+
+	return { sbom, manifest, errors, warnings, dependencies };
+}
+
+/** Serialize with stable key order and a trailing newline. */
+export function serializeStable(value) {
+	return `${JSON.stringify(value, null, '\t')}\n`;
+}

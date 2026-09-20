@@ -59,7 +59,10 @@
 		"lint:module-boundaries": "node scripts/check-module-boundaries.mjs",
 		"lint:innerhtml": "node scripts/check-no-innerhtml.mjs",
 		"size": "node scripts/check-bundle-size.mjs",
-		"playground": "node playground/server.js"
+		"playground": "node playground/server.js",
+		"release:metadata": "node scripts/release/check-metadata.mjs --write",
+		"release:pack": "node scripts/release/check-pack.mjs",
+		"release:check": "node scripts/release/check-metadata.mjs --write && node scripts/release/check-pack.mjs"
 	},
 	"keywords": [
 		"readability",
