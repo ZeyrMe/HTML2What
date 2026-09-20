@@ -1,6 +1,10 @@
 import TurndownService from 'turndown';
 import { isElement, isTextNode } from './utils';
 import { parseHTML, serializeHTML, isDirectTableChild } from './utils/dom';
+import {
+	formatLegacyLinkDestination as formatMarkdownLinkDestination,
+	formatLegacyLinkTitle as formatMarkdownLinkTitle
+} from './exporters/legacy-markdown/render/markdown-format';
 import type { DefuddleResponse, DefuddleOptions } from './types';
 
 type GenericElement = Element;
@@ -35,16 +39,6 @@ const COMPLEX_MATHML_NODE_NAMES = new Set([
 	'menclose', 'mfrac', 'mmultiscripts', 'mover', 'mroot', 'msqrt', 'msub',
 	'msubsup', 'msup', 'mtable', 'mtd', 'mtr', 'munder', 'munderover'
 ]);
-
-function formatMarkdownLinkDestination(href: string): string {
-	if (!/\s/.test(href)) return href.replace(/([()])/g, '\\$1');
-	return `<${href.replace(/>/g, '\\>')}>`;
-}
-
-function formatMarkdownLinkTitle(title: string | null): string {
-	if (!title) return '';
-	return ` "${title.replace(/(\n+\s*)+/g, '\n').replace(/"/g, '\\"')}"`;
-}
 
 function getBestImageSrc(node: GenericElement): string {
 	const srcset = node.getAttribute('srcset');
