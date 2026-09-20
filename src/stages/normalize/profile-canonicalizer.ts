@@ -66,6 +66,7 @@ import {
 	createTableNode,
 	createTextNode,
 	createUnknownBlockNode,
+	withNodeProvenanceRefs,
 	type NodeId,
 	type ProfileBlockNode,
 	type ProfileDocumentNode,
@@ -76,6 +77,17 @@ import {
 	type ProfileTableCell,
 	type ProfileTableRow
 } from '../../profile/nodes';
+import {
+	EMPTY_PROVENANCE_SUMMARY,
+	recordDomSourceEvidence,
+	recordExtractorFallbackEvidence,
+	recordHandlerInvocation,
+	summarizeProvenance,
+	type ProvenanceEntry,
+	type ProvenanceMode,
+	type ProvenanceSummary,
+	type ProvenanceStore
+} from '../../diagnostics/provenance-recorders';
 import {
 	validateProfileNode,
 	type ProfileValidationIssue
@@ -187,6 +199,40 @@ export interface CanonicalizerOptions {
 	readonly onUnknownNode?: UnknownNodeHandler;
 	/** RFC-3203 Story C resource limits; documented defaults when omitted. */
 	readonly limits?: CanonicalResourceLimits;
+	/**
+	 * RFC-3302 Story C provenance wiring. When supplied, the canonicalizer
+	 * records DOM-source, extractor/API-fallback and handler-invocation
+	 * evidence into the injected store, attaches stable entry ids to the
+	 * Profile nodes that finally adopted each piece of evidence (full mode
+	 * only — summary mode must not leave dangling refs), and populates the
+	 * profile's provenance registry. Omitted: no provenance, empty summary.
+	 */
+	readonly provenance?: CanonicalizerProvenanceOptions;
+}
+
+/** Which non-DOM path (if any) supplied the content being canonicalized. */
+export interface CanonicalAdoptedSource {
+	readonly kind: 'dom' | 'extractor' | 'api' | 'fallback';
+	/** Stable extractor/rule id for non-DOM sources, when known. */
+	readonly sourceId?: string;
+	/** CSS selector summary, when one was involved. */
+	readonly selector?: string;
+	/** Bounded summary of the adoption (never full original content). */
+	readonly summary?: string;
+	/** Whether the DOM path missed and this source recovered it. */
+	readonly fallback?: boolean;
+}
+
+/** RFC-3302 Story C provenance options for one canonicalizer run. */
+export interface CanonicalizerProvenanceOptions {
+	/** The caller-injected DOM-free provenance store. */
+	readonly store: ProvenanceStore;
+	/** `full` (default) records entries and attaches refs; `summary` only counts. */
+	readonly mode?: ProvenanceMode;
+	/** Stable handler id for `onUnknownNode` invocations. */
+	readonly handlerId?: string;
+	/** Content source adopted for this run; recorded against the document root. */
+	readonly adoptedSource?: CanonicalAdoptedSource;
 }
 
 /** Frozen result of one `canonicalizeProfile` run. */
@@ -197,6 +243,18 @@ export interface CanonicalizationResult {
 	readonly profile: FrozenDocumentProfile;
 	/** Canonicalization issues; empty when every decision was representable. */
 	readonly issues: readonly CanonicalizationIssue[];
+	/**
+	 * RFC-3302 Story C: the profile provenance registry — the run's recorded
+	 * entries in full mode, empty in summary mode or when provenance was not
+	 * wired. Node/claim `provenanceRefs` resolve against this registry.
+	 */
+	readonly provenance: readonly ProvenanceEntry[];
+	/**
+	 * RFC-3302 Story C: minimal count-only explainability summary. Always
+	 * present — even with full provenance disabled — and carrying no evidence
+	 * text, selectors, or locations.
+	 */
+	readonly provenanceSummary: Readonly<ProvenanceSummary>;
 	/** Result of `validateProfileNode(root)` run immediately after output. */
 	readonly validation: {
 		readonly ok: boolean;
@@ -346,11 +404,24 @@ class Canonicalizer {
 	/** Depth of the node list currently being canonicalized. */
 	private currentDepth = 0;
 	private droppedIssueCount = 0;
+	/** RFC-3302 Story C provenance wiring; `undefined` = no provenance. */
+	private readonly provenance: CanonicalizerProvenanceOptions | undefined;
+	private readonly provenanceFull: boolean;
+	private readonly summaryRecords: { readonly source: ProvenanceEntry['source']; readonly status: ProvenanceEntry['status'] }[] = [];
+	/** Memoized (tag|role) -> entry id, so identical adoptions share one ref. */
+	private readonly domRefCache = new Map<string, string>();
+	private readonly handlerRefCache = new Map<string, string>();
 
-	constructor(handler: UnknownNodeHandler | undefined, limits?: CanonicalResourceLimits) {
+	constructor(
+		handler: UnknownNodeHandler | undefined,
+		limits?: CanonicalResourceLimits,
+		provenance?: CanonicalizerProvenanceOptions
+	) {
 		this.handler = handler;
 		this.resourceLimits = resolveCanonicalLimits(limits);
 		this.budget = new CanonicalResourceBudget(this.resourceLimits);
+		this.provenance = provenance;
+		this.provenanceFull = provenance !== undefined && (provenance.mode ?? 'full') === 'full';
 	}
 
 	/** Mint the next `NodeId` (`n1`, `n2`, …) in generation order. */
@@ -609,6 +680,110 @@ class Canonicalizer {
 		}
 	}
 
+	// -- RFC-3302 Story C: provenance ---------------------------------------
+
+	/**
+	 * Record and memoize one DOM-source adoption entry. The entry is always
+	 * recorded (summary mode needs the counts), but its id is only returned
+	 * in full mode — refs attached in summary mode would dangle against the
+	 * empty registry. Rejected records (budget/shape) yield `undefined` and
+	 * callers simply omit the ref; recording is total.
+	 */
+	private domRef(element: CanonicalDomNode, role: string): string | undefined {
+		if (this.provenance === undefined) return undefined;
+		const tag = element.tagName ?? '?';
+		const key = `${tag}|${role}`;
+		const cached = this.domRefCache.get(key);
+		if (cached !== undefined) return this.provenanceFull ? cached : undefined;
+		if (!this.provenanceFull) {
+			this.summaryRecords.push({ source: 'dom', status: 'exact' });
+			return undefined;
+		}
+		const id = recordDomSourceEvidence(this.provenance.store, {
+			selector: tag,
+			evidence: [{ kind: 'rule-input', summary: `<${tag}> adopted as ${role}` }]
+		});
+		if (id !== undefined) this.domRefCache.set(key, id);
+		return this.provenanceFull ? id : undefined;
+	}
+
+	/** Record and memoize one handler-invocation entry; full-mode ref only. */
+	private handlerRef(tagName: string, slot: ProfileSlot): string | undefined {
+		if (this.provenance === undefined) return undefined;
+		const key = `${tagName}|${slot}`;
+		const cached = this.handlerRefCache.get(key);
+		if (cached !== undefined) return this.provenanceFull ? cached : undefined;
+		if (!this.provenanceFull) {
+			this.summaryRecords.push({ source: 'rule', status: 'reconstructed' });
+			return undefined;
+		}
+		const id = recordHandlerInvocation(this.provenance.store, {
+			handlerId: this.provenance.handlerId ?? 'canonicalizer.onUnknownNode',
+			tagName,
+			outputSummary: `reconstructed <${tagName}> in ${slot} context`
+		});
+		if (id !== undefined) this.handlerRefCache.set(key, id);
+		return this.provenanceFull ? id : undefined;
+	}
+
+	/** Attach a ref (when present) to an adopted node. */
+	private static attach<T extends ProfileNode>(node: T, ref: string | undefined): T {
+		return ref === undefined ? node : withNodeProvenanceRefs(node, [ref]);
+	}
+
+	/**
+	 * Record the run-level adopted content source and return its ref
+	 * (full mode only), for the document root node.
+	 */
+	private adoptedSourceRef(): string | undefined {
+		const provenance = this.provenance;
+		if (provenance === undefined) return undefined;
+		const adopted = provenance.adoptedSource;
+		if (adopted === undefined) return undefined;
+		let id: string | undefined;
+		if (adopted.kind === 'dom') {
+			if (!this.provenanceFull) {
+				this.summaryRecords.push({ source: 'dom', status: 'exact' });
+				return undefined;
+			}
+			id = recordDomSourceEvidence(provenance.store, {
+				stage: 'find',
+				...(adopted.selector !== undefined ? { selector: adopted.selector } : {}),
+				evidence: adopted.summary === undefined ? undefined : [{ kind: 'text', summary: adopted.summary }]
+			});
+		} else {
+			if (!this.provenanceFull) {
+				this.summaryRecords.push({
+					source: adopted.kind === 'api' ? 'api' : 'extractor',
+					status: 'reconstructed'
+				});
+				return undefined;
+			}
+			id = recordExtractorFallbackEvidence(provenance.store, {
+				sourceKind: adopted.kind === 'api' ? 'api' : 'extractor',
+				extractorId: adopted.sourceId ?? 'unknown-extractor',
+				fallback: adopted.fallback ?? adopted.kind === 'fallback',
+				stage: 'find',
+				...(adopted.selector !== undefined ? { selector: adopted.selector } : {}),
+				evidence: adopted.summary === undefined ? undefined : [{ kind: 'metadata', summary: adopted.summary }]
+			});
+		}
+		return this.provenanceFull ? id : undefined;
+	}
+
+	/** The run's provenance registry: full mode entries, else empty. */
+	provenanceEntries(): readonly ProvenanceEntry[] {
+		if (this.provenance === undefined || !this.provenanceFull) return [];
+		return this.provenance.store.snapshot();
+	}
+
+	/** Minimal count-only summary; always available, even without a store. */
+	provenanceSummaryValue(): Readonly<ProvenanceSummary> {
+		if (this.provenance === undefined) return EMPTY_PROVENANCE_SUMMARY;
+		if (!this.provenanceFull) return summarizeProvenance(this.summaryRecords);
+		return summarizeProvenance(this.provenance.store.snapshot());
+	}
+
 	/** Build the `document` root for an adapted host tree. */
 	canonicalizeRoot(root: CanonicalDomNode): ProfileDocumentNode {
 		const rootId = this.mintNodeId();
@@ -619,7 +794,12 @@ class Canonicalizer {
 		if (this.budget.exhausted) {
 			children.push(this.createLimitSummaryNode());
 		}
-		return createDocumentNode(rootId, children, root.location);
+		// RFC-3302 Story C: the run-level adopted source (DOM, extractor/API
+		// fallback) is recorded against the document root in full mode.
+		return Canonicalizer.attach(
+			createDocumentNode(rootId, children, root.location),
+			this.adoptedSourceRef()
+		);
 	}
 
 	/** One bounded, readable degradation node summarizing tripped gates. */
@@ -724,10 +904,10 @@ class Canonicalizer {
 		// Semantics first: an adapter may map non-standard markup (e.g. a
 		// div-based heading or list) onto a semantic role.
 		if (semantics?.role === 'heading') {
-			return [this.canonicalizeHeading(element, semantics.level as ProfileHeadingLevel)];
+			return [Canonicalizer.attach(this.canonicalizeHeading(element, semantics.level as ProfileHeadingLevel), this.domRef(element, 'heading'))];
 		}
 		if (semantics?.role === 'list') {
-			return [this.canonicalizeList(element, semantics.ordered)];
+			return [Canonicalizer.attach(this.canonicalizeList(element, semantics.ordered), this.domRef(element, 'list'))];
 		}
 		// Inline semantic roles (link/image/code/math/footnote) appearing
 		// directly in a block slot are wrapped into one paragraph — the defined
@@ -737,20 +917,20 @@ class Canonicalizer {
 			const paragraphId = this.mintNodeId();
 			const inline = this.descendInline([element]);
 			if (inline.length === 0) return [];
-			return [createParagraphNode(paragraphId, inline, element.location)];
+			return [Canonicalizer.attach(createParagraphNode(paragraphId, inline, element.location), this.domRef(element, semantics.role))];
 		}
 		// Verbatim block roles: values are stored exactly as adapted — no
 		// whitespace collapsing, no URL or attribute re-reading.
 		if (semantics?.role === 'code-block') {
-			return [createCodeBlockNode(this.mintNodeId(), this.acceptText(semantics.value), semantics.language, element.location)];
+			return [Canonicalizer.attach(createCodeBlockNode(this.mintNodeId(), this.acceptText(semantics.value), semantics.language, element.location), this.domRef(element, 'code-block'))];
 		}
 		if (semantics?.role === 'math-block') {
-			return [createMathBlockNode(this.mintNodeId(), this.acceptText(semantics.value), element.location)];
+			return [Canonicalizer.attach(createMathBlockNode(this.mintNodeId(), this.acceptText(semantics.value), element.location), this.domRef(element, 'math-block'))];
 		}
 		if (semantics?.role === 'callout') {
 			const calloutId = this.mintNodeId();
 			const children = this.descendBlock(element.childNodes);
-			return [createCalloutNode(calloutId, semantics.calloutKind, children, element.location)];
+			return [Canonicalizer.attach(createCalloutNode(calloutId, semantics.calloutKind, children, element.location), this.domRef(element, 'callout'))];
 		}
 
 		switch (tag) {
@@ -1142,24 +1322,24 @@ class Canonicalizer {
 			if (semantics?.role === 'link') {
 				const linkId = this.mintNodeId();
 				const children = this.descendInline(child.childNodes);
-				parts.push(createLinkNode(linkId, semantics.href, children, semantics.title, child.location));
+				parts.push(Canonicalizer.attach(createLinkNode(linkId, semantics.href, children, semantics.title, child.location), this.domRef(child, 'link')));
 				continue;
 			}
 			if (semantics?.role === 'image') {
 				const imageId = this.mintNodeId();
-				parts.push(createImageNode(imageId, semantics.src, semantics.alt, semantics.title, child.location));
+				parts.push(Canonicalizer.attach(createImageNode(imageId, semantics.src, semantics.alt, semantics.title, child.location), this.domRef(child, 'image')));
 				continue;
 			}
 			if (semantics?.role === 'code-inline') {
-				parts.push(createCodeInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location));
+				parts.push(Canonicalizer.attach(createCodeInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location), this.domRef(child, 'code-inline')));
 				continue;
 			}
 			if (semantics?.role === 'math-inline') {
-				parts.push(createMathInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location));
+				parts.push(Canonicalizer.attach(createMathInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location), this.domRef(child, 'math-inline')));
 				continue;
 			}
 			if (semantics?.role === 'footnote-ref') {
-				parts.push(createFootnoteRefNode(this.mintNodeId(), semantics.reference, child.location));
+				parts.push(Canonicalizer.attach(createFootnoteRefNode(this.mintNodeId(), semantics.reference, child.location), this.domRef(child, 'footnote-ref')));
 				continue;
 			}
 			// Tag fallback: a bare `<code>` element is an inline code span with
@@ -1237,6 +1417,9 @@ class Canonicalizer {
 
 		const nodes = Array.isArray(produced) ? produced : [produced];
 		const legal: ProfileNode[] = [];
+		// RFC-3302 Story C: every node the handler actually contributed is a
+		// reconstruction — record the invocation and attach its stable ref.
+		const handlerRef = this.handlerRef(tagName, slot);
 		for (const node of nodes) {
 			const narrowed = slot === 'inline' ? asLegalInline(node) : asLegalBlock(node);
 			if (narrowed === undefined) {
@@ -1246,7 +1429,7 @@ class Canonicalizer {
 				);
 				continue;
 			}
-			legal.push(narrowed);
+			legal.push(Canonicalizer.attach(narrowed, handlerRef));
 		}
 		return legal;
 	}
@@ -1311,7 +1494,7 @@ export function canonicalizeProfile<THostNode>(
 	adapter: DomCanonicalizerAdapter<THostNode>,
 	options: CanonicalizerOptions = {}
 ): CanonicalizationResult {
-	const canonicalizer = new Canonicalizer(options.onUnknownNode, options.limits);
+	const canonicalizer = new Canonicalizer(options.onUnknownNode, options.limits, options.provenance);
 	const adaptedRoot = adapter.adapt(root);
 	const documentRoot = canonicalizer.canonicalizeRoot(adaptedRoot);
 	// The content tree is already bounded by the run's own resource budget
@@ -1332,11 +1515,16 @@ export function canonicalizeProfile<THostNode>(
 			`a DOM attribute-shaped key leaked into the Profile at '${leaked}'`
 		);
 	}
-	const profile = createDocumentProfile({ claims: [] }, documentRoot);
+	// RFC-3302 Story C: populate the profile's provenance registry (full
+	// mode) and always expose the minimal explainability summary.
+	const provenanceEntries = canonicalizer.provenanceEntries();
+	const profile = createDocumentProfile({ claims: [] }, documentRoot, provenanceEntries);
 	return Object.freeze({
 		root: documentRoot,
 		profile,
 		issues: canonicalizer.finalizeIssues(),
+		provenance: provenanceEntries,
+		provenanceSummary: canonicalizer.provenanceSummaryValue(),
 		validation: Object.freeze({
 			ok: validationIssues.length === 0,
 			issues: validationIssues
