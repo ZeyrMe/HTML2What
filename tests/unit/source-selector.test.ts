@@ -137,7 +137,7 @@ describe('RFC-4102 Story B deterministic source selector', () => {
 		const malformed: SourceAdapterRegistration = {
 			id: 'malformed',
 			priority: 9,
-			canHandle: () => null as SourceSelectionResult<SourceMatch>,
+			canHandle: () => null as never,
 			load: async () => ({ status: 'failed', error: { code: 'unused', message: 'unused' } }),
 		};
 		const good = adapter('good', 1, match(true, 1), counts);
