@@ -9,9 +9,12 @@
  * implementations supplied by the caller.
  *
  * Module constraints:
- * - Pure: no DOM, no clock, no logger, no host globals, and no imports beyond
- *   the shared pipeline `contracts` and `stage-state`. It must stay importable
- *   in any environment without a DOM implementation.
+ * - Pure: no DOM, no host globals, and no imports beyond the shared pipeline
+ *   `contracts`, `stage-state`, and `stage-events`. The only clock it can
+ *   touch is the caller-injected `MonotonicClock` behind
+ *   `OrchestratorOptions.observer`; there is no wall-clock or logger access,
+ *   so it must stay importable in any environment without a DOM
+ *   implementation.
  * - Fixed order: the five stages always run in the declared sequence. There is
  *   no user-defined reordering and no stage may recursively re-enter the
  *   pipeline.
@@ -30,6 +33,15 @@
  * - Cancellation: the caller's `AbortSignal` is polled at every source
  *   attempt and every stage boundary; once aborted no further port runs and
  *   `OrchestratorAbortError` propagates.
+ *
+ * RFC-2203 Story B adds optional stage observation. When the caller supplies
+ * an `observer`, every attempt reads its injected `MonotonicClock` before the
+ * port runs, publishes a `start` event, and settles with one terminal
+ * `success`/`skip`/`failure` event whose `durationMs` is the monotonic clock
+ * delta; the settling duration is also recorded in the result's `timings`.
+ * Listener failures are isolated — they never alter stage output, the
+ * original stage error, or timings, and nothing is written to the console.
+ * Without an observer no clock is read and no event is constructed.
  */
 
 import type {
@@ -40,6 +52,11 @@ import type {
 	RecoveredContent,
 	StageName
 } from './contracts';
+import {
+	createStageEvent,
+	mapStageError,
+	type StageEvent
+} from './stage-events';
 import {
 	completeStage,
 	createStageState,
@@ -88,6 +105,34 @@ export interface OrchestratorPorts<I, E, V> {
 	readonly export: StagePort<NormalizedContent<E>, ExportedOutput<V>>;
 }
 
+/**
+ * Monotonic time source injected by the caller (RFC-2203 Story B).
+ *
+ * The orchestrator never reads a host clock: when observation is enabled,
+ * this port is the only time source, so durations are deterministic under a
+ * fake clock and immune to wall-clock skew across environments.
+ */
+export interface MonotonicClock {
+	/** Monotonic timestamp in milliseconds. */
+	now(): number;
+}
+
+/**
+ * Observation wiring for one orchestrator run (RFC-2203 Story B).
+ *
+ * `clock` measures stage durations and `listener` receives every lifecycle
+ * event as `start` -> `success` | `skip` | `failure` per attempt. Events
+ * carry only summaries and cause-free error snapshots — never DOM nodes or
+ * full document bodies. A throwing listener is isolated by contract and
+ * never changes stage output, the original stage error, or timings.
+ */
+export interface StageObserver {
+	/** Monotonic clock used for every stage duration. */
+	readonly clock: MonotonicClock;
+	/** Optional synchronous event sink. Its failures are swallowed. */
+	readonly listener?: (event: StageEvent) => void;
+}
+
 /** Options for one orchestrator run. */
 export interface OrchestratorOptions {
 	/**
@@ -96,6 +141,13 @@ export interface OrchestratorOptions {
 	 * throw `StageTransitionError` before any port is invoked.
 	 */
 	readonly skip?: readonly StageName[];
+	/**
+	 * Observation wiring (RFC-2203 Story B). When provided, every attempt
+	 * publishes `start` plus one terminal event to `observer.listener` and
+	 * the settling duration of each stage is recorded in the result's
+	 * `timings`. When omitted, no clock is read and no event is published.
+	 */
+	readonly observer?: StageObserver;
 }
 
 /**
@@ -137,11 +189,17 @@ export interface OrchestratorPolicyOptions<I> extends OrchestratorOptions {
 	readonly maxRetries?: number;
 }
 
-/** Result of one orchestrator run: the export envelope and per-stage states. */
+/** Result of one orchestrator run: the export envelope, per-stage states, and stage timings. */
 export interface OrchestratorResult<V> {
 	readonly output: ExportedOutput<V>;
 	/** Final state of every stage, in `STAGE_ORDER`. Frozen. */
 	readonly stages: readonly StageState[];
+	/**
+	 * Monotonic duration of each stage's settling attempt, in milliseconds
+	 * (RFC-2203 Story B). Frozen. Every stage name is always present; without
+	 * an observer all stages keep `0`.
+	 */
+	readonly timings: Readonly<Record<StageName, number>>;
 }
 
 /**
@@ -152,7 +210,10 @@ export interface OrchestratorResult<V> {
  * advanced through the pure `stage-state` transitions — `run` settles as
  * `succeeded`, `skip` as `skipped` — and the returned `stages` array is
  * frozen. A throwing port settles its own stage as `failed` and the error
- * propagates unchanged; no later stage runs.
+ * propagates unchanged; no later stage runs. When `options.observer` is
+ * supplied, each stage publishes its `start` plus one terminal event and
+ * records its duration in `timings` (RFC-2203 Story B); without an observer
+ * no clock is read and every timing stays `0`.
  */
 export function runOrchestrator<I, E, V>(
 	input: I,
@@ -161,20 +222,44 @@ export function runOrchestrator<I, E, V>(
 ): OrchestratorResult<V> {
 	const skip = validateSkipDirectives(options.skip);
 	const states: StageState[] = [];
+	const timings = createTimingsRecord();
+	const instrumentation = createStageInstrumentation(options.observer, timings);
 
-	const located = executeStage('find', skip.has('find'), states, ports.find, input);
-	const recovered = executeStage('recover', skip.has('recover'), states, ports.recover, located);
-	const filtered = executeStage('filter', skip.has('filter'), states, ports.filter, recovered);
+	const located = executeStage('find', skip.has('find'), states, ports.find, input, instrumentation);
+	const recovered = executeStage(
+		'recover',
+		skip.has('recover'),
+		states,
+		ports.recover,
+		located,
+		instrumentation
+	);
+	const filtered = executeStage(
+		'filter',
+		skip.has('filter'),
+		states,
+		ports.filter,
+		recovered,
+		instrumentation
+	);
 	const normalized = executeStage(
 		'normalize',
 		skip.has('normalize'),
 		states,
 		ports.normalize,
-		filtered
+		filtered,
+		instrumentation
 	);
-	const exported = executeStage('export', skip.has('export'), states, ports.export, normalized);
+	const exported = executeStage(
+		'export',
+		skip.has('export'),
+		states,
+		ports.export,
+		normalized,
+		instrumentation
+	);
 
-	return { output: exported, stages: Object.freeze(states) };
+	return { output: exported, stages: Object.freeze(states), timings: Object.freeze(timings) };
 }
 
 /**
@@ -195,6 +280,10 @@ export function runOrchestrator<I, E, V>(
  *
  * Ports stay synchronous; their results are awaited through
  * `Promise.resolve` so a port may upgrade to async without a policy change.
+ * Observation follows RFC-2203 Story B: the same `options.observer` drives
+ * per-attempt events (a retried stage publishes `start`/`failure` for each
+ * failed attempt before the final `start`/`success`) and the settling
+ * attempt's duration is recorded in `timings`.
  */
 export async function runOrchestratorWithPolicy<I, E, V>(
 	input: I,
@@ -205,6 +294,8 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 	const maxRetries = validateMaxRetries(options.maxRetries);
 	const signal = options.signal;
 	const states: StageState[] = [];
+	const timings = createTimingsRecord();
+	const instrumentation = createStageInstrumentation(options.observer, timings);
 
 	const pipelineInput = await resolvePipelineInput(input, options.sources, signal);
 
@@ -215,7 +306,8 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 		pipelineInput,
 		maxRetries,
 		signal,
-		states
+		states,
+		instrumentation
 	);
 	const recovered = await executeStageWithPolicy(
 		'recover',
@@ -224,7 +316,8 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 		located,
 		maxRetries,
 		signal,
-		states
+		states,
+		instrumentation
 	);
 	const filtered = await executeStageWithPolicy(
 		'filter',
@@ -233,7 +326,8 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 		recovered,
 		maxRetries,
 		signal,
-		states
+		states,
+		instrumentation
 	);
 	const normalized = await executeStageWithPolicy(
 		'normalize',
@@ -242,7 +336,8 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 		filtered,
 		maxRetries,
 		signal,
-		states
+		states,
+		instrumentation
 	);
 	const exported = await executeStageWithPolicy(
 		'export',
@@ -251,10 +346,11 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 		normalized,
 		maxRetries,
 		signal,
-		states
+		states,
+		instrumentation
 	);
 
-	return { output: exported, stages: Object.freeze(states) };
+	return { output: exported, stages: Object.freeze(states), timings: Object.freeze(timings) };
 }
 
 /**
@@ -295,6 +391,10 @@ async function resolvePipelineInput<I>(
  * stage settles as `failed` and the original error propagates unchanged.
  * The signal is polled before every port invocation; once aborted the
  * `OrchestratorAbortError` propagates and the port is never called.
+ *
+ * With an observer wired in, every attempt publishes `start` before the
+ * port call and exactly one terminal `success`/`skip`/`failure` event after
+ * it (RFC-2203 Story B); a throwing listener never changes this behavior.
  */
 async function executeStageWithPolicy<S extends StageName, I, O>(
 	stage: S,
@@ -303,15 +403,24 @@ async function executeStageWithPolicy<S extends StageName, I, O>(
 	input: I,
 	maxRetries: number,
 	signal: AbortSignal | undefined,
-	states: StageState[]
+	states: StageState[],
+	instrumentation: StageInstrumentation
 ): Promise<O> {
 	if (skipStage) {
 		throwIfAborted(signal, `before stage '${stage}'`);
-		let state = startStage(createStageState(stage), attemptId(stage, 1));
-		const output = await Promise.resolve(port.skip(input));
-		state = completeStage(state, 'skipped', SKIP_REASON);
-		states.push(state);
-		return output;
+		const attempt = attemptId(stage, 1);
+		let state = startStage(createStageState(stage), attempt);
+		const probe = instrumentation.begin(stage, attempt);
+		try {
+			const output = await Promise.resolve(port.skip(input));
+			state = completeStage(state, 'skipped', SKIP_REASON);
+			probe.settle('skip');
+			states.push(state);
+			return output;
+		} catch (error) {
+			probe.fail(error);
+			throw error;
+		}
 	}
 
 	let state = createStageState(stage);
@@ -323,14 +432,17 @@ async function executeStageWithPolicy<S extends StageName, I, O>(
 		attemptCount += 1;
 		const attempt = attemptId(stage, attemptCount);
 		state = attemptCount === 1 ? startStage(state, attempt) : retryStage(state, attempt);
+		const probe = instrumentation.begin(stage, attempt);
 		try {
 			const output = await Promise.resolve(port.run(input));
 			state = completeStage(state, 'succeeded');
+			probe.settle('success');
 			states.push(state);
 			return output;
 		} catch (error) {
 			lastError = error;
 			state = completeStage(state, 'failed', describeError(error));
+			probe.fail(error);
 		}
 	}
 	states.push(state);
@@ -342,16 +454,22 @@ async function executeStageWithPolicy<S extends StageName, I, O>(
  * the final state in `states`. On error the current attempt settles as
  * `failed` (keeping the recorded history truthful for Story C's retry
  * policy) and the original error is rethrown unchanged so the orchestrator
- * stops before invoking any later stage.
+ * stops before invoking any later stage. Observation follows RFC-2203 Story
+ * B: the `start` timestamp is taken and its event published before the port
+ * call, and exactly one terminal `success`/`skip`/`failure` event follows;
+ * listener failures are isolated by the instrumentation itself.
  */
 function executeStage<S extends StageName, I, O>(
 	stage: S,
 	skipStage: boolean,
 	states: StageState[],
 	port: StagePort<I, O>,
-	input: I
+	input: I,
+	instrumentation: StageInstrumentation
 ): O {
-	let state = startStage(createStageState(stage), attemptId(stage, 1));
+	const attempt = attemptId(stage, 1);
+	let state = startStage(createStageState(stage), attempt);
+	const probe = instrumentation.begin(stage, attempt);
 	try {
 		const output = skipStage ? port.skip(input) : port.run(input);
 		state = completeStage(
@@ -359,10 +477,12 @@ function executeStage<S extends StageName, I, O>(
 			skipStage ? 'skipped' : 'succeeded',
 			skipStage ? SKIP_REASON : undefined
 		);
+		probe.settle(skipStage ? 'skip' : 'success');
 		states.push(state);
 		return output;
 	} catch (error) {
 		completeStage(state, 'failed', describeError(error));
+		probe.fail(error);
 		throw error;
 	}
 }
@@ -422,6 +542,117 @@ function throwIfAborted(signal: AbortSignal | undefined, boundary: string): void
 /** Deterministic attempt id for a stage's nth execution in a run. */
 function attemptId(stage: StageName, attempt: number): string {
 	return `${stage}-attempt-${String(attempt)}`;
+}
+
+/** Terminal event kinds a stage attempt settles into on success. */
+type AttemptOutcome = 'success' | 'skip';
+
+/**
+ * Attempt-scoped observation handle (RFC-2203 Story B). Created by
+ * {@link StageInstrumentation.begin} right before the port call; exactly one
+ * terminal method is invoked after the port settles.
+ */
+interface StageAttemptProbe {
+	/** Publish the attempt's `success`/`skip` event and record its duration. */
+	settle(outcome: AttemptOutcome): void;
+	/** Publish the attempt's `failure` event for `cause` (cause-free snapshot). */
+	fail(cause: unknown): void;
+}
+
+/** Per-run observation wiring threaded through every stage execution. */
+interface StageInstrumentation {
+	/**
+	 * Read the start timestamp from the injected clock and publish the
+	 * attempt's `start` event, before the port is invoked.
+	 */
+	begin(stage: StageName, attemptId: string): StageAttemptProbe;
+}
+
+/** Fully inert probe: no clock read, no event, no timing written. */
+const DISABLED_ATTEMPT_PROBE: StageAttemptProbe = {
+	settle: () => undefined,
+	fail: () => undefined
+};
+
+/** Fully inert instrumentation returned when no observer was supplied. */
+const DISABLED_INSTRUMENTATION: StageInstrumentation = {
+	begin: () => DISABLED_ATTEMPT_PROBE
+};
+
+/**
+ * Fresh timings record for one run; every stage key is always present so
+ * callers can read any stage without a lookup guard.
+ */
+function createTimingsRecord(): Record<StageName, number> {
+	return { find: 0, recover: 0, filter: 0, normalize: 0, export: 0 };
+}
+
+/**
+ * Wire one run's observation (RFC-2203 Story B).
+ *
+ * Without an observer a fully inert implementation is returned: no clock is
+ * read, no listener is invoked, and no event is constructed. With an
+ * observer, each attempt reads the injected monotonic clock before the port
+ * call, publishes `start`, and its terminal event carries the clock delta as
+ * `durationMs` plus the settling duration in `timings`. Listener failures
+ * are isolated by contract: they are swallowed here so they can never alter
+ * stage output, the original stage error, timings, or the console. Events
+ * are built with `createStageEvent`/`mapStageError`, so they never carry DOM
+ * nodes or full document bodies.
+ */
+function createStageInstrumentation(
+	observer: StageObserver | undefined,
+	timings: Record<StageName, number>
+): StageInstrumentation {
+	if (!observer) {
+		return DISABLED_INSTRUMENTATION;
+	}
+	const clock = observer.clock;
+	const listener = observer.listener;
+	const publish = (event: StageEvent): void => {
+		if (listener === undefined) {
+			return;
+		}
+		try {
+			listener(event);
+		} catch {
+			// Isolated by contract: a failing listener must not change the stage
+			// output, the original stage error, the recorded timings, or produce
+			// any console side effect (RFC-2203 Story B).
+		}
+	};
+	return {
+		begin(stage, attempt) {
+			const startedAt = clock.now();
+			publish(createStageEvent({ type: 'start', stage, attemptId: attempt }));
+			return {
+				settle(outcome) {
+					const durationMs = clock.now() - startedAt;
+					timings[stage] = durationMs;
+					publish(
+						createStageEvent({
+							type: outcome,
+							stage,
+							attemptId: attempt,
+							durationMs
+						})
+					);
+				},
+				fail(cause) {
+					const durationMs = clock.now() - startedAt;
+					publish(
+						createStageEvent({
+							type: 'failure',
+							stage,
+							attemptId: attempt,
+							durationMs,
+							error: mapStageError(cause)
+						})
+					);
+				}
+			};
+		}
+	};
 }
 
 function describeError(error: unknown): string {
