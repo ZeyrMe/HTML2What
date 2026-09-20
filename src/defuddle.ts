@@ -23,6 +23,9 @@ import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassN
 import { isRecord } from './utils/unknown';
 import { createProcessingContext, type ProcessingContext } from './core/input/create-context';
 import type { InputError, InputErrorCode } from './core/input/contracts';
+import { prepareDocument } from './core/input/prepare/runner';
+import { createShadowDomPass } from './core/input/prepare/shadow-dom';
+import { createStreamingSsrPass } from './core/input/prepare/streaming-ssr';
 import { cloneDocument } from './dom/clone-document';
 import type { CloneError, CloneErrorCode } from './dom/contracts';
 
@@ -189,12 +192,15 @@ export class Defuddle {
 		this.doc = cloneResult.document;
 		this._entryCloneMs = entryCloneMs;
 
-		// Flatten live shadow DOM before any structural mutation (srcSet
+		// Prepare the working document before any structural mutation (srcSet
 		// normalization, noscript/lazy image resolution, removeImages): the
-		// shadow reads must come from the caller's read-only document (cloneNode
+		// shadow DOM read must come from the caller's read-only document (cloneNode
 		// does not copy attached shadow roots), and the source→working mapping
-		// is only exact while the working copy is still pristine.
-		this.flattenShadowRoots(this.sourceDoc, this.doc);
+		// is only exact while the working copy is still pristine. Streaming SSR
+		// resolution runs on the fully flattened light-DOM tree.
+		prepareDocument(this.doc, {
+			passes: [createShadowDomPass(this.sourceDoc), createStreamingSsrPass()]
+		});
 
 		// Normalize non-standard attribute casing (e.g. React SSR outputs
 		// "srcSet" instead of "srcset") before any image processing.
@@ -1039,14 +1045,10 @@ export class Defuddle {
 				profile.cloneDocument = (profile.cloneDocument ?? 0) + this._entryCloneMs;
 			}
 
-			// Flatten shadow DOM into the per-attempt clone. Shadow roots were
-			// already flattened from the read-only source into the working document
-			// at parse() entry (RFC-2102 Story B), so this is normally a no-op
-			// safety net for callers that bypass the entry path.
-			profileStep('flattenShadowRoots', () => this.flattenShadowRoots(this.doc, clone));
-
-			// Resolve React streaming SSR suspense boundaries
-			profileStep('resolveStreamedContent', () => this.resolveStreamedContent(clone));
+			// Shadow DOM flattening and streaming SSR resolution already ran once
+			// on the working document at parse() entry (prepareDocument); the
+			// per-attempt clone inherits those results, so per-retry preparation
+			// is skipped to avoid repeating it on every attempt.
 
 			// Apply mobile styles to clone
 			profileStep('applyMobileStyles', () => this.applyMobileStyles(clone, mobileStyles));
@@ -1642,219 +1644,6 @@ export class Defuddle {
 			const poster = el.getAttribute('poster');
 			if (poster) el.setAttribute('poster', resolve(poster));
 		});
-	}
-
-	/** Hoist server-parsed declarative shadow roots into the light DOM. */
-	private flattenDeclarativeShadowRoots(clone: Document): void {
-		if (!clone.body) return;
-
-		// Hoisting can expose nested templates; bound the traversal depth.
-		for (let depth = 0; depth < 10; depth++) {
-			const templates = Array.from(
-				clone.body.querySelectorAll('template[shadowrootmode], template[shadowroot]')
-			).filter(template => {
-				// Prefer the standard attribute when both forms are present.
-				const mode = (
-					template.getAttribute('shadowrootmode')
-					?? template.getAttribute('shadowroot')
-					?? ''
-				).toLowerCase();
-				return mode === 'open' || mode === 'closed';
-			});
-			if (templates.length === 0) return;
-
-			for (const template of templates) {
-				const host = template.parentNode;
-				if (!host) continue;
-				// linkedom does not always expose .content; fall back to childNodes.
-				const content = (template as HTMLTemplateElement).content;
-				const source: Node = content && content.firstChild ? content : template;
-				while (source.firstChild) {
-					host.insertBefore(source.firstChild, template);
-				}
-				template.remove();
-			}
-		}
-	}
-
-	/**
-	 * List elements in document order, skipping <template> subtrees.
-	 *
-	 * flattenShadowRoots pairs source and clone elements by index, so both
-	 * lists must observe the same nodes. Template children are the one place
-	 * where backends disagree: linkedom keeps them as regular children while
-	 * jsdom and browsers isolate them in the template's content fragment
-	 * (invisible to querySelectorAll) — and the working clone then mirrors
-	 * those fragment children back as regular nodes (cloneDocument). Skipping
-	 * template subtrees on both sides keeps the source→clone indices aligned
-	 * on every backend. The template element itself is listed; only its
-	 * descendants are skipped (they are inert until hoisted declarative
-	 * content or a later shadow read resolves them positionally).
-	 */
-	private lightDomElements(root: Element): Element[] {
-		const elements: Element[] = [];
-		const visit = (parent: Element): void => {
-			for (const child of Array.from(parent.children)) {
-				elements.push(child);
-				if (child.tagName.toUpperCase() === 'TEMPLATE') continue;
-				visit(child);
-			}
-		};
-		visit(root);
-		return elements;
-	}
-
-	/**
-	 * Flatten shadow DOM content into a cloned document.
-	 * Walks both trees in parallel so positional correspondence is exact.
-	 */
-	private flattenShadowRoots(original: Document, clone: Document): void {
-		if (!original.body || !clone.body) return;
-
-		// Capture references before hoisting shifts positional indices. Template
-		// subtrees are skipped on both sides (see lightDomElements) so the
-		// indices cannot drift apart when the working clone mirrors template
-		// fragment children that the source keeps invisible to tree queries.
-		const origElements = this.lightDomElements(original.body);
-		const cloneElements = this.lightDomElements(clone.body);
-
-		// Server DOMs leave declarative roots as inert templates; browsers do not.
-		this.flattenDeclarativeShadowRoots(clone);
-
-		// Find the first element with a shadow root (also serves as the hasShadowRoots check)
-		const firstShadow = origElements.find(el => el.shadowRoot);
-		if (!firstShadow) return;
-
-		// Check if we can directly read shadow DOM content (main world / Node.js).
-		// In content script isolated worlds, shadowRoot exists but content is empty.
-		const canReadShadow = (firstShadow.shadowRoot?.childNodes?.length ?? 0) > 0;
-
-		if (canReadShadow) {
-			// Direct traversal works (main world / Node.js)
-			for (let i = origElements.length - 1; i >= 0; i--) {
-				const origEl = origElements[i];
-				if (!origEl) continue;
-				if (!origEl.shadowRoot) continue;
-
-				const cloneEl = cloneElements[i];
-				if (!cloneEl) continue;
-
-				const shadowHtml = origEl.shadowRoot.innerHTML;
-				if (shadowHtml.length > 0) {
-					this.replaceShadowHost(cloneEl, shadowHtml, clone);
-				}
-			}
-		} else {
-			// Content script isolated world — read data-defuddle-shadow attributes
-			// stamped by an external main-world script.
-			const shadowData: {cloneEl: Element, html: string}[] = [];
-			for (let i = 0; i < origElements.length; i++) {
-				const origEl = origElements[i];
-				if (!origEl) continue;
-				const shadowHtml = origEl.getAttribute('data-defuddle-shadow');
-				if (!shadowHtml) continue;
-
-				const cloneEl = cloneElements[i];
-				if (!cloneEl) continue;
-
-				shadowData.push({cloneEl, html: shadowHtml});
-				// Clean up the temporary attribute on the working side only: the
-				// original may be the caller's read-only document (RFC-2102 Story
-				// B), which must never be written to. Each parse() clones a fresh
-				// working copy, so the attribute is re-read every time.
-				cloneEl.removeAttribute('data-defuddle-shadow');
-			}
-			for (const {cloneEl, html} of shadowData) {
-				this.replaceShadowHost(cloneEl, html, clone);
-			}
-		}
-	}
-
-	/**
-	 * Resolve React streaming SSR suspense boundaries.
-	 * React's streaming SSR places content in hidden divs (id="S:0") and
-	 * template placeholders (id="B:0") with $RC scripts to swap them.
-	 * Since we don't execute scripts, we perform the swap manually.
-	 */
-	private resolveStreamedContent(doc: Document): void {
-		// Find $RC("B:X","S:X") calls in inline scripts
-		const scripts = doc.querySelectorAll('script');
-		const swaps: { templateId: string; contentId: string }[] = [];
-		const rcPattern = /\$RC\("(B:\d+)","(S:\d+)"\)/g;
-
-		for (const script of scripts) {
-			const text = script.textContent || '';
-			if (!text.includes('$RC(')) continue;
-			rcPattern.lastIndex = 0;
-			let match;
-			while ((match = rcPattern.exec(text)) !== null) {
-				const templateId = match[1];
-				const contentId = match[2];
-				if (templateId && contentId) swaps.push({ templateId, contentId });
-			}
-		}
-
-		if (swaps.length === 0) return;
-
-		let swapCount = 0;
-		for (const { templateId, contentId } of swaps) {
-			const template = doc.getElementById(templateId);
-			const content = doc.getElementById(contentId);
-			if (!template || !content) continue;
-
-			const parent = template.parentNode;
-			if (!parent) continue;
-
-			// Remove the fallback/skeleton content after the template
-			// until the <!--/$--> comment marker
-			let next = template.nextSibling;
-			let foundMarker = false;
-			while (next) {
-				const following = next.nextSibling;
-				if (next.nodeType === 8 && (next as Comment).data === '/$') {
-					next.remove();
-					foundMarker = true;
-					break;
-				}
-				next.remove();
-				next = following;
-			}
-
-			// Skip swap if marker wasn't found — malformed streaming output
-			if (!foundMarker) continue;
-
-			// Insert content children before the template position
-			while (content.firstChild) {
-				parent.insertBefore(content.firstChild, template);
-			}
-
-			// Clean up the template and hidden div
-			template.remove();
-			content.remove();
-			swapCount++;
-		}
-
-		if (swapCount > 0) {
-			this._log('Resolved streamed content:', swapCount, 'suspense boundaries');
-		}
-	}
-
-	/**
-	 * Replace a shadow DOM host element with a div containing its shadow content.
-	 * Custom elements (tag names with hyphens) would re-initialize when inserted
-	 * into a live DOM, recreating their shadow roots and hiding the content.
-	 */
-	private replaceShadowHost(el: Element, shadowHtml: string, doc: Document): void {
-		const fragment = parseHTML(doc, shadowHtml);
-		if (el.tagName.includes('-')) {
-			// Custom element — replace with a div to prevent re-initialization
-			const div = doc.createElement('div');
-			div.appendChild(fragment);
-			el.parentNode?.replaceChild(div, el);
-		} else {
-			el.textContent = '';
-			el.appendChild(fragment);
-		}
 	}
 
 	/**
