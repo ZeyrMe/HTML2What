@@ -1,0 +1,120 @@
+{
+	"ok": true,
+	"mode": "drill",
+	"tool": "scripts/release/release-drill.mjs",
+	"story": "RFC-5304/Story-C",
+	"package": {
+		"name": "defuddle",
+		"candidateVersion": "0.19.4"
+	},
+	"rollback": {
+		"status": "pass",
+		"detail": "valid, strictly lower",
+		"target": "0.19.3"
+	},
+	"tarball": {
+		"filename": "defuddle-0.19.4.tgz",
+		"sizeBytes": 867537,
+		"integritySha512": "sha512-2vutTQHv83x1NeKgj0AyY4MXC3Y8JhAlEo37KLbRLgMugBOxa0rQlTDUC15AhM9fi9zY+AhnyoEPO900EzjYEg=="
+	},
+	"tamper": null,
+	"consumer": {
+		"status": "pass",
+		"detail": "installed from tarball offline; name/version/exports verified",
+		"installed": {
+			"name": "defuddle",
+			"version": "0.19.4",
+			"exports": [
+				".",
+				"./full",
+				"./node"
+			]
+		},
+		"entrypoints": [
+			{
+				"id": ".",
+				"status": "pass"
+			},
+			{
+				"id": "./full",
+				"status": "pass"
+			},
+			{
+				"id": "./node",
+				"status": "pass"
+			}
+		]
+	},
+	"steps": [
+		{
+			"id": "rollback-target",
+			"status": "pass",
+			"detail": "0.19.3 < 0.19.4 (derived default: patch - 1)"
+		},
+		{
+			"id": "pack",
+			"status": "pass",
+			"detail": "packed defuddle-0.19.4.tgz offline (ignore-scripts)"
+		},
+		{
+			"id": "integrity",
+			"status": "pass",
+			"detail": "sha512 recomputed from disk matches recorded integrity"
+		},
+		{
+			"id": "consumer-install",
+			"status": "pass",
+			"detail": "installed from tarball offline; name/version/exports verified"
+		},
+		{
+			"id": "consumer-entrypoint.",
+			"status": "pass"
+		},
+		{
+			"id": "consumer-entrypoint./full",
+			"status": "pass"
+		},
+		{
+			"id": "consumer-entrypoint./node",
+			"status": "pass"
+		}
+	],
+	"plannedOperations": [
+		{
+			"id": "deprecate",
+			"command": "npm deprecate defuddle@0.19.4 \"<reason + recommended version>\"",
+			"owner": "package owner (2FA, provenance-capable account)",
+			"executed": false,
+			"boundary": "run only from the tag workflow incident runbook; never from the drill"
+		},
+		{
+			"id": "rollback",
+			"command": "npm deprecate defuddle@0.19.4 \"broken — pin 0.19.3\"",
+			"owner": "release owner + package owner jointly",
+			"executed": false,
+			"boundary": "rollback target must be valid semver strictly lower than the candidate (fail-closed)"
+		},
+		{
+			"id": "emergency-patch",
+			"command": "git checkout <fix branch> && npm run release:pipeline && npm version patch && git tag vX.Y.Z && git push origin vX.Y.Z",
+			"owner": "release owner; security owner sign-off required for security fixes",
+			"executed": false,
+			"boundary": "publish happens only in .github/workflows/release.yml on tag push"
+		}
+	],
+	"disclaimer": "drill evidence only — no publish, no deprecate, no registry or network access; real releases happen exclusively in the tag workflow",
+	"provenance": {
+		"offline": true,
+		"installFlags": [
+			"--offline",
+			"--ignore-scripts",
+			"--no-audit",
+			"--no-fund",
+			"--omit=optional",
+			"--no-package-lock"
+		],
+		"tempDirectories": "created via mkdtemp and always removed in finally",
+		"publish": "not performed; .github/workflows/release.yml (tag push) only",
+		"runbook": "docs/release-runbook.md"
+	}
+}

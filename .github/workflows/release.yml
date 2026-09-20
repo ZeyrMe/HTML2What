@@ -44,6 +44,12 @@ jobs:
         run: node scripts/release/pipeline.mjs --dry-run --json > pipeline-plan.json
       - name: Release pipeline (execute)
         run: node scripts/release/pipeline.mjs --json > pipeline-report.json
+      # RFC-5304 Story C: offline release drill as a pre-publish gate. The
+      # drill never publishes; it proves the tarball installs offline with a
+      # verified sha512 integrity and a valid (strictly lower) rollback target.
+      # Real publish still happens only below, on tag push.
+      - name: Release drill (pre-publish gate)
+        run: node scripts/release/release-drill.mjs --json > drill-report.json
       - name: Upload pipeline plan and report
         uses: actions/upload-artifact@v4
         with:
@@ -51,6 +57,7 @@ jobs:
           path: |
             pipeline-plan.json
             pipeline-report.json
+            drill-report.json
             docs/generated/release/
       # The pipeline's pack step is the content gate (dry-run); produce the
       # real tarball here, after the full gate passed. --ignore-scripts

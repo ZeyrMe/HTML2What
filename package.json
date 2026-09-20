@@ -63,7 +63,8 @@
 		"release:metadata": "node scripts/release/check-metadata.mjs --write",
 		"release:pack": "node scripts/release/check-pack.mjs",
 		"release:check": "node scripts/release/check-metadata.mjs --write && node scripts/release/check-pack.mjs",
-		"release:pipeline": "node scripts/release/pipeline.mjs"
+		"release:pipeline": "node scripts/release/pipeline.mjs",
+		"release:drill": "node scripts/release/release-drill.mjs --write"
 	},
 	"keywords": [
 		"readability",
