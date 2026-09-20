@@ -4,6 +4,11 @@
 
 当前锚点：`tests/fixtures.test.ts` 主要比较最终 Markdown。目标边界：`tests/harness/` 只服务迁移，不进入 runtime bundle。
 
+当前进度（RFC 本体仍为 `proposed`）：
+
+- Story A：已提交（`tests/harness/family-fixture-manifest.ts` + `scripts/check-family-fixture-manifest.mjs`）。
+- Story B：已实现（`tests/harness/family-migration-diff.ts` + `scripts/check-family-migration-diff.mjs`）。纯函数 old/new 双跑 diff：输入为闭集 envelope（normalized DOM 摘要、Profile 纯数据、diagnostics 纯数据、Markdown），差异分类固定为 structural/semantic/diagnostic/serialization，未知字段 fail-closed；报告只含稳定 hash/长度/计数与 manifest 复核 reason，无绝对路径、时间戳、原文内容；差异按 Story A manifest 的 allowedDifferences 区分 explained/unexplained，任何未解释差异使 `ok=false`；同一输入序列化 byte-identical、固定排序；`serializeMigrationReports` 供 CI 存 artifact，`--write-artifact` 显式写入且禁止写入 `tests/expected/`。自测：`node scripts/check-family-migration-diff.mjs self-test`（含 fail-closed、determinism、tamper 拒绝），artifact 校验：`check <artifact.json>`。专属 vitest（`tests/unit/migration-diff.test.ts`）已补齐并通过。
+
 ## Story A：建立家族 fixture manifest
 
 交付：为 fixture 标注 family、关键 behavior、Profile 断言和允许差异；先录入 math/code/media/footnote/callout。
