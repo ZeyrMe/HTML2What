@@ -24,6 +24,24 @@ import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassN
 import { isRecord } from './utils/unknown';
 import { createProcessingContext, type ProcessingContext } from './core/input/create-context';
 import type { InputError, InputErrorCode } from './core/input/contracts';
+import {
+	createExportedOutput,
+	createFilteredContent,
+	createLocatedContent,
+	createNormalizedContent,
+	createRecoveredContent,
+	type ExportedOutput,
+	type FilteredContent,
+	type LocatedContent,
+	type NormalizedContent,
+	type RecoveredContent,
+	type StageSourceReference
+} from './core/pipeline/contracts';
+import {
+	runOrchestrator,
+	type OrchestratorPorts,
+	type StagePort
+} from './core/pipeline/orchestrator';
 import { prepareDocument } from './core/input/prepare/runner';
 import { createShadowDomPass } from './core/input/prepare/shadow-dom';
 import { createStreamingSsrPass } from './core/input/prepare/streaming-ssr';
@@ -48,6 +66,49 @@ const STANDARD_VARIABLE_KEYS = new Set(['title', 'author', 'published', 'site', 
 interface ExtractorStageMerge {
 	readonly variables: { [key: string]: string } | undefined;
 	readonly extractorType: string;
+}
+
+/**
+ * Content element threaded through the legacy five-step pipeline (RFC-2202
+ * Story B compat adapter). `null` when find locates no main content; the
+ * recover/filter/normalize ports then pass through without mutating anything
+ * and export produces the sanitized-body fallback result.
+ */
+type LegacyContentElement = Element | null;
+
+/**
+ * RFC-2202 Story B compat-adapter input: a snapshot of everything the five
+ * legacy parseInternal steps need, captured once per invocation after the
+ * extractor routing has settled. Accumulators (`debugRemovals`, `profile`)
+ * are the same mutable objects the inline steps appended to, so timings and
+ * debug records keep their exact legacy shape; nothing here is replaced
+ * while the orchestrator runs.
+ */
+interface LegacyPipelineInput {
+	/** Per-attempt working clone; the removal steps mutate it. */
+	readonly clone: Document;
+	/** Merged options: defaults + caller options + retry/extractor overrides. */
+	readonly options: DefuddleOptions;
+	/** Page metadata; mutated in place when a cover image upgrades `image`. */
+	readonly metadata: DefuddleMetadata;
+	/** Cached schema.org data (extracted before scripts are stripped). */
+	readonly schemaOrgData: unknown;
+	/** Small-image URL set measured on the live source document. */
+	readonly smallImages: Set<string>;
+	/** Debug-removal accumulator shared by the removal steps. */
+	readonly debugRemovals: DebugRemoval[];
+	/** Profiling wrapper recording per-step durations into `profile`. */
+	readonly profileStep: <T>(name: string, fn: () => T) => T;
+	/** Profile accumulator returned on the success path when profiling is on. */
+	readonly profile: Record<string, number>;
+	/** Whether profiling is enabled (`this.options.profile ?? false`). */
+	readonly doProfile: boolean;
+	/** parseInternal start time, used for `parseTime`. */
+	readonly startTime: number;
+	/** Cached page meta tags attached to the result. */
+	readonly pageMetaTags: MetaTagItem[];
+	/** Extractor metadata merge armed on the selector/fallback path, if any. */
+	readonly extractorStage: ExtractorStageMerge | undefined;
 }
 
 // CSS-special characters that make class names invalid in selectors (Tailwind utilities like sm:pt-[131px])
@@ -1081,195 +1142,26 @@ export class Defuddle {
 			// Apply mobile styles to clone
 			profileStep('applyMobileStyles', () => this.applyMobileStyles(clone, mobileStyles));
 
-			// Find main content
-			const mainContent = profileStep('findMainContent', (): Element | null => {
-				let found: Element | null = null;
-				if (options.contentSelector) {
-					found = clone.querySelector(options.contentSelector);
-					this._log('Using contentSelector:', options.contentSelector, found ? 'found' : 'not found');
-				}
-				if (!found) {
-					found = this.findMainContent(clone);
-				}
-
-				// If the selected element is inside defuddle extractor output,
-				// expand to the whole container so post + comments stay together.
-				if (found) {
-					const defuddleAncestor = found.closest('[data-defuddle]');
-					if (defuddleAncestor) {
-						found = defuddleAncestor;
-					}
-				}
-
-				// If we fell back to <body>, try using schema.org articleBody/text
-				// to find a more specific content element within the DOM.
-				if (found && found.tagName.toLowerCase() === 'body') {
-					const schemaText = this._getSchemaText(schemaOrgData);
-					if (schemaText) {
-						const schemaContent = this._findElementBySchemaText(clone.body, schemaText);
-						if (schemaContent) {
-							this._log('Found content element via schema.org text');
-							found = schemaContent;
-						}
-					}
-				}
-				return found;
+			// RFC-2202 Story B: from here on, the five legacy extraction steps
+			// (find/recover/filter/normalize/export) are sequenced by the pure
+			// core orchestrator through a compat adapter. The adapter wraps each
+			// step exactly as it ran inline — same order, same profileStep keys,
+			// same debug removals, same fallback paths — so the public output is
+			// unchanged; only the sequencing moved into the core.
+			return this.runOrchestratedPipeline({
+				clone,
+				options,
+				metadata,
+				schemaOrgData,
+				smallImages,
+				debugRemovals,
+				profileStep,
+				profile,
+				doProfile,
+				startTime,
+				pageMetaTags,
+				extractorStage
 			});
-
-			if (!mainContent) {
-				const fallbackContent = this._serializeFallbackBody();
-				const endTime = Date.now();
-				const fallbackResult: DefuddleResponse = {
-					content: fallbackContent,
-					...metadata,
-					wordCount: this.countHtmlWords(fallbackContent),
-					parseTime: Math.round(endTime - startTime),
-					metaTags: pageMetaTags
-				};
-				return extractorStage ? this.withExtractorStageMetadata(fallbackResult, extractorStage) : fallbackResult;
-			}
-			const contentElement = mainContent;
-
-			// Remove h1-adjacent date/author metadata blocks from the content.
-			// These are extracted as frontmatter but also appear in the body when a
-			// wide container (e.g. <main>) is selected as the content element.
-			profileStep('removeMetadataBlock', () => {
-				if (metadata.published || metadata.author) {
-					removeMetadataBlock(contentElement);
-				}
-				// Remove <wbr> elements — word break opportunity hints that carry no
-				// content but cause unwanted whitespace during standardization.
-				contentElement.querySelectorAll('wbr').forEach(el => el.remove());
-			});
-
-			// Pull in footnote sections that live outside the main content element
-			profileStep('adoptExternalFootnotes', () => {
-				if (options.standardize) {
-					this.adoptExternalFootnotes(contentElement, clone);
-				}
-			});
-
-			// Standardize footnotes before cleanup (CSS sidenotes use display:none)
-			profileStep('standardizeFootnotesCallouts', () => {
-				if (options.standardize) {
-					standardizeFootnotes(contentElement);
-					standardizeCallouts(contentElement);
-				}
-			});
-
-			// Remove small images
-			profileStep('removeSmallImages', () => {
-				if (options.removeSmallImages) {
-					removeSmallImages(clone, smallImages, this.debug);
-				}
-			});
-
-			// Remove hidden elements using computed styles
-			profileStep('removeHiddenElements', () => {
-				if (options.removeHiddenElements) {
-					removeHiddenElements(clone, this.debug, debugRemovals);
-				}
-			});
-
-			// Remove "eyebrow" category labels before selector removal — these
-			// are anchored on the first <h1>, which some sites strip via class
-			// (e.g. Substack's .post-title) in the selector phase.
-			profileStep('removeEyebrowLabel', () => {
-				if (options.removeContentPatterns) {
-					removeEyebrowLabel(contentElement, this.debug, debugRemovals);
-				}
-			});
-
-			// Remove clutter using selectors — deterministic removal of known
-			// non-content elements (nav, footer, .sidebar, etc.) by class/id.
-			// Runs before scoring so the heuristic scorer sees a cleaner DOM.
-			profileStep('removeBySelector', () => {
-				if (options.removeExactSelectors || options.removePartialSelectors) {
-					removeBySelector(
-						clone,
-						this.debug,
-						options.removeExactSelectors,
-						options.removePartialSelectors,
-						contentElement,
-						debugRemovals,
-						options.removeHiddenElements === false
-					);
-				}
-			});
-
-			// Remove non-content blocks by scoring — heuristic removal based
-			// on link density, text ratios, and navigation indicators.
-			profileStep('removeLowScoring', () => {
-				if (options.removeLowScoring) {
-					ContentScorer.scoreAndRemove(clone, this.debug, debugRemovals, contentElement);
-				}
-			});
-
-			// Remove elements by content patterns (read time, boilerplate, article cards)
-			profileStep('removeByContentPattern', () => {
-				if (options.removeContentPatterns) {
-					const url = this.options.url || this.doc.URL || '';
-					removeByContentPattern(contentElement, this.debug, url, metadata.title || '', metadata.description || '', debugRemovals);
-				}
-			});
-
-			// Normalize the main content. The doc argument preserves its historical
-		// value — the caller's live document — because resolveSvgColors measures
-		// CSS var() colors through the live window, which working clones lack.
-			// Element factories accept either document.
-			profileStep('standardizeContent', () => {
-				if (options.standardize) {
-					standardizeContent(contentElement, metadata, this.sourceDoc, this.debug, doProfile ? profile : undefined);
-				}
-			});
-
-			// Resolve relative URLs to absolute
-			profileStep('resolveRelativeUrls', () => this.resolveRelativeUrls(contentElement));
-
-			// Remove duplicate images (same alt, different resolution)
-			// after all image processing and URL resolution is complete
-			this._deduplicateImages(contentElement);
-
-			// Remove cover/hero image that duplicates the metadata image.
-			// If the content image has a higher-resolution srcset URL, upgrade metadata.
-			const bestCoverUrl = this._removeCoverImage(contentElement, metadata.image || '');
-			if (bestCoverUrl) {
-				metadata.image = bestCoverUrl;
-			}
-
-			// Neutralizing an unsafe root strips the selector's id/class.
-			const debugSelector = this.debug ? this.getElementSelector(mainContent) : '';
-
-			// Strip dangerous elements and URI attributes from the final output.
-			// Runs unconditionally — the pipeline steps above are all optional, so
-			// this is the only guaranteed sanitization boundary on this path.
-			// Safe to mutate: mainContent belongs to the clone, not the live document.
-			const unsafeContentRoot = this._stripUnsafeElements(mainContent as HTMLElement);
-
-			// Never serialize an unsafe root, even after neutralization.
-			const content = unsafeContentRoot ? '' : mainContent.outerHTML;
-			const endTime = Date.now();
-
-			const result: DefuddleResponse = {
-				content,
-				...metadata,
-				wordCount: this.countHtmlWords(content),
-				parseTime: Math.round(endTime - startTime),
-				metaTags: pageMetaTags
-			};
-
-			if (this.debug) {
-				result.debug = {
-					contentSelector: debugSelector,
-					removals: debugRemovals
-				};
-			}
-
-			if (this.options.profile) {
-				result.profile = profile;
-			}
-
-			return extractorStage ? this.withExtractorStageMetadata(result, extractorStage) : result;
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
 			const errorContent = this._serializeFallbackBody();
@@ -1283,6 +1175,362 @@ export class Defuddle {
 			};
 			return extractorStage ? this.withExtractorStageMetadata(errorResult, extractorStage) : errorResult;
 		}
+	}
+
+	/**
+	 * RFC-2202 Story B compat adapter: expose the five legacy parseInternal
+	 * steps (find/recover/filter/normalize/export) as stage ports for the pure
+	 * core orchestrator.
+	 *
+	 * The mapping is deliberately mechanical — every port body is the verbatim
+	 * legacy step sequence (same order, same profileStep keys, same debug
+	 * removal accumulation, same fallback/error results), so routing through
+	 * `runOrchestrator` changes nothing observable:
+	 *
+	 * - find: locate the main content element (contentSelector or scoring,
+	 *   then data-defuddle expansion and schema.org text refinement).
+	 * - recover: metadata-block removal plus footnote/callout recovery — the
+	 *   steps that rescue content the removal passes would otherwise destroy.
+	 * - filter: the removal passes (small images, hidden elements, selectors,
+	 *   scoring, content patterns).
+	 * - normalize: standardization, URL resolution, image dedupe/cover removal.
+	 * - export: sanitize, serialize, and assemble the `DefuddleResponse`.
+	 *
+	 * No main content (`root === null`) reproduces the legacy early return:
+	 * recover/filter/normalize pass through without touching the DOM and
+	 * export emits the sanitized-body fallback result.
+	 *
+	 * The legacy path never issues skip directives, but each port's `skip`
+	 * still has a defined meaning (the step's mutations do not run and the
+	 * content passes through untouched) so the port contract stays total.
+	 */
+	private runOrchestratedPipeline(input: LegacyPipelineInput): DefuddleResponse {
+		const source: StageSourceReference = {
+			id: this.context.source.url ?? 'no-url',
+			kind: this.context.source.urlSource
+		};
+
+		const find: StagePort<LegacyPipelineInput, LocatedContent<LegacyContentElement>> = {
+			run: (pipeline) => {
+				// Find main content
+				const mainContent = pipeline.profileStep('findMainContent', (): Element | null => {
+					let found: Element | null = null;
+					if (pipeline.options.contentSelector) {
+						found = pipeline.clone.querySelector(pipeline.options.contentSelector);
+						this._log('Using contentSelector:', pipeline.options.contentSelector, found ? 'found' : 'not found');
+					}
+					if (!found) {
+						found = this.findMainContent(pipeline.clone);
+					}
+
+					// If the selected element is inside defuddle extractor output,
+					// expand to the whole container so post + comments stay together.
+					if (found) {
+						const defuddleAncestor = found.closest('[data-defuddle]');
+						if (defuddleAncestor) {
+							found = defuddleAncestor;
+						}
+					}
+
+					// If we fell back to <body>, try using schema.org articleBody/text
+					// to find a more specific content element within the DOM.
+					if (found && found.tagName.toLowerCase() === 'body') {
+						const schemaText = this._getSchemaText(pipeline.schemaOrgData);
+						if (schemaText) {
+							const schemaContent = this._findElementBySchemaText(pipeline.clone.body, schemaText);
+							if (schemaContent) {
+								this._log('Found content element via schema.org text');
+								found = schemaContent;
+							}
+						}
+					}
+					return found;
+				});
+
+				return createLocatedContent(
+					{
+						root: mainContent,
+						titleRoot: null,
+						relatedRoots: [],
+						confidence: mainContent ? 1 : 0,
+						evidence: []
+					},
+					source
+				);
+			},
+			// Skipping find locates nothing; export then emits the sanitized-body
+			// fallback result, matching the legacy no-main-content path.
+			skip: () =>
+				createLocatedContent(
+					{
+						root: null,
+						titleRoot: null,
+						relatedRoots: [],
+						confidence: 0,
+						evidence: ['find-skipped']
+					},
+					source
+				)
+		};
+
+		const recover: StagePort<LocatedContent<LegacyContentElement>, RecoveredContent<LegacyContentElement>> = {
+			run: (previous) => {
+				const contentElement = previous.payload.root;
+				if (!contentElement) {
+					return createRecoveredContent({ root: null, changes: [] }, previous);
+				}
+				const changes: string[] = [];
+
+				// Remove h1-adjacent date/author metadata blocks from the content.
+				// These are extracted as frontmatter but also appear in the body when a
+				// wide container (e.g. <main>) is selected as the content element.
+				input.profileStep('removeMetadataBlock', () => {
+					if (input.metadata.published || input.metadata.author) {
+						removeMetadataBlock(contentElement);
+						changes.push('metadata-block');
+					}
+					// Remove <wbr> elements — word break opportunity hints that carry no
+					// content but cause unwanted whitespace during standardization.
+					contentElement.querySelectorAll('wbr').forEach(el => el.remove());
+				});
+
+				// Pull in footnote sections that live outside the main content element
+				input.profileStep('adoptExternalFootnotes', () => {
+					if (input.options.standardize) {
+						this.adoptExternalFootnotes(contentElement, input.clone);
+						changes.push('external-footnotes');
+					}
+				});
+
+				// Standardize footnotes before cleanup (CSS sidenotes use display:none)
+				input.profileStep('standardizeFootnotesCallouts', () => {
+					if (input.options.standardize) {
+						standardizeFootnotes(contentElement);
+						standardizeCallouts(contentElement);
+						changes.push('footnotes', 'callouts');
+					}
+				});
+
+				return createRecoveredContent({ root: contentElement, changes }, previous);
+			},
+			// Skipping recover leaves the located content untouched.
+			skip: (previous) =>
+				createRecoveredContent({ root: previous.payload.root, changes: [] }, previous)
+		};
+
+		const filter: StagePort<RecoveredContent<LegacyContentElement>, FilteredContent<LegacyContentElement>> = {
+			run: (previous) => {
+				const contentElement = previous.payload.root;
+				if (!contentElement) {
+					return createFilteredContent({ root: null, removedCount: 0 }, previous);
+				}
+				const removalsBefore = input.debugRemovals.length;
+
+				// Remove small images
+				input.profileStep('removeSmallImages', () => {
+					if (input.options.removeSmallImages) {
+						removeSmallImages(input.clone, input.smallImages, this.debug);
+					}
+				});
+
+				// Remove hidden elements using computed styles
+				input.profileStep('removeHiddenElements', () => {
+					if (input.options.removeHiddenElements) {
+						removeHiddenElements(input.clone, this.debug, input.debugRemovals);
+					}
+				});
+
+				// Remove "eyebrow" category labels before selector removal — these
+				// are anchored on the first <h1>, which some sites strip via class
+				// (e.g. Substack's .post-title) in the selector phase.
+				input.profileStep('removeEyebrowLabel', () => {
+					if (input.options.removeContentPatterns) {
+						removeEyebrowLabel(contentElement, this.debug, input.debugRemovals);
+					}
+				});
+
+				// Remove clutter using selectors — deterministic removal of known
+				// non-content elements (nav, footer, .sidebar, etc.) by class/id.
+				// Runs before scoring so the heuristic scorer sees a cleaner DOM.
+				input.profileStep('removeBySelector', () => {
+					if (input.options.removeExactSelectors || input.options.removePartialSelectors) {
+						removeBySelector(
+							input.clone,
+							this.debug,
+							input.options.removeExactSelectors,
+							input.options.removePartialSelectors,
+							contentElement,
+							input.debugRemovals,
+							input.options.removeHiddenElements === false
+						);
+					}
+				});
+
+				// Remove non-content blocks by scoring — heuristic removal based
+				// on link density, text ratios, and navigation indicators.
+				input.profileStep('removeLowScoring', () => {
+					if (input.options.removeLowScoring) {
+						ContentScorer.scoreAndRemove(input.clone, this.debug, input.debugRemovals, contentElement);
+					}
+				});
+
+				// Remove elements by content patterns (read time, boilerplate, article cards)
+				input.profileStep('removeByContentPattern', () => {
+					if (input.options.removeContentPatterns) {
+						const url = this.options.url || this.doc.URL || '';
+						removeByContentPattern(contentElement, this.debug, url, input.metadata.title || '', input.metadata.description || '', input.debugRemovals);
+					}
+				});
+
+				return createFilteredContent(
+					{ root: contentElement, removedCount: input.debugRemovals.length - removalsBefore },
+					previous
+				);
+			},
+			// Skipping filter leaves the recovered content untouched.
+			skip: (previous) =>
+				createFilteredContent({ root: previous.payload.root, removedCount: 0 }, previous)
+		};
+
+		const normalize: StagePort<FilteredContent<LegacyContentElement>, NormalizedContent<LegacyContentElement>> = {
+			run: (previous) => {
+				const contentElement = previous.payload.root;
+				if (!contentElement) {
+					return createNormalizedContent({ root: null, html: '' }, previous);
+				}
+
+				// Normalize the main content. The doc argument preserves its historical
+				// value — the caller's live document — because resolveSvgColors measures
+				// CSS var() colors through the live window, which working clones lack.
+				// Element factories accept either document.
+				input.profileStep('standardizeContent', () => {
+					if (input.options.standardize) {
+						standardizeContent(contentElement, input.metadata, this.sourceDoc, this.debug, input.doProfile ? input.profile : undefined);
+					}
+				});
+
+				// Resolve relative URLs to absolute
+				input.profileStep('resolveRelativeUrls', () => this.resolveRelativeUrls(contentElement));
+
+				// Remove duplicate images (same alt, different resolution)
+				// after all image processing and URL resolution is complete
+				this._deduplicateImages(contentElement);
+
+				// Remove cover/hero image that duplicates the metadata image.
+				// If the content image has a higher-resolution srcset URL, upgrade metadata.
+				const bestCoverUrl = this._removeCoverImage(contentElement, input.metadata.image || '');
+				if (bestCoverUrl) {
+					input.metadata.image = bestCoverUrl;
+				}
+
+				// The final HTML is intentionally not serialized here: export must
+				// sanitize the tree first (neutralizing an unsafe root strips its
+				// id/class), so this field stays empty until export runs.
+				return createNormalizedContent({ root: contentElement, html: '' }, previous);
+			},
+			// Skipping normalize leaves the filtered content untouched.
+			skip: (previous) =>
+				createNormalizedContent({ root: previous.payload.root, html: '' }, previous)
+		};
+
+		const exporter: StagePort<NormalizedContent<LegacyContentElement>, ExportedOutput<DefuddleResponse>> = {
+			run: (previous) => {
+				const mainContent = previous.payload.root;
+				if (!mainContent) {
+					// Legacy fallback path: nothing was located, return the whole
+					// sanitized body (no debug/profile fields on this branch).
+					return createExportedOutput(
+						{ format: 'defuddle-response', value: this.buildBodyFallbackResponse(input) },
+						previous
+					);
+				}
+
+				// Neutralizing an unsafe root strips the selector's id/class.
+				const debugSelector = this.debug ? this.getElementSelector(mainContent) : '';
+
+				// Strip dangerous elements and URI attributes from the final output.
+				// Runs unconditionally — the pipeline steps above are all optional, so
+				// this is the only guaranteed sanitization boundary on this path.
+				// Safe to mutate: mainContent belongs to the clone, not the live document.
+				const unsafeContentRoot = this._stripUnsafeElements(mainContent as HTMLElement);
+
+				// Never serialize an unsafe root, even after neutralization.
+				const content = unsafeContentRoot ? '' : mainContent.outerHTML;
+				const endTime = Date.now();
+
+				const result: DefuddleResponse = {
+					content,
+					...input.metadata,
+					wordCount: this.countHtmlWords(content),
+					parseTime: Math.round(endTime - input.startTime),
+					metaTags: input.pageMetaTags
+				};
+
+				if (this.debug) {
+					result.debug = {
+						contentSelector: debugSelector,
+						removals: input.debugRemovals
+					};
+				}
+
+				if (this.options.profile) {
+					result.profile = input.profile;
+				}
+
+				return createExportedOutput(
+					{
+						format: 'defuddle-response',
+						value: input.extractorStage
+							? this.withExtractorStageMetadata(result, input.extractorStage)
+							: result
+					},
+					previous
+				);
+			},
+			// Skipping export cannot serialize the content element; emit the
+			// sanitized-body fallback result instead. (Legacy never skips.)
+			skip: (previous) =>
+				createExportedOutput(
+					{ format: 'defuddle-response', value: this.buildBodyFallbackResponse(input) },
+					previous
+				)
+		};
+
+		const ports: OrchestratorPorts<LegacyPipelineInput, LegacyContentElement, DefuddleResponse> = {
+			find,
+			recover,
+			filter,
+			normalize,
+			export: exporter
+		};
+
+		// The legacy path never passes skip directives, so every stage runs
+		// exactly once. Per-stage lifecycle states (`orchestrated.stages`) are
+		// intentionally not surfaced in the legacy response to keep the public
+		// output byte-identical.
+		const orchestrated = runOrchestrator(input, ports);
+		return orchestrated.output.payload.value;
+	}
+
+	/**
+	 * Build the legacy no-content result: the whole (sanitized, URL-resolved)
+	 * body with metadata. Shared by the export port's no-main-content branch
+	 * and its skip branch; mirrors the historical early return, including the
+	 * extractor-stage metadata merge and the absence of debug/profile fields.
+	 */
+	private buildBodyFallbackResponse(input: LegacyPipelineInput): DefuddleResponse {
+		const fallbackContent = this._serializeFallbackBody();
+		const endTime = Date.now();
+		const fallbackResult: DefuddleResponse = {
+			content: fallbackContent,
+			...input.metadata,
+			wordCount: this.countHtmlWords(fallbackContent),
+			parseTime: Math.round(endTime - input.startTime),
+			metaTags: input.pageMetaTags
+		};
+		return input.extractorStage
+			? this.withExtractorStageMetadata(fallbackResult, input.extractorStage)
+			: fallbackResult;
 	}
 
 	private countHtmlWords(content: string): number {
