@@ -13,8 +13,11 @@
  * Story B adds the block closed set (in this module): headings, paragraphs,
  * blockquotes, lists, code, math, tables, figures, callouts and thematic
  * breaks, with child types restricted to the legal block/inline foundation.
- * Story C adds the inline closed set plus the exhaustiveness gate. Metadata,
- * resources and document-level schema belong to RFC-3102; runtime validation
+ * Story C adds the inline closed set (also in this module): emphasis, strong,
+ * delete, inline code, inline math, links, images, breaks and footnote
+ * references, plus the `assertNeverProfileNode` exhaustiveness gate.
+ * Metadata, resources and document-level schema belong to RFC-3102; runtime
+ * validation
  * beyond ID and location format (e.g. heading levels or callout kinds from
  * untrusted input) belongs to RFC-3103.
  *
@@ -117,14 +120,109 @@ export interface ProfileUnknownInlineNode extends ProfileNodeBase {
 }
 
 /**
- * Inline content foundation exposed to Story B block containers: the Story A
- * inline primitives. Story C will extend this union with the real inline
- * kinds (emphasis, links, ...). Constraining inline slots to this type means
- * `document` and block nodes can never occupy them, and the only "unknown"
- * allowed inline is the defined inline degradation — no arbitrary primitive
- * or block can bypass the contract.
+ * Inline emphasis (`<em>`-style stress). Children are inline content only,
+ * so block nodes are structurally impossible inside emphasis.
  */
-export type ProfileInlineNode = ProfileTextNode | ProfileUnknownInlineNode;
+export interface ProfileEmphasisNode extends ProfileNodeBase {
+	readonly kind: 'emphasis';
+	readonly children: readonly ProfileInlineNode[];
+}
+
+/** Inline strong importance (`<strong>`-style). Children are inline-only. */
+export interface ProfileStrongNode extends ProfileNodeBase {
+	readonly kind: 'strong';
+	readonly children: readonly ProfileInlineNode[];
+}
+
+/** Inline strikethrough/deletion (`<del>`/`<s>`). Children are inline-only. */
+export interface ProfileDeleteNode extends ProfileNodeBase {
+	readonly kind: 'delete';
+	readonly children: readonly ProfileInlineNode[];
+}
+
+/**
+ * An inline code span. Leaf node holding the raw code text in `value`:
+ * mirroring CommonMark code spans, nested inline nodes are unrepresentable.
+ */
+export interface ProfileCodeInlineNode extends ProfileNodeBase {
+	readonly kind: 'codeInline';
+	readonly value: string;
+}
+
+/**
+ * An inline math expression holding its serialized formula (e.g. TeX source).
+ * Leaf node: it carries no `children`.
+ */
+export interface ProfileMathInlineNode extends ProfileNodeBase {
+	readonly kind: 'mathInline';
+	readonly value: string;
+}
+
+/**
+ * A hyperlink. Carries only safe semantic fields: `href` (already resolved
+ * and sanitized by the producer — URL safety is pipeline work owned by the
+ * DOM-facing stages, not this DOM-free model), an optional `title`, and
+ * inline children. There is deliberately no arbitrary-`attributes`,
+ * `class`, `style` or DOM-`id` escape hatch; resource-table indirection and
+ * deduplication belong to RFC-3102.
+ */
+export interface ProfileLinkNode extends ProfileNodeBase {
+	readonly kind: 'link';
+	readonly href: string;
+	readonly title?: string;
+	readonly children: readonly ProfileInlineNode[];
+}
+
+/**
+ * An inline image. Leaf node with only safe semantic fields: `src`
+ * (resolved and sanitized URL, see {@link ProfileLinkNode}), optional `alt`
+ * text — omitted when the source carries no alt attribute, so an absent alt
+ * stays distinguishable from `alt=""` — and an optional `title`. Images
+ * never nest inline content; resource deduplication belongs to RFC-3102.
+ */
+export interface ProfileImageNode extends ProfileNodeBase {
+	readonly kind: 'image';
+	readonly src: string;
+	readonly alt?: string;
+	readonly title?: string;
+}
+
+/** A hard line break inside inline content. Leaf: it carries no `children`. */
+export interface ProfileBreakNode extends ProfileNodeBase {
+	readonly kind: 'break';
+}
+
+/**
+ * A footnote reference inside inline content. Leaf node carrying the
+ * normalized footnote label in `reference`; binding that label to a
+ * document-level footnote definition (and dangling-reference checking) is
+ * RFC-3102/3103 work, so Story C only fixes the inline shape.
+ */
+export interface ProfileFootnoteRefNode extends ProfileNodeBase {
+	readonly kind: 'footnoteRef';
+	readonly reference: string;
+}
+
+/**
+ * Inline content closed set as of Story C: the inline kinds legal inside
+ * inline slots (heading/paragraph children, table cells, figure captions and
+ * nested emphasis-like wrappers). Constraining inline slots to this type
+ * means `document` and block nodes can never occupy them, and the only
+ * "unknown" allowed inline is the defined inline degradation — no arbitrary
+ * primitive or block can bypass the contract.
+ */
+export type ProfileInlineNode =
+	| ProfileTextNode
+	| ProfileEmphasisNode
+	| ProfileStrongNode
+	| ProfileDeleteNode
+	| ProfileCodeInlineNode
+	| ProfileMathInlineNode
+	| ProfileLinkNode
+	| ProfileImageNode
+	| ProfileBreakNode
+	| ProfileFootnoteRefNode
+	| ProfileUnknownInlineNode;
 
 /**
  * Block content closed set as of Story B. Block containers (blockquotes,
@@ -242,10 +340,12 @@ export interface ProfileThematicBreakNode extends ProfileNodeBase {
 }
 
 /**
- * The Profile node algebra. Story A shipped the primitives, Story B the block
- * kinds, and Story C will add the inline kinds to this same union. Exhaustive
- * switches over it must use {@link normalizeProfileNodeKind} (and, from
- * Story C on, the `assertNeverProfileNode` gate) so new kinds fail loudly.
+ * The Profile node algebra. Story A shipped the primitives, Story B the
+ * block kinds and Story C the inline kinds, so this union is now the
+ * complete RFC-3101 initial closed set. Exhaustive switches over it must
+ * narrow every member explicitly and gate the `default` path with
+ * {@link assertNeverProfileNode} (see {@link normalizeProfileNodeKind}) so
+ * new kinds fail loudly.
  */
 export type ProfileNode =
 	| ProfileTextNode
@@ -262,9 +362,18 @@ export type ProfileNode =
 	| ProfileTableNode
 	| ProfileFigureNode
 	| ProfileCalloutNode
-	| ProfileThematicBreakNode;
+	| ProfileThematicBreakNode
+	| ProfileEmphasisNode
+	| ProfileStrongNode
+	| ProfileDeleteNode
+	| ProfileCodeInlineNode
+	| ProfileMathInlineNode
+	| ProfileLinkNode
+	| ProfileImageNode
+	| ProfileBreakNode
+	| ProfileFootnoteRefNode;
 
-/** Closed set of Profile node kinds: Story A primitives + Story B blocks. */
+/** Closed set of Profile node kinds: primitives, Story B blocks, Story C inlines. */
 export type ProfileNodeKind =
 	| 'text'
 	| 'document'
@@ -280,7 +389,16 @@ export type ProfileNodeKind =
 	| 'table'
 	| 'figure'
 	| 'callout'
-	| 'thematicBreak';
+	| 'thematicBreak'
+	| 'emphasis'
+	| 'strong'
+	| 'delete'
+	| 'codeInline'
+	| 'mathInline'
+	| 'link'
+	| 'image'
+	| 'break'
+	| 'footnoteRef';
 
 /** Closed set of machine-readable construction/validation issue codes. */
 export type ProfileNodeIssueCode = 'invalid-node-id' | 'invalid-source-location';
@@ -434,6 +552,119 @@ export function createUnknownInlineNode(
 }
 
 /**
+ * Create a frozen emphasis node. `children` is copied into a frozen array
+ * of inline nodes; block children are rejected at the type level.
+ */
+export function createEmphasisNode(
+	id: NodeId,
+	children: readonly ProfileInlineNode[],
+	location?: ProfileSourceLocation
+): ProfileEmphasisNode {
+	const node: ProfileEmphasisNode = { kind: 'emphasis', id, children: frozenChildren(children) };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen strong node with copied, frozen inline children. */
+export function createStrongNode(
+	id: NodeId,
+	children: readonly ProfileInlineNode[],
+	location?: ProfileSourceLocation
+): ProfileStrongNode {
+	const node: ProfileStrongNode = { kind: 'strong', id, children: frozenChildren(children) };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen delete (strikethrough) node with frozen inline children. */
+export function createDeleteNode(
+	id: NodeId,
+	children: readonly ProfileInlineNode[],
+	location?: ProfileSourceLocation
+): ProfileDeleteNode {
+	const node: ProfileDeleteNode = { kind: 'delete', id, children: frozenChildren(children) };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/**
+ * Create a frozen inline code span. Leaf: the code text never has
+ * `children`, matching CommonMark code spans.
+ */
+export function createCodeInlineNode(
+	id: NodeId,
+	value: string,
+	location?: ProfileSourceLocation
+): ProfileCodeInlineNode {
+	const node: ProfileCodeInlineNode = { kind: 'codeInline', id, value };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen inline math node. Leaf: it carries no `children`. */
+export function createMathInlineNode(
+	id: NodeId,
+	value: string,
+	location?: ProfileSourceLocation
+): ProfileMathInlineNode {
+	const node: ProfileMathInlineNode = { kind: 'mathInline', id, value };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/**
+ * Create a frozen link node. `href` is stored exactly as given: resolution
+ * and sanitization happen upstream in the DOM-facing stages, and the node
+ * model exposes only the safe semantic fields (`href`, `title`, inline
+ * children) with no arbitrary-attribute escape hatch. `title` is omitted
+ * when unknown.
+ */
+export function createLinkNode(
+	id: NodeId,
+	href: string,
+	children: readonly ProfileInlineNode[],
+	title?: string,
+	location?: ProfileSourceLocation
+): ProfileLinkNode {
+	const untitled: ProfileLinkNode = { kind: 'link', id, href, children: frozenChildren(children) };
+	const node: ProfileLinkNode = title === undefined ? untitled : { ...untitled, title };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/**
+ * Create a frozen image (leaf) node. `src` is stored exactly as given — see
+ * {@link createLinkNode}. `alt` and `title` are omitted when unknown, so an
+ * absent alt stays distinguishable from an explicitly empty one.
+ */
+export function createImageNode(
+	id: NodeId,
+	src: string,
+	alt?: string,
+	title?: string,
+	location?: ProfileSourceLocation
+): ProfileImageNode {
+	let node: ProfileImageNode = { kind: 'image', id, src };
+	if (alt !== undefined) {
+		node = { ...node, alt };
+	}
+	if (title !== undefined) {
+		node = { ...node, title };
+	}
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen hard break node. Leaf: it carries no `children`. */
+export function createBreakNode(id: NodeId, location?: ProfileSourceLocation): ProfileBreakNode {
+	const node: ProfileBreakNode = { kind: 'break', id };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen footnote reference node. Leaf: it carries no `children`. */
+export function createFootnoteRefNode(
+	id: NodeId,
+	reference: string,
+	location?: ProfileSourceLocation
+): ProfileFootnoteRefNode {
+	const node: ProfileFootnoteRefNode = { kind: 'footnoteRef', id, reference };
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/**
  * Create a frozen heading node. `level` is constrained 1-6 at the type level;
  * validating untrusted runtime levels belongs to RFC-3103.
  */
@@ -572,9 +803,23 @@ export function createThematicBreakNode(id: NodeId, location?: ProfileSourceLoca
 }
 
 /**
- * Closed-set round trip for node kinds. The exhaustive switch (no default
- * branch) makes adding a `ProfileNodeKind` member a compile error until this
- * function — and every other exhaustive switch — handles it explicitly.
+ * Exhaustiveness gate for Profile node switches. In a switch that covers
+ * every {@link ProfileNodeKind} member, the `default` branch sees `never`, so
+ * calling this helper there type-checks. Adding a kind without handling it
+ * turns the call site into a compile error, and a value that still slips
+ * through at runtime (e.g. from an unvalidated payload) fails loudly with a
+ * diagnostic dump instead of being silently mishandled.
+ */
+export function assertNeverProfileNode(value: never): never {
+	throw new Error(`Unhandled ProfileNode value reached an exhaustive switch: ${JSON.stringify(value)}`);
+}
+
+/**
+ * Closed-set round trip for node kinds. The switch covers every
+ * {@link ProfileNodeKind} member explicitly and its `default` branch gates on
+ * {@link assertNeverProfileNode}, so adding a `ProfileNodeKind` member is a
+ * compile error until this function — and every other switch gated the same
+ * way — handles it.
  */
 export function normalizeProfileNodeKind(kind: ProfileNodeKind): ProfileNodeKind {
 	switch (kind) {
@@ -593,7 +838,18 @@ export function normalizeProfileNodeKind(kind: ProfileNodeKind): ProfileNodeKind
 		case 'figure':
 		case 'callout':
 		case 'thematicBreak':
+		case 'emphasis':
+		case 'strong':
+		case 'delete':
+		case 'codeInline':
+		case 'mathInline':
+		case 'link':
+		case 'image':
+		case 'break':
+		case 'footnoteRef':
 			return kind;
+		default:
+			return assertNeverProfileNode(kind);
 	}
 }
 
@@ -618,6 +874,15 @@ export function isProfileNodeKind(value: string): value is ProfileNodeKind {
 		case 'figure':
 		case 'callout':
 		case 'thematicBreak':
+		case 'emphasis':
+		case 'strong':
+		case 'delete':
+		case 'codeInline':
+		case 'mathInline':
+		case 'link':
+		case 'image':
+		case 'break':
+		case 'footnoteRef':
 			return true;
 		default:
 			return false;
