@@ -21,6 +21,8 @@ import { removeMetadataBlock } from './removals/metadata-block';
 import { getComputedStyle, textPreview, countWords } from './utils';
 import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassName } from './utils/dom';
 import { isRecord } from './utils/unknown';
+import { createProcessingContext, type ProcessingContext } from './core/input/create-context';
+import type { InputError, InputErrorCode } from './core/input/contracts';
 
 interface StyleChange {
 	selector: string;
@@ -39,11 +41,43 @@ const UNSAFE_ELEMENT_TAGS = new Set([
 	'ANIMATE', 'SET', 'ANIMATEMOTION', 'ANIMATETRANSFORM', 'ANIMATECOLOR', 'DISCARD'
 ]);
 
+/** Pipeline defaults merged once at the context-creating entry (RFC-2101 Story C). */
+const DEFAULT_PARSE_OPTIONS: DefuddleOptions = {
+	removeExactSelectors: true,
+	removePartialSelectors: true,
+	removeHiddenElements: true,
+	removeLowScoring: true,
+	removeSmallImages: true,
+	removeContentPatterns: true,
+	standardize: true,
+	includeReplies: 'extractors'
+};
+
+/**
+ * Structured invalid-input error surfaced by the legacy entry points when the
+ * processing context cannot be created (RFC-2101 Story C bridge).
+ */
+export class DefuddleInputError extends Error {
+	readonly code: InputErrorCode;
+
+	constructor(error: InputError) {
+		super(`[defuddle] ${error.code}: ${error.message}`);
+		this.name = 'DefuddleInputError';
+		this.code = error.code;
+	}
+}
+
+/** Legacy callers may pass an empty URL meaning "unspecified"; the context treats it as absent. */
+function normalizeExplicitUrl(url: string | undefined): string | undefined {
+	return typeof url === 'string' && url !== '' ? url : undefined;
+}
+
 export class Defuddle {
 	// Reassigned briefly during the schema.org fallback so re-extraction runs
 	// against a sanitized clone instead of the caller's live document.
 	private doc: Document;
 	private options: DefuddleOptions;
+	private readonly context: ProcessingContext;
 	private debug: boolean;
 	private _schemaOrgData: unknown;
 	private _schemaOrgExtracted = false;
@@ -55,13 +89,41 @@ export class Defuddle {
 
 	/**
 	 * Create a new Defuddle instance
+	 *
+	 * This constructor is the single context-creation entry (RFC-2101 Story C):
+	 * it builds the ProcessingContext via `createProcessingContext`, resolves
+	 * the effective URL (explicit options.url > document URL > none), and merges
+	 * the default options once. `parseInternal` only consumes the merged values.
+	 * Structured invalid input throws `DefuddleInputError`.
+	 *
 	 * @param doc - The document to parse
 	 * @param options - Options for parsing
 	 */
 	constructor(doc: Document, options: DefuddleOptions = {}) {
+		const contextResult = createProcessingContext({
+			document: doc,
+			url: normalizeExplicitUrl(options.url)
+		});
+		if (!contextResult.ok) {
+			throw new DefuddleInputError(contextResult.error);
+		}
+
 		this.doc = doc;
-		this.options = options;
+		this.context = contextResult.context;
+		this.options = {
+			...DEFAULT_PARSE_OPTIONS,
+			...options,
+			url: contextResult.context.source.url
+		};
 		this.debug = options.debug || false;
+	}
+
+	/**
+	 * Effective page URL resolved by the processing context
+	 * (`explicit` > `document` > `none`); `undefined` when no URL was resolvable.
+	 */
+	get effectiveUrl(): string | undefined {
+		return this.context.source.url;
 	}
 
 	/**
@@ -828,14 +890,6 @@ export class Defuddle {
 		}
 
 		const options = {
-			removeExactSelectors: true,
-			removePartialSelectors: true,
-			removeHiddenElements: true,
-			removeLowScoring: true,
-			removeSmallImages: true,
-			removeContentPatterns: true,
-			standardize: true,
-			includeReplies: 'extractors',
 			...this.options,
 			...overrideOptions
 		};

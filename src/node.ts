@@ -5,6 +5,10 @@ import { toMarkdown } from './markdown';
 /**
  * Parse HTML content from a Document, HTML string, or JSDOM instance.
  * Accepts any DOM Document implementation (linkedom, JSDOM, happy-dom, etc.).
+ *
+ * RFC-2101 Story C: the effective URL (explicit url > document URL > none)
+ * is resolved by the ProcessingContext created in the Defuddle constructor —
+ * the single context-creation entry. This wrapper no longer computes it.
  * @param input Document instance, HTML string, or JSDOM-like object with window.document
  * @param url URL of the page being parsed
  * @param options Optional parsing options
@@ -16,6 +20,8 @@ export async function Defuddle(
 	options?: DefuddleOptions
 ): Promise<DefuddleResponse> {
 	let doc: Document;
+	// Truthy string only; an empty URL means "unspecified" for the context.
+	let explicitUrl = typeof url === 'string' && url !== '' ? url : undefined;
 
 	if (typeof input === 'string') {
 		// @deprecated Pass a Document instead of an HTML string.
@@ -26,19 +32,22 @@ export async function Defuddle(
 		// @deprecated Pass doc.window.document directly instead of a JSDOM instance.
 		// JSDOM instance input will be removed in the next major version.
 		doc = input.window.document;
-		url = url || input.window.location?.href;
+		const locationHref = input.window.location?.href;
+		if (explicitUrl === undefined && typeof locationHref === 'string' && locationHref !== '') {
+			explicitUrl = locationHref;
+		}
 	} else {
 		doc = input as Document;
 	}
 
-	const pageUrl = url || doc.URL || 'about:blank';
-
-	const defuddle = new DefuddleClass(doc, {
-		...options,
-		url: pageUrl
-	});
-
+	// The constructor creates the ProcessingContext (single entry) and merges
+	// default options; `url: undefined` mirrors the legacy precedence where a
+	// missing url falls back to the document URL instead of options.url.
+	const defuddle = new DefuddleClass(doc, { ...options, url: explicitUrl });
 	const result = await defuddle.parseAsync();
+
+	// Stable projection of the context-resolved URL; legacy default for "none".
+	const pageUrl = defuddle.effectiveUrl ?? 'about:blank';
 
 	toMarkdown(result, options ?? {}, pageUrl);
 
