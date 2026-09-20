@@ -208,7 +208,7 @@ const BLOCK_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Tags the visitor maps onto block structures by name (semantics may add more). */
-const BLOCK_STRUCTURE_TAGS: ReadonlySet<string> = new Set([
+export const BLOCK_STRUCTURE_TAGS: ReadonlySet<string> = new Set([
 	'p',
 	'h1',
 	'h2',
@@ -301,7 +301,10 @@ function collectRawText(node: CanonicalDomNode): string {
 }
 
 /** Is this element block-producing by tag or by semantic role? */
-function isBlockProducing(element: CanonicalDomNode, semantics: CanonicalElementSemantics | undefined): boolean {
+export function isBlockProducingElement(
+	element: CanonicalDomNode,
+	semantics: CanonicalElementSemantics | undefined
+): boolean {
 	if (semantics !== undefined && BLOCK_SEMANTIC_ROLES.has(semantics.role)) {
 		return true;
 	}
@@ -901,7 +904,7 @@ class Canonicalizer {
 				continue;
 			}
 
-			if (isBlockProducing(child, semantics)) {
+			if (isBlockProducingElement(child, semantics)) {
 				// Illegal block/inline nesting: handler first, typed issue otherwise.
 				for (const node of this.handleUnknown(child, 'inline', {
 					unhandledCode: 'illegal-block-in-inline-slot',
