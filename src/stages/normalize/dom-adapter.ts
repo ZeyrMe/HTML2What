@@ -37,6 +37,38 @@ export type CanonicalDomNodeKind =
 	| 'processing-instruction';
 
 /**
+ * Restricted, semantic-only element payload (RFC-3202 Story B).
+ *
+ * The port deliberately exposes *no* arbitrary DOM attributes
+ * (`class`, `id`, `data-*`, `style`, event handlers): adapters map the
+ * elements they adapt onto one closed semantic role, or omit `semantics`
+ * entirely. The canonicalizer consumes these roles as-is and never
+ * re-reads raw attributes.
+ *
+ * Field rules:
+ * - `href` / `src` are the adapter-provided safe semantic strings — already
+ *   sanitized and, when applicable, already resolved by the DOM-facing host
+ *   integration. Relative references are legal here; the canonicalizer
+ *   stores them verbatim and never resolves URLs itself.
+ * - optional text fields (`title`, `alt`) are omitted (not `undefined`) when
+ *   the source carries none, so absence stays distinguishable from empty.
+ * - `level` is the closed heading range 1-6; `ordered` / `header` are
+ *   booleans. Adapters must validate before adapting; the canonicalizer
+ *   defensively checks and reports instead of trusting.
+ */
+export type CanonicalElementSemantics =
+	| { readonly role: 'heading'; readonly level: number }
+	| { readonly role: 'list'; readonly ordered: boolean }
+	| { readonly role: 'link'; readonly href: string; readonly title?: string }
+	| {
+			readonly role: 'image';
+			readonly src: string;
+			readonly alt?: string;
+			readonly title?: string;
+		}
+	| { readonly role: 'table-cell'; readonly header: boolean };
+
+/**
  * One adapted DOM node: a plain, host-implementation-free record.
  *
  * Field rules (adapters must uphold them; the canonicalizer trusts but
@@ -47,6 +79,9 @@ export type CanonicalDomNodeKind =
  * - `text` is defined only for `text` / `cdata-section` nodes (raw,
  *   uncollapsed text — whitespace canonicalization is the canonicalizer's
  *   job).
+ * - `semantics` is present only for `element` nodes the adapter mapped onto
+ *   a semantic role (Story B; see {@link CanonicalElementSemantics}); absent
+ *   otherwise.
  * - `childNodes` is a frozen static snapshot (empty for leaves).
  * - `location` is the optional already-validated source position; `undefined`
  *   when the host cannot report one.
@@ -55,6 +90,7 @@ export interface CanonicalDomNode {
 	readonly kind: CanonicalDomNodeKind;
 	readonly tagName: string | undefined;
 	readonly text: string | undefined;
+	readonly semantics?: CanonicalElementSemantics;
 	readonly childNodes: readonly CanonicalDomNode[];
 	readonly location: ProfileSourceLocation | undefined;
 }
@@ -78,6 +114,7 @@ export function freezeCanonicalDomNode(node: CanonicalDomNode): Readonly<Canonic
 		kind: node.kind,
 		tagName: node.tagName,
 		text: node.text,
+		semantics: node.semantics === undefined ? undefined : Object.freeze({ ...node.semantics }),
 		childNodes: Object.freeze([...node.childNodes]),
 		location: node.location
 	});

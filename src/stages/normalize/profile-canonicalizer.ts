@@ -1,34 +1,36 @@
 /**
- * RFC-3202 Story A — DOM-to-Profile canonicalizer visitor (text + paragraph).
+ * RFC-3202 Story B — DOM-to-Profile canonicalizer visitor.
  *
- * Converts an already-filtered DOM tree — read exclusively through the
- * {@link DomCanonicalizerAdapter} port — into a `document` ProfileNode tree
- * plus an empty `DocumentProfile`, and immediately validates the output with
- * `validateProfileNode`. Failures are returned explicitly, never silently
- * repaired.
+ * Story A delivered the block/inline visitor skeleton with text and
+ * paragraphs. Story B migrates the structural closed set: headings,
+ * blockquotes, nested lists/list items, tables (ragged rows allowed),
+ * figures with captions, links and images.
  *
- * Story A scope (only `text` and `paragraph` are produced):
- * - Block context (`document` root and every block slot): `<p>` elements
- *   become `paragraph` nodes; runs of top-level text are aggregated into one
- *   `paragraph` per run. Only block-legal nodes are emitted.
- * - Inline context (paragraph children): only text nodes (and explicit
- *   callback results) are emitted.
+ * Everything is read exclusively through the {@link DomCanonicalizerAdapter}
+ * port; semantic fields (heading level, ordered list, safe href/src/alt/title,
+ * table-cell grouping) come only from the port's restricted
+ * {@link CanonicalElementSemantics} — never from raw DOM attributes. The
+ * canonicalizer never resolves URLs: relative href/src strings are written
+ * into the Profile exactly as the adapter provided them.
+ *
+ * Structural rules:
+ * - Every context is explicitly block or inline. Block-producing structures
+ *   in inline slots route through the `onUnknownNode` callback first and are
+ *   reported as typed issues when unhandled — never silently lifted or lost.
+ * - Unknown elements MUST be handled by an explicit `onUnknownNode` callback;
+ *   there is no built-in raw-HTML or sanitizer fallback. Missing callbacks,
+ *   `undefined` returns and illegal kinds all produce typed issues.
  * - Adjacent text runs merge; whitespace-only text and empty paragraphs are
- *   dropped; HTML whitespace in ordinary text collapses to a single space
- *   and is trimmed at paragraph boundaries.
- * - Unknown elements MUST be handled by an explicit `onUnknownNode`
- *   callback; there is no built-in raw-HTML or sanitizer fallback. Returning
- *   `undefined` from the callback, or omitting the callback entirely while
- *   unknown nodes exist, produces a typed issue — content is never silently
- *   lifted or dropped.
- * - Illegal block/inline nesting (a block-producing element such as `<p>`
- *   in an inline slot) is likewise routed to the callback first and reported
- *   as a typed issue when unhandled.
+ *   dropped; HTML whitespace in ordinary text collapses to a single space and
+ *   is trimmed at paragraph boundaries (Story A behavior, unchanged).
+ * - Tables keep rows exactly as adapted — ragged rows are preserved, column
+ *   consistency is validator/RFC-3103 work.
  *
  * Identity and immutability:
  * - `NodeId`s are minted locally per `canonicalizeProfile` call, starting at
- *   `n1` and increasing in generation order. DOM ids are never reused.
- * - All output (nodes, issue lists, result object, profile) is frozen.
+ *   `n1`, container-first in generation order. DOM ids are never reused.
+ * - All output (nodes, issue lists, result object, profile) is frozen, and
+ *   `validateProfileNode` runs immediately after output.
  *
  * Module constraints:
  * - Depends only on `src/profile` (DOM-free domain model) and the local
@@ -39,22 +41,38 @@
  */
 
 import {
+	createBlockquoteNode,
 	createDocumentNode,
+	createFigureNode,
+	createHeadingNode,
+	createImageNode,
+	createLinkNode,
+	createListItemNode,
+	createListNode,
 	createNodeId,
 	createParagraphNode,
+	createTableNode,
 	createTextNode,
 	type NodeId,
 	type ProfileBlockNode,
 	type ProfileDocumentNode,
+	type ProfileHeadingLevel,
 	type ProfileInlineNode,
-	type ProfileNode
+	type ProfileListItemNode,
+	type ProfileNode,
+	type ProfileTableCell,
+	type ProfileTableRow
 } from '../../profile/nodes';
 import {
 	validateProfileNode,
 	type ProfileValidationIssue
 } from '../../profile/validation/validator';
 import { createDocumentProfile, type FrozenDocumentProfile } from '../../profile/document';
-import type { CanonicalDomNode, DomCanonicalizerAdapter } from './dom-adapter';
+import type {
+	CanonicalDomNode,
+	CanonicalElementSemantics,
+	DomCanonicalizerAdapter
+} from './dom-adapter';
 
 /** Content slot the visitor is currently writing into. */
 export type ProfileSlot = 'block' | 'inline';
@@ -73,7 +91,17 @@ export type CanonicalizationIssueCode =
 	/** The handler returned a node kind that is illegal in the requested slot. */
 	| 'handler-illegal-node-kind'
 	/** The adapter produced a structurally invalid port node. */
-	| 'invalid-adapter-node';
+	| 'invalid-adapter-node'
+	/** The adapter produced element semantics with an invalid shape or value. */
+	| 'invalid-adapter-semantics'
+	/** A heading carried a level outside the closed 1-6 range. */
+	| 'invalid-heading-level'
+	/** Content appeared directly inside a list outside an `<li>` and could not be represented. */
+	| 'invalid-list-child'
+	/** Content appeared directly inside a table row outside a cell and could not be represented. */
+	| 'invalid-table-row-child'
+	/** Content inside a table (e.g. `<caption>`) has no slot in the table node shape. */
+	| 'unrepresentable-table-child';
 
 /** One frozen canonicalization issue with a stable code and human message. */
 export interface CanonicalizationIssue {
@@ -87,28 +115,28 @@ export interface CanonicalizationIssue {
 
 /**
  * Context handed to the unknown-node callback. The callback receives the
- * adapted node, the slot it must produce legal nodes for, a local
- * `NodeId` mint (ids continue the caller's `n1…` sequence), and the
- * visitor's own recursive walkers so Story B/C handlers can build subtrees
- * without re-implementing inline/block rules. Callbacks never receive raw
- * DOM attributes — only the port shape.
+ * adapted node, the slot it must produce legal nodes for, a local `NodeId`
+ * mint (ids continue the caller's `n1…` sequence), and the visitor's own
+ * recursive walkers so handlers can build subtrees without re-implementing
+ * inline/block rules. Callbacks never receive raw DOM attributes — only the
+ * port shape and its restricted semantic roles.
  */
 export interface UnknownNodeContext {
 	readonly node: CanonicalDomNode;
 	readonly slot: ProfileSlot;
 	/** Mint the next `NodeId` from this canonicalizer run's sequence. */
 	readonly mintNodeId: () => NodeId;
-	/** Canonicalize a node list into inline-legal nodes (Story A: text runs only). */
+	/** Canonicalize a node list into inline-legal nodes. */
 	readonly canonicalizeInline: (nodes: readonly CanonicalDomNode[]) => readonly ProfileInlineNode[];
-	/** Canonicalize a node list into block-legal nodes (Story A: paragraphs only). */
+	/** Canonicalize a node list into block-legal nodes. */
 	readonly canonicalizeBlock: (nodes: readonly CanonicalDomNode[]) => readonly ProfileBlockNode[];
 }
 
 /**
- * Explicit handler for elements Story A does not know. May return one node,
- * several nodes, or `undefined` (= "not handled", which becomes a typed
- * issue). Returned nodes must be legal for `context.slot`; illegal kinds are
- * reported, not repaired.
+ * Explicit handler for elements this canonicalizer does not know. May return
+ * one node, several nodes, or `undefined` (= "not handled", which becomes a
+ * typed issue). Returned nodes must be legal for `context.slot`; illegal
+ * kinds are reported, not repaired.
  */
 export type UnknownNodeHandler = (
 	context: UnknownNodeContext
@@ -163,6 +191,25 @@ const BLOCK_KINDS: ReadonlySet<string> = new Set([
 	'unknownBlock'
 ]);
 
+/** Tags the visitor maps onto block structures by name (semantics may add more). */
+const BLOCK_STRUCTURE_TAGS: ReadonlySet<string> = new Set([
+	'p',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'blockquote',
+	'ul',
+	'ol',
+	'table',
+	'figure'
+]);
+
+/** Tags the visitor treats as structural, content-free table scaffolding. */
+const TABLE_SCAFFOLD_TAGS: ReadonlySet<string> = new Set(['colgroup', 'col']);
+
 /** HTML space characters that collapse in ordinary text. */
 const HTML_WHITESPACE_RUN = /[ \t\n\r\f]+/g;
 
@@ -188,6 +235,29 @@ function asLegalInline(node: ProfileNode): ProfileInlineNode | undefined {
 /** Narrow one handler-returned node to a legal block node, or `undefined`. */
 function asLegalBlock(node: ProfileNode): ProfileBlockNode | undefined {
 	return BLOCK_KINDS.has(node.kind) ? (node as ProfileBlockNode) : undefined;
+}
+
+/** Does this tag name map onto a heading level (h1…h6)? */
+function headingLevelFromTag(tagName: string): ProfileHeadingLevel | undefined {
+	const digit = tagName.length === 2 && tagName[0] === 'h' ? tagName[1] : undefined;
+	if (digit !== undefined && digit >= '1' && digit <= '6') {
+		return Number(digit) as ProfileHeadingLevel;
+	}
+	return undefined;
+}
+
+/** Is this element block-producing by tag or by semantic role? */
+function isBlockProducing(element: CanonicalDomNode, semantics: CanonicalElementSemantics | undefined): boolean {
+	if (semantics !== undefined && (semantics.role === 'heading' || semantics.role === 'list')) {
+		return true;
+	}
+	return BLOCK_STRUCTURE_TAGS.has(element.tagName ?? '');
+}
+
+/** One adapted table row plus whether it came from a `<thead>` group. */
+interface AdaptedTableRow {
+	readonly cells: readonly { readonly cell: ProfileTableCell; readonly header: boolean }[];
+	readonly inHead: boolean;
 }
 
 /** Per-run visitor. One instance per `canonicalizeProfile` call. */
@@ -222,6 +292,53 @@ class Canonicalizer {
 		);
 	}
 
+	/**
+	 * Read and defensively validate an element's restricted semantics.
+	 * Reports `invalid-adapter-semantics` and returns `undefined` when the
+	 * adapter produced an invalid shape or value; tag-based fallback then
+	 * applies where one exists.
+	 */
+	private readSemantics(element: CanonicalDomNode): CanonicalElementSemantics | undefined {
+		const semantics = element.semantics;
+		if (semantics === undefined) return undefined;
+		const tag = element.tagName;
+		const role = semantics.role;
+		let valid = false;
+		switch (role) {
+			case 'heading':
+				valid = Number.isInteger(semantics.level) && semantics.level >= 1 && semantics.level <= 6;
+				break;
+			case 'list':
+				valid = typeof semantics.ordered === 'boolean';
+				break;
+			case 'link':
+				valid = typeof semantics.href === 'string' &&
+					(semantics.title === undefined || typeof semantics.title === 'string');
+				break;
+			case 'image':
+				valid = typeof semantics.src === 'string' &&
+					(semantics.alt === undefined || typeof semantics.alt === 'string') &&
+					(semantics.title === undefined || typeof semantics.title === 'string');
+				break;
+			case 'table-cell':
+				valid = typeof semantics.header === 'boolean';
+				break;
+			default:
+				valid = false;
+				break;
+		}
+		if (!valid) {
+			this.report(
+				'invalid-adapter-semantics',
+				'block',
+				tag,
+				`adapter produced invalid '${role}' semantics for element <${tag ?? '?'}>`
+			);
+			return undefined;
+		}
+		return semantics;
+	}
+
 	/** Build the `document` root for an adapted host tree. */
 	canonicalizeRoot(root: CanonicalDomNode): ProfileDocumentNode {
 		const rootId = this.mintNodeId();
@@ -232,9 +349,9 @@ class Canonicalizer {
 	// -- Block context ------------------------------------------------------
 
 	/**
-	 * Canonicalize a node list in block context. `<p>` yields a paragraph;
-	 * runs of top-level text aggregate into one paragraph per run; anything
-	 * else routes to the unknown-node handler.
+	 * Canonicalize a node list in block context. Structural elements yield
+	 * their Profile node; runs of top-level text aggregate into one paragraph
+	 * per run; anything else routes to the unknown-node handler.
 	 */
 	canonicalizeBlock(nodes: readonly CanonicalDomNode[]): ProfileBlockNode[] {
 		const blocks: ProfileBlockNode[] = [];
@@ -267,9 +384,9 @@ class Canonicalizer {
 				);
 				continue;
 			}
-			if (child.tagName === 'p') {
-				const paragraph = this.canonicalizeParagraph(child);
-				if (paragraph !== undefined) blocks.push(paragraph);
+			const structural = this.canonicalizeBlockElement(child);
+			if (structural !== undefined) {
+				blocks.push(...structural);
 				continue;
 			}
 			for (const node of this.handleUnknown(child, 'block')) {
@@ -281,7 +398,82 @@ class Canonicalizer {
 		return blocks;
 	}
 
-	/** Canonicalize one `<p>` element; `undefined` when it canonicalizes to empty. */
+	/**
+	 * Canonicalize one element in block context into structural Profile
+	 * nodes, or return `undefined` when the element is not structural and
+	 * must route through the unknown-node handler.
+	 */
+	private canonicalizeBlockElement(element: CanonicalDomNode): readonly ProfileBlockNode[] | undefined {
+		const tag = element.tagName ?? '';
+		const semantics = this.readSemantics(element);
+
+		// Semantics first: an adapter may map non-standard markup (e.g. a
+		// div-based heading or list) onto a semantic role.
+		if (semantics?.role === 'heading') {
+			return [this.canonicalizeHeading(element, semantics.level as ProfileHeadingLevel)];
+		}
+		if (semantics?.role === 'list') {
+			return [this.canonicalizeList(element, semantics.ordered)];
+		}
+		// Inline semantic roles (link/image) appearing directly in a block
+		// slot are wrapped into one paragraph — the defined block-level
+		// representation of inline content, mirroring top-level text runs.
+		if (semantics?.role === 'image' || semantics?.role === 'link') {
+			const paragraphId = this.mintNodeId();
+			const inline = this.canonicalizeInline([element]);
+			if (inline.length === 0) return [];
+			return [createParagraphNode(paragraphId, inline, element.location)];
+		}
+
+		switch (tag) {
+			case 'p':
+				return this.canonicalizeParagraphList(element);
+			case 'h1':
+			case 'h2':
+			case 'h3':
+			case 'h4':
+			case 'h5':
+			case 'h6': {
+				const level = headingLevelFromTag(tag);
+				if (level === undefined) break;
+				return [this.canonicalizeHeading(element, level)];
+			}
+			case 'blockquote':
+				return [this.canonicalizeBlockquote(element)];
+			case 'ul':
+				return [this.canonicalizeList(element, false)];
+			case 'ol':
+				return [this.canonicalizeList(element, true)];
+			case 'table':
+				return [this.canonicalizeTable(element)];
+			case 'figure':
+				return [this.canonicalizeFigure(element)];
+			default:
+				break;
+		}
+		return undefined;
+	}
+
+	/** Canonicalize one heading element; container id is minted first. */
+	private canonicalizeHeading(element: CanonicalDomNode, level: ProfileHeadingLevel): ProfileBlockNode {
+		const id = this.mintNodeId();
+		const inline = this.canonicalizeInline(element.childNodes);
+		return createHeadingNode(id, level, inline, element.location);
+	}
+
+	/** Canonicalize one blockquote element; container id is minted first. */
+	private canonicalizeBlockquote(element: CanonicalDomNode): ProfileBlockNode {
+		const id = this.mintNodeId();
+		const children = this.canonicalizeBlock(element.childNodes);
+		return createBlockquoteNode(id, children, element.location);
+	}
+
+	/** Canonicalize one `<p>` element; `[]` when it canonicalizes to empty. */
+	private canonicalizeParagraphList(element: CanonicalDomNode): readonly ProfileBlockNode[] {
+		const paragraph = this.canonicalizeParagraph(element);
+		return paragraph === undefined ? [] : [paragraph];
+	}
+
 	private canonicalizeParagraph(element: CanonicalDomNode): ProfileBlockNode | undefined {
 		const inline = this.canonicalizeInline(element.childNodes);
 		if (inline.length === 0) return undefined;
@@ -289,13 +481,248 @@ class Canonicalizer {
 		return createParagraphNode(paragraphId, inline, element.location);
 	}
 
+	// -- Lists ---------------------------------------------------------------
+
+	/**
+	 * Canonicalize one list. `<li>` children become list items; any other
+	 * child element routes through the unknown-node handler and each legal
+	 * block it produces is wrapped into its own list item (explicit handler
+	 * opt-in, never a silent lift). Bare text inside a list has no slot and
+	 * is reported as `invalid-list-child`.
+	 */
+	private canonicalizeList(element: CanonicalDomNode, ordered: boolean): ProfileBlockNode {
+		const listId = this.mintNodeId();
+		const items: ProfileListItemNode[] = [];
+		for (const child of element.childNodes) {
+			if (isNonContentKind(child.kind)) continue;
+			if (isTextKind(child.kind)) {
+				this.report(
+					'invalid-list-child',
+					'block',
+					element.tagName,
+					`text "${collapseWhitespace(child.text ?? '').trim()}" appeared directly inside <${element.tagName ?? '?'}> outside a list item and was dropped`
+				);
+				continue;
+			}
+			if (child.kind !== 'element' || typeof child.tagName !== 'string') {
+				this.report(
+					'invalid-adapter-node',
+					'block',
+					child.tagName,
+					`adapter produced a ${child.kind} node with no usable element shape inside a list`
+				);
+				continue;
+			}
+			if (child.tagName === 'li') {
+				const itemId = this.mintNodeId();
+				const children = this.canonicalizeBlock(child.childNodes);
+				items.push(createListItemNode(itemId, children, child.location));
+				continue;
+			}
+			for (const node of this.handleUnknown(child, 'block')) {
+				const block = asLegalBlock(node);
+				if (block === undefined) continue;
+				// The handler explicitly produced a block for a non-`<li>`
+				// child; wrap it so nothing the handler returned is lost.
+				const itemId = this.mintNodeId();
+				items.push(createListItemNode(itemId, [block], child.location));
+			}
+		}
+		return createListNode(listId, ordered, items, element.location);
+	}
+
+	// -- Tables ---------------------------------------------------------------
+
+	/**
+	 * Canonicalize one table. Rows keep their adapted cell counts — ragged
+	 * rows are preserved (column consistency is validator work). The header
+	 * row is the first row from a `<thead>` group, else the first row whose
+	 * cells are all header cells; every other row becomes a body row.
+	 * Non-row children route through the unknown-node handler; anything that
+	 * produces nodes has no slot in the table shape and is reported as
+	 * `unrepresentable-table-child`.
+	 */
+	private canonicalizeTable(element: CanonicalDomNode): ProfileBlockNode {
+		const tableId = this.mintNodeId();
+		const rows: AdaptedTableRow[] = [];
+		for (const child of element.childNodes) {
+			if (isNonContentKind(child.kind)) continue;
+			if (isTextKind(child.kind)) {
+				this.report(
+					'invalid-table-row-child',
+					'block',
+					'table',
+					`text "${collapseWhitespace(child.text ?? '').trim()}" appeared directly inside a table outside a cell and was dropped`
+				);
+				continue;
+			}
+			if (child.kind !== 'element' || typeof child.tagName !== 'string') {
+				this.report(
+					'invalid-adapter-node',
+					'block',
+					child.tagName,
+					`adapter produced a ${child.kind} node with no usable element shape inside a table`
+				);
+				continue;
+			}
+			const tag = child.tagName;
+			if (tag === 'tr') {
+				rows.push(this.canonicalizeTableRow(child, false));
+				continue;
+			}
+			if (tag === 'thead' || tag === 'tbody' || tag === 'tfoot') {
+				for (const groupChild of child.childNodes) {
+					if (isNonContentKind(groupChild.kind)) continue;
+					if (groupChild.kind === 'element' && groupChild.tagName === 'tr') {
+						rows.push(this.canonicalizeTableRow(groupChild, tag === 'thead'));
+						continue;
+					}
+					if (groupChild.kind === 'element' && TABLE_SCAFFOLD_TAGS.has(groupChild.tagName ?? '')) {
+						continue;
+					}
+					this.reportUnrepresentableTableChild(groupChild);
+				}
+				continue;
+			}
+			if (TABLE_SCAFFOLD_TAGS.has(tag)) continue;
+			this.reportUnrepresentableTableChild(child);
+		}
+
+		let headerRowIndex = rows.findIndex((row) => row.inHead);
+		if (headerRowIndex < 0) {
+			headerRowIndex = rows.findIndex(
+				(row) => row.cells.length > 0 && row.cells.every((entry) => entry.header)
+			);
+		}
+		const headerRow: ProfileTableRow =
+			headerRowIndex >= 0 ? this.toProfileRow(rows[headerRowIndex] ?? { cells: [], inHead: false }) : [];
+		const bodyRows: ProfileTableRow[] = [];
+		for (const [index, row] of rows.entries()) {
+			if (index !== headerRowIndex) bodyRows.push(this.toProfileRow(row));
+		}
+		return createTableNode(tableId, headerRow, bodyRows, element.location);
+	}
+
+	/** Report one table child that has no slot in the table node shape. */
+	private reportUnrepresentableTableChild(child: CanonicalDomNode): void {
+		if (isTextKind(child.kind)) {
+			this.report(
+				'invalid-table-row-child',
+				'block',
+				'table',
+				`text "${collapseWhitespace(child.text ?? '').trim()}" appeared directly inside a table outside a cell and was dropped`
+			);
+			return;
+		}
+		const produced = this.handleUnknown(child, 'block');
+		if (produced.length > 0) {
+			this.report(
+				'unrepresentable-table-child',
+				'block',
+				child.tagName,
+				`content of <${child.tagName ?? '?'}> inside a table has no slot in the table node shape and was dropped`
+			);
+		}
+	}
+
+	/** Canonicalize one `<tr>` into adapted cells. */
+	private canonicalizeTableRow(element: CanonicalDomNode, inHead: boolean): AdaptedTableRow {
+		const cells: { cell: ProfileTableCell; header: boolean }[] = [];
+		for (const child of element.childNodes) {
+			if (isNonContentKind(child.kind)) continue;
+			if (isTextKind(child.kind)) {
+				this.report(
+					'invalid-table-row-child',
+					'inline',
+					'tr',
+					`text "${collapseWhitespace(child.text ?? '').trim()}" appeared directly inside a table row outside a cell and was dropped`
+				);
+				continue;
+			}
+			if (child.kind !== 'element' || typeof child.tagName !== 'string') {
+				this.report(
+					'invalid-adapter-node',
+					'inline',
+					child.tagName,
+					`adapter produced a ${child.kind} node with no usable element shape inside a table row`
+				);
+				continue;
+			}
+			const semantics = this.readSemantics(child);
+			if (semantics?.role === 'table-cell') {
+				cells.push({
+					cell: this.canonicalizeInline(child.childNodes),
+					header: semantics.header
+				});
+				continue;
+			}
+			const tag = child.tagName;
+			if (tag === 'th' || tag === 'td') {
+				cells.push({
+					cell: this.canonicalizeInline(child.childNodes),
+					header: tag === 'th'
+				});
+				continue;
+			}
+			// Non-cell element: the handler may opt in; produced inline nodes
+			// form one extra (non-header) cell so nothing is silently lost.
+			const produced = this.handleUnknown(child, 'inline');
+			const cellInline: ProfileInlineNode[] = [];
+			for (const node of produced) {
+				const inline = asLegalInline(node);
+				if (inline !== undefined) cellInline.push(inline);
+			}
+			if (cellInline.length > 0) cells.push({ cell: cellInline, header: false });
+		}
+		return { cells, inHead };
+	}
+
+	/** Materialize one adapted row into a Profile row. */
+	private toProfileRow(row: AdaptedTableRow): ProfileTableRow {
+		return row.cells.map((entry) => entry.cell);
+	}
+
+	// -- Figures ---------------------------------------------------------------
+
+	/**
+	 * Canonicalize one figure. Non-`<figcaption>` children are canonicalized
+	 * in block context (children first, then the caption, so ids stay
+	 * deterministic regardless of caption position); multiple figcaptions
+	 * merge into one caption.
+	 */
+	private canonicalizeFigure(element: CanonicalDomNode): ProfileBlockNode {
+		const figureId = this.mintNodeId();
+		const contentNodes: CanonicalDomNode[] = [];
+		const captionNodes: CanonicalDomNode[] = [];
+		for (const child of element.childNodes) {
+			if (isNonContentKind(child.kind)) continue;
+			if (child.kind === 'element' && child.tagName === 'figcaption') {
+				captionNodes.push(child);
+				continue;
+			}
+			contentNodes.push(child);
+		}
+		const children = this.canonicalizeBlock(contentNodes);
+		const captionParts: ProfileInlineNode[] = [];
+		for (const caption of captionNodes) {
+			captionParts.push(...this.canonicalizeInline(caption.childNodes));
+		}
+		return createFigureNode(
+			figureId,
+			children,
+			captionParts.length === 0 ? undefined : captionParts,
+			element.location
+		);
+	}
+
 	// -- Inline context -----------------------------------------------------
 
 	/**
 	 * Canonicalize a node list in inline context. Text collapses, merges and
-	 * trims at the boundaries; block-producing elements (`<p>` in Story A)
-	 * are illegal here and route through the handler or a typed issue;
-	 * anything else routes to the unknown-node handler.
+	 * trims at the boundaries; links and images come from restricted adapter
+	 * semantics (href/src written verbatim — no URL resolution here);
+	 * block-producing elements are illegal here and route through the handler
+	 * or a typed issue; anything else routes to the unknown-node handler.
 	 */
 	canonicalizeInline(nodes: readonly CanonicalDomNode[]): ProfileInlineNode[] {
 		const parts: ProfileInlineNode[] = [];
@@ -333,7 +760,22 @@ class Canonicalizer {
 				);
 				continue;
 			}
-			if (child.tagName === 'p') {
+			const semantics = this.readSemantics(child);
+
+			// Restricted semantic roles: safe href/src/title/alt only.
+			if (semantics?.role === 'link') {
+				const linkId = this.mintNodeId();
+				const children = this.canonicalizeInline(child.childNodes);
+				parts.push(createLinkNode(linkId, semantics.href, children, semantics.title, child.location));
+				continue;
+			}
+			if (semantics?.role === 'image') {
+				const imageId = this.mintNodeId();
+				parts.push(createImageNode(imageId, semantics.src, semantics.alt, semantics.title, child.location));
+				continue;
+			}
+
+			if (isBlockProducing(child, semantics)) {
 				// Illegal block/inline nesting: handler first, typed issue otherwise.
 				for (const node of this.handleUnknown(child, 'inline', {
 					unhandledCode: 'illegal-block-in-inline-slot',
@@ -439,8 +881,9 @@ function mergeAdjacentText(parts: readonly ProfileInlineNode[]): ProfileInlineNo
 }
 
 /**
- * Canonicalize one host tree into a document Profile tree (Story A: text and
- * paragraphs). The root is adapted via `adapter.adapt`, walked in explicit
+ * Canonicalize one host tree into a document Profile tree (Story B: text,
+ * paragraphs, headings, blockquotes, nested lists, tables, figures, links
+ * and images). The root is adapted via `adapter.adapt`, walked in explicit
  * block/inline context, validated with `validateProfileNode` immediately
  * after output, and returned — issues included — as one frozen
  * {@link CanonicalizationResult}. Nothing is silently repaired or dropped:
