@@ -10,6 +10,22 @@
 
 import type { ProfileNode } from './nodes';
 
+/**
+ * Profile schema version: an independent data contract version, explicitly
+ * not the NPM package version. It is defined here rather than imported from
+ * the validator module so that this module stays DOM-free and free of
+ * runtime imports; its value must stay in sync with the validator's
+ * `PROFILE_SCHEMA_VERSION`.
+ */
+export interface ProfileSchemaVersion {
+  readonly major: number;
+  readonly minor: number;
+}
+
+/** The profile schema version written by this factory and serializer. */
+export const PROFILE_SCHEMA_VERSION: Readonly<ProfileSchemaVersion> =
+  Object.freeze({ major: 1, minor: 0 });
+
 /** Closed set of metadata keys extracted from a document. */
 export type MetadataClaimKey =
   | 'title'
@@ -40,6 +56,8 @@ export interface DocumentMetadata {
  * placeholder collections; later Stories will flesh them out.
  */
 export interface DocumentProfile {
+  /** Data-contract schema version (RFC-3103 Story C); independent of the NPM version. */
+  readonly schemaVersion: Readonly<ProfileSchemaVersion>;
   metadata: DocumentMetadata;
   content: import('./nodes').ProfileNode;
   resources: readonly [];
@@ -88,6 +106,7 @@ export function createDocumentProfile(
 
   const frozenMetadata: DocumentMetadata = Object.freeze({ claims });
   const frozenProfile: DocumentProfile = Object.freeze({
+    schemaVersion: PROFILE_SCHEMA_VERSION,
     metadata: frozenMetadata,
     content,
     resources: Object.freeze([]) as readonly [],
@@ -106,6 +125,10 @@ export function createDocumentProfile(
  */
 export function serializeDocumentProfile(profile: Readonly<DocumentProfile>): string {
   const canonical = {
+    schemaVersion: {
+      major: profile.schemaVersion.major,
+      minor: profile.schemaVersion.minor,
+    },
     metadata: {
       claims: profile.metadata.claims
         .map((claim): MetadataClaim => ({ ...claim }))

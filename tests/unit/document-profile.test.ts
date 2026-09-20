@@ -1,6 +1,11 @@
 import { readFileSync } from 'fs';
 import { describe, expect, test } from 'vitest';
-import { createDocumentProfile, serializeDocumentProfile, type MetadataClaim } from '../../src/profile/document';
+import {
+	createDocumentProfile,
+	serializeDocumentProfile,
+	type MetadataClaim,
+	PROFILE_SCHEMA_VERSION
+} from '../../src/profile/document';
 import { createNodeId, createTextNode } from '../../src/profile/nodes';
 
 function content() {
@@ -20,6 +25,8 @@ describe('RFC-3102 Story A document profile', () => {
 		claims[0] = { key: 'title', value: 'mutated', source: 'test', confidence: 0 };
 
 		expect(Object.isFrozen(profile)).toBe(true);
+		expect(profile.schemaVersion).toBe(PROFILE_SCHEMA_VERSION);
+		expect(Object.isFrozen(profile.schemaVersion)).toBe(true);
 		expect(Object.isFrozen(profile.metadata)).toBe(true);
 		expect(Object.isFrozen(profile.metadata.claims)).toBe(true);
 		for (const claim of profile.metadata.claims) expect(Object.isFrozen(claim)).toBe(true);
@@ -50,6 +57,7 @@ describe('RFC-3102 Story A document profile', () => {
 
 		expect(serializeDocumentProfile(first)).toBe(serializeDocumentProfile(second));
 		expect(JSON.parse(serializeDocumentProfile(first))).toEqual({
+			schemaVersion: { major: 1, minor: 0 },
 			metadata: {
 				claims: [
 					{ key: 'author', value: 'Ada', source: 'json-ld', confidence: 0.9 },

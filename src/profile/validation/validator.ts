@@ -16,9 +16,20 @@
  * Story B adds cross-cutting global checks in
  * {@link validateProfileGlobalInvariants}: duplicate NodeId detection across
  * the content tree, duplicate ids in the `resources` / `footnotes` /
- * `provenance` collections, dangling footnote/node references, and a bounded
- * depth (cycle) guard. Story C (schema versioning, fuzz gates) remains out
- * of scope.
+ * `provenance` collections, dangling footnote/node references, and a
+ * bounded depth (cycle) guard.
+ *
+ * Story C adds the Profile data-contract schema version (independent of the
+ * NPM package version): {@link PROFILE_SCHEMA_VERSION} declares the version
+ * this validator implements, {@link checkProfileSchemaVersion} is the stable
+ * compatibility check, `schemaVersion` is an optional top-level profile field
+ * (absent means "written by the current engine" for backward compatibility),
+ * and unknown majors / incompatible future minors report stable codes at the
+ * stable path `/schemaVersion`. Story C also turns the depth guard into an
+ * explicit, configurable gate pair — `maxDepth` and `maxNodes` via
+ * {@link ProfileValidationLimits} — so random or hostile Profiles cannot
+ * cause unbounded work or stack overflow, while default limits keep
+ * legal Profiles validating exactly as before.
  */
 
 import type { ProfileNodeKind } from "../nodes";
@@ -48,7 +59,11 @@ export type ProfileValidationIssueCode =
 	| "duplicate-provenance-id"
 	| "dangling-node-reference"
 	| "dangling-footnote-reference"
-	| "depth-exceeded";
+	| "depth-exceeded"
+	| "node-count-exceeded"
+	| "invalid-schema-version"
+	| "unsupported-schema-major"
+	| "unsupported-schema-minor";
 
 /** One frozen validation issue: stable code, JSON Pointer path, message. */
 export interface ProfileValidationIssue {
@@ -101,6 +116,217 @@ function issue(
 	message: string,
 ): ProfileValidationIssue {
 	return Object.freeze({ code, path, message });
+}
+
+/**
+ * Serialize one issue as deterministic JSON with fixed key order
+ * `code`, `path`, `message`. Safe for golden tests and stable logs.
+ */
+export function serializeProfileValidationIssue(
+	entry: ProfileValidationIssue,
+): string {
+	return JSON.stringify({
+		code: entry.code,
+		path: entry.path,
+		message: entry.message,
+	});
+}
+
+// ---------------------------------------------------------------------------
+// Story C — schema version contract and compatibility check
+// ---------------------------------------------------------------------------
+
+/**
+ * Profile schema version: an independent data contract version, explicitly
+ * not the NPM package version.
+ */
+export interface ProfileSchemaVersion {
+	readonly major: number;
+	readonly minor: number;
+}
+
+/** The schema version this validator implements. */
+export const PROFILE_SCHEMA_VERSION: Readonly<ProfileSchemaVersion> =
+	Object.freeze({ major: 1, minor: 0 });
+
+/** Result of {@link checkProfileSchemaVersion}. */
+export interface ProfileSchemaCompatibility {
+	readonly compatible: boolean;
+	/** Present exactly when `compatible` is false; stable code and path. */
+	readonly issue?: ProfileValidationIssue;
+}
+
+/**
+ * Check an untrusted `schemaVersion` value against the supported versions.
+ *
+ * - Invalid shape (non-object, non-integer or negative `major`/`minor`, extra
+ *   properties) → `invalid-schema-version` at `/schemaVersion`.
+ * - Unknown major → `unsupported-schema-major` at `/schemaVersion`.
+ * - Known major but a future minor newer than the newest supported minor for
+ *   that major → `unsupported-schema-minor` at `/schemaVersion` (the
+ *   validator cannot vouch for features it does not know).
+ * - Otherwise compatible.
+ *
+ * Default supported set: only {@link PROFILE_SCHEMA_VERSION}.
+ */
+export function checkProfileSchemaVersion(
+	input: unknown,
+	supported: readonly ProfileSchemaVersion[] = [PROFILE_SCHEMA_VERSION],
+): ProfileSchemaCompatibility {
+	const record = asRecord(input);
+	if (record === undefined) {
+		return {
+			compatible: false,
+			issue: issue(
+				"invalid-schema-version",
+				"/schemaVersion",
+				"schema version must be an object with integer 'major' and 'minor'",
+			),
+		};
+	}
+	const major = propertyOf(record, "major");
+	const minor = propertyOf(record, "minor");
+	if (
+		typeof major !== "number" ||
+		!Number.isInteger(major) ||
+		major < 0 ||
+		typeof minor !== "number" ||
+		!Number.isInteger(minor) ||
+		minor < 0
+	) {
+		return {
+			compatible: false,
+			issue: issue(
+				"invalid-schema-version",
+				"/schemaVersion",
+				"schema version must have nonnegative integer 'major' and 'minor'",
+			),
+		};
+	}
+	for (const key of Object.keys(record)
+		.filter((key) => key !== "major" && key !== "minor")
+		.sort()) {
+		return {
+			compatible: false,
+			issue: issue(
+				"unexpected-property",
+				`/schemaVersion/${pointerSegment(key)}`,
+				`unexpected property '${key}' on schema version`,
+			),
+		};
+	}
+	const knownMajor = supported.find((version) => version.major === major);
+	if (knownMajor === undefined) {
+		return {
+			compatible: false,
+			issue: issue(
+				"unsupported-schema-major",
+				"/schemaVersion",
+				`schema major version ${major} is unknown (supported majors: ${[
+					...new Set(supported.map((version) => version.major)),
+				]
+					.sort((a, b) => a - b)
+					.join(", ")})`,
+			),
+		};
+	}
+	if (minor > knownMajor.minor) {
+		return {
+			compatible: false,
+			issue: issue(
+				"unsupported-schema-minor",
+				"/schemaVersion",
+				`schema version ${major}.${minor} is newer than supported ${knownMajor.major}.${knownMajor.minor}`,
+			),
+		};
+	}
+	return { compatible: true };
+}
+
+// ---------------------------------------------------------------------------
+// Story C — configurable traversal gates (depth + node count)
+// ---------------------------------------------------------------------------
+
+/** Optional per-call limits for {@link validateProfileNode} and friends. */
+export interface ProfileValidationLimits {
+	/** Max content-tree depth (document root is depth 0). */
+	readonly maxDepth?: number;
+	/** Max total visited nodes across one validation pass. */
+	readonly maxNodes?: number;
+}
+
+/** Default depth gate; equals the historical Story B guard for compat. */
+const DEFAULT_MAX_NODE_DEPTH = 256;
+
+/** Default node-count gate (fuzz/DoS bound; legal profiles stay far below). */
+const DEFAULT_MAX_NODE_COUNT = 100_000;
+
+/** Mutable traversal budget shared by one validation pass. */
+interface TraversalBudget {
+	readonly maxDepth: number;
+	readonly maxNodes: number;
+	visited: number;
+	countReported: boolean;
+}
+
+/** Positive-integer filter for caller-supplied limits. */
+function positiveInteger(value: number | undefined): number | undefined {
+	return typeof value === "number" && Number.isInteger(value) && value >= 1
+		? value
+		: undefined;
+}
+
+/** Build a traversal budget from optional caller limits (invalid → default). */
+function createBudget(
+	limits: ProfileValidationLimits | undefined,
+): TraversalBudget {
+	return {
+		maxDepth: positiveInteger(limits?.maxDepth) ?? DEFAULT_MAX_NODE_DEPTH,
+		maxNodes: positiveInteger(limits?.maxNodes) ?? DEFAULT_MAX_NODE_COUNT,
+		visited: 0,
+		countReported: false,
+	};
+}
+
+/**
+ * Depth + node-count gate shared by every recursive walker. Returns false
+ * when traversal into this node must stop; reports `depth-exceeded` at most
+ * once per offending path and `node-count-exceeded` at most once per pass.
+ */
+function withinBudget(
+	budget: TraversalBudget,
+	depth: number,
+	path: string,
+	emitDepthIssue: boolean,
+	issues: ProfileValidationIssue[],
+): boolean {
+	if (budget.visited >= budget.maxNodes) {
+		if (!budget.countReported) {
+			budget.countReported = true;
+			issues.push(
+				issue(
+					"node-count-exceeded",
+					path,
+					`content tree exceeds maximum node count ${budget.maxNodes}`,
+				),
+			);
+		}
+		return false;
+	}
+	budget.visited += 1;
+	if (depth > budget.maxDepth) {
+		if (emitDepthIssue) {
+			issues.push(
+				issue(
+					"depth-exceeded",
+					path,
+					`content tree exceeds maximum depth ${budget.maxDepth}`,
+				),
+			);
+		}
+		return false;
+	}
+	return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -897,14 +1123,16 @@ function validateTableCell(
  */
 export function validateProfileNode(
 	input: unknown,
+	limits?: ProfileValidationLimits,
 ): readonly ProfileValidationIssue[] {
 	const issues: ProfileValidationIssue[] = [];
-	validateNode(input, "$", issues);
+	validateNode(input, "$", issues, 0, createBudget(limits));
 	return Object.freeze(issues);
 }
 
 /** Closed set of top-level `DocumentProfile` properties (schema version is Story C). */
 const PROFILE_FIELDS: readonly string[] = [
+	"schemaVersion",
 	"metadata",
 	"content",
 	"resources",
@@ -955,14 +1183,28 @@ function checkClosedProperties(
  */
 export function validateDocumentProfile(
 	input: unknown,
+	limits?: ProfileValidationLimits,
 ): readonly ProfileValidationIssue[] {
 	const issues: ProfileValidationIssue[] = [];
+	const budget = createBudget(limits);
 	const profile = asRecord(input);
 	if (profile === undefined) {
 		issues.push(
 			issue("not-an-object", "$", "document profile must be an object"),
 		);
 		return Object.freeze(issues);
+	}
+
+	// Story C: optional schema version contract check. An absent field means a
+	// profile written by the current engine (backward compatible); a present
+	// but invalid/unsupported version fails closed with a stable code at the
+	// stable path `/schemaVersion`.
+	const schemaVersion = propertyOf(profile, "schemaVersion");
+	if (schemaVersion !== undefined) {
+		const compatibility = checkProfileSchemaVersion(schemaVersion);
+		if (!compatibility.compatible && compatibility.issue !== undefined) {
+			issues.push(compatibility.issue);
+		}
 	}
 
 	// unknown top-level properties
@@ -1047,7 +1289,7 @@ export function validateDocumentProfile(
 				),
 			);
 		} else {
-			validateNode(contentRecord, "/content", issues);
+			validateNode(contentRecord, "/content", issues, 0, budget);
 		}
 	}
 
@@ -1075,7 +1317,7 @@ export function validateDocumentProfile(
 
 	// Story B: global duplicate-id / dangling-reference / depth checks run
 	// after the structural pass so structural issues always come first.
-	collectProfileGlobalInvariants(profile, undefined, issues, false);
+	collectProfileGlobalInvariants(profile, undefined, issues, budget, false);
 
 	return Object.freeze(issues);
 }
@@ -1167,16 +1409,10 @@ function validateNode(
 	input: unknown,
 	path: string,
 	issues: ProfileValidationIssue[],
-	depth = 0,
+	depth: number,
+	budget: TraversalBudget,
 ): void {
-	if (depth > MAX_GLOBAL_NODE_DEPTH) {
-		issues.push(
-			issue(
-				"depth-exceeded",
-				path,
-				`content tree exceeds maximum depth ${MAX_GLOBAL_NODE_DEPTH}`,
-			),
-		);
+	if (!withinBudget(budget, depth, path, true, issues)) {
 		return;
 	}
 	const record = asRecord(input);
@@ -1239,14 +1475,14 @@ function validateNode(
 		case "strong":
 		case "delete":
 		case "link":
-			recurseChildren(record, "children", path, issues, depth);
+			recurseChildren(record, "children", path, issues, depth, budget);
 			break;
 		case "list":
-			recurseChildren(record, "items", path, issues, depth);
+			recurseChildren(record, "items", path, issues, depth, budget);
 			break;
 		case "figure":
-			recurseChildren(record, "children", path, issues, depth);
-			recurseChildren(record, "caption", path, issues, depth);
+			recurseChildren(record, "children", path, issues, depth, budget);
+			recurseChildren(record, "caption", path, issues, depth, budget);
 			break;
 		case "table": {
 			const header = propertyOf(record, "header");
@@ -1257,6 +1493,7 @@ function validateNode(
 						`${path}/header/${cellIndex}`,
 						issues,
 						depth,
+						budget,
 					);
 				}
 			}
@@ -1268,11 +1505,12 @@ function validateNode(
 					}
 					for (const [cellIndex, cell] of row.entries()) {
 						recurseTableCell(
-						cell,
-						`${path}/rows/${rowIndex}/${cellIndex}`,
-						issues,
-						depth,
-					);
+							cell,
+							`${path}/rows/${rowIndex}/${cellIndex}`,
+							issues,
+							depth,
+							budget,
+						);
 					}
 				}
 			}
@@ -1290,6 +1528,7 @@ function recurseChildren(
 	path: string,
 	issues: ProfileValidationIssue[],
 	depth: number,
+	budget: TraversalBudget,
 ): void {
 	const children = propertyOf(record, field);
 	if (!Array.isArray(children)) {
@@ -1301,6 +1540,7 @@ function recurseChildren(
 			`${path}/${pointerSegment(field)}/${index}`,
 			issues,
 			depth + 1,
+			budget,
 		);
 	}
 }
@@ -1311,12 +1551,19 @@ function recurseTableCell(
 	cellPath: string,
 	issues: ProfileValidationIssue[],
 	depth: number,
+	budget: TraversalBudget,
 ): void {
 	if (!Array.isArray(cell)) {
 		return;
 	}
 	for (const [nodeIndex, nodeValue] of cell.entries()) {
-		validateNode(nodeValue, `${cellPath}/${nodeIndex}`, issues, depth + 1);
+		validateNode(
+			nodeValue,
+			`${cellPath}/${nodeIndex}`,
+			issues,
+			depth + 1,
+			budget,
+		);
 	}
 }
 
@@ -1337,14 +1584,6 @@ export interface ProfileGlobalContext {
 	/** Canonical footnote definition ids (e.g. `fn1`, `fn2`). */
 	readonly footnoteDefinitionIds?: readonly string[];
 }
-
-/**
- * Maximum accepted content-tree depth (the `document` root is depth 0).
- * Doubles as a cycle guard: a self-referential children chain exhausts the
- * budget and is reported instead of looping. This is a conservative bound,
- * not the Story C fuzz gate.
- */
-const MAX_GLOBAL_NODE_DEPTH = 256;
 
 /** Collect the string `id` of a collection entry, if present and a string. */
 function collectionEntryId(
@@ -1419,9 +1658,9 @@ function optionalArray(
  *    tree and `references[].definitionId` values that resolve to no known
  *    footnote definition; `references[].nodeId` values that resolve to no
  *    node in the content tree.
- * 4. **Depth/cycle guard** — content deeper than
- *    {@link MAX_GLOBAL_NODE_DEPTH} (which also covers cyclic children
- *    chains) is reported, never traversed.
+ * 4. **Depth/cycle guard** — content deeper than the configured `maxDepth`
+ *    (default {@link DEFAULT_MAX_NODE_DEPTH}, which also covers cyclic
+ *    children chains) is reported, never traversed.
  *
  * Issues use stable codes and JSON Pointer paths and are emitted in
  * deterministic order: content tree (depth-first, declaration order), then
@@ -1433,6 +1672,7 @@ function optionalArray(
 export function validateProfileGlobalInvariants(
 	input: unknown,
 	context?: ProfileGlobalContext,
+	limits?: ProfileValidationLimits,
 ): readonly ProfileValidationIssue[] {
 	const issues: ProfileValidationIssue[] = [];
 	const profile = asRecord(input);
@@ -1442,7 +1682,12 @@ export function validateProfileGlobalInvariants(
 		);
 		return Object.freeze(issues);
 	}
-	collectProfileGlobalInvariants(profile, context, issues);
+	collectProfileGlobalInvariants(
+		profile,
+		context,
+		issues,
+		createBudget(limits),
+	);
 	return Object.freeze(issues);
 }
 
@@ -1457,6 +1702,7 @@ function collectProfileGlobalInvariants(
 	profile: Record<string, unknown>,
 	context: ProfileGlobalContext | undefined,
 	issues: ProfileValidationIssue[],
+	budget: TraversalBudget,
 	emitDepthIssue = true,
 ): void {
 	// Known footnote definition ids: profile `footnotes` first, then context.
@@ -1497,8 +1743,9 @@ function collectProfileGlobalInvariants(
 			0,
 			nodeIds,
 			seenNodePaths,
-				reportedDuplicateIds,
+			reportedDuplicateIds,
 			checkDanglingFootnotes ? definitionIds : undefined,
+			budget,
 			emitDepthIssue,
 			issues,
 		);
@@ -1650,7 +1897,7 @@ function collectProfileGlobalInvariants(
  * (children → items → caption → table header/rows). Collects node ids for
  * duplicate detection and later dangling-node checks, reports duplicate ids
  * and dangling `footnoteRef` values at their occurrence paths, and stops
- * descending past {@link MAX_GLOBAL_NODE_DEPTH}.
+ * descending past the configured depth/node-count gates.
  */
 function collectContentInvariants(
 	node: unknown,
@@ -1660,19 +1907,11 @@ function collectContentInvariants(
 	seenNodePaths: Map<string, string>,
 	reportedDuplicateIds: Set<string>,
 	footnoteDefinitionIds: ReadonlySet<string> | undefined,
+	budget: TraversalBudget,
 	emitDepthIssue: boolean,
 	issues: ProfileValidationIssue[],
 ): void {
-	if (depth > MAX_GLOBAL_NODE_DEPTH) {
-		if (emitDepthIssue) {
-			issues.push(
-				issue(
-					"depth-exceeded",
-					path,
-					`content tree exceeds maximum depth ${MAX_GLOBAL_NODE_DEPTH}`,
-				),
-			);
-		}
+	if (!withinBudget(budget, depth, path, emitDepthIssue, issues)) {
 		return;
 	}
 	const record = asRecord(node);
@@ -1732,6 +1971,7 @@ function collectContentInvariants(
 					seenNodePaths,
 					reportedDuplicateIds,
 					footnoteDefinitionIds,
+					budget,
 					emitDepthIssue,
 					issues,
 				);
@@ -1750,6 +1990,7 @@ function collectContentInvariants(
 					seenNodePaths,
 					reportedDuplicateIds,
 					footnoteDefinitionIds,
+					budget,
 					emitDepthIssue,
 					issues,
 				);
@@ -1770,6 +2011,7 @@ function collectContentInvariants(
 						seenNodePaths,
 						reportedDuplicateIds,
 						footnoteDefinitionIds,
+						budget,
 						emitDepthIssue,
 						issues,
 					);
@@ -1788,6 +2030,7 @@ function collectTableCellInvariants(
 	seenNodePaths: Map<string, string>,
 	reportedDuplicateIds: Set<string>,
 	footnoteDefinitionIds: ReadonlySet<string> | undefined,
+	budget: TraversalBudget,
 	emitDepthIssue: boolean,
 	issues: ProfileValidationIssue[],
 ): void {
@@ -1803,6 +2046,7 @@ function collectTableCellInvariants(
 			seenNodePaths,
 			reportedDuplicateIds,
 			footnoteDefinitionIds,
+			budget,
 			emitDepthIssue,
 			issues,
 		);
