@@ -1,6 +1,7 @@
 import { Defuddle as DefuddleClass } from './defuddle';
 import type { DefuddleOptions, DefuddleResponse } from './types';
-import { toMarkdown } from './markdown';
+import { LegacyMarkdownExporter } from './exporters/legacy-markdown';
+import { createNormalizedHtml } from './exporters/contracts';
 
 /**
  * Parse HTML content from a Document, HTML string, or JSDOM instance.
@@ -46,10 +47,21 @@ export async function Defuddle(
 	const defuddle = new DefuddleClass(doc, { ...options, url: explicitUrl });
 	const result = await defuddle.parseAsync();
 
-	// Stable projection of the context-resolved URL; legacy default for "none".
-	const pageUrl = defuddle.effectiveUrl ?? 'about:blank';
-
-	toMarkdown(result, options ?? {}, pageUrl);
+	// RFC-2302 Story C: markdown conversion goes through the exporter port —
+	// only normalized HTML crosses the export boundary, so the page URL no
+	// longer travels with the export call. Response fields and byte behavior
+	// are unchanged: `markdown` replaces `content`, `separateMarkdown`
+	// populates `contentMarkdown`.
+	const effectiveOptions = options ?? {};
+	if (effectiveOptions.markdown || effectiveOptions.separateMarkdown) {
+		const exporter = new LegacyMarkdownExporter();
+		const markdown = exporter.export(createNormalizedHtml(result.content)).output;
+		if (effectiveOptions.markdown) {
+			result.content = markdown;
+		} else {
+			result.contentMarkdown = markdown;
+		}
+	}
 
 	return result;
 }
