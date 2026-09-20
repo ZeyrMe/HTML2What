@@ -39,7 +39,43 @@ describe('Debug options', () => {
 				expect(removal.step).toBeTruthy();
 				expect(typeof removal.text).toBe('string');
 				expect(removal.text.length).toBeLessThanOrEqual(200);
+				expect(typeof removal.path).toBe('string');
+				expect(removal.path.length).toBeGreaterThan(0);
 			}
+		}
+	});
+
+	test('debug removals preserve legacy fields while deduplicating repeated targets', async () => {
+		const html = `<!doctype html><html><body>
+			<main><h1>Article title</h1><p>${'Useful article prose, '.repeat(30)}</p></main>
+			<div class="sidebar"><span>Repeated clutter target</span></div>
+		</body></html>`;
+		const result = await Defuddle(parseDocument(html, fixtureUrl), fixtureUrl, { debug: true });
+		const removals = result.debug!.removals;
+		const sidebar = removals.filter(removal => removal.text.includes('Repeated clutter target'));
+
+		expect(sidebar).toHaveLength(1);
+		expect(sidebar[0]).toMatchObject({
+			step: expect.any(String),
+			reason: expect.any(String),
+			text: expect.any(String),
+			path: expect.stringMatching(/^html(?: > |$)/)
+		});
+	});
+
+	test('debug snapshots truncate text and redact URL credentials', async () => {
+		const secret = 'https://alice:super-secret@example.com/private';
+		const html = `<!doctype html><html><body>
+			<main><h1>Article title</h1><p>${'Useful article prose, '.repeat(30)}</p></main>
+			<div class="sidebar"><a href="${secret}">${'Sensitive clutter '.repeat(40)}</a></div>
+		</body></html>`;
+		const result = await Defuddle(parseDocument(html, secret), secret, { debug: true });
+		const serialized = JSON.stringify(result.debug);
+
+		expect(serialized).not.toContain('alice:super-secret@');
+		for (const removal of result.debug!.removals) {
+			expect(removal.text.length).toBeLessThanOrEqual(160);
+			expect(removal.path.length).toBeLessThanOrEqual(240);
 		}
 	});
 

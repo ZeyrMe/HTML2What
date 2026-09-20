@@ -1,5 +1,5 @@
 import { MetadataExtractor } from './metadata';
-import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem, DebugRemoval } from './types';
+import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from './types';
 import { ExtractorRegistry } from './extractor-registry';
 import type { ExtractorOptions } from './extractors/_base';
 import { BaseExtractor } from './extractors/_base';
@@ -19,9 +19,10 @@ import { removeHiddenElements } from './removals/hidden';
 import { removeBySelector } from './removals/selectors';
 import { removeByContentPattern, removeEyebrowLabel } from './removals/content-patterns';
 import { removeMetadataBlock } from './removals/metadata-block';
-import { getComputedStyle, textPreview, countWords } from './utils';
+import { getComputedStyle, countWords } from './utils';
 import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassName } from './utils/dom';
 import { isRecord } from './utils/unknown';
+import { createRemovalDiagnosticsSink, type RemovalDiagnosticsSink } from './diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from './core/input/create-context';
 import type { InputError, InputErrorCode } from './core/input/contracts';
 import {
@@ -79,10 +80,11 @@ type LegacyContentElement = Element | null;
 /**
  * RFC-2202 Story B compat-adapter input: a snapshot of everything the five
  * legacy parseInternal steps need, captured once per invocation after the
- * extractor routing has settled. Accumulators (`debugRemovals`, `profile`)
- * are the same mutable objects the inline steps appended to, so timings and
- * debug records keep their exact legacy shape; nothing here is replaced
- * while the orchestrator runs.
+ * extractor routing has settled. Accumulators (`removalSink`, `profile`)
+ * are the same objects the inline steps wrote to, so timings and debug
+ * records keep their legacy shape (RFC-2203 Story C: removal records now
+ * arrive as deduplicated diagnostics events projected back onto
+ * `DebugInfo.removals`); nothing here is replaced while the orchestrator runs.
  */
 interface LegacyPipelineInput {
 	/** Per-attempt working clone; the removal steps mutate it. */
@@ -95,8 +97,8 @@ interface LegacyPipelineInput {
 	readonly schemaOrgData: unknown;
 	/** Small-image URL set measured on the live source document. */
 	readonly smallImages: Set<string>;
-	/** Debug-removal accumulator shared by the removal steps. */
-	readonly debugRemovals: DebugRemoval[];
+	/** Removal diagnostics sink shared by the removal steps (RFC-2203 Story C). */
+	readonly removalSink: RemovalDiagnosticsSink;
 	/** Profiling wrapper recording per-step durations into `profile`. */
 	readonly profileStep: <T>(name: string, fn: () => T) => T;
 	/** Profile accumulator returned on the success path when profiling is on. */
@@ -1027,7 +1029,11 @@ export class Defuddle {
 			...this.options,
 			...overrideOptions
 		};
-		const debugRemovals: DebugRemoval[] = [];
+		// RFC-2203 Story C: removal diagnostics are collected through an injected
+		// sink instead of a shared debug array. Disabled (debug off) it is fully
+		// inert; enabled it aggregates bounded, credential-free events and
+		// projects them back onto the legacy `DebugInfo.removals` shape at export.
+		const removalSink = createRemovalDiagnosticsSink(this.debug);
 
 		// Extract schema.org data (cached — must happen before _stripUnsafeElements removes scripts)
 		const schemaOrgData = this.getSchemaOrgData();
@@ -1154,7 +1160,7 @@ export class Defuddle {
 				metadata,
 				schemaOrgData,
 				smallImages,
-				debugRemovals,
+				removalSink,
 				profileStep,
 				profile,
 				doProfile,
@@ -1324,7 +1330,7 @@ export class Defuddle {
 				if (!contentElement) {
 					return createFilteredContent({ root: null, removedCount: 0 }, previous);
 				}
-				const removalsBefore = input.debugRemovals.length;
+				const removalsBefore = input.removalSink.size();
 
 				// Remove small images
 				input.profileStep('removeSmallImages', () => {
@@ -1336,7 +1342,7 @@ export class Defuddle {
 				// Remove hidden elements using computed styles
 				input.profileStep('removeHiddenElements', () => {
 					if (input.options.removeHiddenElements) {
-						removeHiddenElements(input.clone, this.debug, input.debugRemovals);
+						removeHiddenElements(input.clone, this.debug, input.removalSink);
 					}
 				});
 
@@ -1345,7 +1351,7 @@ export class Defuddle {
 				// (e.g. Substack's .post-title) in the selector phase.
 				input.profileStep('removeEyebrowLabel', () => {
 					if (input.options.removeContentPatterns) {
-						removeEyebrowLabel(contentElement, this.debug, input.debugRemovals);
+						removeEyebrowLabel(contentElement, input.removalSink);
 					}
 				});
 
@@ -1360,7 +1366,7 @@ export class Defuddle {
 							input.options.removeExactSelectors,
 							input.options.removePartialSelectors,
 							contentElement,
-							input.debugRemovals,
+							input.removalSink,
 							input.options.removeHiddenElements === false
 						);
 					}
@@ -1370,7 +1376,7 @@ export class Defuddle {
 				// on link density, text ratios, and navigation indicators.
 				input.profileStep('removeLowScoring', () => {
 					if (input.options.removeLowScoring) {
-						ContentScorer.scoreAndRemove(input.clone, this.debug, input.debugRemovals, contentElement);
+						ContentScorer.scoreAndRemove(input.clone, this.debug, input.removalSink, contentElement);
 					}
 				});
 
@@ -1378,12 +1384,12 @@ export class Defuddle {
 				input.profileStep('removeByContentPattern', () => {
 					if (input.options.removeContentPatterns) {
 						const url = this.options.url || this.doc.URL || '';
-						removeByContentPattern(contentElement, this.debug, url, input.metadata.title || '', input.metadata.description || '', input.debugRemovals);
+						removeByContentPattern(contentElement, url, input.metadata.title || '', input.metadata.description || '', input.removalSink);
 					}
 				});
 
 				return createFilteredContent(
-					{ root: contentElement, removedCount: input.debugRemovals.length - removalsBefore },
+					{ root: contentElement, removedCount: input.removalSink.size() - removalsBefore },
 					previous
 				);
 			},
@@ -1469,7 +1475,7 @@ export class Defuddle {
 				if (this.debug) {
 					result.debug = {
 						contentSelector: debugSelector,
-						removals: input.debugRemovals
+						removals: input.removalSink.snapshot()
 					};
 				}
 

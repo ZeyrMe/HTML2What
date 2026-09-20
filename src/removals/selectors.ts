@@ -8,11 +8,11 @@ import {
 	TEST_ATTRIBUTES_SELECTOR,
 	FOOTNOTE_LIST_SELECTORS
 } from '../constants';
-import { DebugRemoval } from '../types';
-import { textPreview, logDebug } from '../utils';
+import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
+import { logDebug } from '../utils';
 import { getClassName, hasResponsiveShowClass } from '../utils/dom';
 
-export function removeBySelector(doc: Document, debug: boolean, removeExact: boolean = true, removePartial: boolean = true, mainContent?: Element | null, debugRemovals?: DebugRemoval[], skipHiddenExactSelectors: boolean = false) {
+export function removeBySelector(doc: Document, debug: boolean, removeExact: boolean = true, removePartial: boolean = true, mainContent?: Element | null, sink?: RemovalDiagnosticsSink, skipHiddenExactSelectors: boolean = false) {
 	const startTime = Date.now();
 	let exactSelectorCount = 0;
 	let partialSelectorCount = 0;
@@ -173,14 +173,11 @@ export function removeBySelector(doc: Document, debug: boolean, removeExact: boo
 			el.replaceWith(...Array.from(el.childNodes));
 			return;
 		}
-		if (debug && debugRemovals) {
-			debugRemovals.push({
-				step: 'removeBySelector',
-				selector: type === 'exact' ? 'exact' : selector,
-				reason: type === 'exact' ? 'exact selector match' : `partial match: ${selector}`,
-				text: textPreview(el)
-			});
-		}
+		sink?.record(el, {
+			step: 'removeBySelector',
+			selector: type === 'exact' ? 'exact' : selector,
+			reason: type === 'exact' ? 'exact selector match' : `partial match: ${selector}`
+		});
 		el.remove();
 	});
 

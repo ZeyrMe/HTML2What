@@ -1,8 +1,8 @@
-import { DebugRemoval } from '../types';
-import { hasBrowserLayout, textPreview, logDebug } from '../utils';
+import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
+import { hasBrowserLayout, logDebug } from '../utils';
 import { hasResponsiveShowClass } from '../utils/dom';
 
-export function removeHiddenElements(doc: Document, debug: boolean, debugRemovals?: DebugRemoval[]) {
+export function removeHiddenElements(doc: Document, debug: boolean, sink?: RemovalDiagnosticsSink) {
 	let count = 0;
 	const elementsToRemove = new Map<Element, string>();
 
@@ -77,13 +77,7 @@ export function removeHiddenElements(doc: Document, debug: boolean, debugRemoval
 
 	// Batch remove all hidden elements
 	elementsToRemove.forEach((reason, el) => {
-		if (debug && debugRemovals) {
-			debugRemovals.push({
-				step: 'removeHiddenElements',
-				reason,
-				text: textPreview(el)
-			});
-		}
+		sink?.record(el, { step: 'removeHiddenElements', reason });
 		el.remove();
 	});
 	logDebug(debug, 'Removed hidden elements:', count);

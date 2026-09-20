@@ -1,6 +1,6 @@
 import { CONTENT_ELEMENT_SELECTOR } from '../constants';
-import { DebugRemoval } from '../types';
-import { textPreview, countWords, normalizeText } from '../utils';
+import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
+import { countWords, normalizeText } from '../utils';
 import { findContentStart, isAboveContentStart } from '../content-boundary';
 import { isNodeBefore } from '../utils/dom';
 
@@ -130,7 +130,7 @@ function isLabeledMetadata(el: Element, mainContent: Element): boolean {
 	return false;
 }
 
-function removeTrailingSiblings(element: Element, removeSelf: boolean, debug: boolean, debugRemovals?: DebugRemoval[]) {
+function removeTrailingSiblings(element: Element, removeSelf: boolean, sink?: RemovalDiagnosticsSink) {
 	let sibling = element.nextElementSibling;
 	while (sibling) {
 		const next = sibling.nextElementSibling;
@@ -138,40 +138,28 @@ function removeTrailingSiblings(element: Element, removeSelf: boolean, debug: bo
 			sibling = next;
 			continue;
 		}
-		if (debug && debugRemovals) {
-			debugRemovals.push({
-				step: 'removeByContentPattern',
-				reason: 'trailing non-content',
-				text: textPreview(sibling)
-			});
-		}
+		sink?.record(sibling, { step: 'removeByContentPattern', reason: 'trailing non-content' });
 		sibling.remove();
 		sibling = next;
 	}
 	if (removeSelf) {
-		if (debug && debugRemovals) {
-			debugRemovals.push({
-				step: 'removeByContentPattern',
-				reason: 'boilerplate text',
-				text: textPreview(element)
-			});
-		}
+		sink?.record(element, { step: 'removeByContentPattern', reason: 'boilerplate text' });
 		element.remove();
 	}
 }
 
 // Remove `target` and all following siblings, then cascade upward removing
 // trailing siblings at each ancestor level up to `mainContent`.
-function removeTrailingWithCascade(target: Element, mainContent: Element, debug: boolean, debugRemovals?: DebugRemoval[]) {
+function removeTrailingWithCascade(target: Element, mainContent: Element, sink?: RemovalDiagnosticsSink) {
 	const ancestors: Element[] = [];
 	let anc = target.parentElement;
 	while (anc && anc !== mainContent) {
 		ancestors.push(anc);
 		anc = anc.parentElement;
 	}
-	removeTrailingSiblings(target, true, debug, debugRemovals);
+	removeTrailingSiblings(target, true, sink);
 	for (const ancestor of ancestors) {
-		removeTrailingSiblings(ancestor, false, debug, debugRemovals);
+		removeTrailingSiblings(ancestor, false, sink);
 	}
 }
 
@@ -196,7 +184,7 @@ function walkUpIsolated(el: Element, mainContent: Element): Element {
 
 // If the element immediately preceding `target` is a thin section (< 50 words, no content
 // elements), remove it. These are typically CTA or promo blocks before related-posts sections.
-function removeThinPrecedingSection(target: Element, debug: boolean, debugRemovals?: DebugRemoval[]) {
+function removeThinPrecedingSection(target: Element, sink?: RemovalDiagnosticsSink) {
 	const prevSib = target.previousElementSibling;
 	if (!prevSib) return;
 	if (countWords(prevSib.textContent || '') >= 50) return;
@@ -209,9 +197,7 @@ function removeThinPrecedingSection(target: Element, debug: boolean, debugRemova
 		return;
 	}
 
-	if (debug && debugRemovals) {
-		debugRemovals.push({ step: 'removeByContentPattern', reason: 'thin CTA section', text: textPreview(prevSib) });
-	}
+	sink?.record(prevSib, { step: 'removeByContentPattern', reason: 'thin CTA section' });
 	prevSib.remove();
 }
 
@@ -225,7 +211,7 @@ function removeThinPrecedingSection(target: Element, debug: boolean, debugRemova
  * the largest ancestor that still has little prose (contains h1 + time but
  * < 30 non-metadata words).
  */
-function removeHeroHeader(mainContent: Element, contentStart: Element | null, debug: boolean, debugRemovals?: DebugRemoval[]) {
+function removeHeroHeader(mainContent: Element, contentStart: Element | null, sink?: RemovalDiagnosticsSink) {
 	const timeElements = mainContent.querySelectorAll('time');
 	if (timeElements.length === 0) return;
 
@@ -274,13 +260,7 @@ function removeHeroHeader(mainContent: Element, contentStart: Element | null, de
 		}
 
 		if (bestBlock) {
-			if (debug && debugRemovals) {
-				debugRemovals.push({
-					step: 'removeByContentPattern',
-					reason: 'hero header block',
-					text: textPreview(bestBlock)
-				});
-			}
+			sink?.record(bestBlock, { step: 'removeByContentPattern', reason: 'hero header block' });
 			bestBlock.remove();
 			return;
 		}
@@ -320,7 +300,7 @@ function isBreadcrumbList(list: Element): boolean {
 // the first <h1> (e.g. "Blog post", "Off-nominal", "Announcements"). These are
 // presentational and don't belong in extracted content. Runs before selector removal
 // so the h1 anchor is still present on pages that strip title classes (e.g. Substack).
-export function removeEyebrowLabel(mainContent: Element, debug: boolean, debugRemovals?: DebugRemoval[]) {
+export function removeEyebrowLabel(mainContent: Element, sink?: RemovalDiagnosticsSink) {
 	const firstHeading = mainContent.querySelector('h1') || mainContent.querySelector('h2');
 	if (!firstHeading) return;
 
@@ -346,13 +326,11 @@ export function removeEyebrowLabel(mainContent: Element, debug: boolean, debugRe
 		'h1, h2, h3, h4, h5, h6, ul, ol, blockquote'
 	)) return;
 
-	if (debug && debugRemovals) {
-		debugRemovals.push({ step: 'removeEyebrowLabel', reason: 'eyebrow label', text: textPreview(prev) });
-	}
+	sink?.record(prev, { step: 'removeEyebrowLabel', reason: 'eyebrow label' });
 	prev.remove();
 }
 
-export function removeByContentPattern(mainContent: Element, debug: boolean, url: string, title: string, description: string, debugRemovals?: DebugRemoval[]) {
+export function removeByContentPattern(mainContent: Element, url: string, title: string, description: string, sink?: RemovalDiagnosticsSink) {
 	// Structural anchor for "where the prose body starts." Heuristics targeting
 	// pre-content use this as the authoritative above/below check — replacing
 	// ad-hoc `contentText.indexOf(text) < N` byte-offset thresholds.
@@ -367,9 +345,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			   target.parentElement.children.length === 1) {
 			target = target.parentElement;
 		}
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'breadcrumb navigation list', text: textPreview(target) });
-		}
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'breadcrumb navigation list' });
 		target.remove();
 	}
 
@@ -386,9 +362,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			const text = link.textContent?.trim() || '';
 			if (countWords(text) > 25) continue;
 			if (/[.!?]\s/.test(text)) continue;
-			if (debug && debugRemovals) {
-				debugRemovals.push({ step: 'removeByContentPattern', reason: 'promotional banner link', text: textPreview(link) });
-			}
+			sink?.record(link, { step: 'removeByContentPattern', reason: 'promotional banner link' });
 			link.remove();
 		}
 	}
@@ -398,7 +372,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 	// wrap date, title heading, author, tags, and a hero image together.
 	// After individual metadata elements are stripped, these leave behind
 	// orphaned images and empty wrappers. Detect and remove the whole block.
-	removeHeroHeader(mainContent, contentStart, debug, debugRemovals);
+	removeHeroHeader(mainContent, contentStart, sink);
 
 	// Remove "Listen to this article" audio player widgets.
 	// TTS services inject audio/video players with "Listen to this article/story" text.
@@ -421,9 +395,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			countWords(containerText) <= 25;
 
 		if (isListenWidget || isPreContentPlayer) {
-			if (debug && debugRemovals) {
-				debugRemovals.push({ step: 'removeByContentPattern', reason: 'audio player widget', text: textPreview(container) });
-			}
+			sink?.record(container, { step: 'removeByContentPattern', reason: 'audio player widget' });
 			container.remove();
 		}
 	}
@@ -479,9 +451,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		if (prevEl && HEADING_TAG_PATTERN.test(prevEl.tagName)) {
 			const hText = prevEl.textContent?.trim() || '';
 			if (/^(?:table of )?contents$|^on this page$|^in this (?:article|guide|post)$/i.test(hText)) {
-				if (debug && debugRemovals) {
-					debugRemovals.push({ step: 'removeByContentPattern', reason: 'table of contents heading', text: textPreview(prevEl) });
-				}
+				sink?.record(prevEl, { step: 'removeByContentPattern', reason: 'table of contents heading' });
 				prevEl.remove();
 			}
 		}
@@ -490,9 +460,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		const prevSib = target.previousElementSibling;
 		const nextSib = target.nextElementSibling;
 
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'table of contents', text: textPreview(target) });
-		}
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'table of contents' });
 		target.remove();
 
 		if (prevSib?.tagName === 'HR') prevSib.remove();
@@ -533,18 +501,14 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			if (target.parentElement && target.parentElement !== mainContent) {
 				target = target.parentElement;
 			}
-			if (debug && debugRemovals) {
-				debugRemovals.push({ step: 'removeByContentPattern', reason: 'timezone widget', text: textPreview(target) });
-			}
+			sink?.record(target, { step: 'removeByContentPattern', reason: 'timezone widget' });
 			target.remove();
 			continue;
 		}
 
 		// Remove standalone "Pinned" labels (e.g. live blog pinned post markers).
 		if (words === 1 && PINNED_LABEL_PATTERN.test(text)) {
-			if (debug && debugRemovals) {
-				debugRemovals.push({ step: 'removeByContentPattern', reason: 'pinned label', text: textPreview(el) });
-			}
+			sink?.record(el, { step: 'removeByContentPattern', reason: 'pinned label' });
 			el.remove();
 			continue;
 		}
@@ -558,9 +522,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		] as const) {
 			if (normalized && words >= 3 && isPreContent(el) &&
 				normalizeText(text) === normalized) {
-				if (debug && debugRemovals) {
-					debugRemovals.push({ step: 'removeByContentPattern', reason, text: textPreview(el) });
-				}
+				sink?.record(el, { step: 'removeByContentPattern', reason });
 				el.remove();
 				break;
 			}
@@ -572,9 +534,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		// and news site eyebrows with relative timestamps (e.g. "21 hours ago - Politics & Policy").
 		if ((tag === 'DIV' || tag === 'P') && words >= 1 && words <= 10 && (hasDate || RELATIVE_TIME_PATTERN.test(text)) && !METADATA_LABEL_PATTERN.test(text) && !/[.!?]/.test(text) && isPreContent(el)) {
 			if (!Array.from(el.querySelectorAll('p, h1, h2, h3, h4, h5, h6')).some(b => countWords(b.textContent || '') > 8)) {
-				if (debug && debugRemovals) {
-					debugRemovals.push({ step: 'removeByContentPattern', reason: 'article metadata header block', text: textPreview(el) });
-				}
+				sink?.record(el, { step: 'removeByContentPattern', reason: 'article metadata header block' });
 				el.remove();
 				continue;
 			}
@@ -588,9 +548,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 				let linkTextLen = 0;
 				for (const link of links) linkTextLen += (link.textContent?.trim() || '').length;
 				if (linkTextLen / (text.length || 1) >= 0.8) {
-					if (debug && debugRemovals) {
-						debugRemovals.push({ step: 'removeByContentPattern', reason: 'category badge', text: textPreview(el) });
-					}
+					sink?.record(el, { step: 'removeByContentPattern', reason: 'category badge' });
 					el.remove();
 					continue;
 				}
@@ -600,9 +558,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		// Remove standalone "By [Name]" author bylines near the start of content.
 		if (!bylineFound && STARTS_WITH_BY_PATTERN.test(text) && words >= 2 && !/[.!?]$/.test(text) && isPreContent(el)) {
 			const target = walkUpToWrapper(el, text, mainContent);
-			if (debug && debugRemovals) {
-				debugRemovals.push({ step: 'removeByContentPattern', reason: 'author byline', text: textPreview(target) });
-			}
+			sink?.record(target, { step: 'removeByContentPattern', reason: 'author byline' });
 			target.remove();
 			bylineFound = true;
 			continue;
@@ -619,9 +575,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			}
 			if (cleaned.trim().length === 0) {
 				const target = hasDate ? el : walkUpToWrapper(el, text, mainContent);
-				if (debug && debugRemovals) {
-					debugRemovals.push({ step: 'removeByContentPattern', reason: 'read time metadata', text: textPreview(target) });
-				}
+				sink?.record(target, { step: 'removeByContentPattern', reason: 'read time metadata' });
 				target.remove();
 				continue;
 			}
@@ -638,9 +592,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 				const nameWords = residual.split(/\s+/).filter(w => w.length > 0);
 				if (nameWords.length >= 1 && nameWords.length <= 4 && nameWords.every(w => BYLINE_UPPERCASE_PATTERN.test(w))) {
 					const target = walkUpToWrapper(el, text, mainContent);
-					if (debug && debugRemovals) {
-						debugRemovals.push({ step: 'removeByContentPattern', reason: 'author date metadata', text: textPreview(target) });
-					}
+					sink?.record(target, { step: 'removeByContentPattern', reason: 'author date metadata' });
 					target.remove();
 					authorDateFound = true;
 					continue;
@@ -657,9 +609,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			residual = residual.replace(/[,\s/\-]+/g, '').trim();
 			if (residual.length === 0) {
 				const target = walkUpToWrapper(el, text, mainContent);
-				if (debug && debugRemovals) {
-					debugRemovals.push({ step: 'removeByContentPattern', reason: 'standalone date metadata', text: textPreview(target) });
-				}
+				sink?.record(target, { step: 'removeByContentPattern', reason: 'standalone date metadata' });
 				target.remove();
 				continue;
 			}
@@ -700,13 +650,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		const pos = contentText.indexOf(text);
 		const distFromEnd = contentText.length - (pos + text.length);
 		if (pos > 200 && distFromEnd > 200) continue;
-		if (debug && debugRemovals) {
-			debugRemovals.push({
-				step: 'removeByContentPattern',
-				reason: 'boundary date element',
-				text: textPreview(target)
-			});
-		}
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'boundary date element' });
 		target.remove();
 	}
 
@@ -763,13 +707,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 
 		const target = walkUpToWrapper(list, listText, mainContent);
 
-		if (debug && debugRemovals) {
-			debugRemovals.push({
-				step: 'removeByContentPattern',
-				reason: 'blog metadata list',
-				text: textPreview(target)
-			});
-		}
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'blog metadata list' });
 		target.remove();
 	}
 
@@ -815,13 +753,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 				const linkDir = linkPath.replace(/\/[^/]*$/, '/');
 				const isParentIndex = /^index\.(html?|php)$/i.test(linkPath.split('/').pop() || '') && urlPath.startsWith(linkDir);
 				if (linkPath !== '/' && linkPath !== urlPath && (urlPath.startsWith(linkPath) || isParentIndex)) {
-					if (debug && debugRemovals) {
-						debugRemovals.push({
-							step: 'removeByContentPattern',
-							reason: 'section breadcrumb',
-							text: textPreview(el)
-						});
-					}
+					sink?.record(el, { step: 'removeByContentPattern', reason: 'section breadcrumb' });
 					el.remove();
 				}
 			} catch {}
@@ -878,18 +810,8 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			}
 			if (!allExternalLinks) continue;
 
-			if (debug && debugRemovals) {
-				debugRemovals.push({
-					step: 'removeByContentPattern',
-					reason: 'trailing external link list',
-					text: textPreview(heading)
-				});
-				debugRemovals.push({
-					step: 'removeByContentPattern',
-					reason: 'trailing external link list',
-					text: textPreview(list)
-				});
-			}
+			sink?.record(heading, { step: 'removeByContentPattern', reason: 'trailing external link list' });
+			sink?.record(list, { step: 'removeByContentPattern', reason: 'trailing external link list' });
 			list.remove();
 			heading.remove();
 		}
@@ -925,13 +847,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 				return !/[.!?]/.test(nonLinkText);
 			});
 			if (allLinkDense) {
-				if (debug && debugRemovals) {
-					debugRemovals.push({
-						step: 'removeByContentPattern',
-						reason: 'trailing related posts block',
-						text: textPreview(lastChild)
-					});
-				}
+				sink?.record(lastChild, { step: 'removeByContentPattern', reason: 'trailing related posts block' });
 				lastChild.remove();
 			}
 		}
@@ -988,9 +904,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			}
 			if (hasHeading && !hasContent && proseParagraphs < 2) {
 				for (const el of trailingEls) {
-					if (debug && debugRemovals) {
-						debugRemovals.push({ step: 'removeByContentPattern', reason: 'trailing thin section', text: textPreview(el) });
-					}
+					sink?.record(el, { step: 'removeByContentPattern', reason: 'trailing thin section' });
 					el.remove();
 				}
 			}
@@ -1029,19 +943,13 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 					// safely truncate from there. But if the original element is a
 					// trailing orphan with no following siblings, remove it directly.
 					if (target !== el && !el.nextElementSibling) {
-						if (debug && debugRemovals) {
-							debugRemovals.push({
-								step: 'removeByContentPattern',
-								reason: 'boilerplate text',
-								text: textPreview(el)
-							});
-						}
+						sink?.record(el, { step: 'removeByContentPattern', reason: 'boilerplate text' });
 						el.remove();
 					}
 					continue;
 				}
 
-				removeTrailingWithCascade(target, mainContent, debug, debugRemovals);
+				removeTrailingWithCascade(target, mainContent, sink);
 				break;
 			}
 		}
@@ -1066,9 +974,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		// matched heading is far stronger evidence of clutter than structure alone.
 		if (hasFollowingProse(target)) {
 			if (target === heading) continue;
-			if (debug && debugRemovals) {
-				debugRemovals.push({ step: 'removeByContentPattern', reason: 'inline related content section', text: textPreview(target) });
-			}
+			sink?.record(target, { step: 'removeByContentPattern', reason: 'inline related content section' });
 			target.remove();
 			continue;
 		}
@@ -1076,15 +982,13 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		if (target === heading) {
 			// Heading is a direct child — only remove CTA headings (never real content)
 			if (!isCta) continue;
-			removeTrailingSiblings(heading, true, debug, debugRemovals);
+			removeTrailingSiblings(heading, true, sink);
 		} else {
-			removeThinPrecedingSection(target, debug, debugRemovals);
+			removeThinPrecedingSection(target, sink);
 
-			if (debug && debugRemovals) {
-				debugRemovals.push({ step: 'removeByContentPattern', reason: 'related content section', text: textPreview(target) });
-			}
+			sink?.record(target, { step: 'removeByContentPattern', reason: 'related content section' });
 
-			removeTrailingWithCascade(target, mainContent, debug, debugRemovals);
+			removeTrailingWithCascade(target, mainContent, sink);
 		}
 		break;
 	}
@@ -1098,9 +1002,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		if (countWords(text) > 20) continue;
 		if (el.querySelector(CONTENT_ELEMENT_SELECTOR)) continue;
 
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'related content intro', text: textPreview(el) });
-		}
+		sink?.record(el, { step: 'removeByContentPattern', reason: 'related content intro' });
 		el.remove();
 	}
 
@@ -1152,12 +1054,10 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		// would drop real content.
 		if (hasFollowingProse(target)) continue;
 
-		removeThinPrecedingSection(target, debug, debugRemovals);
+		removeThinPrecedingSection(target, sink);
 
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'related post cards', text: textPreview(target) });
-		}
-		removeTrailingSiblings(target, true, debug, debugRemovals);
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'related post cards' });
+		removeTrailingSiblings(target, true, sink);
 		break;
 	}
 
@@ -1181,9 +1081,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			target = target.parentElement;
 		}
 
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'newsletter signup', text: textPreview(target) });
-		}
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'newsletter signup' });
 		target.remove();
 		break;
 	}
@@ -1194,9 +1092,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		if (!el.parentNode) continue;
 		if (!isNewsletterElement(el, 30)) continue;
 
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'newsletter signup list', text: textPreview(el) });
-		}
+		sink?.record(el, { step: 'removeByContentPattern', reason: 'newsletter signup list' });
 		el.remove();
 		break;
 	}
@@ -1233,9 +1129,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		if (!hasContactInfo) continue;
 
 		const target = walkUpIsolated(el, mainContent);
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'author contact block', text: textPreview(target) });
-		}
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'author contact block' });
 		target.remove();
 		break;
 	}
@@ -1257,9 +1151,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 
 		if (container.querySelector(CONTENT_ELEMENT_NO_IMG_SELECTOR)) continue;
 
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'author/share widget', text: textPreview(container) });
-		}
+		sink?.record(container, { step: 'removeByContentPattern', reason: 'author/share widget' });
 		container.remove();
 	}
 
@@ -1276,9 +1168,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 			if (distFromEnd > 200) continue;
 		}
 		const target = walkUpToWrapper(el, text, mainContent);
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'social engagement counter', text: textPreview(target) });
-		}
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'social engagement counter' });
 		target.remove();
 	}
 
@@ -1304,9 +1194,7 @@ export function removeByContentPattern(mainContent: Element, debug: boolean, url
 		for (const link of links) linkTextLen += (link.textContent?.trim() || '').length;
 		if (linkTextLen / (text.length || 1) < 0.8) continue;
 
-		if (debug && debugRemovals) {
-			debugRemovals.push({ step: 'removeByContentPattern', reason: 'trailing tag link block', text: textPreview(el) });
-		}
+		sink?.record(el, { step: 'removeByContentPattern', reason: 'trailing tag link block' });
 		el.remove();
 	}
 

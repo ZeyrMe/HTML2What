@@ -47,10 +47,6 @@ export function hasBrowserLayout(doc: Document): boolean {
 		typeof view.matchMedia === 'function';
 }
 
-export function textPreview(el: Element): string {
-	return (el.textContent || '').trim().substring(0, 200);
-}
-
 export function logDebug(debug: boolean, message: string, ...args: unknown[]): void {
 	if (debug) {
 		console.log('Defuddle:', message, ...args);

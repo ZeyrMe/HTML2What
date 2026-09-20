@@ -24,6 +24,12 @@ export interface DebugRemoval {
 	selector?: string;
 	reason?: string;
 	text: string;
+	/**
+	 * Deterministic element path summary of the removed target
+	 * (e.g. `html > body > div.sidebar`). Bounded and credential-free
+	 * (RFC-2203 Story C).
+	 */
+	path: string;
 }
 
 export interface DebugInfo {

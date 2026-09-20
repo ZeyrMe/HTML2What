@@ -1,6 +1,6 @@
 import { FOOTNOTE_INLINE_REFERENCES, BLOCK_ELEMENTS_SELECTOR, FOOTNOTE_LIST_SELECTORS } from '../constants';
-import { DebugRemoval } from '../types';
-import { textPreview, countWords, logDebug } from '../utils';
+import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
+import { countWords, logDebug } from '../utils';
 import { getClassName } from '../utils/dom';
 
 const contentIndicators = [
@@ -251,7 +251,7 @@ export class ContentScorer {
 	 * Scores blocks based on their content and structure
 	 * and removes those that are likely not content.
 	 */
-	public static scoreAndRemove(doc: Document, debug: boolean = false, debugRemovals?: DebugRemoval[], mainContent?: Element | null): void {
+	public static scoreAndRemove(doc: Document, debug: boolean = false, sink?: RemovalDiagnosticsSink, mainContent?: Element | null): void {
 		const startTime = Date.now();
 
 		// Track all elements to be removed
@@ -308,13 +308,7 @@ export class ContentScorer {
 
 		// Remove all collected elements in a single pass
 		elementsToRemove.forEach((score, el) => {
-			if (debug && debugRemovals) {
-				debugRemovals.push({
-					step: 'scoreAndRemove',
-					reason: `score: ${score}`,
-					text: textPreview(el)
-				});
-			}
+			sink?.record(el, { step: 'scoreAndRemove', reason: `score: ${score}` });
 			el.remove();
 		});
 
