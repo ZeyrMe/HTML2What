@@ -21,6 +21,7 @@
 
 import type { ProfileNodeKind } from '../nodes';
 import { isProfileNodeKind } from '../nodes';
+import { INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS } from './initialDescriptors';
 import type {
 	BehaviorDescriptor,
 	BehaviorFixtureRef,
@@ -462,3 +463,37 @@ export function listDefaultBehaviorIds(): readonly BehaviorId[] {
 }
 
 export type { BehaviorFixtureRef };
+
+/**
+ * RFC-3201 Story B — the full initial kind coverage: the Story A minimal set
+ * plus one reserved `behavior.<kind>.default` entry for every remaining
+ * Profile kind. Exactly one behavior per kind; the one-entry-per-kind gate
+ * above stays in force.
+ */
+export const INITIAL_BEHAVIOR_DESCRIPTORS: readonly BehaviorDescriptor[] = [
+	...STORY_A_BEHAVIOR_DESCRIPTORS,
+	...INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS,
+];
+
+/**
+ * Validate and build the initial-coverage registry (24 entries, one per
+ * Profile kind). Fail-closed exactly like {@link createBehaviorRegistry}.
+ */
+export function createInitialBehaviorRegistry(): BehaviorRegistryResult {
+	return createBehaviorRegistry(INITIAL_BEHAVIOR_DESCRIPTORS);
+}
+
+const initialRegistryResult = createInitialBehaviorRegistry();
+if (!initialRegistryResult.ok) {
+	throw new Error(
+		`Initial behavior registry failed validation: ${JSON.stringify(initialRegistryResult.issues)}`
+	);
+}
+
+/** The shared, immutable initial-coverage registry (Story B full set). */
+export const initialBehaviorRegistry: BehaviorRegistry = initialRegistryResult.registry;
+
+/** Convenience re-export of the initial registry's id list. */
+export function listInitialBehaviorIds(): readonly BehaviorId[] {
+	return initialBehaviorRegistry.listBehaviorIds();
+}
