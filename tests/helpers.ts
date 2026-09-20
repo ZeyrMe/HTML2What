@@ -69,3 +69,27 @@ export function normalizeMarkdownHtml(markdown: string): string {
 	flush();
 	return result;
 }
+
+export interface DomFingerprint {
+	readonly serialized: string;
+	readonly nodeCount: number;
+	readonly criticalAttributes: readonly string[];
+}
+
+/** Capture structural and mutation-sensitive state from a caller-owned document. */
+export function fingerprintDocument(doc: Document): DomFingerprint {
+	const criticalAttributes = Array.from(doc.querySelectorAll('img,source,video,audio,track,iframe,script,style,noscript'))
+		.map(element => {
+			const attributes = Array.from(element.attributes)
+				.map(attribute => `${attribute.name}=${attribute.value}`)
+				.sort()
+			return `${element.tagName.toLowerCase()}|${attributes.join('&')}|${element.textContent ?? ''}`;
+		})
+		.sort();
+
+	return {
+		serialized: normalizeHtmlAttributes(doc.documentElement.outerHTML),
+		nodeCount: doc.querySelectorAll('*').length,
+		criticalAttributes
+	};
+}

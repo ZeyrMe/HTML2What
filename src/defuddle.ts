@@ -109,6 +109,11 @@ export class Defuddle {
 	private _mobileStyles: StyleChange[] | undefined;
 	private _smallImages: Set<string> | undefined;
 	private _inExtractorPipelineRun = false;
+	// RFC-2102 Story C: duration (ms) of the entry ownership clone performed
+	// in parse() (source → working document). Folded into the `cloneDocument`
+	// profile entry in parseInternal so the reported clone time covers the
+	// total cloning cost of a parse. Re-measured on every parse() call.
+	private _entryCloneMs = 0;
 
 	/**
 	 * Create a new Defuddle instance
@@ -172,11 +177,17 @@ export class Defuddle {
 		// clone. The caller's document is read-only from here on; clone
 		// failures throw a structured error and never fall back to mutating
 		// the source.
+		// Story C: the ownership clone is timed here so the `cloneDocument`
+		// profile entry can report it (folded in by parseInternal).
+		const doProfile = this.options.profile ?? false;
+		const entryCloneStart = doProfile ? performance.now() : 0;
 		const cloneResult = cloneDocument(this.sourceDoc);
+		const entryCloneMs = doProfile ? Math.round(performance.now() - entryCloneStart) : 0;
 		if (!cloneResult.ok) {
 			throw new DefuddleCloneError(cloneResult.error);
 		}
 		this.doc = cloneResult.document;
+		this._entryCloneMs = entryCloneMs;
 
 		// Flatten live shadow DOM before any structural mutation (srcSet
 		// normalization, noscript/lazy image resolution, removeImages): the
@@ -1014,7 +1025,9 @@ export class Defuddle {
 			}
 			const smallImages = this._smallImages;
 
-			// Clone document
+			// Clone document. When profiling, fold in the entry ownership clone
+			// timed in parse() (RFC-2102 Story C) so `cloneDocument` reports the
+			// total cloning cost behind the returned result.
 			const clone = profileStep('cloneDocument', (): Document => {
 				const clonedDocument = this.doc.cloneNode(true) as Document;
 				// Merge adjacent text nodes that some DOM implementations (e.g. linkedom)
@@ -1022,6 +1035,9 @@ export class Defuddle {
 				clonedDocument.body?.normalize();
 				return clonedDocument;
 			});
+			if (doProfile) {
+				profile.cloneDocument = (profile.cloneDocument ?? 0) + this._entryCloneMs;
+			}
 
 			// Flatten shadow DOM into the per-attempt clone. Shadow roots were
 			// already flattened from the read-only source into the working document
