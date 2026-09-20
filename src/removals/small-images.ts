@@ -108,6 +108,10 @@ export function findSmallImages(doc: Document, debug: boolean): Set<string> {
 					if (LOOKS_LIKE_LATEX_RE.test(alt)) continue;
 					if (element.classList.contains('latex') || element.classList.contains('tex')) continue;
 					if (element.getAttribute('data-latex') || element.getAttribute('data-math')) continue;
+					// RFC-4402 Story C: images the math.recover handler kept as
+				// `fallback-image` markers must survive — the handler already
+				// decided no source was recoverable and the image stays.
+					if (element.getAttribute('data-defuddle-math') !== null) continue;
 				}
 
 				const identifier = getElementIdentifier(element);

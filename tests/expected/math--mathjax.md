@@ -11,12 +11,9 @@
 
 When
 
+ $a \neq 0$, there are two solutions to $a x^{2} + b x + c = 0$ and they are
 $$
-a \neq 0
-$$
- , there are two solutions to $a x^{2} + b x + c = 0$ and they are 
-$$
-x = \frac{- b \pm \sqrt{b^{2} - 4 a c}}{2 a} \text{ }.\text{ }
+x = \frac{- b \pm \sqrt{b^{2} - 4 a c}}{2 a} .\text{ }
 $$
 
 ## The Lorenz Equations
@@ -39,7 +36,7 @@ $$
 
 ## The probability of getting
 
- $k$ heads when flipping $n$ coins is: 
+ $k$ heads when flipping $n$ coins is:
 $$
 P \left(E\right) = \left(\right. \genfrac{}{}{0pt}{}{n}{k} \left.\right) p^{k} \left(\right. 1 - p \left.\right)^{n - k}
 $$
@@ -66,7 +63,4 @@ $$
 
 Finally, while display equations look good for a page of samples, the ability to mix math and text in a paragraph is also important. This expression
 
-$$
-\sqrt{3 x - 1} + \left(\right. 1 + x \left.\right)^{2}
-$$
- is an example of an inline equation. As you see, MathJax equations can be used this way as well, without unduly disturbing the spacing between lines.
+ $\sqrt{3 x - 1} + \left(\right. 1 + x \left.\right)^{2}$ is an example of an inline equation. As you see, MathJax equations can be used this way as well, without unduly disturbing the spacing between lines.

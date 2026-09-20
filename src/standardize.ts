@@ -15,8 +15,6 @@ import {
 } from './constants';
 
 import { DefuddleMetadata } from './types';
-import { mathRules, createCleanMathEl } from './elements/math';
-import { wrapRawLatexDelimiters, extractLatexFromImageSrc, LOOKS_LIKE_LATEX_RE } from './elements/math.base';
 import { codeBlockRules } from './elements/code';
 import { headingRules, removePermalinkAnchors, isPermalinkAnchor } from './elements/headings';
 import { imageRules } from './elements/images';
@@ -38,7 +36,6 @@ interface StandardizationRule {
 }
 
 const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
-	...mathRules,
 	...codeBlockRules,
 	...headingRules,
 	...imageRules,
@@ -1332,40 +1329,10 @@ function standardizeElements(element: Element, doc: Document, subProfile?: Recor
 		}
 		: <T>(_: string, fn: () => T): T => fn();
 
-	// Wrap raw $...$ and $$...$$ LaTeX delimiters in <math> elements so the
-	// math rules below can process them. Only fires when MathJax/KaTeX scripts
-	// are present but haven't rendered (no JS execution).
-	stepSE('wrapRawLatexDelimiters', () => wrapRawLatexDelimiters(element, doc));
-
-	// Convert images from LaTeX rendering services into <math> elements.
-	// Uses URL-based heuristics (not domain allowlists) to detect encoded LaTeX,
-	// then falls back to alt text containing LaTeX commands.
-	stepSE('convertLatexImages', () => {
-		for (const img of Array.from(element.querySelectorAll('img[src]'))) {
-			const src = img.getAttribute('src');
-			if (!src) continue;
-
-			let latex = extractLatexFromImageSrc(src);
-
-			// Fall back to alt text if it contains LaTeX commands
-			if (!latex) {
-				const alt = img.getAttribute('alt') || '';
-				if (LOOKS_LIKE_LATEX_RE.test(alt)) {
-					latex = alt;
-				}
-			}
-
-			if (!latex) continue;
-
-			const isBlock = /\\begin\{/.test(latex)
-				|| (img.parentElement?.tagName.toLowerCase() === 'p'
-					&& img.parentElement.childNodes.length === 1);
-
-			const mathEl = createCleanMathEl(null, latex, isBlock, doc);
-			img.replaceWith(mathEl);
-			processedCount++;
-		}
-	});
+	// RFC-4402 Story C: the legacy math branches (raw-delimiter wrapping,
+	// LaTeX image conversion, the math element rules and the LaTeXML
+	// equation-table rewrite) moved to the unified `math.recover` handler,
+	// which runs in the recover stage via `src/stages/recover/math.ts`.
 
 	// Convert elements based on standardization rules
 	ELEMENT_STANDARDIZATION_RULES.forEach(rule => {
@@ -1401,55 +1368,25 @@ function standardizeElements(element: Element, doc: Document, subProfile?: Recor
 		outerCode.replaceWith(pre);
 	});
 
-	// arXiv LaTeXML: Convert equation tables to <math> elements before attribute stripping
+	// RFC-4402 Story C: arXiv LaTeXML equation tables collapse to their
+	// recovered math payloads. The engine-specific evidence reading is owned by
+	// the `math.recover` handler (it already rebuilt each <math> into a
+	// data-defuddle-math marker); what remains here is the structural collapse
+	// of the equation-group table wrapper.
 	const equationTables = Array.from(element.querySelectorAll('table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'));
-	const hasPresentationalMathContent = (mathEl: Element): boolean => {
-		const isPresentationalNode = (node: Node): boolean => {
-			if (isTextNode(node)) return Boolean(node.textContent?.trim());
-			if (!isElement(node)) return false;
-
-			const tag = node.tagName.toLowerCase();
-			if (tag === 'annotation' || tag === 'annotation-xml') return false;
-			if (tag === 'semantics') {
-				return Array.from(node.childNodes).some(isPresentationalNode);
-			}
-
-			return true;
-		};
-
-		return Array.from(mathEl.childNodes).some(isPresentationalNode);
-	};
 	equationTables.forEach(table => {
-		const mathElements = table.querySelectorAll('math');
-		if (mathElements.length === 0) return;
-
+		if (!table.parentNode) return;
+		const markers = Array.from(table.querySelectorAll('[data-defuddle-math="recovered"]'));
+		if (markers.length === 0) return;
 		const fragment = doc.createDocumentFragment();
-		mathElements.forEach(mathEl => {
-			// Extract LaTeX from alttext or annotation
-			const alttext = mathEl.getAttribute('alttext');
-			const annotation = mathEl.querySelector('annotation[encoding="application/x-tex"]');
-			const latex = alttext || annotation?.textContent?.trim() || '';
-
-			if (!latex) return;
-
-			const isBlock = mathEl.getAttribute('display') === 'block' ||
-				table.classList.contains('ltx_equation') ||
-				table.classList.contains('ltx_equationgroup');
-
-			const cleanMath = mathEl.cloneNode(true) as Element;
-			cleanMath.setAttribute('xmlns', 'http://www.w3.org/1998/Math/MathML');
-			cleanMath.setAttribute('display', isBlock ? 'block' : 'inline');
-			cleanMath.setAttribute('data-latex', latex);
-			if (!hasPresentationalMathContent(cleanMath)) {
-				cleanMath.textContent = latex;
-			}
-			fragment.appendChild(cleanMath);
-		});
-
-		if (fragment.childNodes.length > 0) {
-			table.replaceWith(fragment);
-			processedCount++;
+		for (const marker of markers) {
+			// Equation-group tables are display equations by construction; the
+			// reader could not see that from the inner <math> alone.
+			marker.setAttribute('data-defuddle-math-display', 'block');
+			fragment.appendChild(marker);
 		}
+		table.replaceWith(fragment);
+		processedCount++;
 	});
 
 	// arXiv LaTeXML: Remove hidden ltx_note_outer spans (CSS display:none on arxiv.org)
@@ -1791,6 +1728,14 @@ function flattenWrapperElements(element: Element, doc: Document): void {
 
 		if (hasOnlyInlineOrText && el.textContent?.trim()) { // Ensure there's actual content
 			const p = doc.createElement('p');
+			// RFC-4402 Story C: preserve math recover payload markers — a block
+			// marker div (text-only by construction) would otherwise lose its
+			// `data-defuddle-math*` attributes here and fall back to escaped text.
+			for (const attr of Array.from(el.attributes)) {
+				if (attr.name.startsWith('data-defuddle-math')) {
+					p.setAttribute(attr.name, attr.value);
+				}
+			}
 			// Move all children (including inline tags like <font>) to the new <p>
 			while (el.firstChild) {
 				p.appendChild(el.firstChild);

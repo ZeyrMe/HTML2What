@@ -1,5 +1,33 @@
 {
 	"version": 1,
 	"description": "Intentional golden changes must be explained here before the release pipeline can pass. Key: path relative to repo root (files under tests/expected/). Value: { reason: string }. Remove entries once the change is released.",
-	"explanations": {}
+	"explanations": {
+		"tests/expected/issues--169-svg-classname-crash.md": {
+			"reason": "RFC-4402 Story C: the unified math.recover handler now recovers the inline MathML formula as $n$; the legacy path silently dropped it."
+		},
+		"tests/expected/math--equation-table-mathml.html": {
+			"reason": "RFC-4402 Story C: equation tables collapse to math.recover payload markers (data-defuddle-math*) instead of legacy clean <math data-latex> elements."
+		},
+		"tests/expected/math--equation-table-mathml.md": {
+			"reason": "RFC-4402 Story C: same marker-based recovery; only whitespace/serialization differences remain in Markdown."
+		},
+		"tests/expected/math--katex-centraliser.md": {
+			"reason": "RFC-4402 Story C: KaTeX recovery via math.recover; display equations render as $$ blocks and whitespace handling changes slightly."
+		},
+		"tests/expected/math--katex.md": {
+			"reason": "RFC-4402 Story C: paragraph-only display formulas are now promoted to $$ blocks by the marker display semantics (legacy rendered them as single-line inline $...$)."
+		},
+		"tests/expected/math--mathjax-tagged-equation.md": {
+			"reason": "RFC-4402 Story C: tagged CHTML equations are reconstructed as a single-row aligned environment instead of the legacy label-positioning special case."
+		},
+		"tests/expected/math--mathjax.md": {
+			"reason": "RFC-4402 Story C: MathJax assistive/CHTML recovery now keeps prose-adjacent formulas inline instead of splitting them into $$ blocks mid-sentence."
+		},
+		"tests/expected/math--small-equation-image.md": {
+			"reason": "RFC-4402 Story C: LaTeX rendering-service images recover through the reader's src/alt evidence; trailing whitespace differs."
+		},
+		"tests/expected/math--temml.md": {
+			"reason": "RFC-4402 Story C: Temml/hurmet recovery via data-entry evidence; only trailing whitespace differs."
+		}
+	}
 }

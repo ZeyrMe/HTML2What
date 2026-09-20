@@ -616,18 +616,48 @@ export function createMarkdownContent(content: string, url: string) {
 		}
 	});
 
+	// RFC-4402 Story C: math reaches the exporter either as a native <math>
+	// element or as a `math.recover` payload marker (span/div carrying
+	// data-defuddle-math attributes). The exporter never parses KaTeX or
+	// MathJax DOM — engine-specific recovery is owned by the recover handler.
 	turndownService.addRule('math', {
 		filter: (node) => {
-			return node.nodeName.toLowerCase() === 'math' || 
-				(isGenericElement(node) && 
-				(node.classList?.contains('mwe-math-element') || 
-				node.classList?.contains('mwe-math-fallback-image-inline') || 
-				node.classList?.contains('mwe-math-fallback-image-display')));
+			if (node.nodeName.toLowerCase() === 'math') return true;
+			// Only recovered payload markers render as math; failed/fallback
+			// markers keep their original content (image or visual copy).
+			return isGenericElement(node) && node.getAttribute('data-defuddle-math') === 'recovered';
 		},
 		replacement: (content, node) => {
 			if (!isGenericElement(node)) return content;
 
-			let latex = extractLatex(node);
+			const markerState = node.getAttribute('data-defuddle-math');
+			const markerDisplay = node.getAttribute('data-defuddle-math-display');
+			const markerFormat = node.getAttribute('data-defuddle-math-format');
+
+			let latex: string;
+			if (markerState === 'recovered') {
+				// Payload marker: the text content is the recovered source.
+				latex = node.textContent?.trim() || '';
+				if (markerFormat === 'mathml' && latex) {
+					// MathML payloads are serialized <math> documents; wrap only
+					// bare MathML fragments. Annotation-only payloads (no
+					// presentational MathML) convert to nothing — fall back to the
+					// embedded TeX annotation, then the alttext attribute.
+					// Prefer the exact embedded TeX (annotation, then alttext)
+					// over a lossy MathML→LaTeX reconstruction, mirroring the
+					// legacy trust order.
+					const embedded = extractEmbeddedTex(latex);
+					if (embedded !== '') {
+						latex = embedded;
+					} else {
+						const doc = /^<math[\s>]/i.test(latex) ? latex : `<math>${latex}</math>`;
+						const converted = convertMathMLToLatexText(doc);
+						if (converted) latex = converted;
+					}
+				}
+			} else {
+				latex = extractLatex(node);
+			}
 
 			// Remove leading and trailing whitespace
 			latex = latex.trim();
@@ -637,8 +667,8 @@ export function createMarkdownContent(content: string, url: string) {
 
 			// Check if it's an inline or block math element
 			if (!isInTable && (
+				markerDisplay === 'block' ||
 				node.getAttribute('display') === 'block' || 
-				node.classList?.contains('mwe-math-fallback-image-display') || 
 				isOnlyMathInParagraph(node) ||
 				(node.parentNode && isGenericElement(node.parentNode) && 
 				node.parentNode.classList?.contains('mwe-math-element') && 
@@ -665,41 +695,9 @@ export function createMarkdownContent(content: string, url: string) {
 		}
 	});
 
-	turndownService.addRule('katex', {
-		filter: (node) => {
-			return isGenericElement(node) && 
-				   (node.classList?.contains('math') || node.classList?.contains('katex'));
-		},
-		replacement: (content, node) => {
-			if (!isGenericElement(node)) return content;
-
-			// Try to find the original LaTeX content
-			// 1. Check data-latex attribute
-			let latex = node.getAttribute('data-latex');
-			
-			// 2. If no data-latex, try to get from .katex-mathml
-			if (!latex) {
-				const mathml = node.querySelector('.katex-mathml annotation[encoding="application/x-tex"]');
-				latex = mathml && isGenericElement(mathml) ? mathml.textContent || '' : '';
-			}
-
-			// 3. If still no content, use text content as fallback
-			if (!latex) {
-				latex = node.textContent?.trim() || '';
-			}
-
-			// Determine if it's an inline formula
-			const mathElement = node.querySelector('.katex-mathml math');
-			const isInline = node.classList?.contains('math-inline') || 
-				(mathElement && isGenericElement(mathElement) && mathElement.getAttribute('display') !== 'block');
-			
-			if (isInline) {
-				return `$${latex}$`;
-			} else {
-				return `\n$$\n${latex}\n$$\n`;
-			}
-		}
-	});
+	// RFC-4402 Story C: the legacy KaTeX DOM rule is gone — KaTeX recovery
+	// is owned by the math.recover handler; the exporter only sees payload
+	// markers or plain <math> elements.
 
 	// All callout types (GitHub alerts, Bootstrap alerts, callout asides) are
 	// standardized to div.callout[data-callout] in callouts.ts
@@ -834,6 +832,30 @@ export function createMarkdownContent(content: string, url: string) {
 		};
 
 		return visit(element);
+	}
+
+	// RFC-4402 Story C: recover TeX from an annotation-only MathML payload
+	// (no presentational MathML to convert): prefer the embedded TeX
+	// annotation, then the alttext attribute of the root <math> element.
+	function extractEmbeddedTex(mathML: string): string {
+		const annotation = mathML.match(/<annotation[^>]*encoding="application\/x-tex"[^>]*>([\s\S]*?)<\/annotation>/i);
+		if (annotation?.[1]?.trim()) return annotation[1].trim();
+		const alttext = mathML.match(/<math[^>]*\salttext="([^"]*)"/i);
+		if (alttext?.[1]?.trim()) return alttext[1].trim();
+		return '';
+	}
+
+	// RFC-4402 Story C: convert a serialized MathML payload (from a
+	// math.recover marker with format="mathml") to LaTeX. Fails silently when
+	// mathml-to-latex is unavailable (core bundle), like convertMathMLToLatex.
+	function convertMathMLToLatexText(mathML: string): string {
+		try {
+			const { MathMLToLaTeX } = require('mathml-to-latex');
+			return MathMLToLaTeX.convert(mathML).trim();
+		} catch (e) {
+			// not available or conversion failed
+		}
+		return '';
 	}
 
 	function convertMathMLToLatex(element: GenericElement): string {

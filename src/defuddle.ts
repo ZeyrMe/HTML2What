@@ -13,6 +13,7 @@ import {
 import { standardizeContent, standardizeExtractorOutput } from './standardize';
 import { standardizeFootnotes, FOOTNOTE_SECTION_RE } from './elements/footnotes';
 import { standardizeCallouts } from './elements/callouts';
+import { recoverMathFamily } from './stages/recover/math';
 import { ContentScorer, ContentScore } from './removals/scoring';
 import { findSmallImages, removeSmallImages } from './removals/small-images';
 import { removeHiddenElements } from './removals/hidden';
@@ -1315,6 +1316,17 @@ export class Defuddle {
 						standardizeFootnotes(contentElement);
 						standardizeCallouts(contentElement);
 						changes.push('footnotes', 'callouts');
+					}
+				});
+
+				// RFC-4402 Story C: recover the math family through the unified
+				// `math.recover` handler before hidden-element removal so hidden
+				// semantic copies are read while they still exist. This replaces the
+				// legacy math branches that used to run in standardizeElements.
+				input.profileStep('recoverMath', () => {
+					if (input.options.standardize) {
+						recoverMathFamily(contentElement, input.clone);
+						changes.push('math');
 					}
 				});
 

@@ -51,3 +51,12 @@
 测试：运行全部 `math--*`、issues 141–144、`tests/markdown.test.ts` math cases，双后端零未解释 diff。
 
 验收：exporter 不再解析 KaTeX/MathJax DOM。
+
+### Story C 实现说明（已实现）
+
+- recover 阶段接入 `src/stages/recover/math.ts`，通过 RFC-4201 `DomAdapter` 调用统一 `math.recover` handler；候选遍历包含所选 root 本身，且在 hidden removal 前读取隐藏语义副本。
+- 从 `standardize.ts` 删除旧的数学规则、LaTeX 图片转换、raw delimiter 包装和 LaTeXML 数学转换分支；仅保留 equation-table 的结构折叠，并将 `data-defuddle-math*` marker 传递到 normalize/export。
+- Markdown exporter 只处理 native MathML 与已恢复 marker；KaTeX/MathJax DOM 的证据读取不再位于 exporter。MathML marker 支持 annotation 优先和受限 MathML→LaTeX fallback。
+- 允许的 `data-defuddle-math*` 属性进入 sanitizer 白名单；失败图片 fallback 受保护并跳过 small-image removal，避免无源码公式被静默删除。恢复 pass 具备重复执行幂等性。
+- 新增 `tests/contract/math-family-switch.test.ts`：覆盖 14 个数学 fixture、引擎 DOM 去重、hidden semantic recovery、图片失败 fallback、root candidate、重复执行、marker 导出和 exporter 静态边界；linkedom/jsdom 两个后端均通过。
+- 独立验收结果：`npm test` 与 `npm run test:jsdom` 均为 118 个测试文件、1026 个断言通过；`typecheck`、类型/DOM/module/innerHTML lint、migration harness self-test 和 fixture manifest check 全部通过。
