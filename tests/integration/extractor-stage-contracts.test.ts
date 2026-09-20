@@ -1,0 +1,222 @@
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { Defuddle } from '../../src/defuddle';
+import { ExtractorRegistry } from '../../src/extractor-registry';
+import { BaseExtractor } from '../../src/extractors/_base';
+import { adaptLegacyExtractorSource } from '../../src/extractors/legacy-source-adapter';
+import type { ExtractorResult } from '../../src/types/extractors';
+import { parseDocument } from '../helpers';
+
+const URL_ = 'https://stage-contract.example/article';
+const LONG_TEXT = Array.from({ length: 220 }, (_, index) => `word${index}`).join(' ');
+
+class SelectorFixtureExtractor extends BaseExtractor {
+	canExtract(): boolean {
+		return true;
+	}
+
+	extract(): ExtractorResult {
+		return {
+			content: '',
+			contentHtml: '<article>HTML path must not win</article>',
+			contentSelector: '#extractor-target',
+			variables: {
+				title: 'Selector title',
+				site: 'Selector site'
+			}
+		};
+	}
+}
+
+class HtmlFixtureExtractor extends BaseExtractor {
+	canExtract(): boolean {
+		return true;
+	}
+
+	extract(): ExtractorResult {
+		return {
+			content: '',
+			contentHtml: `<article data-defuddle><p>${LONG_TEXT}</p><img src="javascript:alert(1)" onerror="alert(1)"></article>`,
+			variables: {
+				title: 'HTML title',
+				site: 'HTML site'
+			}
+		};
+	}
+}
+
+class MissingSelectorFixtureExtractor extends BaseExtractor {
+	canExtract(): boolean {
+		return true;
+	}
+
+	extract(): ExtractorResult {
+		return {
+			content: '',
+			contentHtml: '<article>HTML fallback must not win</article>',
+			contentSelector: '#missing-extractor-target',
+			variables: {
+				title: 'Fallback title',
+				site: 'Fallback site'
+			}
+		};
+	}
+}
+
+class InvalidSelectorFixtureExtractor extends BaseExtractor {
+	canExtract(): boolean {
+		return true;
+	}
+
+	extract(): ExtractorResult {
+		return {
+			content: '',
+			contentHtml: '<article>HTML fallback must not win</article>',
+			contentSelector: '[',
+			variables: {
+				title: 'Invalid selector title',
+				site: 'Invalid selector site'
+			}
+		};
+	}
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe('RFC-2201 Story C legacy extractor source adapter', () => {
+	test('adapts a matching contentSelector into a selector stage input', () => {
+		const document = parseDocument('<html><body><article id="target">Selected</article></body></html>', URL_);
+		const input = adaptLegacyExtractorSource(document, {
+			content: '',
+			contentHtml: '<article>Ignored HTML</article>',
+			contentSelector: '#target'
+		});
+
+		expect(input.kind).toBe('selector');
+		if (input.kind !== 'selector') throw new Error('expected selector stage input');
+		expect(input.contentSelector).toBe('#target');
+		expect(Object.isFrozen(input)).toBe(true);
+		expect(input.diagnostics.map(diagnostic => diagnostic.code)).toEqual([
+			'legacy-extractor-selector'
+		]);
+		expect(Object.isFrozen(input.diagnostics)).toBe(true);
+	});
+
+	test('adapts contentHtml into a direct HTML stage input', () => {
+		const document = parseDocument('<html><body></body></html>', URL_);
+		const contentHtml = '<article><p>Extractor HTML</p></article>';
+		const input = adaptLegacyExtractorSource(document, {
+			content: contentHtml,
+			contentHtml
+		});
+
+		expect(input.kind).toBe('html');
+		if (input.kind !== 'html') throw new Error('expected HTML stage input');
+		expect(input.contentHtml).toBe(contentHtml);
+		expect(Object.isFrozen(input)).toBe(true);
+		expect(input.diagnostics.map(diagnostic => diagnostic.code)).toEqual([
+			'legacy-extractor-html'
+		]);
+		expect(Object.isFrozen(input.diagnostics)).toBe(true);
+	});
+
+	test('records a recoverable fallback when contentSelector does not match', () => {
+		const document = parseDocument('<html><body><article>Automatic fallback</article></body></html>', URL_);
+		const input = adaptLegacyExtractorSource(document, {
+			content: '',
+			contentHtml: '<article>Ignored HTML</article>',
+			contentSelector: '#missing'
+		});
+
+		expect(input.kind).toBe('fallback');
+		if (input.kind !== 'fallback') throw new Error('expected fallback stage input');
+		expect(input.contentSelector).toBe('#missing');
+		expect(Object.isFrozen(input)).toBe(true);
+		expect(input.diagnostics.map(diagnostic => diagnostic.code)).toEqual([
+			'legacy-extractor-selector',
+			'legacy-extractor-selector-miss'
+		]);
+		expect(input.diagnostics.at(-1)?.recoverable).toBe(true);
+	});
+});
+
+describe('RFC-2201 Story C extractor integration', () => {
+	test('runs contentSelector through the existing pipeline and keeps extractor metadata', () => {
+		const document = parseDocument(`
+			<html><body>
+				<article id="extractor-target"><p>SELECTOR_MARKER ${LONG_TEXT}</p></article>
+				<aside>OUTSIDE_MARKER</aside>
+			</body></html>
+		`, URL_);
+		const findExtractor = vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
+			(doc, url, schemaOrgData, options) => new SelectorFixtureExtractor(doc, url, schemaOrgData, options)
+		);
+
+		const result = new Defuddle(document, { url: URL_, useAsync: false }).parse();
+
+		expect(result.content).toContain('SELECTOR_MARKER');
+		expect(result.content).not.toContain('HTML path must not win');
+		expect(result.content).not.toContain('OUTSIDE_MARKER');
+		expect(result.title).toBe('Selector title');
+		expect(result.site).toBe('Selector site');
+		expect(result.extractorType).toBe('selectorfixture');
+		expect(findExtractor).toHaveBeenCalledTimes(1);
+	});
+
+	test('keeps contentHtml on the direct sanitized extractor path', () => {
+		const document = parseDocument(`
+			<html><body><article><p>SOURCE_PAGE_MARKER ${LONG_TEXT}</p></article></body></html>
+		`, URL_);
+		const findExtractor = vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
+			(doc, url, schemaOrgData, options) => new HtmlFixtureExtractor(doc, url, schemaOrgData, options)
+		);
+
+		const result = new Defuddle(document, { url: URL_, useAsync: false }).parse();
+
+		expect(result.content).toContain('word219');
+		expect(result.content).not.toContain('SOURCE_PAGE_MARKER');
+		expect(result.content).not.toMatch(/\sonerror=/i);
+		expect(result.content).not.toMatch(/javascript\s*:/i);
+		expect(result.title).toBe('HTML title');
+		expect(result.site).toBe('HTML site');
+		expect(result.extractorType).toBe('htmlfixture');
+		expect(findExtractor).toHaveBeenCalledTimes(1);
+	});
+
+	test('falls back to automatic location when an extractor selector misses', () => {
+		const document = parseDocument(`
+			<html><body><article><p>AUTO_FALLBACK_MARKER ${LONG_TEXT}</p></article></body></html>
+		`, URL_);
+		const findExtractor = vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
+			(doc, url, schemaOrgData, options) => new MissingSelectorFixtureExtractor(doc, url, schemaOrgData, options)
+		);
+
+		const result = new Defuddle(document, { url: URL_, useAsync: false }).parse();
+
+		expect(result.content).toContain('AUTO_FALLBACK_MARKER');
+		expect(result.content).not.toContain('HTML fallback must not win');
+		expect(result.title).toBe('Fallback title');
+		expect(result.site).toBe('Fallback site');
+		expect(result.extractorType).toBe('missingselectorfixture');
+		expect(findExtractor).toHaveBeenCalledTimes(1);
+	});
+
+	test('keeps extractor metadata when an invalid selector reaches error fallback', () => {
+		const document = parseDocument(`
+			<html><body><article><p>ERROR_FALLBACK_MARKER ${LONG_TEXT}</p></article></body></html>
+		`, URL_);
+		const findExtractor = vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
+			(doc, url, schemaOrgData, options) => new InvalidSelectorFixtureExtractor(doc, url, schemaOrgData, options)
+		);
+
+		const result = new Defuddle(document, { url: URL_, useAsync: false }).parse();
+
+		expect(result.content).toContain('ERROR_FALLBACK_MARKER');
+		expect(result.content).not.toContain('HTML fallback must not win');
+		expect(result.title).toBe('Invalid selector title');
+		expect(result.site).toBe('Invalid selector site');
+		expect(result.extractorType).toBe('invalidselectorfixture');
+		expect(findExtractor).toHaveBeenCalledTimes(1);
+	});
+});

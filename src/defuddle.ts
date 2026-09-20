@@ -3,6 +3,7 @@ import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem, Debug
 import { ExtractorRegistry } from './extractor-registry';
 import type { ExtractorOptions } from './extractors/_base';
 import { BaseExtractor } from './extractors/_base';
+import { adaptLegacyExtractorSource } from './extractors/legacy-source-adapter';
 import {
 	MOBILE_WIDTH,
 	BLOCK_ELEMENTS_SELECTOR,
@@ -36,6 +37,18 @@ interface StyleChange {
 
 /** Keys from extractor variables that map to top-level DefuddleResponse fields */
 const STANDARD_VARIABLE_KEYS = new Set(['title', 'author', 'published', 'site', 'description', 'image', 'language']);
+
+/**
+ * Extractor metadata pending merge into a result produced on the
+ * selector/fallback stage path (RFC-2201 Story C). Captured when the legacy
+ * source adapter classifies an extractor's output, and applied to whatever
+ * this pipeline invocation returns — mirroring the merge the historical
+ * recursive parseInternal wrapper applied to its inner result.
+ */
+interface ExtractorStageMerge {
+	readonly variables: { [key: string]: string } | undefined;
+	readonly extractorType: string;
+}
 
 // CSS-special characters that make class names invalid in selectors (Tailwind utilities like sm:pt-[131px])
 const UNSAFE_CSS_CLASS_RE = /[:\[\]()#>~+,]/;
@@ -111,7 +124,6 @@ export class Defuddle {
 	private _metadata: DefuddleMetadata | undefined;
 	private _mobileStyles: StyleChange[] | undefined;
 	private _smallImages: Set<string> | undefined;
-	private _inExtractorPipelineRun = false;
 	// RFC-2102 Story C: duration (ms) of the entry ownership clone performed
 	// in parse() (source → working document). Folded into the `cloneDocument`
 	// profile entry in parseInternal so the reported clone time covers the
@@ -950,7 +962,7 @@ export class Defuddle {
 			};
 		}
 
-		const options = {
+		let options = {
 			...this.options,
 			...overrideOptions
 		};
@@ -974,6 +986,13 @@ export class Defuddle {
 			this.removeImages(this.doc);
 		}
 
+		// RFC-2201 Story C: extractor metadata for the selector/fallback stage
+		// path. Set once the legacy source adapter classifies an extractor's
+		// output; merged into whatever this invocation returns (main result,
+		// fallback body, or error result) exactly like the historical
+		// recursive-call wrapper did.
+		let extractorStage: ExtractorStageMerge | undefined;
+
 		try {
 			// Use site-specific extractor first, if there is one
 			const url = options.url || this.doc.URL;
@@ -982,36 +1001,45 @@ export class Defuddle {
 				language: options.language,
 				fetch: options.fetch,
 			};
-			if (!this._inExtractorPipelineRun) {
-				const extractor = ExtractorRegistry.findExtractor(this.doc, url, schemaOrgData, extractorOpts);
-				if (extractor && extractor.canExtract()) {
-					const extracted = extractor.extract();
-					if (extracted.contentSelector) {
-						this._inExtractorPipelineRun = true;
-						try {
-							const pipelineResult = this.parseInternal({
-								contentSelector: extracted.contentSelector,
-								removeLowScoring: false,
-								removeHiddenElements: false,
-							});
-							const variables = this.getExtractorVariables(extracted.variables);
-							return {
-								...pipelineResult,
-								title: extracted.variables?.title || pipelineResult.title,
-								description: extracted.variables?.description || pipelineResult.description,
-								author: extracted.variables?.author || pipelineResult.author,
-								published: extracted.variables?.published || pipelineResult.published,
-								site: extracted.variables?.site || pipelineResult.site,
-								language: extracted.variables?.language || pipelineResult.language,
-								extractorType: extractor.constructor.name.replace('Extractor', '').toLowerCase(),
-								...(variables ? { variables } : {}),
-							};
-						} finally {
-							this._inExtractorPipelineRun = false;
-						}
-					}
+			const extractor = ExtractorRegistry.findExtractor(this.doc, url, schemaOrgData, extractorOpts);
+			if (extractor && extractor.canExtract()) {
+				const extracted = extractor.extract();
+				// RFC-2201 Story C: arm the selector-path metadata merge BEFORE
+				// adapting. A structurally invalid selector throws inside
+				// adaptLegacyExtractorSource; historically the recursive pipeline
+				// attempt caught that failure and still merged extractor
+				// variables/extractorType onto its error result, so the merge must
+				// be armed before the adapter can throw. The html path (no
+				// contentSelector) never arms it and returns below untouched.
+				if (extracted.contentSelector) {
+					extractorStage = {
+						variables: extracted.variables,
+						extractorType: extractor.constructor.name.replace('Extractor', '').toLowerCase()
+					};
+				}
+				// Classify the legacy source explicitly. The html input keeps the
+				// direct extractor response path; selector and fallback inputs stay
+				// in this invocation and flow through the shared cleanup pipeline
+				// below — no recursive parseInternal re-entry, and the top-level
+				// retry strategy in parse() is untouched.
+				const stageInput = adaptLegacyExtractorSource(this.doc, extracted);
+				if (stageInput.kind === 'html') {
 					return this.buildExtractorResponse(extracted, metadata, startTime, extractor, pageMetaTags);
 				}
+
+				// kind === 'selector' | 'fallback'. Historical semantics: the
+				// extractor-owned selector enters the cleanup pipeline with scoring
+				// and hidden-element removal disabled, and all retry overrides are
+				// dropped — the recursive call used to rebuild its options from
+				// this.options plus exactly these keys. On a selector miss the
+				// lookup below finds nothing and automatic content location takes
+				// over with the same forced options.
+				options = {
+					...this.options,
+					contentSelector: stageInput.contentSelector,
+					removeLowScoring: false,
+					removeHiddenElements: false,
+				};
 			}
 
 			// Continue if there is no extractor...
@@ -1091,13 +1119,14 @@ export class Defuddle {
 			if (!mainContent) {
 				const fallbackContent = this._serializeFallbackBody();
 				const endTime = Date.now();
-				return {
+				const fallbackResult: DefuddleResponse = {
 					content: fallbackContent,
 					...metadata,
 					wordCount: this.countHtmlWords(fallbackContent),
 					parseTime: Math.round(endTime - startTime),
 					metaTags: pageMetaTags
 				};
+				return extractorStage ? this.withExtractorStageMetadata(fallbackResult, extractorStage) : fallbackResult;
 			}
 			const contentElement = mainContent;
 
@@ -1240,18 +1269,19 @@ export class Defuddle {
 				result.profile = profile;
 			}
 
-			return result;
+			return extractorStage ? this.withExtractorStageMetadata(result, extractorStage) : result;
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
 			const errorContent = this._serializeFallbackBody();
 			const endTime = Date.now();
-			return {
+			const errorResult: DefuddleResponse = {
 				content: errorContent,
 				...metadata,
 				wordCount: this.countHtmlWords(errorContent),
 				parseTime: Math.round(endTime - startTime),
 				metaTags: pageMetaTags
 			};
+			return extractorStage ? this.withExtractorStageMetadata(errorResult, extractorStage) : errorResult;
 		}
 	}
 
@@ -1788,6 +1818,28 @@ export class Defuddle {
 		this.resolveRelativeUrls(container);
 		standardizeExtractorOutput(container, this.debug);
 		return serializeHTML(container);
+	}
+
+	/**
+	 * Merge extractor-owned metadata into a pipeline result produced on the
+	 * selector/fallback stage path (RFC-2201 Story C). This is the merge the
+	 * historical recursive parseInternal wrapper applied to its inner result:
+	 * extractor variables win over page metadata, custom (non-standard)
+	 * variables ride along, and the extractor type is stamped for provenance.
+	 */
+	private withExtractorStageMetadata(result: DefuddleResponse, stage: ExtractorStageMerge): DefuddleResponse {
+		const variables = this.getExtractorVariables(stage.variables);
+		return {
+			...result,
+			title: stage.variables?.title || result.title,
+			description: stage.variables?.description || result.description,
+			author: stage.variables?.author || result.author,
+			published: stage.variables?.published || result.published,
+			site: stage.variables?.site || result.site,
+			language: stage.variables?.language || result.language,
+			extractorType: stage.extractorType,
+			...(variables ? { variables } : {}),
+		};
 	}
 
 	/**
