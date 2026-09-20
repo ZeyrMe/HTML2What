@@ -55,6 +55,7 @@
 		"typecheck": "tsc --noEmit --project tsconfig.json && tsc --project tsconfig.tests.json && tsc --noEmit --project website/tsconfig.json",
 		"lint:types": "node scripts/check-type-safety.mjs",
 		"lint:boundaries": "node scripts/check-dom-boundaries.mjs",
+		"lint:module-boundaries": "node scripts/check-module-boundaries.mjs",
 		"lint:innerhtml": "node scripts/check-no-innerhtml.mjs",
 		"size": "node scripts/check-bundle-size.mjs",
 		"playground": "node playground/server.js"
