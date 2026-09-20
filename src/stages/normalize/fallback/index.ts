@@ -10,5 +10,6 @@ export {
 	createDefinedFallback,
 	type DefinedFallbackHandler,
 	type DefinedFallbackIssue,
-	type DefinedFallbackIssueCode
+	type DefinedFallbackIssueCode,
+	type DefinedFallbackOptions
 } from './defined-fallback';

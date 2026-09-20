@@ -65,6 +65,7 @@ import {
 	createParagraphNode,
 	createTableNode,
 	createTextNode,
+	createUnknownBlockNode,
 	type NodeId,
 	type ProfileBlockNode,
 	type ProfileDocumentNode,
@@ -86,6 +87,15 @@ import type {
 	CanonicalElementSemantics,
 	DomCanonicalizerAdapter
 } from './dom-adapter';
+import {
+	CanonicalResourceBudget,
+	clipForMessage,
+	collectBoundedRawText,
+	resolveCanonicalLimits,
+	type CanonicalResourceExceededCode,
+	type CanonicalResourceLimits,
+	type ResolvedCanonicalLimits
+} from './canonical-limits';
 
 /** Content slot the visitor is currently writing into. */
 export type ProfileSlot = 'block' | 'inline';
@@ -122,7 +132,15 @@ export type CanonicalizationIssueCode =
 	/** Content appeared directly inside a table row outside a cell and could not be represented. */
 	| 'invalid-table-row-child'
 	/** Content inside a table (e.g. `<caption>`) has no slot in the table node shape. */
-	| 'unrepresentable-table-child';
+	| 'unrepresentable-table-child'
+	/** RFC-3203 Story C: the content tree exceeded the maximum depth. */
+	| 'resource-depth-exceeded'
+	/** RFC-3203 Story C: the run exceeded the maximum visited node count. */
+	| 'resource-node-count-exceeded'
+	/** RFC-3203 Story C: the run exceeded the cumulative text volume. */
+	| 'resource-text-volume-exceeded'
+	/** RFC-3203 Story C: further issues were suppressed after the issue-count cap. */
+	| 'resource-issue-count-exceeded';
 
 /** One frozen canonicalization issue with a stable code and human message. */
 export interface CanonicalizationIssue {
@@ -167,6 +185,8 @@ export type UnknownNodeHandler = (
 export interface CanonicalizerOptions {
 	/** Required before any unknown element can be consumed. */
 	readonly onUnknownNode?: UnknownNodeHandler;
+	/** RFC-3203 Story C resource limits; documented defaults when omitted. */
+	readonly limits?: CanonicalResourceLimits;
 }
 
 /** Frozen result of one `canonicalizeProfile` run. */
@@ -182,6 +202,10 @@ export interface CanonicalizationResult {
 		readonly ok: boolean;
 		readonly issues: readonly ProfileValidationIssue[];
 	};
+	/** RFC-3203 Story C: gates that tripped (frozen, first-trip order). */
+	readonly exceededLimits: readonly CanonicalResourceExceededCode[];
+	/** RFC-3203 Story C: the resolved, auditable limit set this run used. */
+	readonly limits: ResolvedCanonicalLimits;
 }
 
 const INLINE_KINDS: ReadonlySet<string> = new Set([
@@ -295,16 +319,6 @@ const CALLOUT_KINDS: ReadonlySet<string> = new Set([
 	'caution'
 ]);
 
-/** Collect the verbatim text of a subtree: no collapsing, no trimming. */
-function collectRawText(node: CanonicalDomNode): string {
-	if (isTextKind(node.kind)) return node.text ?? '';
-	let value = '';
-	for (const child of node.childNodes) {
-		value += collectRawText(child);
-	}
-	return value;
-}
-
 /** Is this element block-producing by tag or by semantic role? */
 export function isBlockProducingElement(
 	element: CanonicalDomNode,
@@ -327,9 +341,16 @@ class Canonicalizer {
 	private readonly issues: CanonicalizationIssue[] = [];
 	private nextId = 0;
 	private readonly handler: UnknownNodeHandler | undefined;
+	private readonly resourceLimits: ResolvedCanonicalLimits;
+	private readonly budget: CanonicalResourceBudget;
+	/** Depth of the node list currently being canonicalized. */
+	private currentDepth = 0;
+	private droppedIssueCount = 0;
 
-	constructor(handler: UnknownNodeHandler | undefined) {
+	constructor(handler: UnknownNodeHandler | undefined, limits?: CanonicalResourceLimits) {
 		this.handler = handler;
+		this.resourceLimits = resolveCanonicalLimits(limits);
+		this.budget = new CanonicalResourceBudget(this.resourceLimits);
 	}
 
 	/** Mint the next `NodeId` (`n1`, `n2`, …) in generation order. */
@@ -343,17 +364,107 @@ class Canonicalizer {
 		return minted.id;
 	}
 
-	/** Record one typed issue. Public so the module-level entry point can
-	 * feed the RFC-3203 Story B attribute backstop into the same channel. */
+	/** RFC-3203 Story C: gates that tripped, frozen, in first-trip order. */
+	exceededLimits(): readonly CanonicalResourceExceededCode[] {
+		return this.budget.exceeded();
+	}
+
+	/** RFC-3203 Story C: the resolved, auditable limit set of this run. */
+	limits(): ResolvedCanonicalLimits {
+		return this.resourceLimits;
+	}
+
+	/**
+	 * Record one typed issue. Public so the module-level entry point can
+	 * feed the RFC-3203 Story B attribute backstop into the same channel.
+	 * Story C bounds the channel itself: messages and tag names are clipped
+	 * and issues beyond `maxIssues` are counted, not stored (surfaced once
+	 * as `resource-issue-count-exceeded` at finalize time).
+	 */
 	report(
 		code: CanonicalizationIssueCode,
 		slot: ProfileSlot,
 		tagName: string | undefined,
 		message: string
 	): void {
+		if (this.issues.length >= this.resourceLimits.maxIssues) {
+			this.droppedIssueCount += 1;
+			return;
+		}
 		this.issues.push(
-			Object.freeze({ code, slot, tagName, message })
+			Object.freeze({
+				code,
+				slot,
+				tagName:
+					tagName === undefined
+						? undefined
+						: clipForMessage(tagName, this.resourceLimits.maxIssueMessageLength),
+				message: clipForMessage(message, this.resourceLimits.maxIssueMessageLength)
+			})
 		);
+	}
+
+	/** Trip one hard resource gate: record the issue and stop traversal. */
+	private tripResource(code: CanonicalResourceExceededCode, message: string): void {
+		this.budget.trip(code);
+		this.report(code, 'block', undefined, message);
+	}
+
+	/** Clip + collapse a quoted text snippet for issue messages. */
+	private quotedText(value: string): string {
+		const clipped = clipForMessage(value, this.resourceLimits.maxIssueMessageLength);
+		return collapseWhitespace(clipped).trim();
+	}
+
+	/** Accept one text value within the text-volume budget (may truncate). */
+	private acceptText(value: string): string {
+		const allowed = this.budget.allowText(value.length);
+		if (allowed < value.length) {
+			this.tripResource(
+				'resource-text-volume-exceeded',
+				`cumulative text volume exceeded ${this.resourceLimits.maxTextLength} characters; remaining text content was omitted`
+			);
+		}
+		return value.slice(0, allowed);
+	}
+
+	/**
+	 * Verbatim subtree text within the remaining budget (cycle-safe). The
+	 * scan counts every visited node against the same shared `maxNodes`
+	 * budget as the walker, so wide or repeated `<pre>`-style subtrees
+	 * cannot multiply total work beyond one budget; each truncation cause
+	 * maps to its own typed issue.
+	 */
+	private boundedRawText(element: CanonicalDomNode): string {
+		const collected = collectBoundedRawText(element, {
+			maxChars: this.budget.remainingText(),
+			maxNodes: this.budget.remainingNodes(),
+			maxDepth: this.resourceLimits.maxDepth,
+			onVisitNode: (): boolean => this.budget.tryConsumeNode()
+		});
+		if (collected.truncated) {
+			if (collected.reason === 'depth') {
+				this.tripResource(
+					'resource-depth-exceeded',
+					`content tree exceeded maximum depth ${this.resourceLimits.maxDepth}; deeper content was omitted`
+				);
+			} else if (collected.reason === 'nodes') {
+				this.tripResource(
+					'resource-node-count-exceeded',
+					`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
+				);
+			} else {
+				this.tripResource(
+					'resource-text-volume-exceeded',
+					`cumulative text volume exceeded ${this.resourceLimits.maxTextLength} characters; remaining text content was omitted`
+				);
+			}
+		}
+		// The scan already capped the text at the remaining budget; charge it
+		// even after a mid-scan gate trip so the accepted prefix is not lost
+		// (acceptText refuses once any gate has tripped).
+		this.budget.chargeText(collected.text.length);
+		return collected.text;
 	}
 
 	/**
@@ -457,11 +568,86 @@ class Canonicalizer {
 		return semantics;
 	}
 
+	/**
+	 * Recurse one level deeper in block context. Story C: the depth gate is
+	 * checked *before* recursing, so a hostile deep or cyclic pseudo-tree
+	 * can neither overflow the stack nor loop forever. Once the budget is
+	 * exhausted every call returns an empty list.
+	 */
+	private descendBlock(nodes: readonly CanonicalDomNode[]): ProfileBlockNode[] {
+		if (this.budget.exhausted) return [];
+		if (this.currentDepth + 1 > this.resourceLimits.maxDepth) {
+			this.tripResource(
+				'resource-depth-exceeded',
+				`content tree exceeded maximum depth ${this.resourceLimits.maxDepth}; deeper content was omitted`
+			);
+			return [];
+		}
+		this.currentDepth += 1;
+		try {
+			return this.canonicalizeBlock(nodes);
+		} finally {
+			this.currentDepth -= 1;
+		}
+	}
+
+	/** Recurse one level deeper in inline context (Story C depth gate). */
+	private descendInline(nodes: readonly CanonicalDomNode[]): ProfileInlineNode[] {
+		if (this.budget.exhausted) return [];
+		if (this.currentDepth + 1 > this.resourceLimits.maxDepth) {
+			this.tripResource(
+				'resource-depth-exceeded',
+				`content tree exceeded maximum depth ${this.resourceLimits.maxDepth}; deeper content was omitted`
+			);
+			return [];
+		}
+		this.currentDepth += 1;
+		try {
+			return this.canonicalizeInline(nodes);
+		} finally {
+			this.currentDepth -= 1;
+		}
+	}
+
 	/** Build the `document` root for an adapted host tree. */
 	canonicalizeRoot(root: CanonicalDomNode): ProfileDocumentNode {
 		const rootId = this.mintNodeId();
-		const children = this.canonicalizeBlock(root.childNodes);
+		const children = this.descendBlock(root.childNodes);
+		// Story C: a tripped gate must never yield a silently empty document —
+		// an explicit, bounded, validator-legal degradation node records what
+		// was omitted and why.
+		if (this.budget.exhausted) {
+			children.push(this.createLimitSummaryNode());
+		}
 		return createDocumentNode(rootId, children, root.location);
+	}
+
+	/** One bounded, readable degradation node summarizing tripped gates. */
+	private createLimitSummaryNode(): ProfileBlockNode {
+		const parts = this.budget
+			.exceeded()
+			.map((code) => {
+				switch (code) {
+					case 'resource-depth-exceeded':
+						return `depth limit ${this.resourceLimits.maxDepth}`;
+					case 'resource-node-count-exceeded':
+						return `node count limit ${this.resourceLimits.maxNodes}`;
+					default:
+						return `text volume limit ${this.resourceLimits.maxTextLength} characters`;
+				}
+			})
+			.join(', ');
+		const message = `Content truncated: canonicalization stopped early after exceeding ${parts}. The remaining source content was omitted to keep processing bounded; this notice replaces it so nothing is silently dropped.`;
+		return createUnknownBlockNode(
+			this.mintNodeId(),
+			'resource-limits-exceeded',
+			[
+				createParagraphNode(
+					this.mintNodeId(),
+					[createTextNode(this.mintNodeId(), message)]
+				)
+			]
+		);
 	}
 
 	// -- Block context ------------------------------------------------------
@@ -487,9 +673,19 @@ class Canonicalizer {
 		};
 
 		for (const child of nodes) {
+			if (this.budget.exhausted) break;
+			if (!this.budget.tryConsumeNode()) {
+				this.tripResource(
+					'resource-node-count-exceeded',
+					`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
+				);
+				break;
+			}
 			if (isNonContentKind(child.kind)) continue;
 			if (isTextKind(child.kind)) {
-				textRun.push(child.text ?? '');
+				const accepted = this.acceptText(child.text ?? '');
+				if (accepted.length > 0) textRun.push(accepted);
+				if (this.budget.exhausted) break;
 				continue;
 			}
 			flushTextRun();
@@ -539,21 +735,21 @@ class Canonicalizer {
 		// text runs.
 		if (semantics !== undefined && INLINE_SEMANTIC_ROLES.has(semantics.role)) {
 			const paragraphId = this.mintNodeId();
-			const inline = this.canonicalizeInline([element]);
+			const inline = this.descendInline([element]);
 			if (inline.length === 0) return [];
 			return [createParagraphNode(paragraphId, inline, element.location)];
 		}
 		// Verbatim block roles: values are stored exactly as adapted — no
 		// whitespace collapsing, no URL or attribute re-reading.
 		if (semantics?.role === 'code-block') {
-			return [createCodeBlockNode(this.mintNodeId(), semantics.value, semantics.language, element.location)];
+			return [createCodeBlockNode(this.mintNodeId(), this.acceptText(semantics.value), semantics.language, element.location)];
 		}
 		if (semantics?.role === 'math-block') {
-			return [createMathBlockNode(this.mintNodeId(), semantics.value, element.location)];
+			return [createMathBlockNode(this.mintNodeId(), this.acceptText(semantics.value), element.location)];
 		}
 		if (semantics?.role === 'callout') {
 			const calloutId = this.mintNodeId();
-			const children = this.canonicalizeBlock(element.childNodes);
+			const children = this.descendBlock(element.childNodes);
 			return [createCalloutNode(calloutId, semantics.calloutKind, children, element.location)];
 		}
 
@@ -585,7 +781,7 @@ class Canonicalizer {
 				// evidence (`data-lang`, Prism/highlight.js classes) is mapped by
 				// the DOM-facing adapter onto `code-block` semantics; without it
 				// the language field stays omitted.
-				return [createCodeBlockNode(this.mintNodeId(), collectRawText(element), undefined, element.location)];
+				return [createCodeBlockNode(this.mintNodeId(), this.boundedRawText(element), undefined, element.location)];
 			default:
 				break;
 		}
@@ -595,14 +791,14 @@ class Canonicalizer {
 	/** Canonicalize one heading element; container id is minted first. */
 	private canonicalizeHeading(element: CanonicalDomNode, level: ProfileHeadingLevel): ProfileBlockNode {
 		const id = this.mintNodeId();
-		const inline = this.canonicalizeInline(element.childNodes);
+		const inline = this.descendInline(element.childNodes);
 		return createHeadingNode(id, level, inline, element.location);
 	}
 
 	/** Canonicalize one blockquote element; container id is minted first. */
 	private canonicalizeBlockquote(element: CanonicalDomNode): ProfileBlockNode {
 		const id = this.mintNodeId();
-		const children = this.canonicalizeBlock(element.childNodes);
+		const children = this.descendBlock(element.childNodes);
 		return createBlockquoteNode(id, children, element.location);
 	}
 
@@ -613,7 +809,7 @@ class Canonicalizer {
 	}
 
 	private canonicalizeParagraph(element: CanonicalDomNode): ProfileBlockNode | undefined {
-		const inline = this.canonicalizeInline(element.childNodes);
+		const inline = this.descendInline(element.childNodes);
 		if (inline.length === 0) return undefined;
 		const paragraphId = this.mintNodeId();
 		return createParagraphNode(paragraphId, inline, element.location);
@@ -632,13 +828,21 @@ class Canonicalizer {
 		const listId = this.mintNodeId();
 		const items: ProfileListItemNode[] = [];
 		for (const child of element.childNodes) {
+			if (this.budget.exhausted) break;
+			if (!this.budget.tryConsumeNode()) {
+				this.tripResource(
+					'resource-node-count-exceeded',
+					`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
+				);
+				break;
+			}
 			if (isNonContentKind(child.kind)) continue;
 			if (isTextKind(child.kind)) {
 				this.report(
 					'invalid-list-child',
 					'block',
 					element.tagName,
-					`text "${collapseWhitespace(child.text ?? '').trim()}" appeared directly inside <${element.tagName ?? '?'}> outside a list item and was dropped`
+					`text "${this.quotedText(child.text ?? '')}" appeared directly inside <${element.tagName ?? '?'}> outside a list item and was dropped`
 				);
 				continue;
 			}
@@ -653,7 +857,7 @@ class Canonicalizer {
 			}
 			if (child.tagName === 'li') {
 				const itemId = this.mintNodeId();
-				const children = this.canonicalizeBlock(child.childNodes);
+				const children = this.descendBlock(child.childNodes);
 				items.push(createListItemNode(itemId, children, child.location));
 				continue;
 			}
@@ -684,13 +888,21 @@ class Canonicalizer {
 		const tableId = this.mintNodeId();
 		const rows: AdaptedTableRow[] = [];
 		for (const child of element.childNodes) {
+			if (this.budget.exhausted) break;
+			if (!this.budget.tryConsumeNode()) {
+				this.tripResource(
+					'resource-node-count-exceeded',
+					`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
+				);
+				break;
+			}
 			if (isNonContentKind(child.kind)) continue;
 			if (isTextKind(child.kind)) {
 				this.report(
 					'invalid-table-row-child',
 					'block',
 					'table',
-					`text "${collapseWhitespace(child.text ?? '').trim()}" appeared directly inside a table outside a cell and was dropped`
+					`text "${this.quotedText(child.text ?? '')}" appeared directly inside a table outside a cell and was dropped`
 				);
 				continue;
 			}
@@ -710,6 +922,14 @@ class Canonicalizer {
 			}
 			if (tag === 'thead' || tag === 'tbody' || tag === 'tfoot') {
 				for (const groupChild of child.childNodes) {
+					if (this.budget.exhausted) break;
+					if (!this.budget.tryConsumeNode()) {
+						this.tripResource(
+							'resource-node-count-exceeded',
+							`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
+						);
+						break;
+					}
 					if (isNonContentKind(groupChild.kind)) continue;
 					if (groupChild.kind === 'element' && groupChild.tagName === 'tr') {
 						rows.push(this.canonicalizeTableRow(groupChild, tag === 'thead'));
@@ -748,7 +968,7 @@ class Canonicalizer {
 				'invalid-table-row-child',
 				'block',
 				'table',
-				`text "${collapseWhitespace(child.text ?? '').trim()}" appeared directly inside a table outside a cell and was dropped`
+				`text "${this.quotedText(child.text ?? '')}" appeared directly inside a table outside a cell and was dropped`
 			);
 			return;
 		}
@@ -767,13 +987,21 @@ class Canonicalizer {
 	private canonicalizeTableRow(element: CanonicalDomNode, inHead: boolean): AdaptedTableRow {
 		const cells: { cell: ProfileTableCell; header: boolean }[] = [];
 		for (const child of element.childNodes) {
+			if (this.budget.exhausted) break;
+			if (!this.budget.tryConsumeNode()) {
+				this.tripResource(
+					'resource-node-count-exceeded',
+					`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
+				);
+				break;
+			}
 			if (isNonContentKind(child.kind)) continue;
 			if (isTextKind(child.kind)) {
 				this.report(
 					'invalid-table-row-child',
 					'inline',
 					'tr',
-					`text "${collapseWhitespace(child.text ?? '').trim()}" appeared directly inside a table row outside a cell and was dropped`
+					`text "${this.quotedText(child.text ?? '')}" appeared directly inside a table row outside a cell and was dropped`
 				);
 				continue;
 			}
@@ -789,7 +1017,7 @@ class Canonicalizer {
 			const semantics = this.readSemantics(child);
 			if (semantics?.role === 'table-cell') {
 				cells.push({
-					cell: this.canonicalizeInline(child.childNodes),
+					cell: this.descendInline(child.childNodes),
 					header: semantics.header
 				});
 				continue;
@@ -797,7 +1025,7 @@ class Canonicalizer {
 			const tag = child.tagName;
 			if (tag === 'th' || tag === 'td') {
 				cells.push({
-					cell: this.canonicalizeInline(child.childNodes),
+					cell: this.descendInline(child.childNodes),
 					header: tag === 'th'
 				});
 				continue;
@@ -840,10 +1068,10 @@ class Canonicalizer {
 			}
 			contentNodes.push(child);
 		}
-		const children = this.canonicalizeBlock(contentNodes);
+		const children = this.descendBlock(contentNodes);
 		const captionParts: ProfileInlineNode[] = [];
 		for (const caption of captionNodes) {
-			captionParts.push(...this.canonicalizeInline(caption.childNodes));
+			captionParts.push(...this.descendInline(caption.childNodes));
 		}
 		return createFigureNode(
 			figureId,
@@ -883,9 +1111,19 @@ class Canonicalizer {
 		};
 
 		for (const child of nodes) {
+			if (this.budget.exhausted) break;
+			if (!this.budget.tryConsumeNode()) {
+				this.tripResource(
+					'resource-node-count-exceeded',
+					`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
+				);
+				break;
+			}
 			if (isNonContentKind(child.kind)) continue;
 			if (isTextKind(child.kind)) {
-				textRun.push(child.text ?? '');
+				const accepted = this.acceptText(child.text ?? '');
+				if (accepted.length > 0) textRun.push(accepted);
+				if (this.budget.exhausted) break;
 				continue;
 			}
 			flushTextRun(false);
@@ -903,7 +1141,7 @@ class Canonicalizer {
 			// Restricted semantic roles: safe href/src/title/alt only.
 			if (semantics?.role === 'link') {
 				const linkId = this.mintNodeId();
-				const children = this.canonicalizeInline(child.childNodes);
+				const children = this.descendInline(child.childNodes);
 				parts.push(createLinkNode(linkId, semantics.href, children, semantics.title, child.location));
 				continue;
 			}
@@ -913,11 +1151,11 @@ class Canonicalizer {
 				continue;
 			}
 			if (semantics?.role === 'code-inline') {
-				parts.push(createCodeInlineNode(this.mintNodeId(), semantics.value, child.location));
+				parts.push(createCodeInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location));
 				continue;
 			}
 			if (semantics?.role === 'math-inline') {
-				parts.push(createMathInlineNode(this.mintNodeId(), semantics.value, child.location));
+				parts.push(createMathInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location));
 				continue;
 			}
 			if (semantics?.role === 'footnote-ref') {
@@ -927,7 +1165,7 @@ class Canonicalizer {
 			// Tag fallback: a bare `<code>` element is an inline code span with
 			// verbatim (never collapsed) text.
 			if (child.tagName === 'code') {
-				parts.push(createCodeInlineNode(this.mintNodeId(), collectRawText(child), child.location));
+				parts.push(createCodeInlineNode(this.mintNodeId(), this.boundedRawText(child), child.location));
 				continue;
 			}
 
@@ -987,9 +1225,9 @@ class Canonicalizer {
 			slot,
 			mintNodeId: (): NodeId => this.mintNodeId(),
 			canonicalizeInline: (childNodes: readonly CanonicalDomNode[]): readonly ProfileInlineNode[] =>
-				this.canonicalizeInline(childNodes),
+				this.descendInline(childNodes),
 			canonicalizeBlock: (childNodes: readonly CanonicalDomNode[]): readonly ProfileBlockNode[] =>
-				this.canonicalizeBlock(childNodes)
+				this.descendBlock(childNodes)
 		});
 
 		if (produced === undefined) {
@@ -1011,6 +1249,29 @@ class Canonicalizer {
 			legal.push(narrowed);
 		}
 		return legal;
+	}
+
+	/**
+	 * Finalize the issue channel: when the issue-count cap suppressed
+	 * issues, append exactly one bounded `resource-issue-count-exceeded`
+	 * aggregate (so the total stays maxIssues + 1), then freeze. Called once
+	 * at the end of the run.
+	 */
+	finalizeIssues(): readonly CanonicalizationIssue[] {
+		if (this.droppedIssueCount > 0 && this.issues.length < this.resourceLimits.maxIssues + 1) {
+			this.issues.push(
+				Object.freeze({
+					code: 'resource-issue-count-exceeded',
+					slot: 'block',
+					tagName: undefined,
+					message: clipForMessage(
+						`${this.droppedIssueCount} further issue(s) were suppressed after reaching the issue limit of ${this.resourceLimits.maxIssues}`,
+						this.resourceLimits.maxIssueMessageLength
+					)
+				})
+			);
+		}
+		return Object.freeze(this.issues);
 	}
 
 	frozenIssues(): readonly CanonicalizationIssue[] {
@@ -1050,10 +1311,17 @@ export function canonicalizeProfile<THostNode>(
 	adapter: DomCanonicalizerAdapter<THostNode>,
 	options: CanonicalizerOptions = {}
 ): CanonicalizationResult {
-	const canonicalizer = new Canonicalizer(options.onUnknownNode);
+	const canonicalizer = new Canonicalizer(options.onUnknownNode, options.limits);
 	const adaptedRoot = adapter.adapt(root);
 	const documentRoot = canonicalizer.canonicalizeRoot(adaptedRoot);
-	const validationIssues = validateProfileNode(documentRoot);
+	// The content tree is already bounded by the run's own resource budget
+	// (depth ≤ maxDepth, nodes ≤ maxNodes plus the fixed degradation
+	// summary), so the validator runs with matching gates instead of its
+	// own defaults.
+	const validationIssues = validateProfileNode(documentRoot, {
+		maxDepth: canonicalizer.limits().maxDepth,
+		maxNodes: canonicalizer.limits().maxNodes + 4
+	});
 	// RFC-3203 Story B backstop: no DOM attribute (class/style/data-*/on*) may
 	// ever appear as a key in the finished Profile, whatever produced it.
 	for (const leaked of findLeakedDomAttributeKeys(documentRoot)) {
@@ -1068,10 +1336,12 @@ export function canonicalizeProfile<THostNode>(
 	return Object.freeze({
 		root: documentRoot,
 		profile,
-		issues: canonicalizer.frozenIssues(),
+		issues: canonicalizer.finalizeIssues(),
 		validation: Object.freeze({
 			ok: validationIssues.length === 0,
 			issues: validationIssues
-		})
+		}),
+		exceededLimits: canonicalizer.exceededLimits(),
+		limits: canonicalizer.limits()
 	});
 }

@@ -36,8 +36,10 @@
  * - No raw attribute access is possible here by construction: the port
  *   exposes only tag names, text, restricted semantic roles and child
  *   snapshots, so event handlers and `style` cannot penetrate.
- * - Resource limits (depth/node count) are RFC-3203 Story C work; this
- *   handler adds none of its own.
+ * - Resource limits for depth/node count are enforced by the canonicalizer
+ *   itself (RFC-3203 Story C); this handler's own subtree scans are
+ *   cycle-safe and bounded so hostile pseudo-objects cannot loop forever,
+ *   and its diagnostic channel is capped via the same limit set.
  */
 
 import {
@@ -57,6 +59,12 @@ import {
 	isProfileAcceptableUrl,
 	type ProfileUrlField
 } from '../../../profile/security';
+import {
+	clipForMessage,
+	resolveCanonicalLimits,
+	type CanonicalResourceLimits,
+	type ResolvedCanonicalLimits
+} from '../canonical-limits';
 import type { CanonicalDomNode } from '../dom-adapter';
 
 /**
@@ -113,8 +121,18 @@ export interface DefinedFallbackHandler {
 	readonly handle: UnknownNodeHandler;
 	/** Frozen snapshot of the issues recorded so far. */
 	readonly issues: readonly DefinedFallbackIssue[];
+	/** RFC-3203 Story C: issues suppressed after the issue-count cap. */
+	readonly droppedIssueCount: number;
+	/** RFC-3203 Story C: the resolved, auditable limit set of this run. */
+	readonly limits: ResolvedCanonicalLimits;
 }
 
+/** Options for one defined-fallback run (RFC-3203 Story C). */
+export interface DefinedFallbackOptions {
+	/** Resource limits; defaults when omitted. Share the canonicalizer's
+	 * set so both channels respect the same budget policy. */
+	readonly limits?: CanonicalResourceLimits;
+}
 /** Extract the URL-carrying field of `link`/`image` semantics, if any. */
 function semanticUrl(
 	node: CanonicalDomNode
@@ -127,28 +145,83 @@ function semanticUrl(
 }
 
 
-/** Does this subtree contain any element child anywhere? */
-function hasElementChild(node: CanonicalDomNode): boolean {
-	for (const child of node.childNodes) {
-		if (child.kind === 'element') return true;
-		if (hasElementChild(child)) return true;
+/**
+ * Per-scan visit cap for the fallback's own bounded subtree scans. The
+ * fallback handler can be invoked up to `maxNodes` times per run; without
+ * a per-scan cap each scan could itself visit `maxNodes` nodes, making
+ * worst-case work quadratic. Scans that hit this cap fail open (content is
+ * treated as present/visible), so capping never drops promotable content.
+ */
+const MAX_FALLBACK_SCAN_NODES = 10_000;
+
+/**
+ * Does this subtree contain any element child anywhere? Bounded and
+ * cycle-safe: when the node/depth caps stop the scan early the answer
+ * fails open (assume content exists) so nothing promotable is dropped.
+ */
+function hasElementChild(node: CanonicalDomNode, limits: ResolvedCanonicalLimits): boolean {
+	const stack: { node: CanonicalDomNode; depth: number }[] = [{ node, depth: 0 }];
+	let visited = 0;
+	const visitCap = Math.min(limits.maxNodes, MAX_FALLBACK_SCAN_NODES);
+	while (stack.length > 0) {
+		const entry = stack.pop();
+		if (entry === undefined) break;
+		if (entry.depth > limits.maxDepth || visited >= visitCap) {
+			return true; // bounded: fail open toward preserving content
+		}
+		visited += 1;
+		for (const child of entry.node.childNodes) {
+			if (child.kind === 'element') return true;
+			stack.push({ node: child, depth: entry.depth + 1 });
+		}
 	}
 	return false;
 }
 
-/** Verbatim subtree text with invisible/control characters stripped. */
-function visibleText(node: CanonicalDomNode): string {
-	if (node.kind === 'text' || node.kind === 'cdata-section') {
-		return (node.text ?? '').replace(INVISIBLE_CONTROL, '');
+/**
+ * Verbatim subtree text with invisible/control characters stripped.
+ * Bounded and cycle-safe; `bounded` is false when a cap stopped the scan,
+ * in which case callers must treat the subtree as potentially visible
+ * (fail open) instead of dropping it as invisible.
+ */
+function visibleText(
+	node: CanonicalDomNode,
+	limits: ResolvedCanonicalLimits
+): { text: string; bounded: boolean } {
+	const stack: { node: CanonicalDomNode; depth: number }[] = [{ node, depth: 0 }];
+	let visited = 0;
+	let text = '';
+	let bounded = true;
+	const visitCap = Math.min(limits.maxNodes, MAX_FALLBACK_SCAN_NODES);
+	while (stack.length > 0) {
+		const entry = stack.pop();
+		if (entry === undefined) break;
+		if (entry.depth > limits.maxDepth || visited >= visitCap) {
+			bounded = false;
+			break;
+		}
+		visited += 1;
+		const current = entry.node;
+		if (current.kind === 'text' || current.kind === 'cdata-section') {
+			text += (current.text ?? '').replace(INVISIBLE_CONTROL, '');
+			if (text.length > limits.maxTextLength) {
+				bounded = false;
+			break;
+			}
+			continue;
+		}
+		if (current.kind !== 'element' && current.kind !== 'document' && current.kind !== 'document-fragment') {
+			continue;
+		}
+		const children = current.childNodes;
+		for (let index = children.length - 1; index >= 0; index -= 1) {
+			const child = children[index];
+			if (child !== undefined) {
+				stack.push({ node: child, depth: entry.depth + 1 });
+			}
+		}
 	}
-	if (node.kind !== 'element' && node.kind !== 'document' && node.kind !== 'document-fragment') {
-		return '';
-	}
-	let value = '';
-	for (const child of node.childNodes) {
-		value += visibleText(child);
-	}
-	return value;
+	return { text, bounded };
 }
 
 /**
@@ -158,8 +231,12 @@ function visibleText(node: CanonicalDomNode): string {
  * per dropped element, exposed as `issues`. Create one handler per
  * `canonicalizeProfile` call; concurrent runs must not share an instance.
  */
-export function createDefinedFallback(): DefinedFallbackHandler {
+export function createDefinedFallback(
+	options: DefinedFallbackOptions = {}
+): DefinedFallbackHandler {
 	const issues: DefinedFallbackIssue[] = [];
+	const limits = resolveCanonicalLimits(options.limits);
+	let droppedIssueCount = 0;
 
 	const report = (
 		code: DefinedFallbackIssueCode,
@@ -167,7 +244,18 @@ export function createDefinedFallback(): DefinedFallbackHandler {
 		tagName: string,
 		message: string
 	): void => {
-		issues.push(Object.freeze({ code, slot, tagName, message }));
+		if (issues.length >= limits.maxIssues) {
+			droppedIssueCount += 1;
+			return;
+		}
+		issues.push(
+			Object.freeze({
+				code,
+				slot,
+				tagName: clipForMessage(tagName, limits.maxIssueMessageLength),
+				message: clipForMessage(message, limits.maxIssueMessageLength)
+			})
+		);
 	};
 
 	const handler = (context: UnknownNodeContext): ProfileNode | readonly ProfileNode[] | undefined => {
@@ -199,8 +287,10 @@ export function createDefinedFallback(): DefinedFallbackHandler {
 			return [];
 		}
 
-		// 3. Invisible control content: nothing readable to preserve.
-		if (!hasElementChild(node) && visibleText(node).trim() === '') {
+		// 3. Invisible control content: nothing readable to preserve. When the
+		// bounded scan could not finish, fail open (treat as visible).
+		const visible = visibleText(node, limits);
+		if (visible.bounded && !hasElementChild(node, limits) && visible.text.trim() === '') {
 			report(
 				'fallback-dropped-invisible-content',
 				slot,
@@ -262,6 +352,10 @@ export function createDefinedFallback(): DefinedFallbackHandler {
 		handle: handler,
 		get issues(): readonly DefinedFallbackIssue[] {
 			return Object.freeze([...issues]);
-		}
+		},
+		get droppedIssueCount(): number {
+			return droppedIssueCount;
+		},
+		limits
 	});
 }
