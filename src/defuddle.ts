@@ -15,6 +15,8 @@ import { standardizeFootnotes, FOOTNOTE_SECTION_RE } from './elements/footnotes'
 import { standardizeCallouts } from './elements/callouts';
 import { recoverMathFamily } from './stages/recover/math';
 import { recoverCodeFamily } from './stages/recover/code';
+import { recoverMediaFamily } from './stages/recover/media';
+import { deduplicateMediaImages, getLargestImageSrc, normalizeMediaSrc } from './stages/normalize/media-resources';
 import { ContentScorer, ContentScore } from './removals/scoring';
 import { findSmallImages, removeSmallImages } from './removals/small-images';
 import { removeHiddenElements } from './removals/hidden';
@@ -114,6 +116,8 @@ interface LegacyPipelineInput {
 	readonly pageMetaTags: MetaTagItem[];
 	/** Extractor metadata merge armed on the selector/fallback path, if any. */
 	readonly extractorStage: ExtractorStageMerge | undefined;
+	/** Engine-internal media resources collected during recover. */
+	readonly mediaResourceBridge: { inputs: readonly import('./profile/resources').ResourceInput[] };
 }
 
 // CSS-special characters that make class names invalid in selectors (Tailwind utilities like sm:pt-[131px])
@@ -284,7 +288,6 @@ export class Defuddle {
 		// "srcSet" instead of "srcset") before any image processing.
 		if (this.doc.body) {
 			this._normalizeAttributes(this.doc.body);
-			this._resolveNoscriptImages(this.doc.body);
 		}
 
 		// Try first with default settings
@@ -520,144 +523,6 @@ export class Defuddle {
 	}
 
 	/**
-	 * Replace base64 placeholder images with real URLs from <noscript> fallbacks.
-	 * Next.js (data-nimg) renders a tiny base64 gif as src with the real image
-	 * only inside a <noscript> sibling. This promotes the real URL before
-	 * noscript elements are stripped.
-	 */
-
-	/**
-	 * Remove duplicate images within figures and adjacent elements, keeping
-	 * the highest resolution version. Handles Reader mode and lazy-loading
-	 * hydration creating a second copy alongside the original.
-	 */
-	private _deduplicateImages(body: Element): void {
-		for (const figure of body.querySelectorAll('figure')) {
-			const figImgs = Array.from(figure.querySelectorAll('img'))
-				.filter(img => !img.closest('noscript') && img.parentElement);
-			if (figImgs.length < 2) continue;
-
-			// Group by alt text; empty-alt images share one group
-			const groups = new Map<string | null, Element[]>();
-			for (const img of figImgs) {
-				const src = img.getAttribute('src') || '';
-				if (!src || src.startsWith('data:')) continue;
-				const key = (img.getAttribute('alt') || '').trim() || null;
-				const group = groups.get(key) || [];
-				group.push(img);
-				groups.set(key, group);
-			}
-
-			for (const [key, group] of groups) {
-				if (group.length < 2) continue;
-				const firstImage = group[0];
-				if (!firstImage) continue;
-				// Same-src images with alt text are legitimate repeats, not dupes
-				if (key !== null && group.every(img => img.getAttribute('src') === firstImage.getAttribute('src'))) continue;
-				this._keepBestImage(group);
-			}
-		}
-
-		// Also deduplicate images outside figures that are the same image rendered
-		// twice by lazy-load hydration: a placeholder/low-res copy *alongside* the
-		// real one. Only collapse when the two <img> are genuinely adjacent in the
-		// DOM — distinct article images separated by text are real content even when
-		// they share generic or boilerplate alt text (e.g. alt="image", or a CMS that
-		// reuses the article title as alt), so they must be kept (#286).
-		const imgs = Array.from(body.querySelectorAll('img'));
-		for (let i = 0; i < imgs.length - 1; i++) {
-			const img = imgs[i];
-			if (!img) continue;
-			if (!img.parentElement) continue; // already removed as a loser
-			if (img.closest('noscript') || img.closest('figure')) continue;
-
-			const alt = (img.getAttribute('alt') || '').trim();
-			if (!alt) continue;
-			const src = img.getAttribute('src') || '';
-			if (!src || src.startsWith('data:')) continue;
-
-			const other = imgs[i + 1];
-			if (!other) continue;
-			if (!other.parentElement) continue;
-			if (other.closest('noscript') || other.closest('figure')) continue;
-
-			if ((other.getAttribute('alt') || '').trim() !== alt) continue;
-			const otherSrc = other.getAttribute('src') || '';
-			if (!otherSrc || otherSrc.startsWith('data:')) continue;
-			if (otherSrc === src) continue; // legitimate repeat (same image twice)
-
-			// Require true adjacency: only whitespace/wrapper markup between them.
-			if (!this._noVisibleContentBetween(img, other)) continue;
-
-			this._keepBestImage([img, other]);
-		}
-
-		// Remove lightbox duplicate images: a standalone <img> whose src matches
-		// the href of a sibling <a> that already contains its own <img>.
-		// Pattern: <a href="full.jpg"><img src="thumb.jpg"></a><img src="full.jpg">
-		for (const img of Array.from(body.querySelectorAll('img'))) {
-			if (!img.parentElement) continue;
-			if (img.closest('a, figure, noscript')) continue;
-
-			const src = img.getAttribute('src') || '';
-			if (!src || src.startsWith('data:')) continue;
-
-			const parent = img.parentElement;
-			const normalizedSrc = this._normalizeSrc(src);
-			for (const link of parent.querySelectorAll(':scope > a[href]')) {
-				if (!link.querySelector('img')) continue;
-				const href = link.getAttribute('href') || '';
-				if (normalizedSrc === this._normalizeSrc(href)) {
-					img.remove();
-					break;
-				}
-			}
-		}
-	}
-
-	private _keepBestImage(group: Element[]): void {
-		let best = group[0];
-		if (!best) return;
-		for (let i = 1; i < group.length; i++) {
-			const candidate = group[i];
-			if (!candidate) continue;
-			const winner = this._pickBestImage(best, candidate);
-			(winner === best ? candidate : best).remove();
-			best = winner;
-		}
-	}
-
-	/**
-	 * True when nothing but whitespace and wrapper markup sits between `a` and `b`
-	 * in document order (`a` must precede `b`). Used to confirm two <img> are a
-	 * genuine lazy-load duplicate pair rather than distinct images separated by text.
-	 */
-	private _noVisibleContentBetween(a: Node, b: Node): boolean {
-		const next = (node: Node | null): Node | null => {
-			if (!node) return null;
-			if (node.firstChild) return node.firstChild;
-			let n: Node | null = node;
-			while (n) {
-				if (n.nextSibling) return n.nextSibling;
-				n = n.parentNode;
-			}
-			return null;
-		};
-		const TEXT_NODE = 3;
-		for (let node = next(a); node && node !== b; node = next(node)) {
-			if (node.nodeType === TEXT_NODE) {
-				if ((node.textContent || '').trim()) return false;
-			}
-		}
-		return true;
-	}
-
-	/** Strip protocol and query string for loose URL comparison. */
-	private _normalizeSrc(url: string): string {
-		return url.replace(/^https?:\/\//, '').split('?')[0] || '';
-	}
-
-	/**
 	 * Remove the cover/hero image from content when it matches the page's
 	 * metadata image (og:image). The image is already captured as result.image;
 	 * keeping it inline duplicates information.
@@ -669,14 +534,14 @@ export class Defuddle {
 	private _removeCoverImage(body: Element, metadataImage: string): string | undefined {
 		if (!metadataImage) return;
 
-		const metaNorm = this._normalizeSrc(metadataImage);
+		const metaNorm = normalizeMediaSrc(metadataImage);
 
 		for (const img of body.querySelectorAll('img')) {
 			const src = img.getAttribute('src') || '';
 			if (!src || src.startsWith('data:')) continue;
-			if (this._normalizeSrc(src) !== metaNorm) continue;
+			if (normalizeMediaSrc(src) !== metaNorm) continue;
 
-			const bestUrl = this._getLargestImageSrc(img);
+			const bestUrl = getLargestImageSrc(img);
 
 			// Don't remove if inside a figure with a caption (intentional content use)
 			const figure = img.closest('figure');
@@ -686,34 +551,6 @@ export class Defuddle {
 			return bestUrl;
 		}
 	}
-
-	// Matches width hints in CDN image URLs:
-	//   imgproxy:    /width:1300/  or /w:1300/
-	//   Cloudinary:  /w_1300/ or ,w_1300,
-	//   Query param: ?w=1300 or &width=1300 or ?width=1300
-	//   Next.js:     ?w=1300
-	private static _urlWidthPattern = /(?:width[=:/]|[/,?&]w[_:=])(\d+)/;
-
-	private _pickBestImage(a: Element, b: Element): Element {
-		// Tier 1: prefer images with srcset or inside <picture>
-		const tierA = a.getAttribute('srcset') ? 2 : a.closest('picture') ? 1 : 0;
-		const tierB = b.getAttribute('srcset') ? 2 : b.closest('picture') ? 1 : 0;
-		if (tierA !== tierB) return tierA > tierB ? a : b;
-
-		// Tier 2: compare URL width hints within the same tier
-		const widthA = Defuddle._urlWidth(a);
-		const widthB = Defuddle._urlWidth(b);
-		if (widthA !== widthB) return widthA > widthB ? a : b;
-
-		return a;
-	}
-
-	private static _urlWidth(img: Element): number {
-		const src = img.getAttribute('src') || '';
-		const m = src.match(Defuddle._urlWidthPattern);
-		return m?.[1] ? parseInt(m[1], 10) : 0;
-	}
-
 	/**
 	 * Rename non-standard HTML attributes to their canonical lowercase forms.
 	 * React SSR outputs camelCase attributes like "srcSet" that some DOM
@@ -732,96 +569,6 @@ export class Defuddle {
 			}
 		}
 	}
-
-	private _resolveNoscriptImages(body: Element): void {
-		const noscripts = body.querySelectorAll('noscript');
-		for (const noscript of noscripts) {
-			// Try direct child query first (linkedom parses noscript children).
-			// In browsers with JS enabled, noscript content is raw text:
-			// innerHTML is entity-encoded, textContent has the raw HTML.
-			let noscriptImg = noscript.querySelector('img');
-			if (!noscriptImg) {
-				let html = noscript.innerHTML || '';
-				if (!html.includes('<img')) {
-					html = noscript.textContent || '';
-				}
-				if (!html.includes('<img')) continue;
-				const fragment = parseHTML(this.doc, html);
-				noscriptImg = fragment.querySelector('img');
-			}
-			if (!noscriptImg) continue;
-
-			const realSrc = noscriptImg.getAttribute('src') || '';
-			if (!realSrc || realSrc.startsWith('data:')) continue;
-
-			const alt = noscriptImg.getAttribute('alt');
-			const parent = noscript.parentElement;
-			if (!parent) continue;
-
-			let matched = false;
-			const siblingImgs = parent.querySelectorAll(':scope > img');
-			for (const img of siblingImgs) {
-				const src = img.getAttribute('src') || '';
-				if (!src.startsWith('data:')) continue;
-				// Match by alt text; require a non-empty alt to avoid false matches
-				if (!alt || img.getAttribute('alt') !== alt) continue;
-
-				img.setAttribute('src', realSrc);
-				const srcset = noscriptImg.getAttribute('srcset') || '';
-				if (srcset) {
-					img.setAttribute('srcset', srcset);
-				}
-				matched = true;
-				break;
-			}
-
-			// No matching sibling img — promote the noscript img directly.
-			// Only promote inside lazy-loading contexts (not tracking pixels)
-			// and only when no JS-hydrated image already exists.
-			// Exclude noscript children from the check — linkedom parses them
-			// as real elements.
-			if (!matched && this._isLazyImageContext(noscript)) {
-				const container = noscript.closest('figure') || parent;
-				const existingImgs = container.querySelectorAll('img');
-				let hasRealImage = false;
-				for (const img of existingImgs) {
-					if (img.closest('noscript')) continue;
-					const src = img.getAttribute('src') || '';
-					if (src && !src.startsWith('data:')) {
-						hasRealImage = true;
-						break;
-					}
-				}
-				if (!hasRealImage) {
-					const promotedImg = noscriptImg.cloneNode(true) as Element;
-					parent.insertBefore(promotedImg, noscript);
-				}
-			}
-		}
-	}
-
-	/**
-	 * Detect whether a <noscript> is inside a lazy-loading image wrapper
-	 * (vs. a standalone tracking pixel that should not be promoted).
-	 */
-	private _isLazyImageContext(noscript: Element): boolean {
-		if (noscript.closest('figure')) return true;
-
-		const parent = noscript.parentElement;
-		if (parent) {
-			for (const sibling of parent.children) {
-				if (sibling === noscript) continue;
-				if (getClassName(sibling).toLowerCase().includes('lazy')) return true;
-			}
-			const parentCls = getClassName(parent).toLowerCase();
-			if (parentCls.includes('image') || parentCls.includes('img') ||
-				parentCls.includes('picture') || parentCls.includes('photo') ||
-				parentCls.includes('media')) return true;
-		}
-
-		return false;
-	}
-
 	/**
 	 * Find the smallest DOM element whose text contains the search phrase
 	 * and whose word count is at least 80% of the expected count.
@@ -878,49 +625,6 @@ export class Defuddle {
 		if (!best || bestWords < 30) return undefined;
 		return this.getElementSelector(best);
 	}
-
-	/**
-	 * Get the largest available src from an img element,
-	 * checking srcset for higher-resolution versions.
-	 */
-	private _getLargestImageSrc(img: Element): string {
-		const srcset = img.getAttribute('srcset') || '';
-		if (!srcset) return img.getAttribute('src') || '';
-
-		// Parse srcset entries: each ends with a width descriptor (e.g. "424w")
-		// URLs may contain commas (e.g. Substack CDN), so split on width descriptors
-		const entryPattern = /(.+?)\s+(\d+(?:\.\d+)?)w/g;
-		let bestUrl = '';
-		let bestWidth = 0;
-		let match;
-		let lastIndex = 0;
-
-		while ((match = entryPattern.exec(srcset)) !== null) {
-			const rawUrl = match[1];
-			const rawWidth = match[2];
-			if (!rawUrl || !rawWidth) continue;
-			let url = rawUrl.trim();
-			if (lastIndex > 0) {
-				url = url.replace(/^,\s*/, '');
-			}
-			lastIndex = entryPattern.lastIndex;
-
-			const width = parseFloat(rawWidth);
-			if (url && width > bestWidth) {
-				bestWidth = width;
-				bestUrl = url;
-			}
-		}
-
-		let url = bestUrl || img.getAttribute('src') || '';
-
-		// Strip CDN width/crop constraints to get the full resolution image
-		// (e.g. Cloudinary-style params: ,w_852,c_limit → removed)
-		url = url.replace(/,w_\d+/g, '').replace(/,c_\w+/g, '');
-
-		return url;
-	}
-
 	/**
 	 * Parse the document asynchronously. Checks for extractors that prefer
 	 * async (e.g. YouTube transcripts) before sync, then falls back to async
@@ -1063,6 +767,12 @@ export class Defuddle {
 		// recursive-call wrapper did.
 		let extractorStage: ExtractorStageMerge | undefined;
 
+		// RFC-4404 Story C: engine-internal media resource bridge. The recover
+		// stage collects the recovered primary resources; the normalize-stage
+		// dedup module folds them into the frozen RFC-3102 resource registry.
+		// Migration-only wiring — not part of the public API.
+		const mediaResourceBridge: { inputs: readonly import('./profile/resources').ResourceInput[] } = { inputs: [] };
+
 		try {
 			// Use site-specific extractor first, if there is one
 			const url = options.url || this.doc.URL;
@@ -1169,7 +879,8 @@ export class Defuddle {
 				doProfile,
 				startTime,
 				pageMetaTags,
-				extractorStage
+				extractorStage,
+				mediaResourceBridge
 			});
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
@@ -1345,6 +1056,29 @@ export class Defuddle {
 					}
 				});
 
+				// RFC-4404 Story C: recover the media family through the unified
+				// `media.recover` handler before hidden-element removal and before
+				// the `noscript` tag is stripped — that is when lazy attributes,
+				// `<picture>` sources and `<noscript>` fallbacks are still
+				// observable. This replaces the legacy body-level
+				// `_resolveNoscriptImages` pass that used to run in parse().
+				input.profileStep('recoverMedia', () => {
+					if (input.options.standardize) {
+						// RFC-4404 Story C regression fix: resolve recovered URLs against
+						// the document `<base href>` when present (same policy as
+						// `resolveRelativeUrls`), not against the raw document URL —
+						// otherwise a lazy/noscript `x1.png` gets frozen against the
+						// page URL instead of the base.
+						const stats = recoverMediaFamily(
+							contentElement,
+							input.clone,
+							this.mediaRecoverBaseUrl(),
+						);
+						input.mediaResourceBridge.inputs = stats.resourceInputs;
+						changes.push('media');
+					}
+				});
+
 				return createRecoveredContent({ root: contentElement, changes }, previous);
 			},
 			// Skipping recover leaves the located content untouched.
@@ -1447,9 +1181,11 @@ export class Defuddle {
 				input.profileStep('resolveRelativeUrls', () => this.resolveRelativeUrls(contentElement));
 
 				// Remove duplicate images (same alt, different resolution)
-				// after all image processing and URL resolution is complete
-				this._deduplicateImages(contentElement);
-
+				// after all image processing and URL resolution is complete.
+				// RFC-4404 Story C: the dedup policy now lives in the
+				// normalize-stage resource layer and folds the recover-stage
+				// resource bridge into the frozen RFC-3102 resource registry.
+				deduplicateMediaImages(contentElement, input.mediaResourceBridge.inputs, this.context.source.url);
 				// Remove cover/hero image that duplicates the metadata image.
 				// If the content image has a higher-resolution srcset URL, upgrade metadata.
 				const bestCoverUrl = this._removeCoverImage(contentElement, input.metadata.image || '');
@@ -1875,6 +1611,24 @@ export class Defuddle {
 
 			mainContent.appendChild(el);
 		});
+	}
+
+	/**
+	 * Effective base URL for the media recover stage: the document
+	 * `<base href>` resolved against the effective page URL, falling back to
+	 * the page URL — identical policy to `resolveRelativeUrls`.
+	 */
+	private mediaRecoverBaseUrl(): string | null {
+		const docUrl = this.context.source.url;
+		if (!docUrl) return null;
+		const baseEl = this.doc.querySelector('base[href]');
+		const baseHref = baseEl?.getAttribute('href');
+		if (!baseHref) return docUrl;
+		try {
+			return new URL(baseHref, docUrl).href;
+		} catch {
+			return docUrl;
+		}
 	}
 
 	/**

@@ -102,8 +102,28 @@ const CONSUMED_LAZY_ATTRIBUTES: readonly string[] = [
 	'dataSrcset',
 ];
 
+/**
+ * Lazy attributes whose mere presence marks a candidate as needing recovery
+ * (the shapes the legacy lazy-image rule in `standardizeContent` owned).
+ */
+const LAZY_ATTRIBUTE_NAMES: readonly string[] = [
+	'data-src',
+	'data-lazy-src',
+	'data-original',
+	'data-orig',
+	'data-srcset',
+];
+
 /** Candidate tags this handler owns directly. */
 const OWNED_TAGS: ReadonlySet<string> = new Set(['img', 'picture', 'video', 'audio', 'iframe']);
+
+/** Attributes copied verbatim from a `<noscript>` fallback img onto the carrier. */
+const NOSCRIPT_CARRIER_ATTRIBUTES: readonly string[] = ['alt', 'title', 'width', 'height'];
+
+/** Class-name fragments marking a lazy-loading image context (closed set). */
+const LAZY_CONTEXT_CLASS_FRAGMENTS: readonly string[] = [
+	'lazy', 'image', 'img', 'picture', 'photo', 'media',
+];
 
 // ---------------------------------------------------------------------------
 // Small structural helpers
@@ -142,7 +162,7 @@ function siblingNoscripts(node: DomElement): readonly DomElement[] {
 	return found;
 }
 
-/** First descendant `<img>` (the canonical carrier inside `<picture>`). */
+/** First descendant `<img>` (canonical carrier inside `<picture>`, noscript carrier source). */
 function findImgDescendant(root: DomElement): DomElement | undefined {
 	const stack: DomElement[] = [root];
 	while (stack.length > 0) {
@@ -155,6 +175,57 @@ function findImgDescendant(root: DomElement): DomElement | undefined {
 		}
 	}
 	return undefined;
+}
+
+/** Nearest ancestor element (bounded), by predicate. */
+function closestWhere(
+	node: DomElement,
+	predicate: (element: DomElement) => boolean,
+): DomElement | undefined {
+	let current: DomElement | null = node;
+	let depth = 0;
+	while (current !== null && depth < MAX_ANCESTOR_DEPTH) {
+		if (predicate(current)) return current;
+		current = current.parent;
+		depth += 1;
+	}
+	return undefined;
+}
+
+/** Whether any descendant `<img>` (outside nested noscripts) has a real URL. */
+function hasRealImageDescendant(container: DomElement): boolean {
+	const stack: DomElement[] = [container];
+	while (stack.length > 0) {
+		const current = stack.pop();
+		if (current === undefined) continue;
+		for (const child of current.childNodes) {
+			if (!isElement(child)) continue;
+			if (child !== container && child.tagName === 'noscript') continue;
+			if (child.tagName === 'img') {
+				const src = attr(child, 'src');
+				if (src !== undefined && !/^data:/i.test(src)) return true;
+			}
+			stack.push(child);
+		}
+	}
+	return false;
+}
+
+/** Mirror of the legacy lazy-context guard: figure or lazy/media class hints. */
+function isLazyPromotionContext(node: DomElement): boolean {
+	if (closestWhere(node, current => current.tagName === 'figure') !== undefined) return true;
+	const parent = node.parent;
+	if (parent === null) return false;
+	const hints = (value: string | undefined): boolean => {
+		if (value === undefined) return false;
+		const lower = value.toLowerCase();
+		return LAZY_CONTEXT_CLASS_FRAGMENTS.some(fragment => lower.includes(fragment));
+	};
+	if (hints(parent.attributes['class'])) return true;
+	for (const child of parent.childNodes) {
+		if (isElement(child) && child !== node && hints(child.attributes['class'])) return true;
+	}
+	return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -367,6 +438,10 @@ export const mediaRecoverHandler: HandlerDefinition = {
 		if (node.attributes[MEDIA_STATE_ATTR] !== undefined) return false;
 		if (hasMarkedAncestor(node)) return false;
 		if (OWNED_TAGS.has(node.tagName)) return true;
+		// A standalone `<noscript>` fallback (no media sibling to recover onto)
+		// owns its own promotion path — mirrors the legacy `_resolveNoscriptImages`
+		// promote branch that RFC-4404 Story C migrates here.
+		if (node.tagName === 'noscript') return true;
 		// Lazy placeholders living on non-media wrappers still own an img.
 		return attr(node, 'data-src') !== undefined || attr(node, 'data-srcset') !== undefined;
 	},
@@ -434,6 +509,68 @@ export const mediaRecoverHandler: HandlerDefinition = {
 				};
 			}
 
+			if (node.tagName === 'noscript') {
+				// Standalone fallback: promote the real resource onto a new img
+				// carrier before the noscript, then consume the noscript. Skips
+				// (fail-closed, `fallback` marker) outside lazy contexts and when
+				// a real image already exists in the container (legacy guards).
+				const parent = node.parent;
+				if (parent === null) {
+					adapterMarkFallback(context.adapter, node);
+					return {
+						changed: true,
+						status: 'applied',
+						diagnostics: [],
+						provenance: [failedProvenance(handlerId, 'noscript-without-parent')],
+						protectedElements: [{ element: node, reason: 'verbatim' }],
+					};
+				}
+				if (!isLazyPromotionContext(node)) {
+					adapterMarkFallback(context.adapter, node);
+					return {
+						changed: true,
+						status: 'applied',
+						diagnostics: [],
+						provenance: [failedProvenance(handlerId, 'noscript-outside-lazy-context')],
+						protectedElements: [{ element: node, reason: 'verbatim' }],
+					};
+				}
+				const container =
+					closestWhere(node, current => current.tagName === 'figure') ?? parent;
+				if (hasRealImageDescendant(container)) {
+					// A hydrated copy already carries the resource; the fallback
+					// only duplicates it. Consume the noscript, promote nothing.
+					context.adapter.removeChild(parent, node);
+					return {
+						changed: true,
+						status: 'applied',
+						diagnostics: [],
+						provenance: [mediaCandidateProvenanceInput(primary, handlerId)],
+					};
+				}
+				const carrier = context.adapter.createElement('img');
+				const sourceImg = findImgDescendant(node);
+				for (const name of NOSCRIPT_CARRIER_ATTRIBUTES) {
+					const value = sourceImg === undefined ? undefined : attr(sourceImg, name);
+					if (value !== undefined) context.adapter.setAttribute(carrier, name, value);
+				}
+				// Legacy `_resolveNoscriptImages` semantics with root-relative
+				// fallbacks: the resolved URL is written onto the carrier.
+				context.adapter.setAttribute(carrier, 'src', resolvedUrl);
+				context.adapter.setAttribute(carrier, MEDIA_STATE_ATTR, 'recovered');
+				context.adapter.setAttribute(carrier, MEDIA_SRC_ATTR, resolvedUrl);
+				context.adapter.setAttribute(carrier, MEDIA_SOURCE_ATTR, primary.source);
+				context.adapter.insertBefore(parent, carrier, node);
+				context.adapter.removeChild(parent, node);
+				return {
+					changed: true,
+					status: 'applied',
+					diagnostics: [],
+					provenance: [mediaCandidateProvenanceInput(primary, handlerId)],
+					protectedElements: [{ element: carrier, reason: 'verbatim' }],
+				};
+			}
+
 			// All writes go through the adapter; it independently refuses
 			// dangerous URL values (double screening with the reader).
 			const adapter = context.adapter;
@@ -449,9 +586,34 @@ export const mediaRecoverHandler: HandlerDefinition = {
 			}
 
 			const currentSrc = attr(target, 'src');
+			// RFC-4404 Story C regression guard (behavior freeze): the recover
+			// stage only owns the shapes the legacy recovery passes touched —
+			// placeholder/missing `src`, or legacy lazy attributes. Healthy
+			// elements (a real http(s) `src`, a plain relative `src`, a
+			// `<picture>` with a live img) are left untouched so the legacy
+			// standardize/exporter path keeps deciding the variant:
+			// `<picture>`/`srcset` win over `src` there, and relative URLs are
+			// resolved by `resolveRelativeUrls` against the document `<base
+			// href>` — not prematurely canonicalized here against the source
+			// URL.
+			const needsRecovery =
+				LAZY_ATTRIBUTE_NAMES.some(
+					name =>
+						node.attributes[name] !== undefined || target.attributes[name] !== undefined,
+				) ||
+				currentSrc === undefined ||
+				/^data:/i.test(currentSrc);
+			if (!needsRecovery) {
+				return { changed: false, status: 'skipped', diagnostics: [], provenance: [] };
+			}
+			// Every recovery writes the URL resolved against the source URL
+			// (placeholder/lazy candidates only — healthy elements never get
+			// here, so relative `src`s of healthy elements keep flowing through
+			// the base-href-aware `resolveRelativeUrls` step).
+			const writeSrc = resolvedUrl;
 			let changed = false;
-			if (currentSrc !== resolvedUrl) {
-				adapter.setAttribute(target, 'src', resolvedUrl);
+			if (currentSrc !== writeSrc) {
+				adapter.setAttribute(target, 'src', writeSrc);
 				changed = true;
 			}
 			// Consume the lazy/srcset attributes the selection superseded so
@@ -484,7 +646,7 @@ export const mediaRecoverHandler: HandlerDefinition = {
 			}
 
 			adapter.setAttribute(node, MEDIA_STATE_ATTR, 'recovered');
-			adapter.setAttribute(node, MEDIA_SRC_ATTR, resolvedUrl);
+			adapter.setAttribute(node, MEDIA_SRC_ATTR, writeSrc);
 			adapter.setAttribute(node, MEDIA_SOURCE_ATTR, primary.source);
 			changed = true;
 

@@ -49,6 +49,16 @@
 
 交付：把 figure/caption 和资源去重迁移到 canonicalizer/resource 层，切换媒体家族。
 
-测试：运行 `elements--lazy-image`、srcset、image-dedup、issues 221/227/286、media-removal 与 no-mutate tests。
+### Story C 实现说明（已实现）
 
-验收：small image removal 仍是独立 filter，不与恢复耦合。
+- `recoverMediaFamily()` 已接入 `recover` 阶段，在 hidden/class/noscript 清理前统一恢复 lazy `data-*`、`picture/srcset` 与 standalone `noscript` fallback；`tagName` 大小写兼容，避免真实 DOM 的 `NOSCRIPT` 被自身 `closest()` guard 跳过。
+- 对已有真实 `src` 的健康媒体节点，recover 只观察不改写，继续由既有 standardize/exporter 选择 `picture/srcset` variant；需要恢复的相对 lazy URL 则使用文档 `<base href>` 作为 effective base。
+- 旧的 `_resolveNoscriptImages` 和 `_deduplicateImages` 已从 `Defuddle` 移除。去重、最大分辨率选择、cover image 比较和相邻/lightbox duplicate 规则集中到 `src/stages/normalize/media-resources.ts`，行为保持冻结。
+- recover 阶段通过 engine-internal `ResourceInput[]` bridge 连接 RFC-3102 `createResourceRegistry`；canonical URL 去重与首个 metadata wins 只在 normalize 层生效，不进入 runtime public API。
+- handler 的 `verbatim` protection 只保护恢复结果，tracking pixel 与 small-image 仍由 filter 的既有策略决定；marker 在最终输出前不会泄漏。
+
+### Story C 独立验收（已通过）
+
+- `tests/contract/media-family-switch.test.ts`：recover fixture 的 4 个 noscript lazy figure 恢复、`figure/figcaption` 保留、resource bridge 去重、registry 冻结、recover 幂等。
+- 相关 fixture：`elements--lazy-image`、`elements--srcset-normalization`、`elements--image-dedup`、`issues--221-nextjs-noscript-images`、`issues--227-noscript-lazy-images`、`issues--286-generic-alt-image-dedup` 与 media-removal 均通过；Story C 未产生 golden diff。
+- small-image removal 仍是独立 filter；recover handler 不读取尺寸或 tracking 规则，只输出 `verbatim` protection。
