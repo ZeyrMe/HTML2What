@@ -16,7 +16,7 @@
 
 ## Story B：录入所有内置格式矩阵
 
-### 状态：已实现（执行 Agent 自测通过，待主 Agent 独立验收）
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
 
 交付：为 legacy/CommonMark/GFM/Obsidian/HTML/plain 对每个 behavior 建占位或正式条目。
 
@@ -25,6 +25,8 @@
 验收：unsupported 也必须定义可读 fallback。
 
 ## Story C：生成文档与运行 summary
+
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
 
 交付：从同一数据生成支持矩阵文档；export result 汇总实际触发的 loss。
 
@@ -87,3 +89,31 @@
 - `npx vitest run tests/unit/exporter-capability-schema.test.ts tests/unit/exporter-contracts.test.ts` 20/20 通过；全量 `npm test` 139 文件 / 1208 用例全部通过（Story A 契约未被破坏）。
 - 临时 smoke（不入库）：矩阵 144 条、六格式齐全、全部 fixture ref 存在于仓库；注入未覆盖 behavior → 6 条 `missing-format-claim` fail-closed；移除 seed → `unused-claim-kind` fail-closed。
 - 收尾复查：`built-in.ts` 六格式 claim 表均为 24 kind、无缺项、无残留项、无重复键；矩阵 144 条主键唯一；逐条复核 exact 无 loss、degraded 有非空 loss、fallback summary 非空、fixture 非空；`npm run typecheck` 复跑通过。
+
+## Story C 实现记录（本次交付）
+
+### 生产代码
+
+- `src/exporters/capabilities/report.ts`（新增）— 纯数据 Markdown 支持矩阵文档生成器 `generateCapabilityMatrixReport(registry)`：
+  - 文档完全由 registry descriptor 数据生成：格式节按 `CAPABILITY_FORMATS` 固定顺序输出全部六种 `CapabilityFormat`（`markdown`/`commonmark`/`gfm`/`obsidian`/`html`/`plain`，无条目的格式也会出现并标注）；behavior 行按 registry 主键序（format × behaviorId）；每行 level、fallback strategy+summary、loss details、featureKey（feature 粒度时）、fixture refs 全部回显自 descriptor，无任何手写格式/behavior 单元。
+  - 每节附 exact/approximate/unsupported/total 固定顺序的分布摘要；Overview 列出六格式一行摘要。
+  - 确定性：同一 registry 输入必产生 byte 相同输出；固定单一尾换行；无时间戳、无绝对路径、无页面原文（仅 descriptor 字段与固定 boilerplate）。
+- `src/exporters/capabilities/loss-summary.ts`（新增）— 运行时 loss summary API `summarizeExportLoss({ registry, format, capabilityEntries, degradations? })`：
+  - 输入使用 RFC-5101 contracts 的 `ExportCapabilityEntry` / `ExportDegradation`（type-only + 闭集运行时镜像校验，符合 module-boundary 门禁）。
+  - 输出仅包含实际触发 `approximate`/`unsupported` 的条目：`kind`、`behaviorId`（优先 `behavior.<kind>.default`，无 default 且多候选时 fail-closed `ambiguous-descriptor`）、`level`、`fallbackStrategy`、`lossDetails`（来自 descriptor）、`count`；按 (behaviorId, level) 固定排序；`exact` 永不出现。
+  - fail-closed Result（`ok: false` + 稳定 issue codes）：`unknown-format`（含注册表无该格式条目的 `empty-format-matrix`）、`unknown-kind`、`unknown-level`、`unknown-degradation-strategy`、`duplicate-kind`、`duplicate-degradation`、`invalid-count`（非整数/负数，capability 与 degradation 均校验）、`missing-descriptor`、`ambiguous-descriptor`、`level-mismatch`（entry level 与 descriptor 不一致）、`invalid-capability-entries`（`capabilityEntries` 缺失或非数组，fail-closed 不再静默当空列表）、`invalid-degradations`（`degradations` 字段存在但非数组）、`degradation-mismatch`（degradation strategy 与 descriptor 不一致、无对应降级 capability entry、降级 capability entry 无对应 degradation、degradation count 与 capability count 不一致、或 exact capability 上携带 degradation）。
+- `src/exporter-capabilities.ts`（修改）— 组合根追加 re-export：`generateCapabilityMatrixReport` 与 `summarizeExportLoss` 及其类型，用户可从单一入口调用。
+
+### 边界与约束
+
+- 两个新模块均 DOM-free、filesystem-free、host-global-free：runtime import 仅限 `exporters` 内部（`./formats`、`./registry`、`../contracts` 闭集镜像）；`profile/*` 仅 type-only。不重复 claim 来源——全部读取 Story B 的 `builtinCapabilityRegistry`；不改动现有 exporter 行为；无 `any`、无类型逃逸、无生产非空断言。
+
+### 自测（未修改 tests/**）
+
+- `npm run typecheck`（含 `noUncheckedIndexedAccess`）、`npm run lint:types`、`npm run lint:boundaries`、`npm run lint:module-boundaries`（14 个 exporter 文件）、`npm run lint:innerhtml` 全部通过。
+- 全量 `npm test`：141 文件 / 1228 用例全部通过（Story A/B 契约未破坏）。
+- 临时 smoke（不入库）：文档六节齐全、144 behavior 行、二次调用 byte 相同、单一尾换行、无绝对路径/时间戳；loss summary happy path（exact 排除、排序、strategy/lossDetails/count 正确）；fail-closed 用例覆盖 unknown format/kind/level、缺失或非数组输入、负 count、重复 kind、level mismatch、缺失/错误/计数不一致的 degradation、exact 上 degradation，均返回预期 issue code；全 exact 输入返回空 items。
+
+### 主 Agent 独立验收
+
+- [x] `tests/unit/exporter-capability-report.test.ts`（14/14；文档稳定性、144 条矩阵行、运行 summary 与节点一致、exact 排除与 fail-closed 分支）

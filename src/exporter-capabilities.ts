@@ -42,6 +42,16 @@ export {
 	type BuiltinMatrixResult,
 } from './exporters/capabilities/built-in';
 export { CAPABILITY_FORMATS, isCapabilityFormat, type CapabilityFormat } from './exporters/capabilities/formats';
+export { generateCapabilityMatrixReport } from './exporters/capabilities/report';
+export {
+	summarizeExportLoss,
+	type LossSummary,
+	type LossSummaryInput,
+	type LossSummaryItem,
+	type LossSummaryIssue,
+	type LossSummaryIssueCode,
+	type LossSummaryResult,
+} from './exporters/capabilities/loss-summary';
 export type {
 	CapabilityDescriptor,
 	CapabilityFallback,
