@@ -27,6 +27,10 @@
  *   exact `BehaviorFallbackStrategy` from `profile/behaviors/types`
  *   (RFC-3201), both referenced type-only in `registry.ts` and mirrored as
  *   literal tables pinned by compile-time identity checks there.
+ * - The matrix format closed set is `CapabilityFormat` from `./formats`
+ *   (Story B): the six built-in format families — a forward-looking superset
+ *   of the registered `ExportFormat` set, pinned by a compile-time subset
+ *   check so the two cannot drift on the registered side.
  */
 
 /**
@@ -57,8 +61,8 @@ export interface CapabilityFallback {
  * mutated after registration and concurrent pipeline runs cannot interfere.
  */
 export interface CapabilityDescriptor {
-	/** Exporter format the claim is made about (closed set, `../contracts`). */
-	readonly format: import('../contracts').ExportFormat;
+	/** Exporter format the claim is made about (closed set, `./formats`). */
+	readonly format: import('./formats').CapabilityFormat;
 	/** Registered behavior id the claim is made about (closed at runtime). */
 	readonly behaviorId: import('../../profile/behaviors/types').BehaviorId;
 	/** Capability level: `exact`, `approximate` or `unsupported`. */

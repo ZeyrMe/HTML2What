@@ -11,8 +11,10 @@
  *   (and non-empty loss details on `exact`), malformed feature keys and
  *   fixture refs all abort registration; callers get the full deterministic
  *   issue list (or a thrown `RangeError` via {@link assertValidCapabilities}).
- * - The closed sets are reused, not reinvented: formats and capability
- *   levels come from `../contracts` (RFC-5101 Story A) at runtime; the
+ * - The closed sets are reused, not reinvented: capability levels come
+ *   from `../contracts` (RFC-5101 Story A) and the six built-in capability
+ *   formats from `./formats` (RFC-5201 Story B, a superset of the
+ *   registered `ExportFormat` set) at runtime; the
  *   RFC-3201 fallback-strategy closed set is mirrored as a literal table
  *   pinned by a compile-time identity check, because the exporter module
  *   boundary allows `profile/behaviors/types` type-only.
@@ -24,8 +26,10 @@
  *   and golden tests are stable.
  */
 
-import { EXPORT_FORMATS, CAPABILITY_LEVELS, isExportFormat } from '../contracts';
-import type { ExportFormat, ExporterCapabilityLevel } from '../contracts';
+import { CAPABILITY_LEVELS } from '../contracts';
+import type { ExporterCapabilityLevel } from '../contracts';
+import { CAPABILITY_FORMATS, isCapabilityFormat } from './formats';
+import type { CapabilityFormat } from './formats';
 import type { BehaviorFallbackStrategy } from '../../profile/behaviors/types';
 import type {
 	CapabilityDescriptor,
@@ -167,7 +171,7 @@ export function validateCapabilityDescriptor(
 		descriptor;
 	const key = descriptorKey(format, behaviorId);
 
-	if (!isExportFormat(format)) {
+	if (!isCapabilityFormat(format)) {
 		issues.push({
 			code: 'invalid-format',
 			message: `Capability descriptor '${key}' declares unknown export format '${String(format)}'.`,
@@ -320,11 +324,11 @@ export interface CapabilityRegistry {
 	/** All descriptors, deterministically sorted by (format, behaviorId). */
 	listCapabilities(): readonly CapabilityDescriptor[];
 	/** All registered formats, in registry order. */
-	listFormats(): readonly ExportFormat[];
+	listFormats(): readonly CapabilityFormat[];
 	/** Descriptor by primary key (format x behaviorId), or `undefined`. */
-	getCapability(format: ExportFormat, behaviorId: string): CapabilityDescriptor | undefined;
+	getCapability(format: CapabilityFormat, behaviorId: string): CapabilityDescriptor | undefined;
 	/** All descriptors for one format, sorted by behaviorId. */
-	getCapabilitiesByFormat(format: ExportFormat): readonly CapabilityDescriptor[];
+	getCapabilitiesByFormat(format: CapabilityFormat): readonly CapabilityDescriptor[];
 	/** All descriptors for one behavior id, sorted by format. */
 	getCapabilitiesByBehavior(behaviorId: string): readonly CapabilityDescriptor[];
 }
@@ -379,9 +383,9 @@ export function createCapabilityRegistry(
 
 	const frozen = Object.freeze(descriptors.map(freezeDescriptor).sort(byKey));
 	const frozenKeys = new Set(frozen.map((descriptor) => descriptorKey(descriptor.format, descriptor.behaviorId)));
-	const byFormat = new Map<ExportFormat, readonly CapabilityDescriptor[]>();
+	const byFormat = new Map<CapabilityFormat, readonly CapabilityDescriptor[]>();
 	const byBehavior = new Map<string, readonly CapabilityDescriptor[]>();
-	for (const format of EXPORT_FORMATS) {
+	for (const format of CAPABILITY_FORMATS) {
 		byFormat.set(
 			format,
 			Object.freeze(frozen.filter((descriptor) => descriptor.format === format))
@@ -395,14 +399,14 @@ export function createCapabilityRegistry(
 	}
 	const formats = Object.freeze([
 		...new Set(frozen.map((descriptor) => descriptor.format)),
-	].sort()) as readonly ExportFormat[];
+	].sort()) as readonly CapabilityFormat[];
 
 	const emptyCapabilities = Object.freeze([]) as readonly CapabilityDescriptor[];
 	const registry: CapabilityRegistry = {
 		listCapabilities: (): readonly CapabilityDescriptor[] => frozen,
-		listFormats: (): readonly ExportFormat[] => formats,
+		listFormats: (): readonly CapabilityFormat[] => formats,
 		getCapability: (
-			format: ExportFormat,
+			format: CapabilityFormat,
 			behaviorId: string
 		): CapabilityDescriptor | undefined =>
 			frozenKeys.has(descriptorKey(format, behaviorId))
@@ -411,7 +415,7 @@ export function createCapabilityRegistry(
 							descriptor.format === format && descriptor.behaviorId === behaviorId
 					)
 				: undefined,
-		getCapabilitiesByFormat: (format: ExportFormat): readonly CapabilityDescriptor[] =>
+		getCapabilitiesByFormat: (format: CapabilityFormat): readonly CapabilityDescriptor[] =>
 			byFormat.get(format) ?? emptyCapabilities,
 		getCapabilitiesByBehavior: (behaviorId: string): readonly CapabilityDescriptor[] =>
 			byBehavior.get(behaviorId) ?? emptyCapabilities,
