@@ -6,11 +6,19 @@
 
 ## Story A：抽取标准 Markdown primitives
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
 交付：实现 fence、escaping、list indentation、link destination、block separator 策略，不包含方言条件。
 
 测试：新增 `tests/unit/markdown-primitives.test.ts`，覆盖现有 links/fences/spacing/table pipe 边界。
 
 验收：legacy exporter 可复用但输出不变。
+
+### Story A 实现记录
+
+- 生产代码：`src/exporters/commonmark/primitives.ts` 提供纯函数 primitives 和可注入策略，覆盖动态 fence、文本/表格 escaping、CommonMark code span、列表缩进、链接目标/标题和 block separator；无 DOM、host global 或 flavor 条件依赖。
+- 主 Agent 测试：`tests/unit/markdown-primitives.test.ts`，覆盖 fence 边界、注入式 escaping、code span、嵌套列表、链接目标、标题和稳定 block spacing，`4/4` 通过。
+- 独立门禁：`npm run typecheck`、`npm run lint:types`、`npm run lint:module-boundaries`、`npm run lint:innerhtml` 通过。
 
 ## Story B：实现 CommonMark exporter
 
@@ -27,4 +35,3 @@
 测试：新增 `tests/contract/gfm-exporter.test.ts`，覆盖各 GFM extension、与 CommonMark 差异和 unsupported fallback。
 
 验收：两个 exporter capability 独立，模块间仅共享 primitives。
-
