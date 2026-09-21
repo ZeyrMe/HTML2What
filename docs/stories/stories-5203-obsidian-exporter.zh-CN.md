@@ -22,11 +22,19 @@
 
 ## Story B：实现 frontmatter、wiki link 与附件策略
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
 交付：稳定 YAML 白名单；wiki/attachment 仅根据显式 options 与调用方映射纯转换。
 
 测试：新增 `tests/unit/obsidian-options.test.ts`，覆盖 YAML escaping、无映射保持标准链接、路径 traversal 拒绝。
 
 验收：不访问文件系统或 vault。
+
+### Story B 实现记录
+
+- 生产代码：`src/exporters/obsidian/options.ts` 提供固定 claim whitelist 的 YAML frontmatter、显式 URL→vault target wiki-link mapping，以及 attachment path mapping/folder policy；路径检查 fail-closed，拒绝绝对路径、反斜杠、控制字符、traversal 与 percent-encoded traversal，不触碰 filesystem/vault/storage。
+- 主 Agent 测试：`tests/unit/obsidian-options.test.ts`，覆盖 YAML escaping 与 confidence 选择、mapping copy、显式映射、标准链接保留及 unsafe path diagnostics，`3/3` 通过。
+- 独立门禁：`npm test`、`npm run test:jsdom` 均 `147 files / 1247 tests`；`npm run typecheck`、`npm run lint:types`、`npm run lint:boundaries`、`npm run lint:module-boundaries`、`npm run lint:innerhtml` 通过。
 
 ## Story C：完成 capability 与 corpus 验收
 
