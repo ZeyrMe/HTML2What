@@ -85,7 +85,8 @@ export type NormalizeDiagnosticCode =
 	| 'NORMALIZE_HEADING_LEVEL_ADJUSTED'
 	| 'NORMALIZE_CODE_BLOCK_WRAPPED'
 	| 'NORMALIZE_MATH_CONVERSION_FAILED'
-	| 'NORMALIZE_CALLOUT_CONVERTED';
+	| 'NORMALIZE_CALLOUT_CONVERTED'
+	| 'NORMALIZE_CALLOUT_UNKNOWN_KIND';
 
 /** Closed set of security-domain diagnostic codes. */
 export type SecurityDiagnosticCode =
@@ -361,6 +362,13 @@ const NORMALIZE_ENTRIES: Readonly<
 		stage: 'normalize',
 		details: [{ name: 'kind', type: 'string', required: true }],
 		message: 'A callout/alert aside was standardized.'
+	},
+	NORMALIZE_CALLOUT_UNKNOWN_KIND: {
+		severity: 'warning',
+		recoverable: true,
+		stage: 'normalize',
+		details: [{ name: 'rawType', type: 'string', required: true }],
+		message: 'An unknown callout type was degraded to the note kind.'
 	}
 };
 

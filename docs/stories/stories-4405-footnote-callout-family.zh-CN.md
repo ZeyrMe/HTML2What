@@ -45,3 +45,16 @@
 测试：新增 `tests/contract/callout-handler.test.ts`，覆盖三类已知与 unknown；运行 bootstrap/hugo/obsidian fixtures 和全量 golden。
 
 验收：视觉 class 不进入 Profile，footnote/callout 可独立禁用测试。
+
+### Story C 实现说明（已实现）
+
+- 新增 `src/handlers/callouts/evidence-contracts.ts`、`evidence-reader.ts` 与 `recover-handler.ts`（`callout.recover`），通过 RFC-4201 `DomElement` port 识别 GitHub markdown alert、Bootstrap alert、Obsidian publish callout、Hugo/Docsy admonition 与 `aside.callout-*`。
+- 统一重建 `callout` / `callout-title` / `callout-content` 结构；type 使用闭集 kind，未知类型降级为 `note` 并产生 `NORMALIZE_CALLOUT_UNKNOWN_KIND`。标题优先级固定为显式标题元素、`data-callout-title`、kind 默认标题，视觉 class 不进入最终语义。
+- Obsidian 折叠状态转换为 `data-callout-fold`，移除折叠图标并清除 `display:none`，以 `verbatim` protection 保留隐藏内容；handler 对重复运行幂等，对 detached root fail-closed。
+- `recoverCalloutFamily` 已替换 legacy `standardizeCallouts`；`recoverFootnoteFamily` 对整个 content root 单次扫描，使跨分支引用与外部定义建立关系。脚注定义仍由既有标准化逻辑输出，engine-internal marker 不进入 Profile。
+
+### Story C 独立验收（已通过）
+
+- `tests/contract/callout-handler.test.ts`：9 个测试覆盖 GitHub、Bootstrap、Hugo、aside、unknown、标题优先级、Obsidian collapsed、视觉 class、保护、幂等与 detached fail-closed；linkedom/JSDOM 双后端均通过。
+- `tests/contract/footnote-definition.test.ts`：6 个测试覆盖定义恢复及 root-wide family switch；linkedom/JSDOM 双后端均通过。
+- 独立回归：`npm test` 与 `npm run test:jsdom` 均为 127 文件、1114 用例通过；`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors` 与 `family:manifest:check` 全部通过。

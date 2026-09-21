@@ -14,6 +14,7 @@ import {
 	footnoteRecoverHandler,
 } from '../../src/handlers/footnotes/recover-handler';
 import { readFootnoteDefinitions } from '../../src/handlers/footnotes/definition-reader';
+import { recoverFootnoteFamily } from '../../src/stages/recover/footnotes';
 import { parseDocument } from '../helpers';
 
 interface StructuralNode {
@@ -253,5 +254,21 @@ describe(`RFC-4405 Story B definition recovery (${process.env.DOM === 'jsdom' ? 
 		expect(sidenote?.attributes[FOOTNOTE_STATE_ATTR]).toBe('definition');
 		expect(sidenote?.attributes[FOOTNOTE_ID_ATTR]).toBe('fn-1');
 		expect(find(root, element => element.tagName === 'a')?.attributes[FOOTNOTE_STATE_ATTR]).toBeUndefined();
+	});
+
+	test('family switch scans one content root so references link to external definitions', () => {
+		const document = parseDocument(
+			'<main><p>Claim <sup class="footnote-reference" id="fnref1"><a href="#fn:1">1</a></sup></p><section class="footnotes"><ol class="footnotes"><li id="fn:1">First note.</li></ol></section></main>',
+		);
+		const root = document.querySelector('main');
+		if (!root) throw new Error('main missing');
+		const stats = recoverFootnoteFamily(root, document);
+		const reference = root.querySelector('sup');
+		const definition = root.querySelector('li');
+		expect(stats.processedCount).toBe(1);
+		expect(reference?.getAttribute(FOOTNOTE_STATE_ATTR)).toBe('ref');
+		expect(reference?.getAttribute(FOOTNOTE_ID_ATTR)).toBe('fn-1');
+		expect(definition?.getAttribute(FOOTNOTE_STATE_ATTR)).toBe('definition');
+		expect(definition?.getAttribute(FOOTNOTE_ID_ATTR)).toBe('fn-1');
 	});
 });

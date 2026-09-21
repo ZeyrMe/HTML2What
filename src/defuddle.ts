@@ -12,10 +12,11 @@ import {
 } from './constants';
 import { standardizeContent, standardizeExtractorOutput } from './standardize';
 import { standardizeFootnotes, FOOTNOTE_SECTION_RE } from './elements/footnotes';
-import { standardizeCallouts } from './elements/callouts';
 import { recoverMathFamily } from './stages/recover/math';
 import { recoverCodeFamily } from './stages/recover/code';
 import { recoverMediaFamily } from './stages/recover/media';
+import { recoverCalloutFamily } from './stages/recover/callouts';
+import { recoverFootnoteFamily } from './stages/recover/footnotes';
 import { deduplicateMediaImages, getLargestImageSrc, normalizeMediaSrc } from './stages/normalize/media-resources';
 import { ContentScorer, ContentScore } from './removals/scoring';
 import { findSmallImages, removeSmallImages } from './removals/small-images';
@@ -1022,12 +1023,40 @@ export class Defuddle {
 					}
 				});
 
+				// RFC-4405 Story C: run the Story B `footnote.recover` handler as an
+				// independent candidate pass of the recover family, after external
+				// footnote sections are adopted and before hidden-element removal.
+				// The handler only marks engine-internal relations/diagnostics — it
+				// never moves definitions — so the legacy standardizeFootnotes path
+				// below neither double-runs nor changes existing output.
+				input.profileStep('recoverFootnotes', () => {
+					if (input.options.standardize) {
+						recoverFootnoteFamily(contentElement, input.clone);
+						changes.push('footnotes-recover');
+					}
+				});
+
 				// Standardize footnotes before cleanup (CSS sidenotes use display:none)
-				input.profileStep('standardizeFootnotesCallouts', () => {
+				// RFC-4405 Story C: callouts are standardized by the unified
+				// `callout.recover` handler below (replacing the legacy
+				// standardizeCallouts pass) before hidden/class removals.
+				input.profileStep('standardizeFootnotes', () => {
 					if (input.options.standardize) {
 						standardizeFootnotes(contentElement);
-						standardizeCallouts(contentElement);
-						changes.push('footnotes', 'callouts');
+						changes.push('footnotes');
+					}
+				});
+
+				// RFC-4405 Story C: recover the callout family through the unified
+				// `callout.recover` handler before hidden-element removal and before
+				// class-based removals strip `.alert`-style classes — that is when
+				// the source evidence (visual class, title element, fold state) is
+				// still observable and collapsed content has not been deleted by the
+				// hidden filter. This replaces the legacy standardizeCallouts pass.
+				input.profileStep('recoverCallouts', () => {
+					if (input.options.standardize) {
+						recoverCalloutFamily(contentElement, input.clone);
+						changes.push('callouts');
 					}
 				});
 
