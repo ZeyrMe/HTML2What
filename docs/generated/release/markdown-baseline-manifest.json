@@ -1,0 +1,2552 @@
+{
+	"schemaVersion": 1,
+	"tool": "scripts/compatibility/baseline-manifest.mjs",
+	"story": "RFC-5103/Story-A",
+	"fixtureDirectory": "tests/fixtures",
+	"expectedDirectory": "tests/expected",
+	"intermediateDirectory": "tests/expected/intermediate",
+	"counts": {
+		"fixtures": 209,
+		"expectedMarkdown": 209,
+		"profileArtifacts": 6
+	},
+	"entries": [
+		{
+			"fixture": {
+				"path": "tests/fixtures/author-contact-block.html",
+				"sha256": "fa9ee8ce1e118fce30bd4be515825b49fd44658882b6129a376a9376b2122a5e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/author-contact-block.md",
+				"sha256": "11c2f87c5ff8bdd3e0e0306d96d651224e25a743e9c50d8df41e93eff67e8311"
+			},
+			"profileArtifacts": [
+				{
+					"path": "tests/expected/intermediate/author-contact-block.html",
+					"sha256": "37de59ec77f748b851bd4bb1892e5dd3d11f270ca685fda7f42512f3dc9de73b"
+				},
+				{
+					"path": "tests/expected/intermediate/author-contact-block.profile.json",
+					"sha256": "5206f44b88c52c544f19df9534bcb92b0b40e63833425bc88ba0d1fb79629215"
+				}
+			],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/author-share-widget.html",
+				"sha256": "ca5157791bf1c20e63446e9ff40027c7fcb050b16c04ce94132727bacd5fc1e6"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/author-share-widget.md",
+				"sha256": "b9da04036b93a4c257e6be743ce1888c39dbd794900993d8d2b474d0c9d1ecba"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/callouts--obsidian-publish-callouts.html",
+				"sha256": "9a3ce962491cca5c4ada7419746c84bca93b5bec02edf94c35b07c3a78d787fd"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/callouts--obsidian-publish-callouts.md",
+				"sha256": "78592611d5976d42db894fdafa9b75db77855487e2b5570d4473fc0f4dbe10c9"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/code-blocks--chroma-linenums.html",
+				"sha256": "9304f7a033ec6e088c4e0ba18cc4a72a980e640c497ca06e1942c98646c2dbfa"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/code-blocks--chroma-linenums.md",
+				"sha256": "70095a99c60a1e07edad2c18d47c876cb4cd178fed0e0e257375e511650f95a2"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/code-blocks--hexo-br.html",
+				"sha256": "06b860561d65e235de01d6ad9fc5fe383531d1e29d443acd5e38fb3b3d92a3da"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/code-blocks--hexo-br.md",
+				"sha256": "135693aa76e600d7bd449b609164d3741b864286e43e960dcce22cc98fe8e31b"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--chatgpt-codemirror.html",
+				"sha256": "e710dae016a923e3bad141272abd0080226e5705630f82fe71cb33bebf9ba7a0"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--chatgpt-codemirror.md",
+				"sha256": "8d709f26dec51ebfe68f7b044a3a00c971099b3c2f40672a56da4bc965f099b1"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--chroma-inline-linenums.html",
+				"sha256": "01bb178e6a9046cb2ba3927cbacfcdb5edcda13399513ca10f4c8e6c46b1d9b1"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--chroma-inline-linenums.md",
+				"sha256": "0e9bfdea9f7c6e64e643b017e9dddb1f27a3a5f51130b4a12acd26062d133978"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--chroma-line-spans.html",
+				"sha256": "4ebf58db5e2b1c073aa7d781209637e45b134eceb876031f23e1c2ea8ed9c7f4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--chroma-line-spans.md",
+				"sha256": "8bd9624f0ad52ce71e523eef0e75af95d6b5a76882a5905b2bc778af7041982f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--code-pre-nesting.html",
+				"sha256": "e7149c573f1ccffbefcbbd071b2adfd3981462cdae093a270ec260b70012483c"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--code-pre-nesting.md",
+				"sha256": "7afccfbef27ef4c85f363b2a6d31a1652f546e720ed52e681ea1761db6e3d215"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--flex-row-gutter.html",
+				"sha256": "ffbc2e491d1125ccb3abb58309334efe6e409a4ddbd2df7bb6b984ef7d7f2d56"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--flex-row-gutter.md",
+				"sha256": "4e6a17206459838b3e90fde94535bff72ddd41e6c48721b94cbc6925fa040360"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--hljs-header.html",
+				"sha256": "d9daeb7ec3489df64437fa2cd09e9dbfecd29411aec4163bcb2df73fedcd6997"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--hljs-header.md",
+				"sha256": "464f26d805351917d4860daa86d3a90ba81912527890fb009803f8fd45ac1486"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--mintlify.html",
+				"sha256": "bdc313068e7826083d5a25ee1f524efe2c21e4219f8c8bd6d2c5b39b4212f8b5"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--mintlify.md",
+				"sha256": "307a2c25517e450f1743de0de4e14c2a6fbf1a0682d25af63f8e2f5870b8e58f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--pygments-lineno.html",
+				"sha256": "fff768dafb77b2d69ba020af2a85d2ed3a8966f64c19196a73e66ceea7096b17"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--pygments-lineno.md",
+				"sha256": "d042c3a28f11cf0100f169ccfa0b809226907f2e7b8f07e3b6599f72950a8be8"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--react-syntax-highlighter-linenums.html",
+				"sha256": "e34fd339bc0f0b0d8a91b772c5537f99b0a9d46a629747143b677a93b14dca86"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--react-syntax-highlighter-linenums.md",
+				"sha256": "bce7abe95f3737f9c08f23f316fa0fd07b21c2e8542b14702335821047484a71"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--rehype-pretty-code.html",
+				"sha256": "e42d99eb82cbf6a1130be0d76c1787b5186cfffc9cc0e9d4a88c6963fd0e4097"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--rehype-pretty-code.md",
+				"sha256": "952bf82bf8cdc8e8943baf115706362d2360b160a92c7340c811d951c0b7a9f3"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--rehype-pretty-copy.html",
+				"sha256": "eff4d4ee367300a8b8c73e4efe990d762f537c8a81d985d64b28a2bf175c47cf"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--rehype-pretty-copy.md",
+				"sha256": "7553155a1857d0e0af4e2e96f4d207c6466e6e88d24a50cd1a7215831ea86ad0"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--rockthejvm.com-articles-kotlin-101-type-classes.html",
+				"sha256": "a661a4d2d009f124b5acd5b12b0f673e1cdcf651d97f1a1bb965aa8f4205b265"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--rockthejvm.com-articles-kotlin-101-type-classes.md",
+				"sha256": "74cfdfe55a05ff08d89dd9fd84d8218baa4e0a776194a10dd24dffdffd2c3ab6"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--rouge-linenums.html",
+				"sha256": "aaf7724bc99f11b94d8de5e9fe4454c4d0adcffdf62570169222f5595dd8d3f6"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--rouge-linenums.md",
+				"sha256": "70f5710d76ab5ecd06dad6909b12c0585a6d74490a36baf70c7f8ae2ce4206cf"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/codeblocks--stripe.html",
+				"sha256": "24300954b5f5964279fa1ae931f6f180685e9e105842fa37cc84e057219389c9"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/codeblocks--stripe.md",
+				"sha256": "9ff9fe0e699a4ea07046f1de6a3f26b0977abab4e20487d39755e48db788fbc8"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/comments--mastodon.social-@user-12345678.html",
+				"sha256": "50415fc977492f2e3b39fd328f67ca0389b447493eab3ddde3f1e153cd7e6d4d"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/comments--mastodon.social-@user-12345678.md",
+				"sha256": "f01617b9e21c03eb2f8b81950a9de1f23d069847ade5d86226fbfb0597aef969"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/comments--news.ycombinator.com-item-id=12345678.html",
+				"sha256": "10ce4d9de11afc40410b8c90ec497cbd2cad6db0c8d2cdddc5d5bd1a1e7e4a28"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/comments--news.ycombinator.com-item-id=12345678.md",
+				"sha256": "da4bdb9f49986ba912b3cba91c19ed50470202dab6553db36536cdcd85afea9e"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/comments--old.reddit.com-r-test-comments-abc123-test_post.html",
+				"sha256": "d5d81b9ac009b37b58fac8f88b6c35ee3acdbd60f5a11a360320e7a85a9ca19c"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/comments--old.reddit.com-r-test-comments-abc123-test_post.md",
+				"sha256": "3b647852cbcecfffa0b0c64491604291683b26035ea2046f110fe0b6235ae40b"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--card-grid-stripped-headings.html",
+				"sha256": "22583775462b0fd1618788b2388876e1dbb86e20f113019650c9361cf961e94a"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--card-grid-stripped-headings.md",
+				"sha256": "7f7cf0da2c4b3c274c20beaa640160320cf1fdffe902718e8d86d6148ab4d160"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--code-block-boilerplate-and-trailing-section.html",
+				"sha256": "bd5316fb04d11a15d4536b30ff3c2a5ea61641af1dde35628c9af2a91bb463d2"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--code-block-boilerplate-and-trailing-section.md",
+				"sha256": "42957820a42a72b8f28e2b8a55a09dfb1b94960b2fdc9f76178364722ea5b55f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--content-list-with-internal-links.html",
+				"sha256": "3670039e684fdd63fbafa19c5c2645aa87faf593aa02986cea0bf5fd64dcb356"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--content-list-with-internal-links.md",
+				"sha256": "809f2fc00f3222d48623c6dda309d4003ee4e1127f64d86aecbce9d1428e0546"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--heading-introduced-list.html",
+				"sha256": "213078d43412c3cbf4ae29c54f9e779dab784ad715c99ace274cc0d8ad7dd2ac"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--heading-introduced-list.md",
+				"sha256": "af7ab33534ac28f697abaf55c08981f61bc02bbc58fc820372148b907f66684c"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--iso-date-and-read-time.html",
+				"sha256": "03a5df03634fcff720650a388cd092aa0d21c51a77bf95d13decd7be62d35317"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--iso-date-and-read-time.md",
+				"sha256": "cc53482d65ca27f8e794e491ae308468c0f8f93051ded575561428e6b34acff7"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--leading-breadcrumb.html",
+				"sha256": "826698dacd76607a00b7e3af3d2c03bc4b277510c975f4f6795a1d54fd6a0491"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--leading-breadcrumb.md",
+				"sha256": "48dd6a196c0a3515d415bbabc29de6724d6ef2c29242fe9cd2ca5058a135208a"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--live-blog-metadata.html",
+				"sha256": "a77e410c3bd9f8c0c4452b95564ef98951a305e1c36323d048bb679d2a131dbf"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--live-blog-metadata.md",
+				"sha256": "003e820bc9c05f19800749ad9c7b99c51676b5cc5b2e6a5faae63a47132b5850"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--multi-image-row-midarticle.html",
+				"sha256": "aaf03a7ae5b7f68444b246a94ed74e57d51966d20c5185d90c2505c2793dafae"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--multi-image-row-midarticle.md",
+				"sha256": "68cd889415fe475f513663a0961df17cc5419a819230a386723b8fa28154402f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--non-semantic-hero-header.html",
+				"sha256": "8925c9cde31fee2de94091394d24b0104ed87511a31e0339e12a65051de768b3"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--non-semantic-hero-header.md",
+				"sha256": "ebb789c2c2432254a553382c3b6bbdb41ce3520fe29d0b474a8321a3e5e4f176"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--social-counter-link.html",
+				"sha256": "03c7ae579986bef4133f5ef7df43cde677049c4d827d962201b0ebbf04bff3d4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--social-counter-link.md",
+				"sha256": "239e50fe21dda2aafedc4cf9c75000acb521ad4fd9f95661a55f42cd86714789"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--social-engagement-counter.html",
+				"sha256": "c8ce298f8b8c0df55d7cd35e789c6163f4f1704802a37dc4c68e252f2aaf3a9e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--social-engagement-counter.md",
+				"sha256": "9b04e18ae815400c6cad47580389911efb4334cbc9cd39c1b73161aa73413e8a"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--socket-dev-blog.html",
+				"sha256": "eb6a4908077492644bc227d3c2bccb25a3ec1b834536ad0fbda4eadb1f8ebffc"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--socket-dev-blog.md",
+				"sha256": "e714a530148df5fb504e521949409fa93f103e79bc45de7ccb414cc7d5584d58"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--table-of-contents.html",
+				"sha256": "427b5951967f11cc58a55fc2de0b677b90cd6809edadb0bbfc06ad6ea3248f15"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--table-of-contents.md",
+				"sha256": "55001e77c1e1536590de8a7a35fa7dfcad151f1860b187af853bc224d9da2205"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--trailing-related-posts.html",
+				"sha256": "17c489cb0685dcd339fbb5e34dc395b3e430b84ca25903a7a19950045b56f3cb"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--trailing-related-posts.md",
+				"sha256": "ea50d6887f47e3d251221e8f5dbb2f2b21f86c8aeb2760a17e7ed1aa1b891f31"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/content-patterns--trailing-subscribe-after-footnotes.html",
+				"sha256": "5782c079f069d519a82ac61374c47174a13ee7b204b437272cf57eedfe3919a7"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/content-patterns--trailing-subscribe-after-footnotes.md",
+				"sha256": "530fd7002777291b1d8b1667bfbcd9b2874cd4d635c0bdf5e180c9b8e8a1f768"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/custom-elements--swiper-carousel.html",
+				"sha256": "e6a8f9ea6737b4bc596184923fc3c2847558b6ea6c2badcdac4def14fbcd86e3"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/custom-elements--swiper-carousel.md",
+				"sha256": "479ff58cbca014c632d9ad3821aed636e17798520f0842daa4228b655238d9aa"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elementor--archive-page.html",
+				"sha256": "ab821a0c8de90d0027c1c2440eaed1ba7ac744d2917a3443c229e1bf4026d664"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elementor--archive-page.md",
+				"sha256": "f26a7bf2871aa0c6a1301b496534555d30c99706abd5b7d36b8e859c9c6c301c"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--base64-placeholder-removal.html",
+				"sha256": "85eab59fdebc6bb1554c4422f4663c72715b384842696b7d4f78767e355b9d95"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--base64-placeholder-removal.md",
+				"sha256": "4d36e3921511cb41d04d174d2b7ff086fcfa9421d10765541a73dbabf14d3045"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--bootstrap-alerts.html",
+				"sha256": "a0b220936ab39efd346a70a5f3528bb1a4c311d59c8ea39d188e86b5fbf1ac64"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--bootstrap-alerts.md",
+				"sha256": "98578e9eb36c401278109bbb4f03545b8977f60bfcd798c65a317cbe2fe43e30"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--br-between-blocks.html",
+				"sha256": "9d3b63685ea3f3c45cd21d2f7b06ab25e806e87714599254adbf256d111eef8f"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--br-between-blocks.md",
+				"sha256": "25a10270f6bfbe125a49c4402d7535e7a7ee13615450a7206a79df0c010e0f8a"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--complex-tables.html",
+				"sha256": "7fb48a36b24b0f4b03c8545b426107477eefb7625f04fd5c9ca2d2d7276cd9af"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--complex-tables.md",
+				"sha256": "7cf71a4d8d592775920610d47864626c056a8b1bbf90c9e3903cd224a1cce69f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--data-table.html",
+				"sha256": "e08ded75ecafd563177a3a0504115d6c6e8765aaa27cbd51ec6ffdbae6212808"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--data-table.md",
+				"sha256": "75acb3d80e3727919b604c72c6d35cfa2cb3760019232c1435c7247da6be07ab"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--embedded-videos.html",
+				"sha256": "6952e3042a883eaa351d6114ddff56afeca64a1d2efd0657f1fc32c8006bbdd8"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--embedded-videos.md",
+				"sha256": "950f8c7272615443cd4306b6c0cefa3ce86037548e1f3e3efa45a47482b3ff92"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--empty-p-br.html",
+				"sha256": "c99c85f86fdbf384d5cee56c77329d7e4eaf50ea7406b064d3bdf6dbf8f5041f"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--empty-p-br.md",
+				"sha256": "cb35cc6acdc67479a2a930ae1db595bfce7772d43f6794a28fd6263404ed3ba8"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--empty-table.html",
+				"sha256": "ec31e06484a7006259fd617210d90fd41ab8b5c4297c5c9329d584399ff3e37d"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--empty-table.md",
+				"sha256": "2d2e8dfc3fe4695fff1cef34d3180c155a2b10a065ea4755ce8a501982d7a1fe"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--farsi-zwnj.html",
+				"sha256": "83affc9cddff746d59a5a8c2548691a7ad7fad896083274bc65a9e5e24c0a3a6"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--farsi-zwnj.md",
+				"sha256": "7ebf2b4ca1cb309399c1825da7d438ef46c0aef4c3f21391ed5e7b7bda271516"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--figure-content-wrapper.html",
+				"sha256": "4aecce2fd81fb39180b00f0be31cee0a4d6f8bb18a39d98726f9d5efe21df417"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--figure-content-wrapper.md",
+				"sha256": "e532d72f0b4185a5433da38856093368c34e3055547460c307bfa54244e32e6a"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--hugo-admonitions.html",
+				"sha256": "8ffe4c504994fb7ebf82112e118913b7eb4389dd34948b0075ae6fd587239421"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--hugo-admonitions.md",
+				"sha256": "2be1a356668e839f3aa721fb1da81df46e352fd423d7994e9e369452a1530dea"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--image-dedup.html",
+				"sha256": "4c75252597572bf8ae7a02a9b2fcde9588be97c661d7cf94961b7b56cbcb285e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--image-dedup.md",
+				"sha256": "96b3850e86af6042a78237c465dc561e9305153b226888166097ee01785f1bb1"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--javascript-links.html",
+				"sha256": "7a546efe6111e04f9aad319cd13343a0281195608ca347ed60642699078f049b"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--javascript-links.md",
+				"sha256": "2f39414d5eaf9b4a03dcb0bbc2196b9e974d59c3661f4f5d8b5294077a6f63f1"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--lazy-image.html",
+				"sha256": "ee244c5ddb8a7985983d266ed39ff9f5c81c5cc6a62b61e4e35e5a6eb4083be6"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--lazy-image.md",
+				"sha256": "b08abd33e9086350ecf420486f48ea03e581116e835072c72db37eb26b90e117"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--lightbox-image-dedup.html",
+				"sha256": "66e3e7f4a231403f9da3a99c90e4d426bbcfc2dd1d31210eadef7cf01dfee46e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--lightbox-image-dedup.md",
+				"sha256": "e5ebd918a276cc91005cc80efd7d5daaacaba707a31516f2593098004e3d1d69"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--nbsp-handling.html",
+				"sha256": "845688cb97ecd7f0d6a41071973e1636dcd30147ffa75d65bb5b5ed1f0325ff4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--nbsp-handling.md",
+				"sha256": "b75bbb39824c0971b5d9ad8ca952755e140c96a225e00e8406d70c164a8de61f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--srcset-normalization.html",
+				"sha256": "9995fff85e4de8fb2b764de0ee77639fc99fcb2ed7746d319e85598322f088aa"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--srcset-normalization.md",
+				"sha256": "ea9fce95f2a443c6d44226cf27f576846c9be4ca368478b11c43168c9b9a9ce2"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--svg-placeholder-lazy-image.html",
+				"sha256": "72e58c54619b83ccf03b26b9ce52bbf983d9bfdf90d56b09159ff7f9a16573a5"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--svg-placeholder-lazy-image.md",
+				"sha256": "25c5b4dba1146df8005e5e7b81171a60658434d17bc64ce85e2e5a5a84f3b65f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/elements--whitespace-newlines.html",
+				"sha256": "4633f097fa0ea2b000f2cf1bcdbec03d15348ff6a7d0ab784e0ab8c2405149e5"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/elements--whitespace-newlines.md",
+				"sha256": "37ede563c053ee7e9eb257d6b24a0c26bc7f69fe0f388d35cec7537c9ef02418"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/entry-point--js-article-content.html",
+				"sha256": "9a302daeb88d3e2c8d64373a541ef969445b3378931b385c6d8fb96a583fe258"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/entry-point--js-article-content.md",
+				"sha256": "547d604495dd0ed28336ff30d1c4bb0183129a83ef87089f88d424347caa98de"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/extractor--bbcode-data.html",
+				"sha256": "d8b2cc9a38d8bcb71082785b1c08c45502203efe41f5e50a6bc8403b71f4e37a"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/extractor--bbcode-data.md",
+				"sha256": "53ae71ccffaae92c0e66e9a5bf7c3314c45186e11372b2138bff4fcd4e3e8afa"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/extractor--chatgpt-citations.html",
+				"sha256": "7361cf0044d74469e2f8034ed555aaff49048b11c249dab0ece4878703be7d4a"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/extractor--chatgpt-citations.md",
+				"sha256": "13c8a5988bbff694b5791748dcdbd79fff8f0221ce14b87d77af3171c364f030"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/extractor--chatgpt-post-thought-content.html",
+				"sha256": "de0b072c96696854039cbd9c6abf268e1ca1ec54c88e5328316a9d4a494f1cf8"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/extractor--chatgpt-post-thought-content.md",
+				"sha256": "0faee45bbf7b250a6963bc9e6bf8cab671f3677f684638476bc1ac986fb86da4"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/eyebrow--linked-category.html",
+				"sha256": "f0f93d8360b6cf32d8cec3c48bb4b24083107c05aa73379d3c615ff911b19da4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/eyebrow--linked-category.md",
+				"sha256": "7ad4a14bf29ddd17fa1843b332530320bc444980f96a03a172519c272432f263"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/eyebrow--paragraph-label.html",
+				"sha256": "730ec8481c6f550a82c23946015ff9e6e28259dc7a2cffb283108b2f249a4f6d"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/eyebrow--paragraph-label.md",
+				"sha256": "92aac5695b0dfc09816f8bb5e31180d78ad447bc8ee39f9dd9dab4bf61bf2b10"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/eyebrow--spans-category.html",
+				"sha256": "e6a6ca2f3b87118b18ad3f66d2b271ac5e004b7cdd60ecfcb59231e393875955"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/eyebrow--spans-category.md",
+				"sha256": "d8d89714558f714019c51ce8f06d2a4dc1fa6f68ea4944c4b4e07fdf993bafeb"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/eyebrow--wrapper-with-icon.html",
+				"sha256": "cfd2df8111419052b77ec9213b277dd9a5baf06a8e4f6d75ee9b8fb16b3358c8"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/eyebrow--wrapper-with-icon.md",
+				"sha256": "14bcf9020f77f151c7de97b1a282582f58582acdea00b088a9c527d563ccdeac"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--aside-ol-start.html",
+				"sha256": "5c0e163c68d329e2af300afccf41884d51a5d5aba0bd3ea9bba762899011b10e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--aside-ol-start.md",
+				"sha256": "7445518cce44483e97fe9f0c2d089b2112de783ee1929ef63dd55464e9a8929c"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--bold-sup-trailing.html",
+				"sha256": "a62118ea3f117c6e66ec0769ccb5b19e260a8d5b800e0e8f8f7267f349a3fcaa"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--bold-sup-trailing.md",
+				"sha256": "4e411be22ecf6041def2df69f1aa18edb55c093c65c9f155da9323741691a554"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--br-separated-named-anchors.html",
+				"sha256": "5f3c7417b0c2c633f20f2953c484b895ca49c7386875db0ba821946c11a1b2c4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--br-separated-named-anchors.md",
+				"sha256": "a8c22b14cea218bf7e74d4217e14237e91f93563b61abb8e253a73ded3a67efe"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--child-anchor-id.html",
+				"sha256": "031f15c5dbfcf6d07388b436fa9c709fbf8b84c72927a29a983b3c213c19b887"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--child-anchor-id.md",
+				"sha256": "6d9c559c3fc63c3fdd0274ce63c53419d25a3bc05172c5f1f2a5f5442a4f10ec"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--easy-footnotes-wrapper.html",
+				"sha256": "ec6529f40ccdeb44df8e576bd3e0d5c89687444921a9a61fd91d0fecb8e71069"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--easy-footnotes-wrapper.md",
+				"sha256": "a155d7966cd3c88a0791aff54fd4b46d76e8f9a36ff8638950130b69ddf31546"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--external-labeled-section.html",
+				"sha256": "7ed07a45dace7d28f6854f3c0eb7e8f1b9cd0e36c39c6d9aaab7c4de6444ad64"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--external-labeled-section.md",
+				"sha256": "b7d1d253569454367d0cccbe39c9d42b1b49370b557bb575f2e1d1960f302274"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--google-docs-ftnt.html",
+				"sha256": "ae1af6f7cd4eb7e3a06083a61fbd2c9bc532b414ac837940cffd070d234369ea"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--google-docs-ftnt.md",
+				"sha256": "c33114c21b9402f8af72126ccef7e0dcb6474f93473eb78b666d61ddaba995c7"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--heading-notes.html",
+				"sha256": "758a4dec1d3729aac5a0004c4ae979f8bea9fcd2fa97afd94f4f64893171e394"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--heading-notes.md",
+				"sha256": "c03750602f7b7cab4cd92bb5acc4a705143c16d040ee79a76b553fd95c5b8baf"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--hidden-aside-data-definition.html",
+				"sha256": "0595c618e66f7ac090d8e95cfc6785530041fa2539d0c96061d9ca6e758445dc"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--hidden-aside-data-definition.md",
+				"sha256": "731eb7524f9ed463b46d59c0a20af8e0f4403f0bb67baa6d7f968a97f23b7f84"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--hidden-section.html",
+				"sha256": "46cadf46e7c087aedbe6f3d5d6e74e25a15d64e51e65921c42f998cbb97c1031"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--hidden-section.md",
+				"sha256": "e76df97a64b5b6fb2674265caa8a10ccf8d89a542a72c938eb00b388cdc82827"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--hr-continuation.html",
+				"sha256": "4f8ee9a9f51b03cc66f220814b96d6e0316deb12b8f1077c40d488ca1dfa5719"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--hr-continuation.md",
+				"sha256": "5361b32c0ed994b231feb82ed70434d408767accd8bf31b3b6197fbbe22e990f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--hr-strong-numbered.html",
+				"sha256": "88a5cce5005611779a6e31566a35c25e5f40e7f08cd748151a948cf79539ccc1"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--hr-strong-numbered.md",
+				"sha256": "29e6f2a3ea12800ddd1bfcc6384892a696ad4d5ef37d1060b66ac1b0b9e47bc6"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--hr-sup-numbered.html",
+				"sha256": "0a96de34415085c5f315418435026c2430513a51655be60b81a727d5dc4cc565"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--hr-sup-numbered.md",
+				"sha256": "3ab2ddff1934e61fc1af757365664e060d9dfcb27f3c47acccc711d4e570a104"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--inline-footnote-span.html",
+				"sha256": "9dbf3dbb41e85d0a4ee585ef19b022169a7d75b154538baf644c15ec5e11bfc8"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--inline-footnote-span.md",
+				"sha256": "3ff0a99eb76e3350922912d4cd5feff0268afbc76680c2963567e7562cc7b5c9"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--labeled-section-ol.html",
+				"sha256": "f3f5028e35ccf950e2ca62df6c28d101889acb26b8f9abe008b7c5090802a1db"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--labeled-section-ol.md",
+				"sha256": "88ba54f58d261d2185bc034cbf519d5ed2b270ec075c9049397bb8630287bca7"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--maggieappleton.com-xanadu-patterns.html",
+				"sha256": "12886328bddef3c2392205e5f71a2f07df8641ea09f979597d3de431ba23fb88"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--maggieappleton.com-xanadu-patterns.md",
+				"sha256": "6f0910f1f6b288b4d84db33955e91a50773cd7907ee4c538aa49411966be9803"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--named-anchor.html",
+				"sha256": "e79819031e09be46484213d565be72c07178b56cd1fd1adbe96956d39fda976e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--named-anchor.md",
+				"sha256": "8f27f7ca2f8beea40dc03f5cb16597dd1952b6651bbf4fdb1b799cfb50d88f32"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--nested-prose.html",
+				"sha256": "e0d21ed8de51abab1daa4b4654a701865590454861d65bfc4e0a8a63c6084b9e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--nested-prose.md",
+				"sha256": "d338d698b81dcbead122fb810f0a59a284a4e0dd66e759b851bba4593fc17390"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--no-false-positive-equation-refs.html",
+				"sha256": "b718c9557c56a6aa19fa59c781f863b28e3d7b56a26ff2809e4db7bd141cac17"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--no-false-positive-equation-refs.md",
+				"sha256": "5915ce3813e5f554f778763be9767aeaf13f39b19d53b4b6fbb465004adc3fe3"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--numeric-anchor-id.html",
+				"sha256": "ab2a25d6ce83fcf564ed38525fa431a9a52334072c70c7c535c8a4b2cd75d92b"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--numeric-anchor-id.md",
+				"sha256": "07e4d703f8f50dc1af1b23816f7025204e274f666140af023683814ffe6e9f1b"
+			},
+			"profileArtifacts": [
+				{
+					"path": "tests/expected/footnotes--numeric-anchor-id.html",
+					"sha256": "c9187486ea29d991b29143ac92978d632db81a6a50e0a8afa92d64d6028b9c82"
+				}
+			],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--orgmode-css-sidenotes.html",
+				"sha256": "d97d33bc7dd09e872912b5c4321d6b676a6705d800b9eb1c99f62130d88719a7"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--orgmode-css-sidenotes.md",
+				"sha256": "0424877898231b2979e1d89df43fe192c0ecb3c6e1b8409d3204e2f944014999"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--p-class-footnote.html",
+				"sha256": "de995c515256867c054d7119de1e4b32a1b2c020d06da47fe2a20b26310b475f"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--p-class-footnote.md",
+				"sha256": "abac51c668992075c12cb61276bbd7f0e84326699edec5a4ba99913752b92d0d"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--pulldown-cmark-footnote-definition.html",
+				"sha256": "a99a8c205e57c5a474599ad0d5e3b8d80e89deff94de5b120af07c52c2ca0fe5"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--pulldown-cmark-footnote-definition.md",
+				"sha256": "96d29e4f28c320a5a9c5430ab01383d06579e2c06062cfaa7fbd0d01c32c51e7"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--sidenote-inline-with-list.html",
+				"sha256": "9fa8b2d0319de66907e35192bed70cf54fe566d0b1b486034572fd18620d2e65"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--sidenote-inline-with-list.md",
+				"sha256": "51dadf288d4ca0ce364a8a6ee193922bee925bbfaf585d983ef0ce51b9478a70"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--span-fnref-colon.html",
+				"sha256": "8c8c015b9e277f9fd208d90e14b13daed47d9089da2789650b858325df579a82"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--span-fnref-colon.md",
+				"sha256": "5cb9babbdedb4c4561c8261d96b20167a242a5dcb6b2c517c9f0b47cef496afc"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--wikipedia-references.html",
+				"sha256": "09f9710323eaa19251602c3f2224d32a065cf3efc6df6956cfd65387cfc0d204"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--wikipedia-references.md",
+				"sha256": "c62e596a19f8c732d6d37d0a51d68dec13aab06c540343b3ae4375d608a24236"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--word-ftn-ftnref.html",
+				"sha256": "dfe64898762fce3b75df117e83cee736801b7e8f3ce56569486af5dce69a4ce5"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--word-ftn-ftnref.md",
+				"sha256": "c5a3b5d3cb014064d8b3dc4b770464cc111f01f549afdd04bd20f8ec358f47ba"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/footnotes--wp-block-footnotes.html",
+				"sha256": "9cbb5244b2b8c9c2bdb507b4ef7c548aa67180473910c92c0327d7f5272b5ed8"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/footnotes--wp-block-footnotes.md",
+				"sha256": "621bac0a5d33c5b478b0c2d5a63c1468a6bce038db3b92e22ab972e3631ee998"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/gated-content--cookie-consent.html",
+				"sha256": "5f14977442159ddca8c2e55264582d53de5e121e32c858a3d7d5e0d37af45824"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/gated-content--cookie-consent.md",
+				"sha256": "a5a8a60dba5c8f1e3093501ce284754813f887b0558ca490e1938884484f6fcc"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--12gramsofcarbon.com-p-ilyas-30-papers-to-carmack-vlaes.html",
+				"sha256": "636b077c4ceccf21193b8b3efc28bd5241a58d7c6f2287711c1da5d2663d96ca"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--12gramsofcarbon.com-p-ilyas-30-papers-to-carmack-vlaes.md",
+				"sha256": "a3ddceb269d73891170c662b5cded4c1f1b5cb3edc06d1a87dc4ceee1b672909"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--apnews-link-enhancement.html",
+				"sha256": "c41ebaaea632143c2bc5fcd3d29ef63b6e2eb02c20b0e8ca8b884a7f597a636d"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--apnews-link-enhancement.md",
+				"sha256": "6f762508323b47375fde25bea2fa4215a02762a47fc099b4cae6bee57f1d8f47"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--appendix-heading.html",
+				"sha256": "dfa745f054e44b64b84068df88ca6251a4c084f8884df60dedbf4ac028cc53a2"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--appendix-heading.md",
+				"sha256": "b62d59ad07e6b404db5080aef6caf88cefdbe91b944872f51c5e01cf10802cf2"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--back-nav-link.html",
+				"sha256": "99d055d078d0914bffb47bce0a10ebab75147302e5f55cb81fdc319a5c8bd4c4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--back-nav-link.md",
+				"sha256": "ffafa01f2e8333e5310c369e28898dad7a1dfaf47d7322e5f10fcffb555108d0"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--cp4space-jordan-algebra.html",
+				"sha256": "df9d9b02841e1d3026b558ace98b7d96fdf447f66692971f25300f59e08bb6c3"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--cp4space-jordan-algebra.md",
+				"sha256": "7df1edbb554f698908c4864fceced71ae8900e0956a77c5adddda3f6e569c218"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--daringfireball.net-2025-02-the_iphone_16e.html",
+				"sha256": "c4fb9f8a3d2a57c1c9cc4f4178d5c569264de3e44677c57b65cca37377751b64"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--daringfireball.net-2025-02-the_iphone_16e.md",
+				"sha256": "88e8c82eebd4f05afa6eef655634c79344c00787a5b1ce6be7d94bb3c85d21b6"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--developer.mozilla.org-en-US-docs-Web-JavaScript-Reference-Global_Objects-Array.html",
+				"sha256": "c5fabf319af88b031b0112ce7859a3c6b031a962e3a55e7d879cd384340dc861"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--developer.mozilla.org-en-US-docs-Web-JavaScript-Reference-Global_Objects-Array.md",
+				"sha256": "82bddaf0bac47665f8cd16bd95fcf3fc5cd7ddfbe4f8ddf1e3fddbd231b9afcf"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--github.com-issue-56.html",
+				"sha256": "2a8ba549fd8131a5f207ddbc5dd8863771271900d5ba140d0d36c8bf49f148b3"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--github.com-issue-56.md",
+				"sha256": "90e139ecef731e9de53404db656550227fddbc67526e1e699e34ecad96994e24"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--github.com-test-owner-test-repo-pull-42.html",
+				"sha256": "60341906c654e6251261cc82331de473742ff8417d380d7f269c15919d06e41c"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--github.com-test-owner-test-repo-pull-42.md",
+				"sha256": "0d25f4af7f41bb5362bb9ed501659704f516e66b8117d5d24d83c456640e2b6f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--inline-comments-and-link-lists.html",
+				"sha256": "38909af04b54a440b12d883f1d841be086569fde9234d3ba3efffcdfb6647b66"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--inline-comments-and-link-lists.md",
+				"sha256": "6701ac687667d525c5226ed1cb6c77a9d74788319c6ea9df692832ca39947f89"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--lesswrong.com-s-N7nDePaNabJdnbXeE-p-vJFdjigzmcXMhNTsx.html",
+				"sha256": "2e080a1a7fe51a14f9ce83fbadc828cd5c35ff0f12ae0d0853af18e16f73e217"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--lesswrong.com-s-N7nDePaNabJdnbXeE-p-vJFdjigzmcXMhNTsx.md",
+				"sha256": "3d31e8dcf126d26400929cc840fa5e3a5b5d40ffa9d98601e8f56b4f47e1acb1"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--multi-article-portfolio.html",
+				"sha256": "62342ab1cea96a76be4550f53796516c571857675efae30f0751f298ac291611"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--multi-article-portfolio.md",
+				"sha256": "5090a6a59f3d002bb9fc3a92409d10fab4ae4b8ca0e7384df480f3ace32848f7"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--news.ycombinator.com-item-id=12345678.html",
+				"sha256": "a5425a209354a12c2721eafc991f6c7eece1285bc2325782cd8371b53c25be82"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--news.ycombinator.com-item-id=12345678.md",
+				"sha256": "e87f9f6977b0dcf0ad346c4294e41eb958bd60457a07975419d9b0625c995dd0"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--obsidian-publish-cjk.html",
+				"sha256": "3a2211b10877814d0af555779208bdb33a1b2b279c93414391f074dca45a59cc"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--obsidian-publish-cjk.md",
+				"sha256": "4736d26c3ba3a28c11ce0012858963c897b6a53eaafdaa2e18c5d07d5db3e178"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--obsidian.md-blog-verify-obsidian-sync-encryption.html",
+				"sha256": "d80b89200e9599996284e450a0f54ebdcd8febc8fc6923049b92e565482f047c"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--obsidian.md-blog-verify-obsidian-sync-encryption.md",
+				"sha256": "9dce8ac4c3471aa72998915d39862ad395b192249560bcbceb21690731f52aa5"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--react-streaming-ssr.html",
+				"sha256": "6098618b8e2d671569e74c087215baf9631df8fed49116dfbf3aa8c40197faf7"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--react-streaming-ssr.md",
+				"sha256": "6a5a70828b6110b3c93418b43a083fa4aa800e64188a993341fd40d0be078dfb"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--scp-wiki.wikidot.com-scp-9935.html",
+				"sha256": "bb8f95a91736194b0c73a2c3a27f4cc606758fdbac40567f4240fdf44acd19cc"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--scp-wiki.wikidot.com-scp-9935.md",
+				"sha256": "c46b18b08684c058fd0cb71b43419e17db9f1d3336f38082cbfb95d999a41c3d"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--stephango.com-buy-wisely.html",
+				"sha256": "0b6188eaaf2916e628c788a9c76e0a1ba7cb1c0d7be29709b7436065f26f1ac7"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--stephango.com-buy-wisely.md",
+				"sha256": "952039f33abc541ab4099ba75f09532e964ae65ac4413927e0ce3d2144fdf2fd"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--substack-app.html",
+				"sha256": "2e3f39ea7ad326ffa84d273101b8b958cd012856a7da224ab1ab10925c7bee29"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--substack-app.md",
+				"sha256": "104ba574ac36e0a6cabfced3d335beef888d28decc5b22caaa7b381ba2a1e828"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--substack-custom-domain.html",
+				"sha256": "86d762eb1f374164b17acb6c179eb300415f064e5ea2c4f4bafa41cd12e7d9dd"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--substack-custom-domain.md",
+				"sha256": "bb81f8180879cffb614614c27b11dcf2b0b948af52504bb7d5a7e815c591c4bc"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--substack-note-permalink.html",
+				"sha256": "a105a62023bec31a30fbaa81de41dd4bc3bc9f20cfd129fbc07c9c687a167fd9"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--substack-note-permalink.md",
+				"sha256": "9f47cc19eb2605563f49fff236a968d5b4a459c5533210b80f900a3cf686aef3"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--substack-note.html",
+				"sha256": "4b83f5dfa7539d479086964ef1997900b3e8205f2339458504f30be305044b30"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--substack-note.md",
+				"sha256": "4844d3c70435d525594d5bec9f2b5ab6a091c7888947aef7a5a389c2d636f9a3"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--svg-content-preservation.html",
+				"sha256": "83faa83be484550df6194dbf97b5cc0dc2997d6040b2d9cb83412646a5858874"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--svg-content-preservation.md",
+				"sha256": "2ca297398e697747d678b1c1550f0954937dbe34eb560802a2db03005c03ced3"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--svg-external-css-fallback.html",
+				"sha256": "3fb89859f5744ac1ae85848184aa1969b6f6e43fe25517803fcc32057fc9fa5f"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--svg-external-css-fallback.md",
+				"sha256": "f87049b07f0f26d2ce8205c446e9412ddceaf6b7e0c6f8edaf14a4f768efc1cd"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--tailwind-hidden-blog-index.html",
+				"sha256": "9159b31af58813dd04ab26c702403f7314416cbe10e5f112a6107a0ad215a336"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--tailwind-hidden-blog-index.md",
+				"sha256": "d6f2df41d9cac320e61e1996309e3eecc2e8cd191cb605e56679dd5e2f5d93c9"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--trailing-cta-newsletter.html",
+				"sha256": "026e20e9f1c3ab1e54b33011761fa7b663ca2a699cb25033877dd5e7ab63ec43"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--trailing-cta-newsletter.md",
+				"sha256": "7debe09ea0e9da1c9d88a09fd09c7c6e0c64f7f4b56a55733202f24fda257cb8"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--wikipedia-ipa-pronunciation.html",
+				"sha256": "8b66c0b9d2bffdec61c658c180bbd4ea043837d25a4b78765e983c163b753779"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--wikipedia-ipa-pronunciation.md",
+				"sha256": "52582e7ad9c89165537298c0818689d9327f8290b1a80b8e1d67803afb8a31ba"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--wikipedia.html",
+				"sha256": "cea8f5e96feda7253cc8174bc1c4339ac21c03a8faddf5335732e1fcb48c1639"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--wikipedia.md",
+				"sha256": "2ce110325c689e71c967cde6785a8cc686e885375b211f14b3cc830866495c26"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--www.figma.com-blog-introducing-codex-to-figma.html",
+				"sha256": "d3087cc8a473efee6e0655bbe0e3839b67c12e4efb0d52e6d0ab63b946556ce6"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--www.figma.com-blog-introducing-codex-to-figma.md",
+				"sha256": "a84e85ef7bee34f3f4fc5742c0ada7d3628e9fcd86b3ece62fe35c32a996bd8f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--x.com-article-2026-02-13.html",
+				"sha256": "890e59e9b751fb189aee6397eff3ac7ca9e71964881e1fe3610933471076ead2"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--x.com-article-2026-02-13.md",
+				"sha256": "a5f48bfd94893afa7c1bdb190a9e5114e0f4341429739ce6317963abf5ca15d6"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/general--x.com-article.html",
+				"sha256": "08b17188a27423f8522e26eb504f5b2690800a7d3123824f6652005af75f20be"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/general--x.com-article.md",
+				"sha256": "590e7903ec5be3825a626de7c7ff522d7488f80c3fd1edbfba8dba0f9e00553f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/gmail--mail.google.com-mail-u-0-thread.html",
+				"sha256": "61e5f7456185e711d5f1997bb387b3fc4ffa1b50d08e7c843689b28a408b931e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/gmail--mail.google.com-mail-u-0-thread.md",
+				"sha256": "a4be320f21d7edb21f304355c997b3abe330088de2c69c08c4c0a30b804ae63d"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/headings--fragment-url-not-permalink.html",
+				"sha256": "21d8666c2f8b0754bd98780718f66abfefe516d78d7ff992406bda927feeb21b"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/headings--fragment-url-not-permalink.md",
+				"sha256": "e1b8d6c97083597835a34de3754a1f6ff9cf314d326cb38c16f4ea3555eefb41"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/headings--permalink-title-match.html",
+				"sha256": "6c0a38442b164da6bfee40f7a1ca40a1a6a078e7af47a36bbc186728c18ef540"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/headings--permalink-title-match.md",
+				"sha256": "ae8ffe523557b5a20d9df3193696163857eccbdc9233e702c046ba7f02285116"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/headings--testid-article-header.html",
+				"sha256": "143dba98f4dac9282ea70be8d9185db178e5b07a14bd8b09c85ca9d1c6bcfb0d"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/headings--testid-article-header.md",
+				"sha256": "7dc003a7b67683e4ad9c977499697927f4687385d42fb667fb12c6719b57cce2"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/hidden--nodes.html",
+				"sha256": "12ba1e78b315acd726cb7b1aceb4c32aa2aba9ba133e824275147a9fe63ff67a"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/hidden--nodes.md",
+				"sha256": "dc057c426ea0997a7ae471f507361bc32812406cec706dbee8ef67c0d41f7f64"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/hidden--visibility.html",
+				"sha256": "c033dcb5b1d27bf2a8e918f03db913ad2f08d6246614d451ce749d30bc64bfc3"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/hidden--visibility.md",
+				"sha256": "d741c51497829705642ba45424b6cb5076287cbce679ecb437fe8855325a3f4a"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--106-menu-id.html",
+				"sha256": "249403b722d631192b4606992711a8c9cb89d5cc2e0e80c38e895413461c92e5"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--106-menu-id.md",
+				"sha256": "ad933ac171a2a9354858787a87026e7fe37d57de0911bfee9f880bb743e0b2d8"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--114-leading-hr.html",
+				"sha256": "5619ecbad6c111965a11f1edeb78d38d98ce044579e613348f507e4eba48c285"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--114-leading-hr.md",
+				"sha256": "c52aaa9ae3ce3711142870179a6579f20c670ceb365646ea554977db87c5fcc8"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--120-dhammatalks-footnotes.html",
+				"sha256": "0b0fd7bd5ec47ac02d7f1c98728c321b7cceb8d98dac93a23d72921573570dfa"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--120-dhammatalks-footnotes.md",
+				"sha256": "7535c9e35a29d575fc29d2b75462710219eed1a89803b741f249d12e1713ca37"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--131-category-links.html",
+				"sha256": "362c279abfce52c9931875216f65dce5a76a0f9356dbb8c755c88092ee463916"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--131-category-links.md",
+				"sha256": "6629519107f3773afe349f831712df43429c35a3cf4c515f90ed95fc623f936a"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--132-hero-class.html",
+				"sha256": "6f6de1f94f9c12216850d4bc9201373d23e95a7eb34d05ac974255f6072c66a5"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--132-hero-class.md",
+				"sha256": "c3d6dbccfcb8ef9160a9ebcb584995a1429f1c23c72c9ff57642c9b93d2aac1e"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--136-time-element.html",
+				"sha256": "bcb862ea673557bd48c55f39589aff8a9d97ca4c4c91d9522f3a4a5022c04036"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--136-time-element.md",
+				"sha256": "1a76a14b6231880d791ad8736a3cb05376faedabceeddda63a2fc8fcd728194f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--141-arxiv-equation-tables.html",
+				"sha256": "5905de6edad6ce0093fdcaa1edbe003d5fe652f2d537a0fde65d8afebab37ae1"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--141-arxiv-equation-tables.md",
+				"sha256": "0346a59e90b54e42bdedc57189c26b4ad25022f2a55f3da162d83defa21a1905"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--142-arxiv-multi-citations.html",
+				"sha256": "c85794c96c7318a618419ce01c181be60693260e8bed22c93d256fcb8a513444"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--142-arxiv-multi-citations.md",
+				"sha256": "aecd92530cdef7372d814f50a0406ed2db1b4e872e20fa35f8377d216fe571ae"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--143-arxiv-cross-references.html",
+				"sha256": "4245a305bb12e7a620476e4ae166fd4d8fecec8af4a10c953360a91ad7bc599a"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--143-arxiv-cross-references.md",
+				"sha256": "32630e8844b5cae54e81bafe1a38311da99329f356b8f84766ed6e0e471aa9a4"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--144-arxiv-footnote-marks.html",
+				"sha256": "0f7fb22dc51e9678f0635d14e7ccdd8b041a47f1db807b71a590b477e16a93a6"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--144-arxiv-footnote-marks.md",
+				"sha256": "668b54c1b4c204158a7ffbc01e212c34f9690f407890a1985180fdc76d1338bd"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--159-lean-heading-permalink-emoji.html",
+				"sha256": "dd16a0968c51d5515121937b2325cb6f1db19819ed8dd70abb01643ca5d5abf4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--159-lean-heading-permalink-emoji.md",
+				"sha256": "4d6a125e9d39c922edf715ec5d3f698ac4858acd88b4abaea23576f978106e04"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--159-lean-verso-code-blocks.html",
+				"sha256": "e0a065a62b2ebe6943de305966dc9feaf03b5305b09ba6ab27211053b12244d7"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--159-lean-verso-code-blocks.md",
+				"sha256": "5a5ebf68ae3f4bcc4e553359edd93ccc7adcc4082df9aa145a64178c3513c820"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--159-lean-verso-empty-line-preserved.html",
+				"sha256": "50f5a98e9cbe164a5a4a20aba65172f94fb10b7df7040de4792e35bcd7062777"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--159-lean-verso-empty-line-preserved.md",
+				"sha256": "2188a970eb9f8241d7f0506aa2227be8a40755d5e4736ff05602f996e603ec92"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--159-lean-verso-grouped-blocks.html",
+				"sha256": "ae535124ebeb5027bd283e93da376f569879acaf0c28f3f89c206e2f8c66eda0"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--159-lean-verso-grouped-blocks.md",
+				"sha256": "a6cc872af1ef1410e329d035f542353d2d645636da0e99cdd87b59da36f32604"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--159-lean-verso-missing-section-gap.html",
+				"sha256": "deffce8171c0f254163189e8e42bf9e9abe71ad330e803a2cbe5f856f1ef311e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--159-lean-verso-missing-section-gap.md",
+				"sha256": "8fa708afcf3cd1ab748c67bef2ff214d64c4173d24bfcc4efa58dbee6978f822"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--161-x-status-url-author.html",
+				"sha256": "3462b9ef3f083f7e935ca40d52e255f0e67856131ac72821704386c32c258faf"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--161-x-status-url-author.md",
+				"sha256": "ea8b2004a5b3029e64ec5e2879a5348991c8b748f4198736938645c785c4c936"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--162-aria-hidden-main-content.html",
+				"sha256": "450becfc5fd45ad5525e9717f6407be4792fcdcf1cecab8484550ebc56f7771b"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--162-aria-hidden-main-content.md",
+				"sha256": "57563f03b6a452c9a095344af1e8bd4424a592b3517021e855e554f7d44fce9d"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--167-partial-selector-inside-code.html",
+				"sha256": "c2586ace82a31e58c0b8d5485ce81309a43cd5d27c254cac5ac8ec41cf2a313e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--167-partial-selector-inside-code.md",
+				"sha256": "330af397a2eb5cae1fbd6ed59947352348835f7feebb992f678e0e17de36bdc9"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--168-links-inside-inline-code.html",
+				"sha256": "6358a506502339952e898769aac421ba571fd0ef174e7d3e676500d311c2da32"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--168-links-inside-inline-code.md",
+				"sha256": "c58b74f144a765893090174925a09b0ef68bbb7c345d93e4a1a062d8254e649f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--169-svg-classname-crash.html",
+				"sha256": "90686815e5be102566672049cdfbd1799e7bb1525eeb0484f1d4861ce2126771"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--169-svg-classname-crash.md",
+				"sha256": "336a91eccae0d86f0d0f87f43ca50b4d9fcb838f703f52c8d42945feaba97d94"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--196-og-title-brand-name.html",
+				"sha256": "819cb1fdb99f424f775326b611c36ffc3ef5b01f3ba9ddb84cfba5c24fee6c1b"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--196-og-title-brand-name.md",
+				"sha256": "4f24df451a1fad921367bf2dd6288cbbafdd58ee5acb7c451edbddfce989aeb6"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--217-writerside-docs.html",
+				"sha256": "44d1cbf35ff72a6c825f754558ae95352cfbdd5b73784ebc9d9d5e144b341ab1"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--217-writerside-docs.md",
+				"sha256": "0e26f96987cf24f95b432e991ddfab2bf035d9b5fc9a3fd93641de8a8b1d91d8"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--218-footnote-wrapper-text-lost.html",
+				"sha256": "bab400c436c71329b3c9014330750cce7fa70e1bcfde16096f13e1622dc7e221"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--218-footnote-wrapper-text-lost.md",
+				"sha256": "702cead906ba0f1ec858cb47f86d38a63ea786fc5e03a06ada5f68eab0eaeda1"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--221-nextjs-noscript-images.html",
+				"sha256": "8100c5c00c508687350eb7b488ddb936133eafbd3ec1cbfc6928f66624dc99c6"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--221-nextjs-noscript-images.md",
+				"sha256": "2a073e599060ced85610438c54f17f3c8f961c50aa5fb70579e752d290ee1c80"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--227-noscript-lazy-images.html",
+				"sha256": "0f3c1604d901645d02716b725ac1a8cc17ee7bdfd084601db0a8526c0ba18fb6"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--227-noscript-lazy-images.md",
+				"sha256": "5debdcddfa4259696520457a45857ead6ceb65ec261029bb7814736d365a3336"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--232-dismiss-in-hidden-content.html",
+				"sha256": "90ce42ea8c23ae05782f5b3a48eb1ce8d6fecbc7df27453af3fd78a2a79ff778"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--232-dismiss-in-hidden-content.md",
+				"sha256": "fe9026188bfddfabc19a29987159dd3c090b1923e1bd5c182fd8d7678fc24a09"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--254-empty-video.html",
+				"sha256": "db46bb3c0751327b02dbf57a8dd21628b7b59275cb57868eee3598281525f740"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--254-empty-video.md",
+				"sha256": "797d5845899ee911fd5073c6ab1a3d86c0e737037faa5cf0e30d81b06fec6968"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--263-buttons-in-paragraphs.html",
+				"sha256": "af7e3677ab3afd54f4cb8ceb0b0e3018067955cd3e19eb2db6040ce4937a8e1c"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--263-buttons-in-paragraphs.md",
+				"sha256": "13d9ac9794f148c34b2e1abafb484a3a6a27ee3d13e15d60550e67fb2bc7a708"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--272-x-localized-conversation-timeline.html",
+				"sha256": "68d741d74c3b5a086768ea5c8d04432bdc187915cf1146c241ff8a688134cb1c"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--272-x-localized-conversation-timeline.md",
+				"sha256": "25db09acaa024503e3509a10c73bd344f144edf194a4b2f66f62f25c171b1152"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--280-texinfo-footnotes.html",
+				"sha256": "2f70184aa86f6f4f2ba416b53c37b4011e520e992c676f65728b7d182edb23f4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--280-texinfo-footnotes.md",
+				"sha256": "70c99d7c770c4fc9b43284b39533797987d343dbfccf7dc573a7fd11e769ff59"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--284-table-cell-header-scoring.html",
+				"sha256": "65f47e649b95f6c79b697236fa9b56ef027771fbfde2d1fb8de14a20d9622adb"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--284-table-cell-header-scoring.md",
+				"sha256": "4a4f7ed3721f1ed7249ee760187fcd78e84f4a9166347099479298c7ee408406"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--285-tag-like-title-escaping.html",
+				"sha256": "456547e48bb8db6d4427c6b009923d530802568babf19a042477953b8aa79b9e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--285-tag-like-title-escaping.md",
+				"sha256": "1fb730d4ad97920a5e8f5c15b28dd681a081d25502a8b9e0b55784f40ec41c40"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--286-generic-alt-image-dedup.html",
+				"sha256": "e9cf8787f1cc34f005582b6aaba98f09d6713eb73c4ec9a68e8068ee3da96999"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--286-generic-alt-image-dedup.md",
+				"sha256": "79b42408f46e252d3751f6d1a931f8d92864ccba32e13b2dde106dc8d2817f75"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--296-oreilly-noteref-footnotes.html",
+				"sha256": "55d7549478b5121aa9fe5d6459b00072126782f0de0298293abb0d1779b303eb"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--296-oreilly-noteref-footnotes.md",
+				"sha256": "9ca8e9a30b23cc4a7744e0c377667eee0596beeb99faba2af89076148109cef4"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--300-nested-layout-tables.html",
+				"sha256": "3ae6b66811967f275bffdf098e5a57df1605a5dae8bde995c330960f35faa22e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--300-nested-layout-tables.md",
+				"sha256": "95bf74880c0695193e6238cd41c866005643913a5ca0be2da2d401436af85a87"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--header-with-subtitle-p.html",
+				"sha256": "7aa8b123979e799f225162e930e3c2a8198e4d15865ce82ce5db2a28d5965a64"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--header-with-subtitle-p.md",
+				"sha256": "b5ed80bcbb9363131e651a738eb3ab36eb47b8e2878e594293d43368cf987397"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--header-wraps-content.html",
+				"sha256": "cf96e45c9bf7129eddd224b7c8b3a1b7ab683f836c30b5141260ba5681dac1fb"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--header-wraps-content.md",
+				"sha256": "d7b4ad0ab6f0e1f970690a5c1d28b9df9587e4466e8ebb1c2cd083069d186835"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--pascalcase-section-id-partial-match.html",
+				"sha256": "3190e6bc1da0cf340c694fb82a68618c7454b1ae467450ec4d4476204b24165c"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--pascalcase-section-id-partial-match.md",
+				"sha256": "c578b80941b8aa983857b2c3deec347dc22a6465c80825430e3a1da8cd1f77ab"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--sidebar-toggle-checkbox.html",
+				"sha256": "c3c9b34dba8146df17aaacc4f4833d8faac7af6e24b7dfdad5c131ed41a1c607"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--sidebar-toggle-checkbox.md",
+				"sha256": "e40d3a147a951e17dc4a7c95775f87c3733d30fc5777f82eabeb5cfbe7a7597c"
+			},
+			"profileArtifacts": [
+				{
+					"path": "tests/expected/issues--sidebar-toggle-checkbox.html",
+					"sha256": "bdec7d07d7b01260aac2567be2e99a9a71c68cd706d1730ef19c33f035533b77"
+				}
+			],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/issues--span-with-block-children-and-schema.html",
+				"sha256": "122314ed0a957b7e9abf1f2d90f7344f500968a303ab54fe57419b036f66edf4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/issues--span-with-block-children-and-schema.md",
+				"sha256": "6b1c2bf0800d98dba98d1be95e44729c990c0dd6212f67eb3f0822f9da969a57"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/listing--news.ycombinator.com-news.html",
+				"sha256": "1735c0fa884284807c21d1194aedcacd57e3cb1d0a809272d67880c1dc943a85"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/listing--news.ycombinator.com-news.md",
+				"sha256": "1857446165876450572a1ea8dad03126b1e5d3efe5f12ecfba45dd0e9c70cec4"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--equation-table-mathml.html",
+				"sha256": "cadbfe06f7b1287053dd6ab7957baa6965c815ea4c90ed2861e49d84cbcfd006"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--equation-table-mathml.md",
+				"sha256": "214d6451b2d470b7b519548b59710ed3dbec12f792a371d1c063bb3689406be0"
+			},
+			"profileArtifacts": [
+				{
+					"path": "tests/expected/math--equation-table-mathml.html",
+					"sha256": "40bf3641e40315d03f56cc588dfa033200b7e0bdae40ef787abc697d518aa9aa"
+				}
+			],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--katex-centraliser.html",
+				"sha256": "1af7f89f914c03aefeb57d3455ecf79fe73207d41b4b5ad665360f1670bef816"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--katex-centraliser.md",
+				"sha256": "31e802e5eb2c4fea3f7a875d7381e3d40080f1e805aeb9f98a8cd4f1d26b4bce"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--katex-data-math.html",
+				"sha256": "cb83ea0d2e0747c7f1f68d6bef16c760c089662fafe703ab48f5e6f7bb05a8cf"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--katex-data-math.md",
+				"sha256": "81833a47239e19044b6d970a203a902c02337eadcce73241de1740e140ec86e9"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--katex.html",
+				"sha256": "4103febfb36441c6ab2dcf4130f5096223557ca9711488862df2dda236d1ec69"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--katex.md",
+				"sha256": "e790312d21667a1205f014b6e48aeb8371980d8f44c29bf0debe03b9de185e0b"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--latex-image-services.html",
+				"sha256": "db55ace4727b9ef4aca92702d806c36f308afd0fc675ab7cd4eea907f351b442"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--latex-image-services.md",
+				"sha256": "2b6f0195cb59d312a5a2c6a224826957fd86afc7ed4ac0d5174e317d2d9036f6"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--mathjax-chtml-no-assistive.html",
+				"sha256": "110f7309ef7de1e052b10fcda3c19db27fb600324fb39c62eae3c2905155dbbf"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--mathjax-chtml-no-assistive.md",
+				"sha256": "4623b47320db6085f7b7a103cd703484f4d804df41cbdc63ec6656aafc3cbf31"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--mathjax-svg.html",
+				"sha256": "427aac687b1b96832c9117de9289a947d1584f37b92e6af0ccb0b29c3a99fedb"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--mathjax-svg.md",
+				"sha256": "d6dc154b68b60dfd017123266c576615ea076684edbe196b36d8555d8cc1abba"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--mathjax-tagged-equation.html",
+				"sha256": "0ee8a5c36fd14bb797dfca1826c2feca8ee353c080a9fd33e22f06dfdd21c232"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--mathjax-tagged-equation.md",
+				"sha256": "4ab1f07eb427af21759e555986ef75dd9c6b2d2c2d22ece648ede960439b5580"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--mathjax-tex-scripts.html",
+				"sha256": "cbcacb3d2e4fd531e37c06f86ca1a6713b0d37083d9f402ec0f6728804b847a4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--mathjax-tex-scripts.md",
+				"sha256": "146aa9328ba35b205dbf135c3d28d42c067260b84e6c1de7868d7713d2105719"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--mathjax.html",
+				"sha256": "574ca7f68b94cfa1ef3f8ee68ff3d7309e4d88a2eb58bc8718cc2533319c43d4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--mathjax.md",
+				"sha256": "8a21b7507b8cfc1c7c49873c12e4aa275042ad4eaf1ede1d205ac3d911b996b9"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--raw-latex.html",
+				"sha256": "bd2a0c5977d38a90502d2eaddf9f6f75643ee3fe36d9b2577873290f663a1e3d"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--raw-latex.md",
+				"sha256": "4f9996fa1d4a76dd35d7ad32042070562e683244306833b8316f02b43e433498"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--small-equation-image.html",
+				"sha256": "2f590bb7f02b79eff692c43e1e4a4f713ee4582813c05c588b1bb771b3d6f350"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--small-equation-image.md",
+				"sha256": "7ff42e1b6af23bcf3fb819c17f683f6127074c52f726f91080297740ebe9de56"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--temml.html",
+				"sha256": "5f2c96e20aeac014da4c0a1b67a8627c148e9951105d39a925df56a80109eb4e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--temml.md",
+				"sha256": "8bd8c928adca234c15adaae780237b0ad81fb58b82267854720be0d187a2a832"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/math--wikipedia-mathml.html",
+				"sha256": "8fa27344e32e1a18cca9d240c752dd998c0c72697dc1154386738e6bbee09902"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/math--wikipedia-mathml.md",
+				"sha256": "ef2de69d06c2c60083fd9996c7f0886581200ae16c74b023b81486aebfe5ca6f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--295-header-date-above-title.html",
+				"sha256": "806cafbb05c30d6d920c96431b35c77f4715a843dc5315a92ed7069f19935b6d"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--295-header-date-above-title.md",
+				"sha256": "1ad6d4cfae10a81c9c7d306ad72e9d79742c8e3b374effe823d7192bdffeb46c"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--295-suggested-post-date.html",
+				"sha256": "26b96e3731e86ceaf26183b0196cc581fd3d0a96b84f43d64e0f0cad34cc30c4"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--295-suggested-post-date.md",
+				"sha256": "1ad6d4cfae10a81c9c7d306ad72e9d79742c8e3b374effe823d7192bdffeb46c"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--author-by-prefix-and-url.html",
+				"sha256": "2969db9f9fc2bd5c90df99cdc034bf26553f3572225732555f9053bc860b9a5b"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--author-by-prefix-and-url.md",
+				"sha256": "cd4440ed1b5ac9ecd63e8e36ce7b3828bf1f3a9157ea0779e1d0e7dab28031ab"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--date-adjacent-category-link.html",
+				"sha256": "4e46442f24e5b6c00eef257f9d2807e02219b74c8e1b3a711f06e130b9977cf0"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--date-adjacent-category-link.md",
+				"sha256": "d3df9431255650a1007e1ca7cce499eaccc19f06d39c355d62eda68b96182191"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--email-style-header-block.html",
+				"sha256": "3b7fba674d40e5ae2b2f1aa3da79e2a47a01ea0af072d256889bbe718414cf44"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--email-style-header-block.md",
+				"sha256": "b5e84a35192463ccd26aaf8e007c9282fe2a1417936c9319c7d041a5f921d7ca"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--h1-sibling-byline.html",
+				"sha256": "4398c7ee4be8b8ced62a1711efbf915509ea03fda1c151fc4786d33a24892d76"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--h1-sibling-byline.md",
+				"sha256": "4a69f8e1a55046e20d9c772d92730520ca719764632db6246b044c27817c2f98"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--multi-script-values.html",
+				"sha256": "a80a72b8bc3dbfd24c6b3e8baf09e1f184d7840e53bfdf3992831233101138c7"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--multi-script-values.md",
+				"sha256": "c0fed072b0e23c4bda43f77693a7603321db01c6c1d0809bd15a135ce595fd62"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--placeholder-author-and-duplicate-published.html",
+				"sha256": "02a083c4687bd733741e3ce1a6f12392b097224f12b75eeb216e9bab4a402564"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--placeholder-author-and-duplicate-published.md",
+				"sha256": "a805f4fe6d5e9d69f731af946ca5ab6b7099953e63db1982f636f879ed16dda3"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--placeholder-values.html",
+				"sha256": "c5315e1e04ea5726625fbb65d1e25058b6aaf4aff00e2e96e2a9150be736b6d0"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--placeholder-values.md",
+				"sha256": "9f35fbf78a44429c581647a99499fc90d8771651982c1730c39044bfb2c98697"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/metadata--rel-author-in-bio-container.html",
+				"sha256": "6bb1808b7f9177b05f76553cd7c1fc351585505ee1dc4251bd6a9c8eebed1669"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/metadata--rel-author-in-bio-container.md",
+				"sha256": "7b405648ae5b5624f4e696eca479c5ef7abfeadc78425d72999bf1ca8a687246"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/related--inline-related-stories-block.html",
+				"sha256": "fd4541b4184f359cbb073d119e1ef6ad07f8189ab2c5cc8c4080b52c64a52085"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/related--inline-related-stories-block.md",
+				"sha256": "dca95727f535309c706fbe0924ea33dabed8ab6290150eef9c65fdae0b9d6fef"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/scoring--related-posts-byline.html",
+				"sha256": "43ee68091d2b1cd02b52bb8dad2cffd0d2d08b0a2c679a214caab2470e72f4bc"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/scoring--related-posts-byline.md",
+				"sha256": "499984f1f4cd1a4c986c626abe9ce87f4c7a868c28fc4a7ade2285f25f6bb43e"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/scoring--table-with-links.html",
+				"sha256": "3b4c7d77211f9d5c7470fb73b348159637c3c2b40a716c8888f0887f3ff97caa"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/scoring--table-with-links.md",
+				"sha256": "4aedadcd11bb226890498c6db3bf5b06df4de6e4ca99d7dc7fb4cbe116bd881f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/selectors--arm-newsroom.html",
+				"sha256": "2f18031d4fabd7d076820588a304ffa52e25af7c957d3b6a3040e43290d57afc"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/selectors--arm-newsroom.md",
+				"sha256": "dc2e33ee0efeca6e3ca740adb35c0286c8c6c8f18fe9d4b5ecdc9319f5e0d7de"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/selectors--logo-substring-wrapper.html",
+				"sha256": "b1a6cb0471b9b2a6fdc444bdaacf973284004914c58c3b01782ade1bf24ce1b8"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/selectors--logo-substring-wrapper.md",
+				"sha256": "9c6444d69b37619f54faa8d2a4f67980ba84aecc4b09c15b45400e775c0646d5"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/small-images--svg-icon-viewbox.html",
+				"sha256": "60ea6759c11abc31eb05a938f7b018fd72bd992e01512a140b13f0e0918bb44e"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/small-images--svg-icon-viewbox.md",
+				"sha256": "5b8ea787d50412cd69694de71f95ec014b76b6cab42dc66787e6e479cd953eab"
+			},
+			"profileArtifacts": [
+				{
+					"path": "tests/expected/small-images--svg-icon-viewbox.html",
+					"sha256": "fd941426de1520412c5ab4ac9f32e8982b1e0e799a5d60a305539c8b032f2d46"
+				}
+			],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/standardize--span-data-as-paragraph.html",
+				"sha256": "a22411f5ff09fad2807567be19cb86682d3fa98a81b4f7bbd8949dc14693b848"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/standardize--span-data-as-paragraph.md",
+				"sha256": "deaab433392f00dcf6d1df7eeaee8eea57b66c716b4048b2467ba7f13130963f"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/table-layout--blogger-two-column.html",
+				"sha256": "3c172d7844a8d2f3d2abe21bd138a3d00d15dcac4a0fbf8bf196b3323bc1bee9"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/table-layout--blogger-two-column.md",
+				"sha256": "2ae6b6dbe2c0359f7050d59c5386a5e5838a27fb94bbbf02eb71ee8014793a7a"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/table-layout--paulgraham.com-makersschedule.html",
+				"sha256": "c88fef50491e3e2d22dbb60ddab8021fa074f1a62a199d963753793ef43df0e8"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/table-layout--paulgraham.com-makersschedule.md",
+				"sha256": "16c22f026117052a2539cf932cd80359582d5410a358eb1667860a2255a125fc"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/table-layout--peripheral-tables.html",
+				"sha256": "82f0106f567e3d6ddca154ba710a07605d66a6032f454f4bfd633fab335e8358"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/table-layout--peripheral-tables.md",
+				"sha256": "2fddd621af35f9bb36d5ae6555004ba3a91dbf8ec6221914838ce6e67e967dcb"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/table-layout--single-column.html",
+				"sha256": "86b8faecb13f8cd71eddb4b40de18d5e083dd1a5401d2ccbaa48df0e0153048f"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/table-layout--single-column.md",
+				"sha256": "30e7efa133edeb526045a0083b6b19c5a51cc773e9512091b45523f2b3b6a592"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		},
+		{
+			"fixture": {
+				"path": "tests/fixtures/thin-section-before-see-also.html",
+				"sha256": "4971320b664a38c02476f2c60ca175632c7aa387f24d820a89c352fc9479df36"
+			},
+			"expectedMarkdown": {
+				"path": "tests/expected/thin-section-before-see-also.md",
+				"sha256": "69a6caa4d860b6ae52e6a2f26af780daf08e212e77b95e0a7b95ac6991d83d2c"
+			},
+			"profileArtifacts": [],
+			"diagnosticsArtifact": null
+		}
+	]
+}
