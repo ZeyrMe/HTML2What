@@ -58,3 +58,16 @@
 测试：新增 `tests/unit/exporter-registry.test.ts`，覆盖重复 format、未知 format、冻结 registry 和稳定枚举。
 
 验收：registry 只依赖 exporter port/Profile。
+
+### Story C 实现说明（已实现）
+
+- 新增 `src/exporters/registry.ts`：以静态字面量表建立内置 registry，当前注册 `markdown` 格式并固定 `text/markdown` media type；没有运行时注册入口、远程实现或动态代码加载。
+- 每个注册项包含静态 capability 声明和可执行 `ProfileExporter | null`；RFC-5102 的 Profile -> Markdown renderer 尚未实现，因此当前 `markdown` 明确为 `renderer: null`，不会把 P2 `NormalizedHtml` exporter 冒充为正式 Profile exporter。
+- `createExporterRegistry` 对未知/重复 format、非法 media type、非法 renderer、未知/重复 capability 做 fail-closed 校验；registry、条目、能力列表和 lookup 结果均深冻结，formats 与 capability 按固定顺序枚举。
+- `runRegisteredExporter` 对未知格式和尚未具备 renderer 的已注册格式返回稳定 failure outcome；具备 renderer 时只转发已验证 Profile、format 和 options。
+- registry 仅运行时依赖 `exporters/contracts`，对 Profile kind 与 validated Profile 均为 type-only 依赖；模块边界门禁保持通过。
+
+### Story C 独立验收（已通过）
+
+- `tests/unit/exporter-registry.test.ts`：5 个用例覆盖内置静态注册、冻结与确定性 lookup、未知格式 failure、能力复制/排序/冻结、重复/非法条目 fail-closed，以及 Profile exporter 转发。
+- 独立验收命令：双 DOM 全量测试、`npm run typecheck`、类型/DOM/module-boundary/innerHTML/behavior 静态门禁、`npm run build` 与 `npm run release:drill`。

@@ -343,8 +343,9 @@ type ClosedSetIdentity<Mirror, Closed> = [Mirror] extends [Closed]
 		: never
 	: never;
 
-/** Runtime mirror of the RFC-3101 `ProfileNodeKind` closed set. */
-const PROFILE_NODE_KINDS = Object.freeze([
+/** Runtime mirror of the RFC-3101 `ProfileNodeKind` closed set (exported for
+ * the RFC-5101 Story C registry's closed-set validation). */
+export const PROFILE_NODE_KINDS = Object.freeze([
 	'text',
 	'document',
 	'unknownBlock',
@@ -392,8 +393,9 @@ const BEHAVIOR_FALLBACK_STRATEGIES_MATCH_CLOSED_SET: ClosedSetIdentity<
 > = true;
 void BEHAVIOR_FALLBACK_STRATEGIES_MATCH_CLOSED_SET;
 
-/** Runtime mirror of the {@link ExporterCapabilityLevel} closed set. */
-const CAPABILITY_LEVELS = Object.freeze(['exact', 'approximate', 'unsupported'] as const);
+/** Runtime mirror of the {@link ExporterCapabilityLevel} closed set
+ * (exported for the RFC-5101 Story C registry's closed-set validation). */
+export const CAPABILITY_LEVELS = Object.freeze(['exact', 'approximate', 'unsupported'] as const);
 
 /** Fails to compile unless the mirror matches the type exactly. */
 const CAPABILITY_LEVELS_MATCH_CLOSED_SET: ClosedSetIdentity<
