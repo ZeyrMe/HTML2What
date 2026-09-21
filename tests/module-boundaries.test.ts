@@ -50,4 +50,21 @@ describe('RFC-2301 Story C exporter module boundaries', () => {
 		expect(result.status).toBe(0);
 		expect(result.output).toContain('module-boundary gate passed');
 	});
+
+	test('rejects runtime imports from type-only profile allowlist', () => {
+		const result = runFixture("import { PROFILE_SCHEMA_VERSION } from '../profile/document';\n");
+
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('runtime reference to type-only-allowlisted module');
+	});
+
+	test('rejects require and dynamic imports from type-only profile allowlist', () => {
+		const requireResult = runFixture("const profile = require('../profile/document');\nvoid profile;\n");
+		const dynamicResult = runFixture("async function load() { return import('../profile/document'); }\nvoid load;\n");
+
+		expect(requireResult.status).toBe(1);
+		expect(dynamicResult.status).toBe(1);
+		expect(requireResult.output).toContain('runtime reference to type-only-allowlisted module');
+		expect(dynamicResult.output).toContain('runtime reference to type-only-allowlisted module');
+	});
 });

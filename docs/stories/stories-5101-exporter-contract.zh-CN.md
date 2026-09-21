@@ -8,7 +8,7 @@
 
 交付：定义 format、通用/方言 options、output/mediaType、success/lossy/failure result 和 diagnostics。
 
-测试：新增 `tests/unit/exporter-contract.test.ts`，覆盖判别联合、默认配置、非法 format 和 exhaustive consumer。
+测试：新增 `tests/unit/exporter-contracts.test.ts`，覆盖判别联合、默认配置、非法 format 和 exhaustive consumer。
 
 验收：输入只能是 validated Profile brand。
 
@@ -20,6 +20,25 @@
 
 验收：validator 无 DOM/source/rules 依赖。
 
+## Story A 实现说明（已实现）
+
+- `src/exporters/contracts.ts` 在保留 P2 `NormalizedHtml` / legacy markdown 编译兼容面的同时，新增 P5 `ValidatedDocumentProfile` brand、`markdown` format 闭集、通用配置与 format namespace options、success/lossy/failure 判别联合、带 Profile path 的 exporter diagnostics、capability summary 与深冻结 factory。
+- exporter contract 仅使用 `import type` 引用 DOM-free Profile 数据模型，不引入 DOM、source、rules、handlers、registry 或宿主全局；`scripts/check-module-boundaries.mjs` 的 allowlist 同步覆盖这些类型模型。
+- 结果 factory 对 media type、诊断 code、capability/degradation 计数和重复项执行 fail-closed 校验，并保证输出、诊断、能力摘要和降级列表的确定性排序与深冻结。
+
+## Story A 独立验收（已通过）
+
+- `tests/unit/exporter-contracts.test.ts`：13 个用例覆盖 opaque Profile brand、默认配置深冻结与拷贝、format/mediaType 守卫、success/lossy/failure narrowing、diagnostic path、能力/降级排序及非法输入拒绝；`tests/unit/exporter-contracts.test-d.ts` 覆盖 brand 与闭集 options 的型级排他性。
+- 双 DOM 全量：linkedom 与 JSDOM 均为 130 文件、1138 用例通过；`npm run build`、`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors` 与 `family:manifest:check` 全部通过。
+- `npm run release:drill` 串行验收通过，消费者从离线 tarball 安装并验证 `.`, `./full`, `./node` 三个 exports 入口。
+
+## Story A 修正（第 2 轮，已实现）
+
+- **mint 入口收口（最终）**：不公开 export `validatedProfileBrand` 与 `createValidatedProfile`，删除 `assertFrozenProfile` / 公开铸造 —— Story A 只保留 opaque `ValidatedDocumentProfile` 类型与 `ProfileExporter` port 类型；brand key 为模块私有 `unique symbol`（`declare const`，零运行时值），外部无法从普通 `DocumentProfile` / `NormalizedHtml` / DOM `Document` 铸造 brand。铸造归 RFC-5101 Story B 验证边界（在自己模块内局部铸造）。型级排他由 `tests/unit/exporter-contracts.test-d.ts` 覆盖。
+- **运行时闭集校验**：`createExporterCapabilitySummary` 与 `ExportDegradation` factory 对 `ProfileNodeKind`、`ExporterCapabilityLevel`、`BehaviorFallbackStrategy` 做运行时 fail-closed 校验（镜像 profile 闭集常量 + 型级 `ClosedSetIdentity` 双向钉扎，漂移即编译失败）；未知值抛 `RangeError`，不猜不修。模块仍无 profile 运行时依赖。
+- **边界 gate 区分 type-only**：`scripts/check-module-boundaries.mjs` 将 `profile/document`、`profile/nodes`、`profile/behaviors/types` 从运行时 allowlist 移到 type-only allowlist —— 仅 `import type` / `export type` / 全 inline-type import 允许；运行时 `import`、副作用 import、`require()`、动态 `import()` 均拒绝（`markdown` 保持运行时 allowlist）。AST 级检查，仓库测试覆盖 type-only、runtime import、`require()` 与动态 `import()`。
+- **diagnostic 验证范围文档化**：`ExportDiagnostic` 明确 catalog code 与 JSON Pointer 路径的完整验证属于 RFC-5101 Story B 的公共边界；contract factory 只处理 typed 内部结果（非空 code、string path）。
+
 ## Story C：建立内置 exporter registry
 
 交付：静态注册 format -> exporter/capabilities，禁止运行时远程实现；提供 deterministic lookup。
@@ -27,4 +46,3 @@
 测试：新增 `tests/unit/exporter-registry.test.ts`，覆盖重复 format、未知 format、冻结 registry 和稳定枚举。
 
 验收：registry 只依赖 exporter port/Profile。
-

@@ -7,8 +7,12 @@
 //
 //   - modules inside exporters/ itself (e.g. `./contracts`,
 //     `../exporters/contracts`), and
-//   - the explicitly allowlisted external dependency `markdown` (the wrapped
-//     legacy renderer used by the markdown adapter).
+//   - explicitly allowlisted external dependencies: `markdown` (the wrapped
+//     legacy renderer used by the markdown adapter, runtime) and the
+//     `profile/*` data model referenced type-only by the P5 contract
+//     (`import type` / `export type { ... } from` only — any runtime
+//     reference, including `import 'mod'`, `require()` or dynamic
+//     `import()`, is rejected).
 //
 // Everything else is forbidden: dom, removals, elements, extractors, rules,
 // stages, find/filter/source and any other page-understanding or engine
@@ -33,10 +37,24 @@ import ts from 'typescript';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const exporterDirectoryName = 'exporters';
 
-// Non-exporter modules an exporter may still depend on, as extension-stripped
-// paths relative to the source root. `markdown` is the wrapped renderer the
-// legacy markdown adapter (Story B) is allowed to call into.
-const allowedExternalModules = new Set(['markdown']);
+// Non-exporter modules an exporter may reference at runtime, as
+// extension-stripped paths relative to the source root. `markdown` is the
+// wrapped renderer the legacy markdown adapter (Story B) is allowed to call
+// into.
+const runtimeAllowedModules = new Set(['markdown']);
+
+// Modules an exporter may reference type-only: the DOM-free profile data
+// model the P5 contract (RFC-5101 Story A) names — the validated Profile
+// brand, the node-kind closed set, and the behavior fallback strategy.
+// Only `import type { ... } from` (or an all-type inline
+// `import { type A } from`) and `export type { ... } from` count as
+// type-only; any runtime reference to these modules is rejected so the
+// exporter boundary stays runtime-import-free of the engine.
+const typeOnlyAllowedModules = new Set([
+	'profile/document',
+	'profile/nodes',
+	'profile/behaviors/types'
+]);
 
 // Page-understanding module roots that must never cross the export boundary.
 // `find`/`filter` currently live under stages/ but are listed for the target
@@ -112,33 +130,71 @@ function location(sourceFile, node) {
 	return `${sourceFile.fileName}:${line + 1}:${character + 1}`;
 }
 
-/** Collect every real module-specifier string literal in the file. */
-function moduleSpecifierNodes(sourceFile) {
-	const specifiers = [];
+/**
+ * True when an ImportDeclaration pulls no runtime value from its module:
+ * `import type { ... } from`, `import type 'mod'`, or an import whose named
+ * specifiers are all inline-typed (`import { type A, type B } from`).
+ * Side-effect imports and namespace imports are runtime references.
+ */
+function isTypeOnlyImportDeclaration(node) {
+	const clause = node.importClause;
+	if (clause === undefined) return false;
+	if (clause.isTypeOnly === true) return true;
+	const namedBindings = clause.namedBindings;
+	if (namedBindings !== undefined && ts.isNamedImports(namedBindings)) {
+		return namedBindings.elements.every(element => element.isTypeOnly === true);
+	}
+	return false;
+}
 
-	function record(node) {
-		if (ts.isStringLiteral(node)) specifiers.push(node);
+/**
+ * True when a module reference carries no runtime dependency on the target:
+ * type-only import/export declarations only. `require()` calls, dynamic
+ * `import()` calls, and `import x = require('mod')` without the `type`
+ * modifier are always runtime references.
+ */
+function isTypeOnlyReference(node) {
+	if (ts.isImportDeclaration(node)) return isTypeOnlyImportDeclaration(node);
+	if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) {
+		return node.isTypeOnly === true;
+	}
+	if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+		return node.isTypeOnly === true;
+	}
+	return false;
+}
+
+/**
+ * Collect every real module-specifier string literal in the file, paired
+ * with the owning declaration/call node so the gate can tell type-only
+ * references from runtime ones.
+ */
+function moduleReferenceNodes(sourceFile) {
+	const references = [];
+
+	function record(owner, specifier) {
+		if (ts.isStringLiteral(specifier)) references.push({ owner, specifier });
 	}
 
 	function visit(node) {
 		if (ts.isImportDeclaration(node)) {
-			record(node.moduleSpecifier);
+			record(node, node.moduleSpecifier);
 		} else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) {
-			record(node.moduleSpecifier);
+			record(node, node.moduleSpecifier);
 		} else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
-			record(node.moduleReference.expression);
+			record(node, node.moduleReference.expression);
 		} else if (ts.isCallExpression(node)) {
 			const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
 			const isRequireCall = ts.isIdentifier(node.expression) && node.expression.text === 'require';
 			if ((isDynamicImport || isRequireCall) && node.arguments.length === 1) {
-				record(node.arguments[0]);
+				record(node, node.arguments[0]);
 			}
 		}
 		ts.forEachChild(node, visit);
 	}
 
 	visit(sourceFile);
-	return specifiers;
+	return references;
 }
 
 function describeForbiddenTarget(resolved, sourceRoot) {
@@ -165,7 +221,7 @@ if (!fs.existsSync(exportersDirectory) || !fs.statSync(exportersDirectory).isDir
 const exporterFiles = typeScriptFiles(exportersDirectory);
 for (const fileName of exporterFiles) {
 	const sourceFile = ts.createSourceFile(fileName, fs.readFileSync(fileName, 'utf8'), ts.ScriptTarget.Latest, true);
-	for (const specifier of moduleSpecifierNodes(sourceFile)) {
+	for (const { owner, specifier } of moduleReferenceNodes(sourceFile)) {
 		const moduleName = specifier.text;
 		if (!moduleName.startsWith('.')) {
 			violations.push(`${location(sourceFile, specifier)} forbidden exporter import '${moduleName}' (bare package specifier)`);
@@ -173,7 +229,15 @@ for (const fileName of exporterFiles) {
 		}
 		const resolved = path.resolve(path.dirname(fileName), moduleName);
 		if (isWithinDirectory(exportersDirectory, resolved)) continue;
-		if (allowedExternalModules.has(moduleKey(resolved, sourceRoot))) continue;
+		const key = moduleKey(resolved, sourceRoot);
+		if (runtimeAllowedModules.has(key)) continue;
+		if (typeOnlyAllowedModules.has(key)) {
+			if (isTypeOnlyReference(owner)) continue;
+			violations.push(
+				`${location(sourceFile, specifier)} runtime reference to type-only-allowlisted module '${moduleName}' (use a type-only import or export)`
+			);
+			continue;
+		}
 		violations.push(
 			`${location(sourceFile, specifier)} forbidden exporter import '${moduleName}' (${describeForbiddenTarget(resolved, sourceRoot)})`
 		);
@@ -187,5 +251,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-	`RFC-2301 module-boundary gate passed: ${exporterFiles.length} exporter file(s) import only exporters/contracts and allowlisted dependencies.`
+	`RFC-2301 module-boundary gate passed: ${exporterFiles.length} exporter file(s) stay within exporters/ plus the allowlisted dependencies (profile/* type-only).`
 );
