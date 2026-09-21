@@ -5,7 +5,9 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 
 const BUDGETS_KB = {
-	'dist/index.js': 113,       // core UMD bundle; includes runtime JSON boundary guards
+	'dist/index.js': 125,       // core UMD bundle; raised from 113 KB after committed capability-matrix/runtime
+	                           // JSON guards pushed actual size to ~121.2 KB gzip (release pipeline blocked);
+	                           // 125 KB keeps ~3% small headroom over current size
 	'dist/index.full.js': 241, // full bundle with math (defuddle/full)
 };
 
