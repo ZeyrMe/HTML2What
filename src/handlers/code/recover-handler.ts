@@ -25,7 +25,7 @@
  *   fences, backtick runs, trimming and merging of blank lines inside a
  *   fence belong to the exporter/Profile boundary, never here.
  * - Merging: only *clearly* consecutive merge-grouped fragments (Verso
- *   Lean command/output blocks of the same language) are merged into one
+ *   Lean command/output blocks of one merge group) are merged into one
  *   block, mirroring the legacy `mergeAdjacentVersoCodeBlocks` semantics.
  *   The merge is idempotent: merged-away siblings disappear from the tree
  *   and every surviving block carries the state marker, so repeated runs
@@ -60,6 +60,7 @@ import type {
 	HandlerResult,
 } from '../contracts';
 import {
+	knownLanguageFromLabel,
 	looksLikeCodeElement,
 	readCodeEvidence,
 } from './evidence-reader';
@@ -192,10 +193,10 @@ function isChromeElement(element: DomElement): boolean {
 		return true;
 	}
 	// Verso hover tooltips duplicate inferred types/messages; only the
-	// visible token stream is source.
+	// visible token stream is source. Only the tooltip containers are
+	// skipped — an ancestor `has-info` marker still wraps real source.
 	if (hasTokenContaining(element, 'hover-info')) return true;
 	if (hasTokenContaining(element, 'hover-container')) return true;
-	if (hasTokenContaining(element, 'has-info')) return true;
 	// Toolbar/header chrome (language labels are evidence, not code). The
 	// guard against line-row containers mirrors the reader: inside
 	// `[data-line]`/`.line` structures such classes belong to the layout.
@@ -285,8 +286,9 @@ function findCodeMirrorContent(root: DomElement): DomElement | undefined {
 interface WalkState {
 	parts: string[];
 	budget: { visited: number };
-	/** A line-structural element appeared in this container's children. */
-	hasLineStructure: boolean;
+	/** Memoized: whether an element's subtree contains line-structural
+	 * elements (scopes whitespace-only text skipping to line containers). */
+	lineSubtree: (element: DomElement) => boolean;
 }
 
 /**
@@ -297,13 +299,16 @@ interface WalkState {
  * newline unless the preceding line element already emitted one; formatting
  * whitespace between line elements is skipped.
  */
-function extractFrom(node: DomNode, state: WalkState): void {
+function extractFrom(node: DomNode, container: DomElement, state: WalkState): void {
 	if (node.nodeKind !== 'element') {
 		if (node.nodeKind === 'comment') return;
 		// Whitespace-only text between line-structural elements is source
 		// formatting, not content (the element boundary already carries the
-		// line break).
-		if (isWhitespaceOnly(node) && state.hasLineStructure) return;
+		// line break). Scoped to the text node's own container so that
+		// spaces between token spans inside one line are never collapsed.
+		if (isWhitespaceOnly(node) && state.lineSubtree(container)) {
+			return;
+		}
 		state.parts.push(node.text);
 		return;
 	}
@@ -317,7 +322,7 @@ function extractFrom(node: DomNode, state: WalkState): void {
 	// exactly one newline.
 	const gutterChild = flexGutterCodeChild(element);
 	if (gutterChild !== undefined) {
-		extractFrom(gutterChild, state);
+		extractFrom(gutterChild, element, state);
 		normalizeTrailingNewline(state);
 		return;
 	}
@@ -325,8 +330,8 @@ function extractFrom(node: DomNode, state: WalkState): void {
 	// Line-structural element: descendants concatenated once, then exactly
 	// one trailing newline.
 	if (isLineElement(element)) {
-		const inner: WalkState = { parts: [], budget: state.budget, hasLineStructure: false };
-		for (const child of element.childNodes) extractFrom(child, inner);
+		const inner: WalkState = { parts: [], budget: state.budget, lineSubtree: state.lineSubtree };
+		for (const child of element.childNodes) extractFrom(child, element, inner);
 		let text = inner.parts.join('');
 		if (text.endsWith('\n')) text = text.slice(0, -1);
 		state.parts.push(text, '\n');
@@ -343,7 +348,7 @@ function extractFrom(node: DomNode, state: WalkState): void {
 	}
 
 	// Ordinary element (token span, wrapper): concatenate descendants.
-	for (const child of element.childNodes) extractFrom(child, state);
+	for (const child of element.childNodes) extractFrom(child, element, state);
 }
 
 /** Ensure the currently accumulated text ends with exactly one newline. */
@@ -387,12 +392,24 @@ function extractCodeText(root: DomElement): CodeExtraction {
 	// CodeMirror editors: only the editable source region is code.
 	const cmRoot = findCodeMirrorContent(root) ?? root;
 
+	// Memoized per-container line-structure probe: whitespace-only text is
+	// skipped only inside containers that lay out lines as elements, so
+	// inter-token spaces (GitHub blob cells, token spans) always survive.
+	const cache = new Map<DomElement, boolean>();
+	const lineSubtree = (element: DomElement): boolean => {
+		const cached = cache.get(element);
+		if (cached !== undefined) return cached;
+		const found = subtreeHasLineStructure(element);
+		cache.set(element, found);
+		return found;
+	};
+
 	const state: WalkState = {
 		parts: [],
 		budget: { visited: 0 },
-		hasLineStructure: subtreeHasLineStructure(cmRoot),
+		lineSubtree,
 	};
-	for (const child of cmRoot.childNodes) extractFrom(child, state);
+	for (const child of cmRoot.childNodes) extractFrom(child, cmRoot, state);
 	if (state.budget.visited > MAX_HANDLER_NODES) {
 		return { ok: false, text: '' };
 	}
@@ -437,7 +454,9 @@ function findCodeRoot(candidate: DomElement): DomElement | undefined {
 	if (candidate.tagName === 'code') return candidate;
 	const bareCode = codes.find((code) => !isInsidePre(code, candidate));
 	if (bareCode !== undefined) return bareCode;
-	return undefined;
+	// No pre/code at all (Writerside `data-lang` wrappers, GitHub blob
+	// highlight tables): the candidate itself is the source root.
+	return candidate;
 }
 
 function isInsidePre(node: DomElement, stopAt: DomElement): boolean {
@@ -500,14 +519,9 @@ function isVersoFragment(element: DomElement): boolean {
 	return attr(element, CODE_MERGE_ATTR) === 'verso';
 }
 
-/** Resolve the merge language key: marker attribute or empty. */
-function mergeLanguageKey(element: DomElement): string {
-	return attr(element, CODE_LANGUAGE_ATTR) ?? '';
-}
-
 /**
  * Merge clearly consecutive verso fragments following the legacy
- * `mergeAdjacentVersoCodeBlocks` semantics: fragments of the same language
+ * `mergeAdjacentVersoCodeBlocks` semantics: fragments of the merge group
  * separated only by whitespace text join with one newline; three or more
  * consecutive newlines in the merged result collapse to one blank line;
  * leading/trailing newlines of the result are stripped. The survivor is
@@ -543,7 +557,6 @@ function mergeConsecutiveVersoFragments(
 			break;
 		}
 		if (!isVersoFragment(node)) break;
-		if (mergeLanguageKey(node) !== mergeLanguageKey(first)) break;
 		earlier.push(node);
 	}
 	// Whitespace collected before `first` is only between-run formatting
@@ -562,7 +575,6 @@ function mergeConsecutiveVersoFragments(
 			break;
 		}
 		if (!isVersoFragment(node)) break;
-		if (mergeLanguageKey(node) !== mergeLanguageKey(first)) break;
 		fragments.push(node);
 	}
 	if (fragments.length <= 1) return 0;
@@ -579,11 +591,19 @@ function mergeConsecutiveVersoFragments(
 		const code = codeOf(fragment);
 		parts.push(code?.textContent ?? '');
 	}
+	// A fragment that is empty or newline-only is an intentional blank
+	// line inside the logical block (Verso empty-line fragments); it must
+	// survive the join as a blank line, not collapse to a separator.
 	const merged = parts
-		.map((part) => part.replace(/\n$/, ''))
+		.map((part) =>
+			part.replace(/\n+$/, '') === '' ? '\n' : part.replace(/\n$/, ''),
+		)
 		.join('\n')
 		.replace(/\n{3,}/g, '\n\n')
-		.replace(/^\n+|\n+$/g, '');
+		// Only leading newlines are stripped: a pending blank line at the
+		// end of an intermediate merge must survive so a later fragment of
+		// the same run still sees the section gap.
+		.replace(/^\n+/, '');
 
 	const survivor = fragments[0];
 	if (survivor === undefined) return 0;
@@ -609,6 +629,98 @@ function mergeConsecutiveVersoFragments(
 		adapter.removeChild(survivorParent, node);
 	}
 	return fragments.length - 1;
+}
+
+/** Structural containment via the `parent` chain; bounded depth. */
+function containsNode(ancestor: DomElement, node: DomElement): boolean {
+	let current: DomElement | null = node;
+	let depth = 0;
+	while (current !== null && depth < 128) {
+		if (current === ancestor) return true;
+		current = current.parent;
+		depth += 1;
+	}
+	return false;
+}
+
+/**
+ * CodeMirror editors (e.g. ChatGPT runnable blocks) carry the language
+ * only as visible header text, not in classes or data attributes. The
+ * label is accepted only when a header div outside the editable region
+ * consists of exactly one known language id (legacy fallback, ported).
+ */
+function codeMirrorHeaderLanguage(node: DomElement): string | undefined {
+	const cmContent = findCodeMirrorContent(node);
+	if (cmContent === undefined) return undefined;
+	let found: string | undefined;
+	walkElements(node, (el) => {
+		if (found !== undefined || el.tagName !== 'div') return;
+		if (containsNode(el, cmContent)) return; // code area and its ancestors
+		found = knownLanguageFromLabel(el.textContent);
+	}, { visited: 0 });
+	return found;
+}
+
+// ---------------------------------------------------------------------------
+// Sibling toolbar/header chrome cleanup (legacy port)
+// ---------------------------------------------------------------------------
+
+/** Tags whose presence marks a sibling as semantic content, never chrome. */
+const SEMANTIC_TAGS: ReadonlySet<string> = new Set([
+	'pre', 'code', 'img', 'svg', 'table',
+	'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+	'p', 'blockquote', 'ul', 'ol', 'hr',
+]);
+
+function subtreeHasSemanticElement(root: DomElement): boolean {
+	let found = false;
+	walkElements(root, (el) => {
+		if (!found && SEMANTIC_TAGS.has(el.tagName)) found = true;
+	}, { visited: 0 });
+	return found;
+}
+
+function countWords(text: string): number {
+	return text.trim().split(/\s+/).filter((word) => word !== '').length;
+}
+
+function hasCalloutAncestor(element: DomElement): boolean {
+	let current: DomElement | null = element;
+	let depth = 0;
+	while (current !== null && depth < 128) {
+		if (current.attributes['data-callout'] !== undefined) return true;
+		current = current.parent;
+		depth += 1;
+	}
+	return false;
+}
+
+/**
+ * Remove code block header/toolbar siblings (filename labels, copy
+ * buttons) of the recovered `pre` so they do not leak as prose when tight
+ * wrappers are flattened (legacy port). Only short, non-semantic div/span
+ * siblings inside tight containers (≤5 element children, within three
+ * ancestor levels, outside callouts) are removed — prose paragraphs,
+ * headings, lists and images always survive.
+ */
+function removeSiblingChrome(adapter: DomAdapter, pre: DomElement): void {
+	let ancestor: DomElement | null = pre.parent;
+	for (let level = 0; level < 3 && ancestor !== null; level += 1) {
+		const container = ancestor.parent;
+		if (container === null || container.tagName === 'BODY') break;
+		const kids = container.childNodes.filter(isElement);
+		if (kids.length > 5) break;
+		if (hasCalloutAncestor(container)) break;
+		for (const sibling of kids) {
+			if (containsNode(sibling, pre)) continue;
+			if (sibling.tagName !== 'div' && sibling.tagName !== 'span') continue;
+			if (countWords(sibling.textContent) > 5) continue;
+			if (subtreeHasSemanticElement(sibling)) continue;
+			if (sibling.parent !== container) continue;
+			adapter.removeChild(container, sibling);
+		}
+		ancestor = container;
+	}
 }
 
 /** Mark an unrecoverable candidate in place (kept, protected verbatim). */
@@ -697,6 +809,9 @@ function hasPreAncestor(node: DomElement): boolean {
 
 /** Block-level evidence for a bare `<code>` (inline code stays inline). */
 function codeLooksBlockLevel(element: DomElement): boolean {
+	// Verso inline code (`code.hl.lean.inline`) is inline by explicit
+	// marker — never a block candidate, even though it shares `hl`.
+	if (hasToken(element, 'inline')) return false;
 	if (attr(element, 'data-lang') !== undefined) return true;
 	if (attr(element, 'data-language') !== undefined) return true;
 	for (const token of classTokens(element)) {
@@ -852,11 +967,15 @@ export const codeRecoverHandler: HandlerDefinition = {
 			}
 
 			// Language: only unambiguous evidence. Conflict or absence
-			// attaches no language (never guessed, RFC-4403 acceptance).
+			// attaches no language (never guessed, RFC-4403 acceptance) —
+			// except the legacy CodeMirror header-label fallback, where a
+			// header div outside the editable region is exactly one known
+			// language id.
 			const primary =
 				evidence.primaryIndex >= 0 && !evidence.languageConflict
 					? evidence.languages[evidence.primaryIndex]
 					: undefined;
+			const language = primary?.stableId ?? codeMirrorHeaderLanguage(node);
 			const caption = evidence.captions[0]?.text;
 
 			const isPreRoot = codeRoot.tagName === 'pre' || isInsidePre(codeRoot, node);
@@ -871,7 +990,7 @@ export const codeRecoverHandler: HandlerDefinition = {
 			const code = adapter.createElement('code');
 			markRecovered(adapter, pre, code, {
 				engine: evidence.highlighter,
-				language: primary?.stableId,
+				language,
 				caption,
 				mergeGroup,
 			});
@@ -904,7 +1023,7 @@ export const codeRecoverHandler: HandlerDefinition = {
 						{
 							source: 'dom',
 							stage: 'recover',
-							status: primary !== undefined ? 'exact' : 'reconstructed',
+							status: language !== undefined ? 'exact' : 'reconstructed',
 							handlerId,
 							evidence: provenanceEvidence(source),
 						},
@@ -923,6 +1042,11 @@ export const codeRecoverHandler: HandlerDefinition = {
 				mergeConsecutiveVersoFragments(adapter, pre);
 			}
 
+			// Toolbar/header chrome of the block (filename labels, copy
+			// buttons) lives in tight sibling wrappers; remove it so it never
+			// leaks as prose when the wrappers are flattened.
+			if (pre.parent !== null) removeSiblingChrome(adapter, pre);
+
 			return {
 				changed: true,
 				status: 'applied',
@@ -931,7 +1055,7 @@ export const codeRecoverHandler: HandlerDefinition = {
 					{
 						source: 'dom',
 						stage: 'recover',
-						status: primary !== undefined ? 'exact' : 'reconstructed',
+						status: language !== undefined ? 'exact' : 'reconstructed',
 						handlerId,
 						evidence: provenanceEvidence(source),
 					},

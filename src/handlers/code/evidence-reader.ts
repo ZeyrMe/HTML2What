@@ -122,7 +122,7 @@ const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
 
 /** All ids reachable from the alias table (for bare-class screening). */
 const KNOWN_LANGUAGE_IDS: ReadonlySet<string> = new Set([
-	...new Set([...Object.values(LANGUAGE_ALIASES)]),
+	...new Set([...Object.values(LANGUAGE_ALIASES), ...Object.keys(LANGUAGE_ALIASES)]),
 	...[
 		'abap', 'actionscript', 'ada', 'agda', 'antlr4', 'applescript',
 		'arduino', 'armasm', 'asciidoc', 'adoc', 'aspnet', 'assembly',
@@ -144,6 +144,15 @@ const KNOWN_LANGUAGE_IDS: ReadonlySet<string> = new Set([
 	],
 ]);
 
+/** Bare-class plaintext synonyms: layout words, never language evidence. */
+const PLAINTEXT_SYNONYMS: ReadonlySet<string> = new Set([
+	'text',
+	'txt',
+	'plain',
+	'none',
+	'plaintext',
+]);
+
 /**
  * Resolve one raw token to a stable id: alias table first, then a
  * sanitized lowercase passthrough. Returns `undefined` when the token
@@ -157,6 +166,24 @@ function resolveStableId(raw: string): string | undefined {
 	if (KNOWN_LANGUAGE_IDS.has(value)) return value;
 	const sanitized = value.replace(/[^a-z0-9+#-]/g, '');
 	return sanitized !== '' ? sanitized : undefined;
+}
+
+/** Whether a raw token is an accepted class-derived language value.
+ * Class-derived signals are screened against the known vocabulary (alias
+ * keys + stable ids) so layout classes like `highlight-wrap`,
+ * `CodeBlock-code`, `text-code` or the generic Medium `r` can never
+ * masquerade as languages. Explicit data attributes keep the sanitized
+ * passthrough. */
+function isKnownClassLanguage(raw: string): boolean {
+	const value = raw.trim().toLowerCase();
+	// Single-letter tokens are ambiguous layout noise (Medium `r`); only
+	// `c` is an accepted class-derived language.
+	if (value.length === 1 && value !== 'c') return false;
+	// Plaintext synonyms are ubiquitous layout/tooling words (`text`,
+	// `plain`, … e.g. Verso hover-tooltip `span.text`); they never carry
+	// language semantics as bare classes.
+	if (PLAINTEXT_SYNONYMS.has(value)) return false;
+	return LANGUAGE_ALIASES[value] !== undefined || KNOWN_LANGUAGE_IDS.has(value);
 }
 
 /** Trust ranking for language sources; higher wins. Ties keep document order. */
@@ -322,8 +349,10 @@ const CLASS_PREFIX_RE = /^(?:language|lang|syntax|brush)-([a-z0-9+#-]+)$/i;
 // Secondary class conventions: X-code, X-snippet, snippet__X, highlight-X.
 const CLASS_HIGHLIGHT_RE =
 	/^(?:([a-z0-9+#-]+)-code|([a-z0-9+#-]+)-snippet|code-snippet__([a-z0-9+#-]+)|highlight-([a-z0-9+#-]+))$/i;
-// Pygments/GitHub generated wrapper class.
-const SOURCE_CLASS_RE = /^(?:highlight-source|source)-([a-z0-9+#-]+)$/i;
+// Pygments/GitHub generated wrapper class (`source-X`). GitHub's own
+// `highlight-source-X` wrapper is deliberately excluded: it wraps blob
+// tables and plain pre blocks whose goldens carry no language.
+const SOURCE_CLASS_RE = /^source-([a-z0-9+#-]+)$/i;
 
 /**
  * Extract language signals from one element's attributes and classes.
@@ -352,26 +381,35 @@ function languageSignalsFrom(
 	push(attr(element, 'language'), 'data-attribute');
 
 	// The HTML `lang` attribute is BCP47 human language in general; accept
-	// it only in the Rouge convention where it carries the code language.
-	if (isRougeContext) push(attr(element, 'lang'), 'lang-attribute');
+	// it only in the Rouge convention where the wrapper itself carries the
+	// code language — never from arbitrary ancestors (`<html lang="en">`).
+	if (isRougeContext && hasClass(element, 'highlighter-rouge')) {
+		push(attr(element, 'lang'), 'lang-attribute');
+	}
 
 	const tokens = classTokens(element);
 	for (const token of tokens) {
 		const prefixMatch = token.match(CLASS_PREFIX_RE);
-		if (prefixMatch) push(prefixMatch[1], 'class-prefix');
+		if (prefixMatch && isKnownClassLanguage(prefixMatch[1] ?? '')) {
+			push(prefixMatch[1], 'class-prefix');
+		}
 		const highlightMatch = token.match(CLASS_HIGHLIGHT_RE);
 		if (highlightMatch) {
 			const captured =
-				highlightMatch[1] ?? highlightMatch[2] ?? highlightMatch[3] ?? highlightMatch[4];
-			push(captured, 'highlight-class');
+				highlightMatch[1] ?? highlightMatch[2] ?? highlightMatch[3] ?? highlightMatch[4] ?? '';
+			if (isKnownClassLanguage(captured)) push(captured, 'highlight-class');
 		}
 		const sourceMatch = token.match(SOURCE_CLASS_RE);
-		if (sourceMatch) push(sourceMatch[1], 'source-class');
+		if (sourceMatch && isKnownClassLanguage(sourceMatch[1] ?? '')) {
+			push(sourceMatch[1], 'source-class');
+		}
 		// Pandoc: `class="sourceCode python"` — the language rides as a
 		// sibling token of `sourceCode`.
 		if (token === 'sourceCode') {
 			for (const other of tokens) {
-				if (other !== 'sourceCode') push(other, 'source-code-class');
+				if (other !== 'sourceCode' && isKnownClassLanguage(other)) {
+					push(other, 'source-code-class');
+			}
 			}
 		}
 	}
@@ -389,7 +427,7 @@ function languageSignalsFrom(
 	// the known-language table so layout classes can never masquerade.
 	for (const token of tokens) {
 		const lower = token.toLowerCase();
-		if (KNOWN_LANGUAGE_IDS.has(lower)) push(lower, 'bare-class');
+		if (isKnownClassLanguage(lower)) push(lower, 'bare-class');
 	}
 
 	return out;
@@ -767,6 +805,19 @@ export function readCodeEvidence(input: unknown): CodeEvidenceResult {
 		tokenSpanPresent,
 	});
 	return { ok: true, value };
+}
+
+/**
+ * Resolve a visible label (e.g. a CodeMirror header whose whole text is
+ * the language name) to a stable id. Only accepts labels that are exactly
+ * one known language id — never a guess, never a substring.
+ */
+export function knownLanguageFromLabel(text: string): string | undefined {
+	const value = text.trim().toLowerCase();
+	if (value === '' || value.length > MAX_LANGUAGE_TOKEN_LENGTH) return undefined;
+	if (PLAINTEXT_SYNONYMS.has(value)) return undefined;
+	const stableId = resolveStableId(value);
+	return stableId !== undefined && KNOWN_LANGUAGE_IDS.has(value) ? stableId : undefined;
 }
 
 /**

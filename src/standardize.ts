@@ -15,7 +15,6 @@ import {
 } from './constants';
 
 import { DefuddleMetadata } from './types';
-import { codeBlockRules } from './elements/code';
 import { headingRules, removePermalinkAnchors, isPermalinkAnchor } from './elements/headings';
 import { imageRules } from './elements/images';
 import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug, normalizeText } from './utils';
@@ -36,7 +35,6 @@ interface StandardizationRule {
 }
 
 const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
-	...codeBlockRules,
 	...headingRules,
 	...imageRules,
 
@@ -190,7 +188,6 @@ export function standardizeContent(element: Element, metadata: DefuddleMetadata,
 	step('standardizeSpaces', () => standardizeSpaces(element));
 	step('removeHtmlComments', () => removeHtmlComments(element));
 	step('standardizeHeadings', () => standardizeHeadings(element, metadata.title, doc));
-	step('wrapPreformattedCode', () => wrapPreformattedCode(element, doc));
 	step('standardizeElements', () => standardizeElements(element, doc, subProfile));
 	step('resolveSvgColors', () => resolveSvgColors(element, doc));
 
@@ -252,26 +249,10 @@ export function standardizeContent(element: Element, metadata: DefuddleMetadata,
 	}
 }
 
-/**
- * Wrap <code> elements that have white-space: pre (via inline style)
- * in a <pre> element, so they get treated as code blocks.
- */
-function wrapPreformattedCode(element: Element, doc: Document): void {
-	const codeElements = Array.from(element.querySelectorAll('code'));
-	for (const code of codeElements) {
-		// Skip if already inside a <pre>
-		if (code.closest('pre')) continue;
-
-		// Check inline style for white-space: pre
-		const style = code.getAttribute('style') || '';
-		if (!/white-space\s*:\s*pre/.test(style)) continue;
-
-		// Wrap in <pre>
-		const pre = doc.createElement('pre');
-		code.parentNode?.insertBefore(pre, code);
-		pre.appendChild(code);
-	}
-}
+// RFC-4403 Story C: `wrapPreformattedCode` (wrapping inline-styled
+// white-space:pre <code> in <pre>) moved to the unified `code.recover`
+// handler (`src/stages/recover/code.ts`); its `codeLooksBlockLevel` guard
+// reads the same inline-style evidence.
 
 function standardizeSpaces(element: Element): void {
 	const processNode = (node: Node) => {
@@ -1334,6 +1315,11 @@ function standardizeElements(element: Element, doc: Document, subProfile?: Recor
 	// equation-table rewrite) moved to the unified `math.recover` handler,
 	// which runs in the recover stage via `src/stages/recover/math.ts`.
 
+	// RFC-4403 Story C: the legacy code branches (codeBlockRules transform,
+	// wrapPreformattedCode and the Verso merge) moved to the unified
+	// `code.recover` handler, which runs in the recover stage via
+	// `src/stages/recover/code.ts`.
+
 	// Convert elements based on standardization rules
 	ELEMENT_STANDARDIZATION_RULES.forEach(rule => {
 		const selectorKey = rule.selector.substring(0, 30);
@@ -1358,10 +1344,10 @@ function standardizeElements(element: Element, doc: Document, subProfile?: Recor
 		});
 	});
 
-	// Fix invalid <code><pre> nesting left by sites that wrap <pre> in an outer <code>
-	// as a highlight container. After codeBlockRules transforms the inner <pre>, the outer
-	// <code> still wraps it, producing <code><pre><code>...</code></pre></code> instead of
-	// the standard <pre><code>...</code></pre>.
+	// Fix invalid <code><pre> nesting left by sites that wrap <pre> in an outer
+	// <code> as a highlight container. Turndown treats the outer <code> as
+	// inline code and collapses the recovered block into a single backtick
+	// span, so the outer <code> is unwrapped, leaving <pre><code>...</code></pre>.
 	Array.from(element.querySelectorAll('code > pre')).forEach(pre => {
 		const outerCode = pre.parentElement;
 		if (!outerCode || outerCode.tagName !== 'CODE') return;
@@ -1481,100 +1467,6 @@ function standardizeElements(element: Element, doc: Document, subProfile?: Recor
 	});
 
 	logDebug(_debug, 'Converted embedded elements:', processedCount);
-
-	// Verso (Lean docs) emits many adjacent command/output blocks.
-	// Merge contiguous transformed blocks back into one readable block.
-	mergeAdjacentVersoCodeBlocks(element);
-}
-
-function mergeAdjacentVersoCodeBlocks(root: Element): void {
-	const getCodeNode = (pre: Element): Element | null => {
-		let code: Element | null = null;
-		for (const child of pre.children) {
-			if (child.tagName.toLowerCase() !== 'code') return null;
-			if (code) return null;
-			code = child;
-		}
-		return code;
-	};
-
-	const getLanguage = (code: Element): string => {
-		const dataLang = (code.getAttribute('data-lang') || '').toLowerCase();
-		if (dataLang) return dataLang;
-		const className = code.getAttribute('class') || '';
-		const match = className.match(/(?:^|\s)language-([a-z0-9_+-]+)(?:\s|$)/i);
-		return match?.[1]?.toLowerCase() || '';
-	};
-
-	// Only visit parents of verso code blocks, not every element in the tree
-	const candidates = root.querySelectorAll('pre[data-verso-code="true"]');
-	const parents = new Set<Element>();
-	for (const candidate of candidates) {
-		const parent = candidate.parentElement;
-		if (parent) parents.add(parent);
-	}
-
-	for (const container of parents) {
-		const children = Array.from(container.childNodes);
-		for (let i = 0; i < children.length; i++) {
-			const startNode = children[i];
-			if (!startNode) continue;
-			if (!isElement(startNode) || startNode.tagName.toLowerCase() !== 'pre') continue;
-			if ((startNode as Element).getAttribute('data-verso-code') !== 'true') continue;
-
-			const startCode = getCodeNode(startNode as Element);
-			if (!startCode) continue;
-			const language = getLanguage(startCode);
-			if (language !== 'lean' && language !== 'lean4') continue;
-
-			const run: { pre: Element; code: Element }[] = [{ pre: startNode as Element, code: startCode }];
-			const betweenWhitespace: Node[] = [];
-			let j = i + 1;
-
-			while (j < children.length) {
-				const node = children[j];
-				if (!node) {
-					j++;
-					continue;
-				}
-				if (isTextNode(node) && !(node.textContent || '').trim()) {
-					betweenWhitespace.push(node);
-					j++;
-					continue;
-				}
-
-				if (!isElement(node) || node.tagName.toLowerCase() !== 'pre') break;
-				const pre = node as Element;
-				if (pre.getAttribute('data-verso-code') !== 'true') break;
-				const code = getCodeNode(pre);
-				if (!code || getLanguage(code) !== language) break;
-
-				run.push({ pre, code });
-				j++;
-			}
-
-			if (run.length <= 1) continue;
-
-			const merged = run
-				.map(({ code }) => (code.textContent || '').replace(/\r?\n$/, ''))
-				.join('\n')
-				.replace(/\n{3,}/g, '\n\n')
-				.replace(/^\n+|\n+$/g, '');
-
-			startCode.textContent = merged;
-
-			for (let k = 1; k < run.length; k++) {
-				const duplicate = run[k];
-				if (duplicate) duplicate.pre.remove();
-			}
-			for (const node of betweenWhitespace) {
-				node.parentNode?.removeChild(node);
-			}
-
-			// Continue scanning after the merged run.
-			i = j - 1;
-		}
-	}
 }
 
 function flattenWrapperElements(element: Element, doc: Document): void {

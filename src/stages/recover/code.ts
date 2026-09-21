@@ -1,0 +1,101 @@
+/**
+ * RFC-4403 Story C — production wiring for the code family switch.
+ *
+ * Runs the unified `code.recover` handler (Story B) over the working
+ * content subtree through the shared RFC-4201 `StandardDomAdapter` (the
+ * same adapter the math recover pass uses — no concrete linkedom/JSDOM
+ * import, no host globals, no exporter dependency). This replaces the
+ * legacy code branches that used to live in `standardizeElements`
+ * (`codeBlockRules` from `src/elements/code.ts`, `wrapPreformattedCode`,
+ * the `code > pre` nesting fix and `mergeAdjacentVersoCodeBlocks`).
+ *
+ * Ordering contract (mirrors the handler's documented requirement): code
+ * recovery runs in the `recover` stage, *before* hidden-element removal
+ * and before class-based removals strip highlighter classes — that is when
+ * the Story A evidence (language classes, gutter markers, caption chrome)
+ * is still observable.
+ *
+ * After the handler pass, the recovered language evidence is mapped onto
+ * the exporter-consumed `data-lang` attribute (plus the legacy
+ * `language-*` class) of each canonical `<code>` child, so the frozen
+ * markdown/HTML output shape of the legacy `codeBlockRules` transform is
+ * preserved. Fence decisions stay in the exporter; this wiring only maps
+ * marker attributes.
+ *
+ * Fail-closed: the handler is total and never throws; unrecoverable
+ * candidates are kept in place, marked `fallback` and protected verbatim.
+ * The handler's audit records (diagnostics/provenance) are consumed by the
+ * Profile/diagnostics stages, not by the legacy DOM pipeline.
+ */
+
+import type { HandlerContext } from '../../handlers/contracts';
+import { codeRecoverHandler } from '../../handlers/code/recover-handler';
+import { StandardDomAdapter } from './standard-dom-adapter';
+
+/** Result of one code recovery pass over the working subtree. */
+export interface CodeRecoveryStats {
+	/** Candidates the handler reported as applied. */
+	readonly processedCount: number;
+}
+
+/**
+ * Run the Story C code recovery pass over `root`:
+ *
+ * 1. walk the subtree in document order and hand every element that
+ *    `applies` to the unified `code.recover` handler;
+ * 2. skip elements that earlier candidate runs already detached or folded
+ *    into a recovered block, and skip `template` subtrees the handler
+ *    never owns;
+ * 3. map recovered language evidence onto the exporter-consumed
+ *    `data-lang` attribute of each canonical recovered `<code>` child.
+ *
+ * Mutations happen in place on the working clone; nothing is returned
+ * except counters for profiling/debug.
+ */
+export function recoverCodeFamily(root: Element, doc: Document): CodeRecoveryStats {
+	const adapter = new StandardDomAdapter(doc);
+	const context: HandlerContext = { adapter, params: {}, sourceUrl: null };
+
+	// `querySelectorAll('*')` excludes the root itself, so seed the walk
+	// with the root: a working-content root that is itself a code candidate
+	// (e.g. a content element that *is* the sole code block) must be handed
+	// to the handler too.
+	const candidates: Element[] = [root, ...Array.from(root.querySelectorAll('*'))];
+	let processedCount = 0;
+
+	for (const candidate of candidates) {
+		// Skip nodes detached (with their whole subtree) by an earlier
+		// candidate recovery — they are gone from the document.
+		if (!root.contains(candidate)) continue;
+		// Never recover code inside template subtrees.
+		if (candidate.closest('template')) continue;
+		// Skip elements already inside a processed code block (recovered or
+		// fallback-protected verbatim) — the handler is idempotent and
+		// never owns a nested second block inside one candidate.
+		if (candidate.parentElement?.closest('[data-defuddle-code]') !== null) continue;
+
+		const view = adapter.view(candidate);
+		if (!codeRecoverHandler.applies(view, context)) continue;
+
+		const result = codeRecoverHandler.run(view, context);
+		if (result.changed) processedCount++;
+	}
+
+	// Exporter/Profile compatibility: the handler records language evidence
+	// on the `data-defuddle-code-language` marker of the canonical `<pre>`;
+	// the exporter and the normalize adapter consume `data-lang` (and the
+	// legacy `language-*` class survives attribute stripping). Map one onto
+	// the other here — the handler itself never guesses or invents fences.
+	const recovered = Array.from(root.querySelectorAll('pre[data-defuddle-code-language]'));
+	for (const pre of recovered) {
+		if (!root.contains(pre)) continue;
+		const language = pre.getAttribute('data-defuddle-code-language');
+		if (language === null || language === '') continue;
+		const code = pre.querySelector('code');
+		if (code === null) continue;
+		if (code.getAttribute('data-lang') === null) code.setAttribute('data-lang', language);
+		if (code.getAttribute('class') === null) code.setAttribute('class', `language-${language}`);
+	}
+
+	return { processedCount };
+}

@@ -34,7 +34,7 @@ First, get the salt used to derive your encryption key by following these steps:
 1. Make sure that Obsidian Sync is turned on.
 2. Open Developer Tools in the Obsidian app using the hotkey Cmd+Opt+I on macOS or Ctrl+Shift+I on Windows.
 3. Go to the Console and run the following code, by copy/pasting it and pressing the Return key:
-```js
+```javascript
 let data = await (await fetch('https://api.obsidian.md/vault/list', {method:'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({token: JSON.parse(localStorage.getItem('obsidian-account')).token})})).json();
 let vaults = [].concat(data.shared, data.vaults);
 let vault = vaults.find(v => v.id === app.internalPlugins.getEnabledPluginById('sync').vaultId);
@@ -56,7 +56,7 @@ Next, find an example of a sync event and decrypt it. Here we will use the Netwo
 3. In the WebSocket data stream, go to the Message tab. There you will see binary messages of uploads and downloads. If you aren’t seeing them, you can easily trigger one by modifying any synced note in your vault.
 4. Right click on one of them and choose `Copy message > Copy as Base64`.
 5. Using the following code, enter your password, your salt, and base64 binary data, and change the encryption version if necessary. Then, run the decryption routine in the Console (alternatively you can run it in a NodeJS prompt or script).
-```js
+```javascript
 // Use the standard crypto package from NodeJS
 let crypto = require('crypto');
 
@@ -70,10 +70,10 @@ let encryptionVersion = 3;
 
 // Derive the encryption/decryption key from your password and salt
 let key = crypto.scryptSync(Buffer.from(password.normalize('NFKC'), 'utf8'), Buffer.from(salt.normalize('NFKC'), 'utf8'),
-    32, {N: 32768, r: 8, p: 1, maxmem: 128 * 32768 * 8 * 2});
+	32, {N: 32768, r: 8, p: 1, maxmem: 128 * 32768 * 8 * 2});
 let aesKey = key;
 if (encryptionVersion === 3) {
-    aesKey = crypto.hkdfSync('sha256', key, '', 'ObsidianAesGcm', 32);
+	aesKey = crypto.hkdfSync('sha256', key, '', 'ObsidianAesGcm', 32);
 }
 
 // Split up the data blob into the 12-bytes IV, the encrypted data, and the 16-bytes auth tag.

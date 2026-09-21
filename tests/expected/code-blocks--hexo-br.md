@@ -9,7 +9,7 @@
 
 This post shows how to use the sample API. Here is the code:
 
-```sh
+```bash
 echo hello
 ```
 

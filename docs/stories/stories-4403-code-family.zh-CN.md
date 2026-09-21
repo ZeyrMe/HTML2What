@@ -2,7 +2,7 @@
 
 父 RFC：[RFC-4403](../rfc/rfc-4403-code-family.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：`elements/code.ts`、`wrapPreformattedCode`、Verso merge、Markdown fence。目标边界：`src/handlers/code/`。
+当前锚点：`src/handlers/code/`、`src/stages/recover/code.ts`、Markdown fence Profile。目标边界：统一 recover 输入与 exporter 输出之间的代码语义。
 
 ## Story A：提取语言与行号 evidence
 
@@ -43,3 +43,16 @@
 测试：运行全部 `code-blocks--*`/`codeblocks--*`、issues 159/168 与 Markdown fenced-code cases，零未解释 diff。
 
 验收：language/class 语义只存在于 Profile 字段。
+
+### Story C 实现说明（已实现）
+
+- 新增 `src/stages/recover/code.ts` 与共享 `standard-dom-adapter.ts`，在 hidden-element removal 前接入 `recoverCodeFamily`；删除 `src/elements/code.ts` 及 `standardize` 中旧 `codeBlockRules`、`wrapPreformattedCode`、Verso legacy merge 分支，仅保留必要的 `code > pre` nesting 修复。
+- 统一 handler 读取 Story A evidence，canonicalize alias/data-lang，处理 CodeMirror header、无 wrapper 代码、GitHub/Rouge table、Verso 明确连续片段与空片段，并清除 toolbar/header chrome；恢复结果带 `data-defuddle-code="recovered"` 和 exporter 使用的 `data-lang` marker。
+- Profile 只冻结语言与源码语义，不在 recover 阶段决定 fence；legacy exporter 继续负责 fence 输出。无语言或冲突证据保持无语言，避免从任意 class 猜测。
+- 更新 4 个有意 golden（`markdown`、`bash`、无语言、`javascript` 及源码 tab 缩进），并登记 `docs/generated/release/golden-explanations.json`，发布 pipeline 的 unexplained-diff gate 保持可复现。
+
+### Story C 独立验收（已通过）
+
+- `tests/contract/code-family-switch.test.ts`、`code-handler.test.ts`、`code-evidence.test.ts`：20/20 通过；覆盖接线、alias/data-lang、CodeMirror、Verso merge/空片段、删除旧模块边界和 exporter fence。
+- `npm test`：121 文件、1046 用例通过；`npm run test:jsdom`：121 文件、1046 用例通过。
+- `npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`git diff --check` 通过；release pipeline dry-run 与 simulated-failure 契约通过。

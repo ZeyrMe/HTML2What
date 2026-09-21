@@ -34,7 +34,7 @@ A minus sign collapses the callout.
 Each type has a different color and icon.
 
 > [!note] Note
-> ```md
+> ```markdown
 > > [!note]
 > > Lorem ipsum dolor sit amet
 > ```
@@ -42,7 +42,7 @@ Each type has a different color and icon.
 ---
 
 > [!abstract]- Abstract
-> ```md
+> ```markdown
 > > [!abstract]
 > > Lorem ipsum dolor sit amet
 > ```
@@ -52,7 +52,7 @@ Aliases: `summary`, `tldr`
 ---
 
 > [!tip]- Tip
-> ```md
+> ```markdown
 > > [!tip]
 > > Lorem ipsum dolor sit amet
 > ```

@@ -14,6 +14,7 @@ import { standardizeContent, standardizeExtractorOutput } from './standardize';
 import { standardizeFootnotes, FOOTNOTE_SECTION_RE } from './elements/footnotes';
 import { standardizeCallouts } from './elements/callouts';
 import { recoverMathFamily } from './stages/recover/math';
+import { recoverCodeFamily } from './stages/recover/code';
 import { ContentScorer, ContentScore } from './removals/scoring';
 import { findSmallImages, removeSmallImages } from './removals/small-images';
 import { removeHiddenElements } from './removals/hidden';
@@ -1327,6 +1328,20 @@ export class Defuddle {
 					if (input.options.standardize) {
 						recoverMathFamily(contentElement, input.clone);
 						changes.push('math');
+					}
+				});
+
+				// RFC-4403 Story C: recover the code family through the unified
+				// `code.recover` handler before hidden-element removal and before
+				// class-based removals strip highlighter classes — that is when the
+				// Story A evidence (language, gutters, captions) is still observable.
+				// This replaces the legacy code branches that used to run in
+				// standardizeElements (codeBlockRules, wrapPreformattedCode, the
+				// code > pre nesting fix and mergeAdjacentVersoCodeBlocks).
+				input.profileStep('recoverCode', () => {
+					if (input.options.standardize) {
+						recoverCodeFamily(contentElement, input.clone);
+						changes.push('code');
 					}
 				});
 

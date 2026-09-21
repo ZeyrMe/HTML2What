@@ -28,6 +28,18 @@
 		},
 		"tests/expected/math--temml.md": {
 			"reason": "RFC-4402 Story C: Temml/hurmet recovery via data-entry evidence; only trailing whitespace differs."
+		},
+		"tests/expected/callouts--obsidian-publish-callouts.md": {
+			"reason": "RFC-4403 Story C: code language evidence is normalized to the canonical markdown alias `markdown`."
+		},
+		"tests/expected/code-blocks--hexo-br.md": {
+			"reason": "RFC-4403 Story C: shell evidence is normalized to the canonical markdown alias `bash`."
+		},
+		"tests/expected/elements--lazy-image.md": {
+			"reason": "RFC-4403 Story C: the unified code reader removes an unsupported inferred language instead of guessing `c`."
+		},
+		"tests/expected/general--obsidian.md-blog-verify-obsidian-sync-encryption.md": {
+			"reason": "RFC-4403 Story C: JavaScript aliases normalize to `javascript`, and recovered source preserves literal tab indentation."
 		}
 	}
 }
