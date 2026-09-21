@@ -6,11 +6,19 @@
 
 ## Story A：实现安全 HTML serializer
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
 交付：从 behavior whitelist 重建 fragment，escaping/URL 再验证，不输出原始 class/style/event/raw DOM。
 
 测试：新增 `tests/contract/html-exporter-security.test.ts`，覆盖 XSS、SVG/template、危险 URL、属性 escaping 和 parser round-trip。
 
 验收：不调用源 DOM serializer。
+
+### Story A 实现记录
+
+- 生产代码：`src/exporters/html/escaping.ts`、`whitelist.ts`、`serializer.ts` 从 Profile 重建受限 fragment；标签/属性 closed whitelist、双引号属性 escaping、URL scheme 再验证和稳定 `html/*` diagnostics 均在 serializer 边界收口，不访问源 DOM。
+- 主 Agent 测试：`tests/contract/html-exporter-security.test.ts`，覆盖文本/属性 XSS escaping、链接/图片属性、危险 URL、诊断路径及禁止 raw class/style/event，`3/3` 通过。
+- 独立门禁：`npm run typecheck`、`npm run lint:types`、`npm run lint:module-boundaries`、`npm run lint:innerhtml` 通过。
 
 ## Story B：实现结构化 Plain Text renderer
 
@@ -27,4 +35,3 @@
 测试：新增 `tests/integration/html-plain-exporters.test.ts`，运行代表性 Profile corpus、安全回归和大文档性能。
 
 验收：两格式可独立 tree-shake，互不导入实现。
-
