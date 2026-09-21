@@ -22,11 +22,19 @@
 
 ## Story B：实现 CommonMark exporter
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
 交付：Profile visitor 只输出 CommonMark 标准语法，非标准 behavior 按 matrix 降级。
 
 测试：新增 `tests/contract/commonmark-exporter.test.ts`，跑选定 CommonMark spec examples、round-trip parser 辅助检查和项目 Profile fixtures。
 
 验收：不泄漏 table/task-list/strikethrough 等 GFM 扩展。
+
+### Story B 实现记录
+
+- 生产代码：`src/exporters/commonmark/renderer.ts` 与 `exporter.ts` 从已验证 Profile 生成严格 CommonMark；table/math 使用安全 raw-HTML fallback，delete/footnote/callout/unknown 使用可读降级并返回 capabilities、degradations 和 diagnostics，`failurePolicy: 'fail'` 可拒绝降级输出。
+- 主 Agent 测试：`tests/contract/commonmark-exporter.test.ts`，覆盖转义、table/task-list/strikethrough/footnote 语法隔离、HTML fallback、lossy/fail outcome 与并发状态隔离，`3/3` 通过。
+- 独立门禁：`npm test`、`npm run test:jsdom` 均 `147 files / 1247 tests`；`npm run typecheck`、`npm run lint:types`、`npm run lint:boundaries`、`npm run lint:module-boundaries`、`npm run lint:innerhtml` 通过。
 
 ## Story C：实现 GFM exporter
 
