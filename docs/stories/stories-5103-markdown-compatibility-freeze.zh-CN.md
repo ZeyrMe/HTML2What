@@ -125,8 +125,74 @@ node scripts/compatibility/diff-classifier.mjs \
 
 ## Story C：接入 CI compatibility report
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
+**实现**：`scripts/compatibility/compatibility-report.mjs`（DOM-free、依赖-free，仅 `node:` 内置模块）。**不复制语义**：Story B 的 `diff-classifier.mjs` 被重构为可直接 import 的共享纯模块（导出 `validateManifest` / `readJson` / `loadAllowlist` / `loadClassifications` / `computeDiffs` / `classifyDiffs` / `assertNoStaleAllowlistEntries` / `ValidationError`，CLI 入口仅在被直接执行时运行，采用 realpath 比对避免 macOS 符号链接误判），report 工具只读导入这些函数——manifest 校验、diff 分类、allowlist fail-closed 语义与 classifier **完全同一实现**，无子进程、无环境相关路径。AST/semantic 等价仍绝不自动判定为兼容；breaking 永不静默放行；stale/过期/重复/字段不精确的 allowlist 条目均拒绝。
+
+**CI 接入命令**（package.json 已新增，未改动任何现有 test 更新命令）：
+
+```bash
+# 1. 生成 current manifest（只读扫描 tests 树，不写任何文件）
+node scripts/compatibility/baseline-manifest.mjs > docs/generated/release/markdown-current-manifest.json
+# 2. 生成报告（默认 allowlist：docs/generated/release/compatibility-allowlist.json）
+npm run compatibility:report            # = node scripts/compatibility/compatibility-report.mjs \
+  --baseline docs/generated/release/markdown-baseline-manifest.json \
+  --current docs/generated/release/markdown-current-manifest.json
+```
+
+完整参数：`--baseline <manifest> --current <manifest> [--allowlist <path>] [--classifications <json>] [--max-detail-chars <n>] [--json] [--help]`。仓库 manifest 路径均为仓库相对 POSIX 路径。
+
+**退出码**（与 classifier 一致）：0 = clean 或全部已登记且非 breaking；1 = 未登记/breaking 差异或任何 schema/校验错误（含 manifest 不存在）；2 = 参数错误（含 `--max-detail-chars` 越界/非整数）。
+
+**报告 schema**（确定性 JSON，同输入两次运行字节一致）：
+
+```json
+{
+  "schemaVersion": 1,
+  "tool": "scripts/compatibility/compatibility-report.mjs",
+  "story": "RFC-5103/Story-C",
+  "classifier": "scripts/compatibility/diff-classifier.mjs",
+  "baseline": "…", "current": "…", "allowlist": "…",
+  "classifications": null,
+  "maxDetailChars": 240,
+  "summary": {
+    "byKind": {
+      "markdown":  { "total": 0, "allowed": 0, "unregistered": 0, "breaking": 0 },
+      "profile":    { "total": 0, "allowed": 0, "unregistered": 0, "breaking": 0 },
+      "diagnostics":{ "total": 0, "allowed": 0, "unregistered": 0, "breaking": 0 },
+      "fixture":   { "total": 0, "allowed": 0, "unregistered": 0, "breaking": 0 }
+    },
+    "totals": { "diffs": 0, "allowed": 0, "unregistered": 0, "breaking": 0 },
+    "exitCode": 0
+  },
+  "items": [
+    { "fixture": "tests/fixtures/x.html", "path": "tests/expected/x.md",
+      "kind": "markdown", "category": "byte", "status": "unregistered",
+      "summary": "unregistered byte difference in markdown artifact" }
+  ]
+}
+```
+
+**截断与隐私**：报告不含 hash、不含 fixture/expected 正文、不含 allowlist reason 全文、不含输入内容、不含秘密、不含绝对路径与时间戳。逐项仅保留 `fixture/path/kind/category/status` 加一条固定模板生成的 `summary`；`--max-detail-chars`（默认 240，合法范围 16..4096，越界/非整数 exit 2）限定每项每个字符串字段的序列化长度上限，超长截断并以 `…` 结尾，保证单项输出不超预算。人读模式（无 `--json`）输出同样的截断元数据，不泄露正文。
+
+**边界**：report 只读，不写 `tests/expected`、不更新任何 golden；仅通过导入共享纯模块复用 classifier，不执行子进程；未修改 `tests/**`（现有 `tests/unit/compatibility-diff.test.ts` 11/11 与 `tests/unit/baseline-manifest.test.ts` 12/12 重构后全部通过）；脚本内无显式 `any`，`npm run lint:types` 通过。
+
+**执行 Agent 自测**（临时输入于仓库根 `.compat-tmp/` 验证后删除，未触碰 `tests/**`）：
+
+| 场景 | 结果 |
+| --- | --- |
+| baseline == current（209 fixtures） | exit 0，四类 byKind 全零，两次 `--json` 字节一致 |
+| 1 markdown + 1 profile + 1 fixture 输入 hash 变化，无 allowlist | exit 1，3 项 unregistered/byte，byKind 分别计数 |
+| 上述三类均登记 allowlist（byte/defect/semantic）+ `--classifications` | exit 0，3 项 allowed，fixture 变化以 `kind=fixture`/`category=defect` 报告 |
+| allowlist 中埋入秘密文本（reason） | 报告 JSON 中 grep 该秘密及 64 位 hex hash 均为 0 次命中 |
+| 已登记/未登记 breaking | status=breaking，exit 1，不静默放行 |
+| stale allowlist（对 clean 输入）/ 过期 expires / 显式 allowlist 不存在 / manifest 不存在 | exit 1 |
+| `--max-detail-chars` 8 / 99999 / abc / 缺 `--baseline` / 未知参数 | exit 2 |
+| `--max-detail-chars 20` | 各字段截断至 ≤20 字符，summary 以 `…` 结尾 |
+| 人读模式（diff 场景） | 仅输出截断元数据与计数，exit 1 |
+
 交付：CI 输出 Profile/Markdown/diagnostics 汇总，未登记差异失败，正文只显示截断摘要。
 
-测试：新增 `tests/integration/compatibility-report.test.ts`，模拟 clean/diff/allowed/secret 输入。
+测试：新增 `tests/integration/compatibility-report.test.ts`，覆盖 clean/diff/allowed/secret、diagnostics 分组、截断预算、参数错误与 golden 只读；聚焦测试 `7/7` 通过。
 
 验收：干净 checkout 可复现，报告不修改 golden。

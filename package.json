@@ -65,7 +65,9 @@
 		"release:pack": "node scripts/release/check-pack.mjs",
 		"release:check": "node scripts/release/check-metadata.mjs --write && node scripts/release/check-pack.mjs",
 		"release:pipeline": "node scripts/release/pipeline.mjs",
-		"release:drill": "node scripts/release/release-drill.mjs --write"
+		"release:drill": "node scripts/release/release-drill.mjs --write",
+		"compatibility:manifest": "node scripts/compatibility/baseline-manifest.mjs",
+		"compatibility:report": "node scripts/compatibility/compatibility-report.mjs --baseline docs/generated/release/markdown-baseline-manifest.json --current docs/generated/release/markdown-current-manifest.json"
 	},
 	"keywords": [
 		"readability",

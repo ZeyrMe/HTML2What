@@ -35,14 +35,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SCHEMA_VERSION = 1;
-const TOOL = 'scripts/compatibility/diff-classifier.mjs';
+export const CLASSIFIER_TOOL = 'scripts/compatibility/diff-classifier.mjs';
+const TOOL = CLASSIFIER_TOOL;
 const STORY = 'RFC-5103/Story-B';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-const DEFAULT_ALLOWLIST = 'docs/generated/release/compatibility-allowlist.json';
+export const DEFAULT_ALLOWLIST = 'docs/generated/release/compatibility-allowlist.json';
 
 const HASH_PATTERN = /^[0-9a-f]{64}$/;
 const CATEGORIES = new Set(['byte', 'semantic', 'defect', 'breaking']);
@@ -63,7 +64,7 @@ const CLASSIFICATION_KEYS = ['fixture', 'path', 'category'];
 /** @typedef {{ fixture: string, path: string, kind: 'fixture' | 'markdown' | 'profile' | 'diagnostics', baselineSha256: string, currentSha256: string }} Diff */
 
 /** @param {string} label @param {string[]} messages */
-class ValidationError extends Error {
+export class ValidationError extends Error {
 	/** @param {string} label @param {string[]} messages */
 	constructor(label, messages) {
 		super(`${label}: ${messages.join('; ')}`);
@@ -156,7 +157,7 @@ function validateNullableArtifact(label, artifact) {
 }
 
 /** @param {string} label @param {unknown} manifest @returns {Manifest} */
-function validateManifest(label, manifest) {
+export function validateManifest(label, manifest) {
 	const record = assertExactKeys(label, manifest, EXPECTED_MANIFEST_KEYS);
 	if (record.schemaVersion !== SCHEMA_VERSION) {
 		fail(`${label}.schemaVersion`, [`expected ${SCHEMA_VERSION}, found ${JSON.stringify(record.schemaVersion)}`]);
@@ -233,7 +234,7 @@ function readRepoFile(label, relativePath) {
 }
 
 /** @param {string} label @param {string} relativePath @returns {unknown} */
-function readJson(label, relativePath) {
+export function readJson(label, relativePath) {
 	const raw = readRepoFile(label, relativePath);
 	try {
 		return JSON.parse(raw);
@@ -265,7 +266,7 @@ function validateExpires(label, value, today) {
 }
 
 /** @param {string} label @param {unknown} document @param {string} today @returns {Map<string, AllowlistEntry>} */
-function loadAllowlist(label, document, today) {
+export function loadAllowlist(label, document, today) {
 	const record = assertExactKeys(label, document, ['schemaVersion', 'policy', 'entries']);
 	if (record.schemaVersion !== SCHEMA_VERSION) {
 		fail(`${label}.schemaVersion`, [`expected ${SCHEMA_VERSION}, found ${JSON.stringify(record.schemaVersion)}`]);
@@ -311,7 +312,7 @@ function loadAllowlist(label, document, today) {
 }
 
 /** @param {string} label @param {unknown} document @returns {Map<string, string>} */
-function loadClassifications(label, document) {
+export function loadClassifications(label, document) {
 	if (!Array.isArray(document)) {
 		fail(label, ['must be an array of {fixture, path, category} objects']);
 	}
@@ -344,7 +345,7 @@ function loadClassifications(label, document) {
  * fail closed.
  * @param {Manifest} baseline @param {Manifest} current @returns {Diff[]}
  */
-function computeDiffs(baseline, current) {
+export function computeDiffs(baseline, current) {
 	const baselineByFixture = new Map(baseline.entries.map(entry => [entry.fixture.path, entry]));
 	const currentByFixture = new Map(current.entries.map(entry => [entry.fixture.path, entry]));
 	const baselineSet = new Set(baselineByFixture.keys());
@@ -402,6 +403,71 @@ function computeDiffs(baseline, current) {
 		left.fixture < right.fixture ? -1 : left.fixture > right.fixture ? 1 :
 		left.path < right.path ? -1 : left.path > right.path ? 1 : 0);
 	return diffs;
+}
+
+/**
+ * Apply allowlist/classification semantics to a diff list. Shared by the
+ * classifier CLI and the CI compatibility report so both tools enforce
+ * identical fail-closed rules (breaking never passes, category mismatch is
+ * unregistered, default category is "byte").
+ * @param {Diff[]} diffs @param {Map<string, AllowlistEntry>} allowlistEntries @param {Map<string, string>} classifications
+ * @returns {{ items: Array<{ fixture: string, path: string, kind: string, category: string, status: string }>, counts: { allowed: number, unregistered: number, breaking: number } }}
+ */
+export function classifyDiffs(diffs, allowlistEntries, classifications) {
+	/** @type {Array<{ fixture: string, path: string, kind: string, category: string, status: string }>} */
+	const items = [];
+	let allowedCount = 0;
+	let unregisteredCount = 0;
+	let breakingCount = 0;
+	for (const diff of diffs) {
+		const key = `${diff.fixture}\u0000${diff.path}`;
+		const declaredCategory = classifications.get(key) ?? 'byte';
+		const allowEntry = allowlistEntries.get(key) ?? null;
+		let status;
+		if (declaredCategory === 'breaking') {
+			status = 'breaking';
+			breakingCount++;
+		} else if (allowEntry === null) {
+			status = 'unregistered';
+			unregisteredCount++;
+		} else if (allowEntry.category !== declaredCategory) {
+			status = 'unregistered';
+			unregisteredCount++;
+		} else if (allowEntry.category === 'breaking') {
+			// Valid breaking registration never passes silently.
+			status = 'breaking';
+			breakingCount++;
+		} else {
+			status = 'allowed';
+			allowedCount++;
+		}
+		items.push({
+			fixture: diff.fixture,
+			path: diff.path,
+			kind: diff.kind,
+			category: declaredCategory,
+			status
+		});
+	}
+	return { items, counts: { allowed: allowedCount, unregistered: unregisteredCount, breaking: breakingCount } };
+}
+
+/**
+ * Stale allowlist entries (no matching difference) are rejected, not ignored.
+ * @param {Map<string, AllowlistEntry>} allowlistEntries
+ * @param {Set<string>} usedKeys keys actually matched by a difference
+ */
+export function assertNoStaleAllowlistEntries(allowlistEntries, usedKeys) {
+	const stale = [];
+	for (const key of [...allowlistEntries.keys()].sort()) {
+		if (!usedKeys.has(key)) {
+			const [fixture, artifactPath] = key.split('\u0000');
+			stale.push(`fixture=${fixture} path=${artifactPath}`);
+		}
+	}
+	if (stale.length > 0) {
+		fail('allowlist', [`entries match nonexistent or unchanged items (remove them): ${stale.join(', ')}`]);
+	}
 }
 
 /**
@@ -485,55 +551,13 @@ function main() {
 			}
 		}
 
-		/** @type {Array<Record<string, unknown>>} */
-		const items = [];
-		const usedAllowlistKeys = new Set();
-		let allowedCount = 0;
-		let unregisteredCount = 0;
-		let breakingCount = 0;
-		for (const diff of diffs) {
-			const key = `${diff.fixture}\u0000${diff.path}`;
-			const declaredCategory = classifications.get(key) ?? 'byte';
-			const allowEntry = allowlistEntries.get(key) ?? null;
-			let status;
-			if (declaredCategory === 'breaking') {
-				status = 'breaking';
-				breakingCount++;
-			} else if (allowEntry === null) {
-				status = 'unregistered';
-				unregisteredCount++;
-			} else if (allowEntry.category !== declaredCategory) {
-				status = 'unregistered';
-				unregisteredCount++;
-			} else if (allowEntry.category === 'breaking') {
-				// Valid breaking registration never passes silently.
-				status = 'breaking';
-				breakingCount++;
-			} else {
-				status = 'allowed';
-				allowedCount++;
-			}
-			if (allowEntry !== null) usedAllowlistKeys.add(key);
-			items.push({
-				fixture: diff.fixture,
-				path: diff.path,
-				kind: diff.kind,
-				category: declaredCategory,
-				status
-			});
-		}
-
-		// Stale allowlist entries (no matching difference) are rejected, not ignored.
-		const stale = [];
-		for (const key of [...allowlistEntries.keys()].sort()) {
-			if (!usedAllowlistKeys.has(key)) {
-				const [fixture, artifactPath] = key.split('\u0000');
-				stale.push(`fixture=${fixture} path=${artifactPath}`);
-			}
-		}
-		if (stale.length > 0) {
-			fail('allowlist', [`entries match nonexistent or unchanged items (remove them): ${stale.join(', ')}`]);
-		}
+		const { items, counts } = classifyDiffs(diffs, allowlistEntries, classifications);
+		const allowedCount = counts.allowed;
+		const unregisteredCount = counts.unregistered;
+		const breakingCount = counts.breaking;
+		const usedAllowlistKeys = new Set(
+			diffs.map(diff => `${diff.fixture}\u0000${diff.path}`).filter(key => allowlistEntries.has(key)));
+		assertNoStaleAllowlistEntries(allowlistEntries, usedAllowlistKeys);
 
 		const exitCode = unregisteredCount > 0 || breakingCount > 0 ? 1 : 0;
 		const report = {
@@ -578,4 +602,10 @@ function main() {
 	}
 }
 
-main();
+// CLI entry only when executed directly; importing (Story C report tool) must
+// not run the CLI. Compare realpaths because ESM module resolution follows
+// symlinks while process.argv[1] does not (macOS /var vs /private/var).
+const invokedScript = process.argv[1] ? pathToFileURL(fs.realpathSync(process.argv[1])).href : '';
+if (import.meta.url === invokedScript) {
+	main();
+}
