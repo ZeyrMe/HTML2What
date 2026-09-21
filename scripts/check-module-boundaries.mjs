@@ -10,9 +10,9 @@
 //   - explicitly allowlisted external dependencies: `markdown` (the wrapped
 //     legacy renderer used by the markdown adapter, runtime) and the
 //     `profile/*` data model referenced type-only by the P5 contract
-//     (`import type` / `export type { ... } from` only — any runtime
-//     reference, including `import 'mod'`, `require()` or dynamic
-//     `import()`, is rejected).
+//     and validation boundary (`import type` / `export type { ... } from`
+//     only — any runtime reference, including `import 'mod'`, `require()`
+//     or dynamic `import()`, is rejected).
 //
 // Everything else is forbidden: dom, removals, elements, extractors, rules,
 // stages, find/filter/source and any other page-understanding or engine
@@ -44,16 +44,19 @@ const exporterDirectoryName = 'exporters';
 const runtimeAllowedModules = new Set(['markdown']);
 
 // Modules an exporter may reference type-only: the DOM-free profile data
-// model the P5 contract (RFC-5101 Story A) names — the validated Profile
-// brand, the node-kind closed set, and the behavior fallback strategy.
-// Only `import type { ... } from` (or an all-type inline
+// model the P5 contract (RFC-5101 Story A) names — the node-kind closed
+// set and the behavior fallback strategy — plus the RFC-5101 Story B
+// validation boundary (`profile/validation/exporter`), from which the
+// contract re-exports only the opaque `ValidatedDocumentProfile` brand
+// type. Only `import type { ... } from` (or an all-type inline
 // `import { type A } from`) and `export type { ... } from` count as
 // type-only; any runtime reference to these modules is rejected so the
 // exporter boundary stays runtime-import-free of the engine.
 const typeOnlyAllowedModules = new Set([
 	'profile/document',
 	'profile/nodes',
-	'profile/behaviors/types'
+	'profile/behaviors/types',
+	'profile/validation/exporter'
 ]);
 
 // Page-understanding module roots that must never cross the export boundary.

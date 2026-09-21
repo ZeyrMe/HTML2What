@@ -19,23 +19,24 @@
  *
  * RFC-5101 Story A (P5) — formal profile-based contract, appended below the
  * P2 surface (which stays intact for the legacy markdown transition):
- * - The formal input is a `ValidatedDocumentProfile` brand. Story A keeps
- *   it fully opaque: the module exports only the type (plus the
- *   `ProfileExporter` port below) — the brand key is module-private and no
- *   minting function or symbol is exported, so no caller can forge a
- *   validated profile from an unvalidated or mutable `DocumentProfile`.
- *   Minting is owned by the RFC-5101 Story B validation boundary, which
- *   attaches the brand inside its own module on the
- *   `validateDocumentProfile` success path. Plain `DocumentProfile`
- *   objects, `NormalizedHtml` strings and DOM `Document` values are not
- *   assignable to the brand, so an invalid profile fails at the boundary
- *   instead of being guess-repaired by a renderer.
+ * - The formal input is a `ValidatedDocumentProfile` brand. The brand is
+ *   fully opaque to this module: its key is declared module-privately in
+ *   the RFC-5101 Story B validation boundary (`profile/validation/exporter`)
+ *   and no minting function or symbol is exported from here, so no caller
+ *   can forge a validated profile from an unvalidated or mutable
+ *   `DocumentProfile`. Minting happens inside that boundary's own module
+ *   on the `validateDocumentProfile` success path; this module re-exports
+ *   the type only. Plain `DocumentProfile` objects, `NormalizedHtml`
+ *   strings and DOM `Document` values are not assignable to the brand, so
+ *   an invalid profile fails at the boundary instead of being
+ *   guess-repaired by a renderer.
  * - The added imports are type-only references to the DOM-free profile data
- *   model (`profile/document`, `profile/nodes`, `profile/behaviors/types`);
- *   the module-boundary gate rejects any runtime reference to them, so this
- *   module stays runtime-import-free and DOM-free. Closed sets that come
- *   from those modules are mirrored as literal tables here and pinned to
- *   the imported types by compile-time identity checks, so factory
+ *   model (`profile/nodes`, `profile/behaviors/types`) and the Story B
+ *   validation boundary (`profile/validation/exporter`, for the brand type
+ *   only); the module-boundary gate rejects any runtime reference to them,
+ *   so this module stays runtime-import-free and DOM-free. Closed sets that
+ *   come from those modules are mirrored as literal tables here and pinned
+ *   to the imported types by compile-time identity checks, so factory
  *   validation stays fail-closed for JS/untrusted values.
  * - Formats, media types, options and outcome shapes are closed sets; every
  *   factory output is deeply frozen with a closed field set.
@@ -46,9 +47,9 @@
  *   RFC-5101 Story B validator boundary.
  */
 
-import type { DocumentProfile } from '../profile/document';
 import type { ProfileNodeKind } from '../profile/nodes';
 import type { BehaviorFallbackStrategy } from '../profile/behaviors/types';
+import type { ValidatedDocumentProfile } from '../profile/validation/exporter';
 
 declare const normalizedHtmlBrand: unique symbol;
 
@@ -151,30 +152,18 @@ export function createExporterResult(result: ExporterResultInput): ExporterResul
 // ---------------------------------------------------------------------------
 
 /**
- * The validated-profile brand key. Module-private on purpose: Story A
- * exports no minting function and no brand symbol, so the
- * {@link ValidatedDocumentProfile} brand is opaque outside this module and
- * cannot be attached by arbitrary caller code. Type-level only: this
- * declared const has no runtime value. The RFC-5101 Story B validation
- * boundary owns minting — it will expose the symbol (type-only) or an
- * equivalent module-local mint from its own module, never from here.
- */
-declare const validatedProfileBrand: unique symbol;
-
-/**
  * A `DocumentProfile` that has passed the RFC-3103 profile validator.
  *
- * Opaque in Story A: the brand key is module-private and this module
- * exports no mint, so the only producer of this type is the RFC-5101 Story
- * B validation boundary (module-local mint on the
- * `validateDocumentProfile` success path). Plain `DocumentProfile`
+ * Story B: the brand now lives in the validation boundary module
+ * (`profile/validation/exporter`), which declares the brand key
+ * module-privately and mints it on the `validateDocumentProfile` success
+ * path. This module re-exports the type only — no brand key, no mint — so
+ * the brand stays opaque exactly as in Story A: plain `DocumentProfile`
  * objects, `NormalizedHtml` strings and DOM `Document` values are not
- * assignable here: a renderer can never be asked to guess-repair an invalid
- * profile — invalid input fails at the boundary instead.
+ * assignable here, and a renderer can never be asked to guess-repair an
+ * invalid profile — invalid input fails at the boundary instead.
  */
-export type ValidatedDocumentProfile = Readonly<DocumentProfile> & {
-	readonly [validatedProfileBrand]: true;
-};
+export type { ValidatedDocumentProfile };
 
 /**
  * Closed set of registered built-in export formats. The value selects the

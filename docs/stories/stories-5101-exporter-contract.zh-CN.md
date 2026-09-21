@@ -20,6 +20,18 @@
 
 验收：validator 无 DOM/source/rules 依赖。
 
+## Story B 实现说明（已实现）
+
+- 新增 `src/profile/validation/exporter.ts` 作为公共 exporter 输入边界：先运行现有 DOM-free `validateDocumentProfile`，并在 exporter 边界要求显式 `schemaVersion`；只有零问题 Profile 才在 validator 模块内部生成 opaque `ValidatedDocumentProfile`。
+- `validateExporterOptions` 对 top-level、common、formats、markdown namespace 的未知字段、对象形状、base URL、frontmatter、failure policy 和 markdown flavor 做 fail-closed 校验；省略整个 options 仅在 combined request 中使用默认值，显式 `undefined` 不被静默归一化。
+- `validateExporterRequest` 接受 `unknown`，同时验证 Profile 与 options，输出稳定冻结的 success/failure union；Profile 深拷贝并深冻结，输入对象及其嵌套值不被冻结、不被修改、也不与结果共享可变引用。
+- validator 只依赖 DOM-free Profile validator 与 exporter contracts，不访问 DOM、source、rules、handlers、registry 或网络；RFC-3301 diagnostic catalog/path 的完整校验仍由后续公共诊断边界负责。
+
+## Story B 独立验收（已通过）
+
+- `tests/unit/exporter-validation.test.ts`：8 个用例覆盖 invalid/unsupported Profile、显式 schema version、unknown option、显式 undefined、combined request path re-root、默认配置和输入别名隔离；`tests/unit/exporter-validation.test-d.ts` 覆盖未验证 Profile 不能赋给 validated brand。
+- 相关回归：exporter contracts、module boundaries、profile validator/version 共 4 文件、52 用例通过；`npm run typecheck`、`lint:types`、`lint:boundaries` 与 `lint:module-boundaries` 通过。
+
 ## Story A 实现说明（已实现）
 
 - `src/exporters/contracts.ts` 在保留 P2 `NormalizedHtml` / legacy markdown 编译兼容面的同时，新增 P5 `ValidatedDocumentProfile` brand、`markdown` format 闭集、通用配置与 format namespace options、success/lossy/failure 判别联合、带 Profile path 的 exporter diagnostics、capability summary 与深冻结 factory。
