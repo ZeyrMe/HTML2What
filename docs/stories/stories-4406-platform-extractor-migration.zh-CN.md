@@ -31,6 +31,20 @@
 
 验收：每批独立 flag/回滚，Profile/Markdown diff 有报告。
 
+### Story B 实现说明（已实现）
+
+- 新增 `src/sources/platform-adapters.ts`，将 Story A 的 26 个 concrete extractor 按 `selector`（16）、`sync-content`（1）、`async-api`（9）三批声明为纯数据 descriptor。
+- `buildPlatformAdapterRegistrations()` 通过注入的 `runLegacyExtractor` / `parseHtml` port 生成可直接交给 `loadSourceDocument` 的 registration；每批独立 `legacy|new` flag，`rollBackPlatformBatch()` 只回滚指定批次，DOM adapter 始终固定为最后 fallback。
+- selector 与 content 输出均经过 `createLegacyExtractorSourceDocument`，失败、空内容、能力不足和 runner 异常都以闭集 `SourceLoadOutcome` 进入 DOM fallback；生产代码不导入具体 DOM、Markdown、Profile、网络或宿主全局。
+- 默认表保留 legacy 模式为零行为变更，新的 source path 未接入 Defuddle 主编排，留待 Story C 收束旧双路径。
+
+### Story B 独立验收（已通过）
+
+- `tests/integration/platform-source-adapters.test.ts`：10 个用例覆盖三批成功、三批 runner 失败与 DOM fallback、async API 缺少 network capability、每批独立 flag、scoped rollback、全 legacy deferred，以及 Markdown/Profile source impostor 拒绝。
+- 相关平台回归（Reddit/Twitter/YouTube/Bilibili/conversation）与 source fallback：9 文件、114 用例通过。
+- 双 DOM 全量：linkedom 与 JSDOM 各 129 文件、1127 用例通过；`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors` 与 `family:manifest:check` 全部通过。
+- Profile/Markdown diff 报告：新增 source adapter 只输出 `SourceDocument`；闭集 builder/probe 拒绝 `markdown` / `profile` 字段，测试确认拒绝路径，不产生 Markdown/Profile 伪 source。
+
 ## Story C：删除旧双路径与站点编排分支
 
 交付：所有 extractor 进入 SourceDocument 后移除 `contentHtml/contentSelector` 直通和 `parseInternal` 站点分支；registry 只保留规则/adapter 注册。
