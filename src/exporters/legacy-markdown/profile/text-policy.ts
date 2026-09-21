@@ -100,6 +100,23 @@ export function renderCodeSpan(value: string): string {
 }
 
 /**
+ * Table-cell policy for the legacy flavor (from the legacy table rule in
+ * `src/markdown.ts`): a rendered cell is one line — hard-break markers and
+ * stray newlines collapse to a single space — surrounding space is trimmed,
+ * and every pipe is then backslash-escaped so cell content can never break
+ * the row. Pipe escaping runs last and on the full rendered cell, so pipes
+ * inside link labels/destinations are escaped exactly like the legacy
+ * renderer did.
+ */
+export function escapeLegacyTableCell(value: string): string {
+	return value
+		.replace(/\n/g, ' ')
+		.replace(/[ \t]+/g, ' ')
+		.trim()
+		.replace(/\|/g, '\\|');
+}
+
+/**
  * Block-separation policy: join rendered blocks with exactly one blank
  * line, skipping blocks that rendered to nothing (an empty block carries no
  * content, so dropping its separator loses nothing). An all-empty input

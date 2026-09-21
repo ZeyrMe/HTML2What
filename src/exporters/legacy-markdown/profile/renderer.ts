@@ -1,12 +1,16 @@
 /**
- * RFC-5102 Story A — the Profile-based legacy markdown renderer.
+ * RFC-5102 Stories A+B — the Profile-based legacy markdown renderer.
  *
  * A DOM-free, read-only visitor over a `ValidatedDocumentProfile` that
  * renders the legacy markdown flavor (RFC-5101 `ProfileExporter` outcome).
  * Story A covers the foundation: text/paragraph/heading, the inline basics
  * (emphasis, strong, delete, inline code, hard break), the explicit
  * whitespace/escaping/block-separation policy (see `./text-policy`), and
- * the defined `unknownBlock`/`unknownInline` fallback.
+ * the defined `unknownBlock`/`unknownInline` fallback. Story B adds the
+ * structure/resource mappings: lists (nested, tab-indented), blockquotes,
+ * ragged pipe-escaped tables, figures, links, images and code blocks.
+ * Math, footnotes and callouts keep their Story A plain-text degradation
+ * until Story C.
  *
  * Every `ProfileNodeKind` is handled by an exhaustive switch whose default
  * branch is gated on a local `assertNeverRenderer` (the `profile/nodes`
@@ -15,12 +19,14 @@
  * is therefore a compile error, and a value that still slips through at
  * runtime fails loudly instead of being silently mishandled.
  *
- * Kinds whose full mapping belongs to Story B (structure/resources) or
- * Story C (math/footnote/callout semantics) already get a best-effort
- * rendering here — content is never silently dropped — but every such node
- * is explicitly recorded as a degradation (`plain-text` strategy) plus a
- * diagnostic, so the lossy outcome stays queryable per kind until the
- * owning story lands and removes the degradation.
+ * Kinds whose full mapping still belongs to Story C (math, footnotes,
+ * callouts) get a best-effort rendering here — content is never silently
+ * dropped — but every such node is explicitly recorded as a degradation
+ * (`plain-text` strategy) plus a diagnostic, so the lossy outcome stays
+ * queryable per kind until Story C lands and removes the degradation.
+ * Story B mapped list/blockquote/table/figure/link/image/code natively,
+ * mirroring the legacy DOM renderer (`src/markdown.ts`) so the Story C
+ * dual-run can compare byte-for-byte.
  *
  * Module constraints (RFC-2301 / RFC-5102 boundary):
  * - DOM-free: no DOM imports, no host globals; `profile/*` references are
@@ -49,6 +55,7 @@ import type {
 import { formatLegacyLinkDestination, formatLegacyLinkTitle } from '../render/markdown-format';
 import {
 	collapseWhitespace,
+	escapeLegacyTableCell,
 	escapeLegacyText,
 	joinBlocks,
 	normalizeInline,
@@ -61,7 +68,7 @@ import {
  * the renderer's declared stable strings until then).
  */
 const DIAGNOSTIC_CODES = Object.freeze({
-	/** A kind whose full mapping lands in Story B/C took its declared fallback. */
+	/** A kind whose full mapping still lands in Story C took its declared fallback. */
 	unsupportedKind: 'legacy-md/unsupported-kind',
 	/** An `unknownBlock` degradation node was rendered via its children. */
 	unknownBlock: 'legacy-md/unknown-block-fallback',
@@ -110,7 +117,9 @@ class LegacyProfileMarkdownRenderer {
 	private readonly degradationCounts = new Map<ProfileNodeKind, number>();
 
 	/** Render the root `content` node (`document` kind expected). */
+	/** Reset per-call state before the traversal starts. */
 	renderRoot(content: ProfileNode): string {
+		this.listDepth = 0;
 		return this.visitBlock(content, '/content');
 	}
 
@@ -187,14 +196,12 @@ class LegacyProfileMarkdownRenderer {
 			case 'thematicBreak':
 				return '---';
 			case 'blockquote':
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
 				return this.prefixQuoteLines(
 					joinBlocks(
 						node.children.map((child, index) => this.visitBlock(child, `${path}/children/${index}`))
 					)
 				);
 			case 'list':
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
 				return this.visitList(node, path);
 			case 'listItem':
 				// Only reachable in a block slot outside a list (a shape the
@@ -204,7 +211,6 @@ class LegacyProfileMarkdownRenderer {
 					node.children.map((child, index) => this.visitBlock(child, `${path}/children/${index}`))
 				);
 			case 'codeBlock': {
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
 				const language = node.language ?? '';
 				return `\`\`\`${language}\n${node.value}\n\`\`\``;
 			}
@@ -212,10 +218,8 @@ class LegacyProfileMarkdownRenderer {
 				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
 				return `$$\n${node.value}\n$$`;
 			case 'table':
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
 				return this.visitTable(node, path);
 			case 'figure': {
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
 				const blocks = node.children.map((child, index) =>
 					this.visitBlock(child, `${path}/children/${index}`)
 				);
@@ -240,42 +244,71 @@ class LegacyProfileMarkdownRenderer {
 		}
 	}
 
+	/**
+	 * Render a list in the legacy flavor (Story B). Mirrors the legacy DOM
+	 * renderer's `list`/`listItem` rules: `- ` bullets / `N. ` numbers, one
+	 * line per item (blank lines inside an item are dropped), every
+	 * continuation line indented by one tab, and nested-list markers
+	 * prefixed with one tab per nesting level — so a nested item under a
+	 * top-level bullet renders at two tabs, exactly like the legacy output
+	 * (the nested list's own tab plus the enclosing item's continuation
+	 * tab). `listDepth` is per-render-call state (reset every render) and
+	 * never escapes the renderer instance's single-threaded traversal.
+	 */
+	private listDepth = 0;
+
 	private visitList(node: ProfileListNode, path: string): string {
-		const items = node.items.map((item, index) => {
-			this.count(item.kind);
-			this.degrade(item.kind, DIAGNOSTIC_CODES.unsupportedKind, `${path}/items/${index}`);
-			const body = joinBlocks(
-				item.children.map((child, childIndex) =>
-					this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`)
-				)
-			);
-			const marker = node.ordered ? `${index + 1}. ` : '- ';
-			return body
-				.split('\n')
-				.map((line, lineIndex) => (lineIndex === 0 ? `${marker}${line}` : `  ${line}`))
-				.join('\n');
-		});
-		return items.filter(item => item.length > 0).join('\n');
+		const previousDepth = this.listDepth;
+		const depth = previousDepth + 1;
+		this.listDepth = depth;
+		try {
+			const items = node.items.map((item, index) => {
+				this.count(item.kind);
+				const itemLines: string[] = [];
+				for (const [childIndex, child] of item.children.entries()) {
+					const block = this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`);
+					for (const line of block.split('\n')) {
+						if (line.length > 0) itemLines.push(line);
+					}
+				}
+				// Continuation lines (nested lists, further paragraphs) get one
+				// tab, matching the legacy `listItem` rule's `join('\n\t')`.
+				const body = itemLines.join('\n\t');
+				const marker = `${'\t'.repeat(Math.max(0, depth - 1))}${
+					node.ordered ? `${index + 1}. ` : '- '
+				}`;
+				return `${marker}${body}`;
+			});
+			return items.filter(item => item.length > 0).join('\n');
+		} finally {
+			this.listDepth = previousDepth;
+		}
 	}
 
 	private visitTable(node: ProfileTableNode, path: string): string {
 		const header = node.header.map((cell, index) =>
-			normalizeInline(this.visitInlineChildren(cell, `${path}/header/${index}`))
+			this.renderTableCell(cell, `${path}/header/${index}`)
 		);
 		const rows = node.rows.map((row, rowIndex) =>
 			row.map((cell, cellIndex) =>
-				normalizeInline(
-					this.visitInlineChildren(cell, `${path}/rows/${rowIndex}/${cellIndex}`)
-				)
+				this.renderTableCell(cell, `${path}/rows/${rowIndex}/${cellIndex}`)
 			)
 		);
-		// Story B owns the full ragged/pipe-escaped table mapping; this
-		// fallback pads every row to the widest row so no cell is dropped.
+		// Legacy ragged-table policy (`src/markdown.ts`): a markdown table's
+		// width is fixed by its separator row, and source tables can be ragged,
+		// so every row (header included) is sized to the widest row — trailing
+		// columns are preserved and short rows are padded with empty cells.
 		const width = Math.max(header.length, ...rows.map(row => row.length));
 		const line = (cells: readonly string[]): string =>
 			`| ${Array.from({ length: width }, (_, index) => cells[index] ?? '').join(' | ')} |`;
 		const separator = `| ${Array.from({ length: width }, () => '---').join(' | ')} |`;
 		return [line(header), separator, ...rows.map(line)].join('\n');
+	}
+
+	/** One table cell: inline run rendered, then flattened to the legacy
+	 * single-line, pipe-escaped cell policy. */
+	private renderTableCell(cell: readonly ProfileInlineNode[], path: string): string {
+		return escapeLegacyTableCell(normalizeInline(this.visitInlineChildren(cell, path)));
 	}
 
 	// -- Inline-level visitor ------------------------------------------------
@@ -298,12 +331,10 @@ class LegacyProfileMarkdownRenderer {
 				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
 				return `$${node.value}$`;
 			case 'link':
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
 				return this.renderLink(node, path);
 			case 'image':
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
-				return `![${node.alt ?? ''}](${formatLegacyLinkDestination(node.src)}${formatLegacyLinkTitle(
-					node.title ?? null
+				return `![${node.alt ?? ''}](${formatLegacyLinkDestination(node.src)}${this.renderImageTitle(
+					node.title
 				)})`;
 			case 'break':
 				return '\n';
@@ -343,6 +374,16 @@ class LegacyProfileMarkdownRenderer {
 		const destination = formatLegacyLinkDestination(node.href);
 		const title = formatLegacyLinkTitle(node.title ?? null);
 		return `[${label}](${destination}${title})`;
+	}
+
+	/**
+	 * Image titles follow the legacy `image` rule (not the link-title
+	 * policy): the title is emitted raw after a space inside the parens,
+	 * `![alt](src "title")`, with no escaping — the resource's `src`, `alt`
+	 * and `title` are the Profile's semantic resource fields.
+	 */
+	private renderImageTitle(title: string | undefined): string {
+		return title === undefined || title.length === 0 ? '' : ` "${title}"`;
 	}
 
 	// -- Degradation-node loose children --------------------------------------

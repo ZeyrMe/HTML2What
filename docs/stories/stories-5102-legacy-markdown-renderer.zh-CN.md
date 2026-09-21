@@ -32,6 +32,18 @@
 
 验收：不读取网页 base/head。
 
+### Story B 实现说明（已实现）
+
+- 扩展 `src/exporters/legacy-markdown/profile/renderer.ts`：list/listItem 使用确定性 tab indentation 支持嵌套列表，blockquote 使用逐行引用，table 按最宽行补齐 ragged cells 并在最后统一转义 pipe，figure 合并正文与 caption，link/image/codeBlock 输出 legacy Markdown 结构。
+- 图片只读取已验证 Profile image 的 `src`、`alt`、`title` 语义字段；不读取网页 base/head 或执行 URL 解析/网络访问。Profile resource registry 仍由上游 Profile 边界提供，renderer 不持有或修改其状态。
+- 新增 `src/exporters/legacy-markdown/profile/frontmatter.ts`：只从 `metadata.claims` 按固定 key 顺序选择最高 confidence claim，安全转义 YAML 双引号和换行；`common.includeFrontmatter` 仅控制纯前缀，不访问 DOM/head/base。
+- Story B 已完成的 list/blockquote/table/figure/link/image/code 不再产生 Story A 的降级；math/footnote/callout 继续保留到 Story C 的显式 degradation。
+
+### Story B 独立验收（已通过）
+
+- `tests/unit/legacy-profile-renderer-structure.test.ts`：4 个用例覆盖 nested list、blockquote、ragged table/pipe escaping、link/image/code、figure 和 metadata-only frontmatter。
+- 独立验收命令：双 DOM 全量测试、`npm run typecheck`、类型/DOM/module-boundary/innerHTML/behavior 静态门禁、`npm run build` 与 `npm run release:drill`。
+
 ## Story C：实现特殊语义并切换
 
 交付：支持 math/footnote/callout 与 diagnostics，双跑后替换 normalized HTML renderer。

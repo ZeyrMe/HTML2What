@@ -1,9 +1,11 @@
 /**
  * RFC-5102 Story A — the Profile-based legacy markdown exporter.
  *
- * Implements the RFC-5101 `ProfileExporter` port over the Story A renderer
- * (`./renderer`): a validated `ValidatedDocumentProfile` in, a frozen
- * discriminated `ExportOutcome` out. This class is deliberately NOT wired
+ * Implements the RFC-5101 `ProfileExporter` port over the Story A/B
+ * renderer (`./renderer`): a validated `ValidatedDocumentProfile` in, a
+ * frozen discriminated `ExportOutcome` out. Story B adds deterministic
+ * YAML frontmatter from profile metadata only (`./frontmatter`, gated by
+ * `common.includeFrontmatter`). This class is deliberately NOT wired
  * into the RFC-5101 built-in registry yet — that switch, plus the dual-run
  * replacement of the normalized-HTML `LegacyMarkdownExporter`, is Story C.
  *
@@ -29,6 +31,7 @@ import {
 	type ProfileExporter,
 	type ValidatedDocumentProfile
 } from '../../contracts';
+import { renderLegacyFrontmatter } from './frontmatter';
 import { renderProfileMarkdown } from './renderer';
 
 /** The only format this exporter serves (RFC-5101 closed set member). */
@@ -67,9 +70,15 @@ export class LegacyProfileMarkdownExporter implements ProfileExporter {
 		}
 
 		const rendered = renderProfileMarkdown(profile);
+		// Story B: frontmatter reads only the profile's metadata claims (never
+		// the page head/base) and is a pure prefix of the body output; it never
+		// changes the outcome status.
+		const output = canonicalOptions.common?.includeFrontmatter
+			? `${renderLegacyFrontmatter(profile)}${rendered.output}`
+			: rendered.output;
 		if (rendered.degradations.length === 0) {
 			return createExportSuccess({
-				output: rendered.output,
+				output,
 				mediaType: MEDIA_TYPE,
 				diagnostics: rendered.diagnostics,
 				capabilities: rendered.capabilities
@@ -83,7 +92,7 @@ export class LegacyProfileMarkdownExporter implements ProfileExporter {
 			});
 		}
 		return createExportLossy({
-			output: rendered.output,
+			output,
 			mediaType: MEDIA_TYPE,
 			diagnostics: rendered.diagnostics,
 			capabilities: rendered.capabilities,
