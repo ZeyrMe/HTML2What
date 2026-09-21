@@ -1,0 +1,5 @@
+{
+	"schemaVersion": 1,
+	"policy": "RFC-5103 compatibility allowlist: every entry registers one accepted artifact hash difference. Entries require a reason, an owning RFC, a reviewer, and an expiry date; expired or stale entries are rejected fail-closed. Breaking entries never pass silently. Keep this list empty by default.",
+	"entries": []
+}

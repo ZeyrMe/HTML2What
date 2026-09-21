@@ -6,7 +6,7 @@
 
 ## Story A：建立只读 baseline manifest
 
-### 状态：已实现（执行 Agent 自测通过，单测待补）
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
 
 **实现**：`scripts/compatibility/baseline-manifest.mjs`（DOM-free、依赖-free，仅用 `node:` 内置模块）。只读扫描 `tests/fixtures/*.html` 与 `tests/expected/**`，生成确定性 manifest：
 
@@ -58,11 +58,70 @@ node scripts/compatibility/baseline-manifest.mjs --write docs/generated/release/
 
 ## Story B：实现 diff 分类与 allowlist
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
+**实现**：`scripts/compatibility/diff-classifier.mjs`（DOM-free、依赖-free，仅 `node:` 内置模块，不依赖 Story A 脚本的可导入性）。以 Story A baseline manifest 与 current manifest 为输入，比较 Markdown / Profile / diagnostics artifact 的 UTF-8 SHA-256 字节 hash：
+
+- 比较范围：Markdown / Profile / diagnostics artifact 的字节 hash 差异，**以及每条 fixture 的 `fixture.sha256` 输入变化**（`kind: "fixture"`，`path` 即 fixture 路径）：fixture 输入变化同样默认 `byte`，既可经 allowlist/classification 显式登记（例如配合 `defect`/`breaking` 分类），否则 fail-closed 报未登记；报告排序仍按 `(fixture, path)` 稳定。任何 hash 差异默认分类为 `byte`；调用方可通过 `--classifications <json>`（数组 `{fixture, path, category}`，字段精确、拒绝重复与未变化项）显式声明 `semantic`/`defect`/`breaking`。AST/semantic 等价绝不自动判定——工具不做任何等价推导，semantic 仅接受人工显式声明，且仍必须登记 allowlist 才放行（fail-closed）。
+- 分类条目必须锚定真实 hash diff：指向未变化或不存在的条目直接 exit 1。
+
+**接口**：
+
+```bash
+node scripts/compatibility/diff-classifier.mjs \
+  --baseline docs/generated/release/markdown-baseline-manifest.json \
+  --current <manifest> \
+  [--allowlist <path>] [--classifications <json>] [--json]
+```
+
+- 退出码：0 = 无 diff 或全部已登记且非 breaking；1 = 存在未登记/breaking 差异或任何 schema/校验错误；2 = 命令行参数错误。`--help` 输出用法。
+- 输出确定性 JSON（`--json`）或人读摘要：逐项 `fixture/path/kind/category/status`（status ∈ allowed|unregistered|breaking），按 `(fixture, path)` 稳定排序；只含相对路径、分类、状态、计数——无绝对路径、无时间戳、无正文、无秘密全文。同输入两次运行字节一致。
+
+**allowlist schema**（每条字段精确，拒绝未知/缺失字段）：
+
+```json
+{ "fixture": "tests/fixtures/x.html", "path": "tests/expected/x.md",
+  "category": "byte", "reason": "…", "rfc": "RFC-5103",
+  "reviewer": "alice", "expires": "2999-01-01" }
+```
+
+- `category` 仅 `byte|semantic|defect|breaking`；allowlist 条目 category 必须与实际分类一致，不一致按未登记处理。
+- `rfc` 必须匹配 `RFC-<数字>`；`reviewer` 非空；`expires` 为 ISO `YYYY-MM-DD` 合法日历日期（拒绝 02-30 等翻转日期）且不得早于当天，过期条目在加载即拒绝。
+- 重复 `fixture`+`path` key 拒绝；条目匹配不存在或未变化项（stale）拒绝而非忽略，必须清理。
+- **breaking 永不静默放行**：即使已登记，status 仍为 `breaking` 且 exit 1，需显式重建 baseline。
+
+**manifest 校验**：baseline/current 均按 Story A schema 严格校验（未知字段、非法 hash、绝对/含 `..`/反斜杠路径、重复 fixture、counts 求和不符均 exit 1），并拒绝两 manifest fixture 集不一致、同一 fixture 的 artifact 集变化（路径变更/数量变更/diagnostics 出现性变更）。
+
+**仓库默认策略**：`docs/generated/release/compatibility-allowlist.json`（默认空 entries，`--allowlist` 缺省时使用；默认文件缺失视为空 allowlist 即 fail-closed，显式指定却不存在则 exit 1）。策略文档：`docs/generated/release/compatibility-allowlist-policy.zh-CN.md`。
+
+**边界**：未修改 `tests/**`、未写入 `tests/expected`、未自动更新任何 golden；未修改 `package.json`。脚本内无显式 `any`（类型以 `unknown` + 结构化 `@typedef`（`Artifact`/`ManifestEntry`/`Manifest`/`AllowlistEntry`/`Diff`）处理），`npm run lint:types` 与 `npm run typecheck` 均通过。
+
+**执行 Agent 自测**（临时输入文件于验证后删除，未触碰仓库 `tests/**`）：
+
+| 场景 | 结果 |
+| --- | --- |
+| baseline == current，无 diff | exit 0，summary 全零 |
+| 1 处 markdown + 1 处 profile + 1 处 fixture 输入变化且无 allowlist | exit 1，3 项 unregistered/byte（含 `kind=fixture`） |
+| 上述三类均登记 allowlist（byte + semantic + defect，含 `--classifications`） | exit 0，3 项 allowed，fixture 变化以 `kind=fixture`/`category=defect` 报告 |
+| fixture 输入变化已登记但缺分类（allowlist=defect、实际=byte） | exit 1，按未登记处理 |
+| allowlist category 与实际分类不一致（semantic 登记、实际 byte） | exit 1，按未登记处理 |
+| fixture 集不一致（current 缺 fixture） | exit 1，fixture-set 错误 |
+| manifest 未知字段 / 非法 hash / 绝对路径 | exit 1 |
+| allowlist 未知字段 / 缺 reviewer / 非法 category / 非法 RFC（`5103`） | exit 1 |
+| `expires` 非法日历日期（`2026-02-30`）/ 已过期（`2020-01-01`） | exit 1 |
+| allowlist 重复 key / stale 条目（匹配不存在项） | exit 1 |
+| classification 指向未变化项 / 指向不存在项 | exit 1 |
+| 已登记 breaking（分类 + allowlist 均 breaking） | status=breaking，exit 1（不静默放行） |
+| 未登记 breaking 分类 | exit 1 |
+| 显式 `--allowlist` 文件不存在 / `--baseline`/`--current` 缺失 / 未知参数 | exit 1 / exit 2 / exit 2 |
+| 同输入两次 `--json` 输出（含 fixture 变化场景） | 字节一致 |
+| `rg '\bany\b'` 检查脚本内显式 `any` | 无（仅英文注释中的普通词义 any）；`npm run lint:types` 通过 |
+
 交付：分类 byte/semantic/defect/breaking diff；allowlist 必须包含 RFC、原因、审核和到期条件。
 
-测试：新增 `tests/unit/compatibility-diff.test.ts`，覆盖每类差异、过期/无 RFC allowlist 拒绝。
+测试：新增 `tests/unit/compatibility-diff.test.ts`，覆盖每类差异、过期/无 RFC allowlist 拒绝；聚焦测试 `11/11` 通过。
 
-验收：AST 等价不能自动替代 legacy 字节兼容。
+验收：AST 等价不能自动替代 legacy 字节兼容。（工具不做任何等价推导，semantic 仅人工显式声明且仍需登记。）
 
 ## Story C：接入 CI compatibility report
 
@@ -71,4 +130,3 @@ node scripts/compatibility/baseline-manifest.mjs --write docs/generated/release/
 测试：新增 `tests/integration/compatibility-report.test.ts`，模拟 clean/diff/allowed/secret 输入。
 
 验收：干净 checkout 可复现，报告不修改 golden。
-
