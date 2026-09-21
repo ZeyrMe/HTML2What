@@ -81,6 +81,7 @@ export type ProfileDiagnosticCode =
 export type NormalizeDiagnosticCode =
 	| 'NORMALIZE_FOOTNOTE_ADOPTED'
 	| 'NORMALIZE_FOOTNOTE_DANGLING'
+	| 'NORMALIZE_FOOTNOTE_DUPLICATE'
 	| 'NORMALIZE_HEADING_LEVEL_ADJUSTED'
 	| 'NORMALIZE_CODE_BLOCK_WRAPPED'
 	| 'NORMALIZE_MATH_CONVERSION_FAILED'
@@ -322,6 +323,13 @@ const NORMALIZE_ENTRIES: Readonly<
 		stage: 'normalize',
 		details: [{ name: 'refId', type: 'string', required: true }],
 		message: 'A footnote reference had no matching footnote definition.'
+	},
+	NORMALIZE_FOOTNOTE_DUPLICATE: {
+		severity: 'warning',
+		recoverable: true,
+		stage: 'normalize',
+		details: [{ name: 'footnoteId', type: 'string', required: true }],
+		message: 'Multiple footnote definitions shared one id; the first in document order was kept.'
 	},
 	NORMALIZE_HEADING_LEVEL_ADJUSTED: {
 		severity: 'info',

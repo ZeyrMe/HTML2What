@@ -31,6 +31,13 @@
 
 验收：过滤后无悬空引用，backref 不写入正文语义。
 
+### Story B 实现说明（已实现）
+
+- 新增 `src/handlers/footnotes/definition-contracts.ts`、`definition-reader.ts` 与 `recover-handler.ts`（`footnote.recover`，`recover` 阶段，engine-internal，未接入 orchestrator）。复用 Story A `readFootnoteReferences`，定位 list-item、external labeled、hidden（attribute 层）与 sidenote 定义及定义区容器 root。
+- 引用与定义建立双向关系：稳定共享 id 写入 `data-defuddle-footnote-id`，状态写入 `data-defuddle-footnote`（`ref`/`definition`/`definition-root`/`dangling`/`duplicate-definition`）；定义与 root 以 `verbatim` 保护标记返回（related root 信号留给 Story C）。
+- 缺失定义产生 `NORMALIZE_FOOTNOTE_DANGLING`；重复定义新增闭集代码 `NORMALIZE_FOOTNOTE_DUPLICATE`（首定义胜出，不静默覆盖）；定义内 backlink 元素被摘除，显示符号不进入正文语义。
+- 幂等（root `data-defuddle-footnote-scan=done`）、确定性（文档序）、fail-closed（reader 失败/抛错→`PIPELINE_RECOVER_FAILED`+保护），无 linkedom/JSDOM/浏览器全局依赖。
+
 ## Story C：实现并切换 callout handler
 
 交付：映射 GitHub/Bootstrap/Obsidian/Hugo type/title/content，未知类型降级；切换脚注/callout 家族。
