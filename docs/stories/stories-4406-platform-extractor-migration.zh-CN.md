@@ -12,6 +12,17 @@
 
 验收：只做盘点，不改行为；清单生成稳定。
 
+### Story A 实现说明（已实现）
+
+- 新增 `src/extractors/migration-inventory.ts`，冻结 28 条审阅记录：26 个 registry concrete extractor 加 `BaseExtractor` / `ConversationExtractor` 两个共享抽象支撑类。
+- 每条记录固定包含 URL/DOM match 摘要、`dom/selector/html/api` 输入模式、绕过阶段、可复用 family handler、现有 fixture 和目标 adapter 模块；清单是纯数据，不导入 DOM、registry 或 extractor 实现。
+- `ExtractorRegistry.snapshot()` 提供只读 concrete registration identity snapshot；`validateExtractorMigrationInventory()` 对 registry 与清单执行一对一、无缺失/重复/漂移校验，不参与运行时选择或解析。
+
+### Story A 独立验收（已通过）
+
+- `tests/unit/extractor-migration-inventory.test.ts`：覆盖 26 个 registry 项与 28 条总清单的一一对应、深冻结、fixture 存在性、确定性和 registry 漂移报告。
+- `npm test` 与 `npm run test:jsdom` 均为 128 文件、1117 用例通过；`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors` 与 `family:manifest:check` 全部通过。
+
 ## Story B：分批迁移规则与 source adapter
 
 交付：按纯 selector、同步 content、异步 API 三批迁移；站点特例最小化，组件语义复用 family handler。
@@ -27,4 +38,3 @@
 测试：全量 fixture、extractor security/options/attributes、双 DOM 与 import-boundary 测试；新增静态测试阻止 core 导入具体 extractor。
 
 验收：新增平台无需修改 orchestrator，旧 BaseExtractor 生产调用归零。
-

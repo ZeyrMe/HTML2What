@@ -35,6 +35,24 @@ interface ExtractorMapping {
 	extractor: ExtractorConstructor;
 }
 
+/**
+ * One row of the read-only registration snapshot.
+ *
+ * Carries only the stable identity (id + display name) of a registered
+ * concrete extractor. The raw URL patterns, constructor, and pipeline state
+ * stay private to the registry so the snapshot can be consumed as pure
+ * contract data without leaking original page values or absolute paths.
+ */
+export interface ExtractorRegistrySnapshotEntry {
+	readonly extractorId: string;
+	readonly extractorName: string;
+}
+
+/** Derive the stable extractor id from a constructor name (mirrors defuddle). */
+function extractorIdFromConstructor(constructorName: string): string {
+	return constructorName.replace('Extractor', '').toLowerCase();
+}
+
 export class ExtractorRegistry {
 	private static mappings: ExtractorMapping[] = [];
 
@@ -238,6 +256,30 @@ export class ExtractorRegistry {
 
 	static register(mapping: ExtractorMapping) {
 		this.mappings.push(mapping);
+	}
+
+	/**
+	 * Read-only, deeply frozen enumeration of the registered concrete
+	 * extractors, keyed by their stable id.
+	 *
+	 * RFC-4406 Story A: this is the sole contract surface the migration
+	 * inventory uses to verify that every registered extractor has exactly
+	 * one inventory entry. It is strictly additive — never called by
+	 * {@link findExtractor} or the parse pipeline — and exposes no raw URL
+	 * patterns, DOM, or page-derived values. Duplicate registrations of the
+	 * same constructor collapse to a single row; ordering follows the
+	 * registry's registration order, which is stable across a run.
+	 */
+	static snapshot(): readonly ExtractorRegistrySnapshotEntry[] {
+		const seen = new Map<string, ExtractorRegistrySnapshotEntry>();
+		for (const { extractor } of this.mappings) {
+			const extractorName = extractor.name;
+			const extractorId = extractorIdFromConstructor(extractorName);
+			if (!seen.has(extractorId)) {
+				seen.set(extractorId, Object.freeze({ extractorId, extractorName }));
+			}
+		}
+		return Object.freeze(Array.from(seen.values()));
 	}
 
 	static findExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions): BaseExtractor | null {
