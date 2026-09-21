@@ -12,6 +12,17 @@
 
 验收：reader 只读且可重复。
 
+### Story A 实现说明（已实现）
+
+- 新增 `src/handlers/footnotes/evidence-contracts.ts` 与 `evidence-reader.ts`，通过 RFC-4201 `DomElement` port 只读识别 anchor、sup、inline、sidenote reference，输出候选 `candidateId`、label、marker、稳定 order 和结构证据。
+- 候选与非候选显式分离：方程/定理等交叉引用、opaque numeric anchor、definition backlink 与裸数字 sup 分别进入拒绝结果；`pre/code/script/style` 子树不会被扫描。定义移动、双向链接与 backref 生成保留给 Story B。
+- reader 为 engine-internal 模块，不接入公共 API，不依赖 linkedom/JSDOM 或宿主全局；超过节点预算与非元素输入 fail-closed。
+
+### Story A 独立验收（已通过）
+
+- `tests/contract/footnote-reference.test.ts`：20 个测试，覆盖多引用、数字 anchor、sup/inline/sidenote、方程误报、backlink、重复读取、protected subtree 与 fail-closed；linkedom/JSDOM 双后端均通过。
+- 独立回归：`npm test` 与 `npm run test:jsdom` 均为 125 文件、1099 用例通过；typecheck、类型/DOM/module-boundary、innerHTML、behavior 与 family manifest 门禁通过。
+
 ## Story B：恢复定义与外部脚注区
 
 交付：定位隐藏/正文外定义、建立双向关系和保护状态，缺失/重复产生诊断。
@@ -27,4 +38,3 @@
 测试：新增 `tests/contract/callout-handler.test.ts`，覆盖三类已知与 unknown；运行 bootstrap/hugo/obsidian fixtures 和全量 golden。
 
 验收：视觉 class 不进入 Profile，footnote/callout 可独立禁用测试。
-
