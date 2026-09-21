@@ -28,6 +28,14 @@
 
 验收：handler 不决定 Markdown fence。
 
+### Story B 实现说明（已实现）
+
+- 新增 `src/handlers/code/recover-handler.ts`，统一处理 native、Prism、highlight.js、Pygments、Chroma、Rouge、SyntaxHighlighter、Shiki/rehype-pretty-code、CodeMirror 与 Verso 代码片段；所有 DOM 读写均通过 RFC-4201 `DomAdapter`。
+- 以 DOM text semantics 重建单一 `pre > code`：token span 只贡献一次文本，行号 gutter、flex gutter、toolbar、button、style、svg、hover chrome 均不进入源码；保留特殊字符、源码空白、尾换行和 `<pre>` 的首换行规则；CodeMirror 只读取 `.cm-content`。
+- 在 marker `data-defuddle-code="recovered"` 上记录高亮器、无冲突语言和 caption evidence；缺少或冲突的语言证据不猜测；`verbatim` protection marker 保证后续 pipeline 不移除源码。
+- 仅合并明确连续且同语言的 Verso `hl lean` 片段，普通相邻 code block 保持分离；前后双向合并及 recovery marker 保证重复执行幂等。reader 或提取超限时原节点 fail-closed 保留并标记 `fallback`，诊断使用闭集 `PIPELINE_RECOVER_FAILED`。
+- 新增独立契约测试覆盖上述行为、失败保留、幂等和 public API 边界；linkedom 全量 120 文件/1041 用例、jsdom 全量 120 文件/1041 用例均通过。
+
 ## Story C：切换代码家族并冻结 Profile
 
 交付：迁移 `elements/code.ts` 与相关 standardize 分支，生成 code Profile golden。
