@@ -22,11 +22,19 @@
 
 ## Story B：实现结构化 Plain Text renderer
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
 交付：为 heading/list/quote/code/table/image/link/math/footnote 定义可读分隔与 fallback。
 
 测试：新增 `tests/unit/plain-text-exporter.test.ts`，每个 Profile kind 有精确 golden，覆盖链接 URL option 和图片 alt。
 
 验收：不通过 HTML `textContent` 间接实现。
+
+### Story B 实现记录
+
+- 生产代码：`src/exporters/plain-text/renderer.ts` 直接遍历 Profile 生成 heading/list/quote/code/table/image/link/math/footnote/figure/callout 文本；链接 URL 仅在显式 option 开启且再次通过 scheme allowlist 时输出，unknown node 保留子文本并产生 diagnostics。输出始终收敛为单尾换行，空文档也保持该契约。
+- 主 Agent 测试：`tests/unit/plain-text-exporter.test.ts`，覆盖结构化 golden、链接 URL option、图片 fallback、未知节点诊断、URL 再验证和空文档尾换行，`3/3` 通过。
+- 独立门禁：`npm test`、`npm run test:jsdom` 均 `147 files / 1247 tests`；`npm run typecheck`、`npm run lint:types`、`npm run lint:boundaries`、`npm run lint:module-boundaries`、`npm run lint:innerhtml` 通过。
 
 ## Story C：注册格式并完成能力/性能验收
 
