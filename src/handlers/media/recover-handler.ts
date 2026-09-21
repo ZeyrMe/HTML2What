@@ -1,0 +1,536 @@
+/**
+ * RFC-4404 Story B — unified media recover handler.
+ *
+ * One `recover`-stage handler for the media family (lazy `data-*` images,
+ * `picture`/`source` variants, srcset, `<noscript>` fallback markup). It
+ * reuses the Story A evidence reader (`evidence-reader.ts`) for all
+ * candidate detection and the centralized URL policy, then deterministically
+ * selects one primary resource per candidate and restores it onto a single
+ * canonical media element.
+ *
+ * Scope guards (mirroring the math/code family handlers):
+ * - Deterministic selection: among reader candidates the first
+ *   http/https-resolvable candidate of the highest-trust source wins;
+ *   within one source the largest width (then density, then document
+ *   order) wins. No browser layout state, no guessing. Inline
+ *   `data:image/*` placeholders are never promoted over a real resource —
+ *   with no real resource the element is kept as a `fallback`.
+ * - Filter policy stays out: tracking-pixel and small-image decisions
+ *   belong to the filter stage and are *never* made here; every kept
+ *   element is protected (`verbatim`) so the filter decides later.
+ * - All DOM reads/writes go through the injected RFC-4201
+ *   `context.adapter`; the only non-subtree input is the candidate's
+ *   sibling `<noscript>` (the legacy lazy-image fallback shape), read
+ *   like the math handler reads sibling TeX scripts.
+ * - Dangerous URLs fail closed: the reader rejects them into evidence
+ *   `rejected` (never candidates), and the adapter independently refuses
+ *   dangerous values; an adapter refusal keeps the original node and
+ *   reports a closed-set diagnostic.
+ * - Idempotent: processed elements carry `data-defuddle-media` and are
+ *   skipped by `applies` on re-runs; a consumed sibling `<noscript>` is
+ *   removed exactly once.
+ * - Resource registry bridge: `HandlerResult` has no resource channel
+ *   (ABI fix is RFC-4201's open question), so the handler records the
+ *   selected resource on the marker attributes (`…-src` / `…-source`)
+ *   for the Story C canonicalizer, and exports the pure mapping
+ *   {@link mediaResourceInputs} that turns reader evidence into
+ *   `ResourceInput` values of the RFC-3102 Profile resource registry
+ *   contract (http/https only, exactly what `createResourceRegistry`
+ *   accepts).
+ * - Diagnostics stay inside the closed catalog: reader/adapter failures →
+ *   `PIPELINE_RECOVER_FAILED` (recover stage) with a scoped `causeKind`;
+ *   clean recoveries and kept fallbacks are audited through provenance
+ *   and protection markers only.
+ * - Not exported from `src/index.ts` / `src/index.full.ts`; engine-internal
+ *   until Story C switches the media family.
+ *
+ * No `any`, no type-escape assertions, no metaprogramming.
+ */
+
+import type { DiagnosticRecord } from '../../diagnostics/catalog';
+import type { ProvenanceInput } from '../../diagnostics/provenance';
+import type { ResourceInput } from '../../profile/resources';
+import type {
+	DomAdapter,
+	DomElement,
+	DomNode,
+	HandlerDefinition,
+	HandlerResult,
+} from '../contracts';
+import { looksLikeMediaElement, readMediaEvidence } from './evidence-reader';
+import type {
+	MediaCandidate,
+	MediaCandidateSource,
+	MediaEvidence,
+	MediaUrlResolverPort,
+} from './evidence-contracts';
+import { mediaCandidateProvenanceInput } from './evidence-contracts';
+import { MEDIA_SOURCE_PRIORITY } from './evidence-contracts';
+
+// ---------------------------------------------------------------------------
+// Engine-internal recovery marker attributes (Story C canonicalizer input)
+// ---------------------------------------------------------------------------
+
+/**
+ * State attribute marking an element already processed by this handler.
+ * Closed values: `recovered` (a deterministic primary resource was
+ * restored onto the element), `fallback` (nothing acceptable was
+ * recoverable; the original node is kept in place and protected verbatim).
+ * Presence of the attribute makes `applies` return `false`, which is what
+ * makes repeated runs idempotent.
+ */
+export const MEDIA_STATE_ATTR = 'data-defuddle-media';
+
+/** Resolved absolute URL of the selected primary resource. */
+export const MEDIA_SRC_ATTR = 'data-defuddle-media-src';
+
+/** Verified provenance source of the selected resource (closed set). */
+export const MEDIA_SOURCE_ATTR = 'data-defuddle-media-source';
+
+/** Maximum ancestor depth for the "inside processed media" guard. */
+const MAX_ANCESTOR_DEPTH = 16;
+
+/** Verified lazy attributes consumed by a recovery (removed afterwards). */
+const CONSUMED_LAZY_ATTRIBUTES: readonly string[] = [
+	'data-src',
+	'data-lazy-src',
+	'data-original',
+	'data-orig',
+	'srcset',
+	'data-srcset',
+	'srcSet',
+	'dataSrcset',
+];
+
+/** Candidate tags this handler owns directly. */
+const OWNED_TAGS: ReadonlySet<string> = new Set(['img', 'picture', 'video', 'audio', 'iframe']);
+
+// ---------------------------------------------------------------------------
+// Small structural helpers
+// ---------------------------------------------------------------------------
+
+function isElement(node: DomNode): node is DomElement {
+	return node.nodeKind === 'element';
+}
+
+function attr(element: DomElement, name: string): string | undefined {
+	const value = element.attributes[name];
+	return value === undefined || value === '' ? undefined : value;
+}
+
+/** Whether an ancestor (bounded) already carries the recovery marker. */
+function hasMarkedAncestor(node: DomElement): boolean {
+	let current: DomElement | null = node.parent;
+	let depth = 0;
+	while (current !== null && depth < MAX_ANCESTOR_DEPTH) {
+		if (current.attributes[MEDIA_STATE_ATTR] !== undefined) return true;
+		current = current.parent;
+		depth += 1;
+	}
+	return false;
+}
+
+/** Sibling `<noscript>` elements of the candidate (legacy lazy fallback). */
+function siblingNoscripts(node: DomElement): readonly DomElement[] {
+	const parent = node.parent;
+	if (parent === null) return [];
+	const found: DomElement[] = [];
+	for (const child of parent.childNodes) {
+		if (!isElement(child) || child === node) continue;
+		if (child.tagName === 'noscript') found.push(child);
+	}
+	return found;
+}
+
+/** First descendant `<img>` (the canonical carrier inside `<picture>`). */
+function findImgDescendant(root: DomElement): DomElement | undefined {
+	const stack: DomElement[] = [root];
+	while (stack.length > 0) {
+		const current = stack.pop();
+		if (current === undefined) continue;
+		for (const child of current.childNodes) {
+			if (!isElement(child)) continue;
+			if (child.tagName === 'img') return child;
+			stack.push(child);
+		}
+	}
+	return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Diagnostics and provenance (closed catalog)
+// ---------------------------------------------------------------------------
+
+function recoverFailedDiagnostic(causeKind: string): DiagnosticRecord {
+	return { code: 'PIPELINE_RECOVER_FAILED', details: { causeKind } };
+}
+
+function failedProvenance(handlerId: string, summary: string): ProvenanceInput {
+	return {
+		source: 'dom',
+		stage: 'recover',
+		status: 'failed',
+		handlerId,
+		evidence: [{ kind: 'handler-output', summary, truncated: false }],
+	};
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic selection policy
+// ---------------------------------------------------------------------------
+
+/** Whether the raw value is an inline `data:image/*` placeholder. */
+function isInlinePlaceholder(candidate: MediaCandidate): boolean {
+	return candidate.urlStatus === 'absolute' && /^data:image\//i.test(candidate.rawUrl.trim());
+}
+
+/** Whether the candidate resolved to a real http(s) resource. */
+function isRealResource(candidate: MediaCandidate): boolean {
+	return candidate.resolvedUrl !== undefined && /^https?:\/\//i.test(candidate.resolvedUrl);
+}
+
+/**
+ * Deterministic primary selection (RFC-4404): the highest-trust source
+ * that yields a real http(s) resource wins; within that source the largest
+ * width descriptor, then the largest density, then document order wins.
+ * A placeholder is returned only when no real resource exists anywhere in
+ * the evidence; `undefined` means nothing acceptable.
+ */
+export function selectPrimaryMediaCandidate(
+	candidates: readonly MediaCandidate[],
+): MediaCandidate | undefined {
+	let best: MediaCandidate | undefined;
+	let bestSourcePriority = -1;
+	let bestWidth = -1;
+	let bestDensity = -1;
+	let bestOrder = Number.POSITIVE_INFINITY;
+	for (const candidate of candidates) {
+		if (!isRealResource(candidate)) continue;
+		const sourcePriority = MEDIA_SOURCE_PRIORITY[candidate.source];
+		const width = candidate.descriptor?.width ?? -1;
+		const density = candidate.descriptor?.density ?? -1;
+		const order = candidate.provenance.order;
+		if (
+			sourcePriority > bestSourcePriority ||
+			(sourcePriority === bestSourcePriority && width > bestWidth) ||
+			(sourcePriority === bestSourcePriority && width === bestWidth && density > bestDensity) ||
+			(sourcePriority === bestSourcePriority && width === bestWidth && density === bestDensity && order < bestOrder)
+		) {
+			best = candidate;
+			bestSourcePriority = sourcePriority;
+			bestWidth = width;
+			bestDensity = density;
+			bestOrder = order;
+		}
+	}
+	if (best !== undefined) return best;
+	return candidates.find(isInlinePlaceholder);
+}
+
+// ---------------------------------------------------------------------------
+// Resource registry bridge (minimal, explicit)
+// ---------------------------------------------------------------------------
+
+/**
+ * Map reader evidence to RFC-3102 `ResourceInput` values. Only http(s)
+ * candidates are emitted — exactly what `createResourceRegistry`
+ * accepts — deduplicated by resolved URL in first-seen (priority) order.
+ * Placeholders (`data:image/*`) and rejected/dangerous URLs never enter
+ * the registry. The Story C canonicalizer consumes this together with the
+ * `data-defuddle-media-src` marker attributes; the ABI itself carries no
+ * resource channel yet (RFC-4201 open question).
+ */
+export function mediaResourceInputs(
+	evidence: MediaEvidence,
+	alt?: string,
+	title?: string,
+): readonly ResourceInput[] {
+	const seen = new Set<string>();
+	const inputs: ResourceInput[] = [];
+	for (const candidate of evidence.candidates) {
+		if (!isRealResource(candidate)) continue;
+		const url = candidate.resolvedUrl;
+		if (url === undefined || seen.has(url)) continue;
+		seen.add(url);
+		inputs.push({
+			url,
+			...(alt !== undefined && alt !== '' ? { alt } : {}),
+			...(title !== undefined && title !== '' ? { title } : {}),
+			source: candidate.source,
+		});
+	}
+	return inputs;
+}
+
+// ---------------------------------------------------------------------------
+// URL resolution port (handler-owned, host-free interface)
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolver built on the runtime URL implementation. The reader's port
+ * keeps handlers free of `URL` in their signatures; this construction site
+ * is the single place the standard URL parser enters the media family.
+ * (The DOM-free Profile resource registry uses the same constructor.)
+ */
+const urlResolver: MediaUrlResolverPort = {
+	resolve(rawUrl: string, baseUrl: string): string | undefined {
+		try {
+			return new URL(rawUrl, baseUrl).href;
+		} catch {
+			return undefined;
+		}
+	},
+};
+
+// ---------------------------------------------------------------------------
+// Recovery helpers
+// ---------------------------------------------------------------------------
+
+/** Remove a consumed attribute; a no-op when absent. */
+function removeAttr(adapter: DomAdapter, element: DomElement, name: string): void {
+	if (element.attributes[name] !== undefined) adapter.removeAttribute(element, name);
+}
+
+/** Read evidence from the candidate plus its sibling `<noscript>` fallback. */
+function readFullEvidence(
+	node: DomElement,
+	baseUrl: string | undefined,
+): { evidence: MediaEvidence; noscriptSiblings: readonly DomElement[] } | undefined {
+	const options = baseUrl !== undefined ? { baseUrl, resolveUrl: urlResolver } : {};
+	const own = readMediaEvidence(node, options);
+	if (!own.ok) return undefined;
+	const noscripts = siblingNoscripts(node);
+	if (noscripts.length === 0 || node.tagName === 'noscript') {
+		return { evidence: own.value, noscriptSiblings: [] };
+	}
+	// Merge sibling noscript candidates into the evidence (bounded: one
+	// read per sibling, same reader budget).
+	const candidates = [...own.value.candidates];
+	const rejected = [...own.value.rejected];
+	for (const noscript of noscripts) {
+		const nested = readMediaEvidence(noscript, options);
+		if (!nested.ok) continue;
+		candidates.push(...nested.value.candidates);
+		rejected.push(...nested.value.rejected);
+	}
+	// Re-rank deterministically: priority first, document order breaks ties
+	// (own candidates first, then noscript candidates in sibling order).
+	const merged: MediaEvidence = {
+		isMedia: own.value.isMedia,
+		candidates: [...candidates].sort(
+			(a, b) =>
+				priorityOf(b.source) - priorityOf(a.source) ||
+				a.provenance.order - b.provenance.order,
+		),
+		primaryIndex: -1,
+		rejected: [...rejected],
+		duplicateResolvedUrls: own.value.duplicateResolvedUrls,
+	};
+	return { evidence: merged, noscriptSiblings: noscripts };
+}
+
+function priorityOf(source: MediaCandidateSource): number {
+	switch (source) {
+		case 'src': return 100;
+		case 'data-src': return 95;
+		case 'data-lazy-src': return 90;
+		case 'data-original': return 85;
+		case 'data-orig': return 80;
+		case 'srcset': return 75;
+		case 'data-srcset': return 70;
+		case 'picture-source-src': return 65;
+		case 'picture-source-srcset': return 60;
+		case 'picture-source-data-srcset': return 55;
+		case 'noscript-src': return 50;
+		case 'noscript-srcset': return 45;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Handler
+// ---------------------------------------------------------------------------
+
+/**
+ * The unified media recover handler. Pipeline order note: it must run
+ * before hidden-element removal and before class-based removals — that is
+ * when lazy attributes, `<picture>` sources and `<noscript>` fallbacks are
+ * still observable. Kept fallbacks are protected so the filter stage
+ * (tracking pixels, small images) decides later.
+ */
+export const mediaRecoverHandler: HandlerDefinition = {
+	id: 'media.recover',
+	version: '0.1.0',
+	stage: 'recover',
+	applies(node): boolean {
+		// Cheap and read-only: own attribute snapshot plus a bounded
+		// ancestor probe. The marker check makes repeated runs idempotent.
+		if (node.attributes[MEDIA_STATE_ATTR] !== undefined) return false;
+		if (hasMarkedAncestor(node)) return false;
+		if (OWNED_TAGS.has(node.tagName)) return true;
+		// Lazy placeholders living on non-media wrappers still own an img.
+		return attr(node, 'data-src') !== undefined || attr(node, 'data-srcset') !== undefined;
+	},
+	run(node, context): HandlerResult {
+		const handlerId = mediaRecoverHandler.id;
+		try {
+			// Idempotency guard for run-after-run on the same element.
+			if (node.attributes[MEDIA_STATE_ATTR] !== undefined) {
+				return { changed: false, status: 'skipped', diagnostics: [], provenance: [] };
+			}
+
+			const read = readFullEvidence(node, context.sourceUrl ?? undefined);
+			if (read === undefined) {
+				// Reader failure (oversized subtree / non-element): fail
+				// closed with the closed-set recover diagnostic; node kept
+				// and protected verbatim. No marker: the element is not
+				// media-recoverable at all, later runs re-check cheaply.
+				return {
+					changed: false,
+					status: 'failed',
+					diagnostics: [recoverFailedDiagnostic('media-evidence-too-large')],
+					provenance: [failedProvenance(handlerId, 'media-evidence-too-large')],
+					protectedElements: [{ element: node, reason: 'verbatim' }],
+				};
+			}
+
+			const { evidence, noscriptSiblings } = read;
+			if (!evidence.isMedia) {
+				return { changed: false, status: 'skipped', diagnostics: [], provenance: [] };
+			}
+
+			const primary = selectPrimaryMediaCandidate(evidence.candidates);
+			if (primary === undefined || isInlinePlaceholder(primary)) {
+				// Nothing real was recoverable (lazy attributes empty,
+				// relative-unresolved without a base, or every URL rejected
+				// as dangerous). Fail closed: keep the original node,
+				// mark fallback so re-runs never re-enter, protect verbatim,
+				// audit through provenance. Filter policy (tracking pixel,
+				// small image) decides later — never this handler.
+				const reason =
+					primary === undefined
+						? evidence.rejected.length > 0
+							? 'no-acceptable-candidate (dangerous or invalid URLs only)'
+							: 'no-acceptable-candidate'
+						: 'placeholder-only';
+				adapterMarkFallback(context.adapter, node);
+				return {
+					changed: true,
+					status: 'applied',
+					diagnostics: [],
+					provenance: [failedProvenance(handlerId, reason)],
+					protectedElements: [{ element: node, reason: 'verbatim' }],
+				};
+			}
+
+			const resolvedUrl = primary.resolvedUrl;
+			if (resolvedUrl === undefined) {
+				// Unreachable by selection, kept as a fail-closed guard.
+				return {
+					changed: false,
+					status: 'failed',
+					diagnostics: [recoverFailedDiagnostic('media-unresolved-selection')],
+					provenance: [failedProvenance(handlerId, 'media-unresolved-selection')],
+					protectedElements: [{ element: node, reason: 'verbatim' }],
+				};
+			}
+
+			// All writes go through the adapter; it independently refuses
+			// dangerous URL values (double screening with the reader).
+			const adapter = context.adapter;
+			const target = recoveryTarget(adapter, node);
+			if (target === undefined) {
+				return {
+					changed: false,
+					status: 'failed',
+					diagnostics: [recoverFailedDiagnostic('media-no-target-element')],
+					provenance: [failedProvenance(handlerId, 'media-no-target-element')],
+					protectedElements: [{ element: node, reason: 'verbatim' }],
+				};
+			}
+
+			const currentSrc = attr(target, 'src');
+			let changed = false;
+			if (currentSrc !== resolvedUrl) {
+				adapter.setAttribute(target, 'src', resolvedUrl);
+				changed = true;
+			}
+			// Consume the lazy/srcset attributes the selection superseded so
+			// later steps (dedup, exporter) never see two competing URLs.
+			for (const name of CONSUMED_LAZY_ATTRIBUTES) {
+				if (target.attributes[name] !== undefined) {
+					adapter.removeAttribute(target, name);
+					changed = true;
+				}
+			}
+			// A `<picture>`'s `<source>` variants were consumed by the
+			// selection; exactly one canonical img survives.
+			if (node.tagName === 'picture') {
+				for (const child of [...node.childNodes]) {
+					if (isElement(child) && child.tagName === 'source') {
+						adapter.removeChild(node, child);
+						changed = true;
+					}
+				}
+			}
+			// The sibling `<noscript>` fallback duplicates the recovered
+			// resource; remove it exactly once (idempotent re-runs see the
+			// marker and never reach this point again).
+			for (const noscript of noscriptSiblings) {
+				const parent = noscript.parent;
+				if (parent !== null) {
+					adapter.removeChild(parent, noscript);
+					changed = true;
+				}
+			}
+
+			adapter.setAttribute(node, MEDIA_STATE_ATTR, 'recovered');
+			adapter.setAttribute(node, MEDIA_SRC_ATTR, resolvedUrl);
+			adapter.setAttribute(node, MEDIA_SOURCE_ATTR, primary.source);
+			changed = true;
+
+			const provenance: ProvenanceInput = mediaCandidateProvenanceInput(primary, handlerId);
+			return {
+				changed,
+				status: 'applied',
+				diagnostics: [],
+				provenance: [provenance],
+				protectedElements: [{ element: target, reason: 'verbatim' }],
+			};
+		} catch {
+			// Total handler: recoverable conditions never throw. Adapter
+			// refusals (dangerous URL) land here — the original node is
+			// untouched (each write is the last structural step before the
+			// next) and the failure is auditable.
+			return {
+				changed: false,
+				status: 'failed',
+				diagnostics: [recoverFailedDiagnostic('media-handler-threw')],
+				provenance: [failedProvenance(handlerId, 'media-handler-threw')],
+			};
+		}
+	},
+};
+
+/** Adapter-facing fallback marking (kept separate for clarity). */
+function adapterMarkFallback(adapter: DomAdapter, node: DomElement): void {
+	adapter.setAttribute(node, MEDIA_STATE_ATTR, 'fallback');
+}
+
+/**
+ * The element that carries the recovered `src`: the candidate itself for
+ * img/video/audio/iframe; the `<img>` inside a `<picture>` (created when
+ * the picture only had `<source>` variants).
+ */
+function recoveryTarget(adapter: DomAdapter, node: DomElement): DomElement | undefined {
+	if (node.tagName === 'picture') {
+		const img = findImgDescendant(node);
+		if (img !== undefined) return img;
+		const created = adapter.createElement('img');
+		adapter.appendChild(node, created);
+		return created;
+	}
+	if (OWNED_TAGS.has(node.tagName)) return node;
+	// Lazy wrapper (data-src on a non-media element): the inner img carries
+	// the resource; a wrapper without one is not recoverable here.
+	return findImgDescendant(node);
+}

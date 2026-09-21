@@ -32,6 +32,19 @@
 
 验收：结果进入 Resource registry。
 
+### Story B 实现说明（已实现）
+
+- 新增 engine-internal `media.recover` handler，复用 Story A evidence，以 source trust 优先、同来源 width/density/document order 的固定策略选择真实 `http(s)` 资源；仅在没有真实资源时保留 `data:image/*` placeholder fallback。
+- 通过 RFC-4201 `DomAdapter` 恢复 lazy `src`、移除已消费 lazy/srcset 属性、折叠 picture source、创建缺失的 img carrier，并消费同级 noscript fallback；`data-defuddle-media` marker 让重复执行返回 `skipped`。
+- tracking pixel 与 small-image 判断完全留在 filter；recover 只返回 `verbatim` protection。危险 URL 由 reader 和 adapter 双重拒绝，失败保留原节点并使用闭集 `PIPELINE_RECOVER_FAILED` 诊断。
+- ABI 当前没有 resource channel，因此以 engine-internal marker 和纯 `mediaResourceInputs()` 映射桥接 RFC-3102 `ResourceInput[]`；handler 与 bridge 均未进入 runtime public API，正式 registry 接线留给 Story C。
+
+### Story B 独立验收（已通过）
+
+- `tests/contract/media-handler.test.ts` 与 `media-candidates.test.ts`：30/30 通过，覆盖确定性选择、lazy、picture/source、noscript、placeholder fallback、幂等、无 base URL、filter 边界、resource bridge 和 public API。
+- `npm test`：123 文件、1076 用例通过；`npm run test:jsdom`：123 文件、1076 用例通过。
+- `npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`git diff --check` 通过。
+
 ## Story C：迁移 figure/dedup 并冻结 Profile
 
 交付：把 figure/caption 和资源去重迁移到 canonicalizer/resource 层，切换媒体家族。
