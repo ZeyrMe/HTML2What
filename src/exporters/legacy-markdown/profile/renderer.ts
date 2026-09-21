@@ -9,8 +9,10 @@
  * the defined `unknownBlock`/`unknownInline` fallback. Story B adds the
  * structure/resource mappings: lists (nested, tab-indented), blockquotes,
  * ragged pipe-escaped tables, figures, links, images and code blocks.
- * Math, footnotes and callouts keep their Story A plain-text degradation
- * until Story C.
+ * Story C maps the remaining special semantics natively: display/inline
+ * math (`$$`/`$`), footnote references plus a definitions/index mapping
+ * built from the profile's optional `footnotes` collection, and callouts
+ * as quoted GFM alert blocks — none of these degrade to plain text anymore.
  *
  * Every `ProfileNodeKind` is handled by an exhaustive switch whose default
  * branch is gated on a local `assertNeverRenderer` (the `profile/nodes`
@@ -19,11 +21,13 @@
  * is therefore a compile error, and a value that still slips through at
  * runtime fails loudly instead of being silently mishandled.
  *
- * Kinds whose full mapping still belongs to Story C (math, footnotes,
- * callouts) get a best-effort rendering here — content is never silently
- * dropped — but every such node is explicitly recorded as a degradation
- * (`plain-text` strategy) plus a diagnostic, so the lossy outcome stays
- * queryable per kind until Story C lands and removes the degradation.
+ * Kinds whose full mapping landed in Story C (math, footnotes, callouts)
+ * render their formal legacy markdown semantics — `$$…$$`/`$…$`, `[^label]`
+ * refs with an appended `[^label]: content` definitions section, and
+ * `> [!kind]` quoted callouts — and are reported as `exact` capabilities
+ * with no degradation. Only a `listItem` outside a list (a shape the
+ * RFC-3103 validator rejects) keeps an explicit `plain-text` degradation,
+ * plus the `unknownBlock`/`unknownInline` structural fallbacks.
  * Story B mapped list/blockquote/table/figure/link/image/code natively,
  * mirroring the legacy DOM renderer (`src/markdown.ts`) so the Story C
  * dual-run can compare byte-for-byte.
@@ -47,6 +51,7 @@ import type {
 	ProfileUnknownInlineNode
 } from '../../../profile/nodes';
 import type { ValidatedDocumentProfile } from '../../contracts';
+import type { DocumentProfile } from '../../../profile/document';
 import type {
 	ExportCapabilityEntry,
 	ExportDegradation,
@@ -68,12 +73,19 @@ import {
  * the renderer's declared stable strings until then).
  */
 const DIAGNOSTIC_CODES = Object.freeze({
-	/** A kind whose full mapping still lands in Story C took its declared fallback. */
+	/** A `listItem` reached a block slot outside a list (validator-rejected shape). */
 	unsupportedKind: 'legacy-md/unsupported-kind',
 	/** An `unknownBlock` degradation node was rendered via its children. */
 	unknownBlock: 'legacy-md/unknown-block-fallback',
 	/** An `unknownInline` degradation node was rendered via its children. */
-	unknownInline: 'legacy-md/unknown-inline-fallback'
+	unknownInline: 'legacy-md/unknown-inline-fallback',
+	/**
+	 * A `footnoteRef` label resolved to no definition in the profile's
+	 * `footnotes` collection (including the collection being absent).
+	 * The `[^label]` reference is still emitted — nothing is silently
+	 * dropped — but the dangling reference stays queryable here.
+	 */
+	footnoteRefWithoutDefinition: 'legacy-md/footnote-ref-without-definition'
 } as const);
 
 /** Aggregate result of one render call; consumed by the exporter wrapper. */
@@ -98,6 +110,14 @@ function assertNeverRenderer(value: never): never {
 }
 
 /**
+ * One footnote definition as exposed by the profile's optional `footnotes`
+ * collection (RFC-3102 shape, carried on `profile/document`'s
+ * `DocumentProfile`). Typed through the allowlisted profile data model —
+ * never imported from `profile/references` across the exporter boundary.
+ */
+type ProfileFootnoteDefinition = NonNullable<DocumentProfile['footnotes']>[number];
+
+/**
  * Render the content tree of a validated profile into the legacy markdown
  * flavor. Read-only with respect to the profile; returns the output plus
  * queryable diagnostics, per-kind capabilities and degradations.
@@ -106,7 +126,7 @@ export function renderProfileMarkdown(
 	profile: ValidatedDocumentProfile
 ): ProfileMarkdownRenderResult {
 	const renderer = new LegacyProfileMarkdownRenderer();
-	const output = renderer.renderRoot(profile.content);
+	const output = renderer.renderRoot(profile.content, profile.footnotes);
 	return renderer.finish(output);
 }
 
@@ -115,12 +135,68 @@ class LegacyProfileMarkdownRenderer {
 	private readonly diagnostics: ExportDiagnostic[] = [];
 	private readonly kindCounts = new Map<ProfileNodeKind, number>();
 	private readonly degradationCounts = new Map<ProfileNodeKind, number>();
+	/** Story C: definitions indexed by id (the validator's matching key),
+	 * with the human-readable label as a secondary alias. */
+	private readonly footnoteIndex = new Map<string, ProfileFootnoteDefinition>();
 
-	/** Render the root `content` node (`document` kind expected). */
-	/** Reset per-call state before the traversal starts. */
-	renderRoot(content: ProfileNode): string {
+	/**
+	 * Render the root `content` node (`document` kind expected), then the
+	 * footnote definitions section built from the profile's optional
+	 * `footnotes` collection. Per-call state (including the footnote
+	 * index) is reset before the traversal starts.
+	 */
+	renderRoot(
+		content: ProfileNode,
+		footnotes: readonly ProfileFootnoteDefinition[] | undefined
+	): string {
 		this.listDepth = 0;
-		return this.visitBlock(content, '/content');
+		this.footnoteIndex.clear();
+		if (footnotes !== undefined) {
+			for (const definition of footnotes) {
+				// Primary key is the definition id — the RFC-3103 validator binds
+				// `footnoteRef.reference` against ids. The optional label is a
+				// secondary alias (first definition wins) so legacy profiles
+				// whose references carry marker labels still resolve.
+				if (!this.footnoteIndex.has(definition.id)) {
+					this.footnoteIndex.set(definition.id, definition);
+				}
+				const label = definition.label;
+				if (label !== undefined && !this.footnoteIndex.has(label)) {
+					this.footnoteIndex.set(label, definition);
+				}
+			}
+		}
+		const body = this.visitBlock(content, '/content');
+		return this.appendFootnoteDefinitions(body, footnotes);
+	}
+
+	/**
+	 * Story C footnote definitions section. Definitions available on the
+	 * profile are emitted in profile order as legacy `[^key]: content`
+	 * blocks (key = label when present, else the definition id;
+	 * continuation lines indented four spaces). References were resolved
+	 * inline during traversal; a reference that resolved to no definition
+	 * kept its `[^reference]` output and recorded a stable diagnostic —
+	 * never a silent loss.
+	 */
+	private appendFootnoteDefinitions(
+		body: string,
+		footnotes: readonly ProfileFootnoteDefinition[] | undefined
+	): string {
+		if (footnotes === undefined || footnotes.length === 0) {
+			return body;
+		}
+		const blocks = footnotes.map((definition, position) => {
+			const rendered = this.visitLooseChildren(
+				definition.content,
+				`/footnotes/${position}/content`
+			);
+			const lines = rendered.split('\n');
+			const first = lines[0] ?? '';
+			const rest = lines.slice(1).map(line => (line.length > 0 ? `    ${line}` : ''));
+			return [`[^${definitionLabel(definition)}]: ${first}`, ...rest].join('\n');
+		});
+		return joinBlocks([body, ...blocks]);
 	}
 
 	/** Freeze the per-call accumulators into the aggregate result. */
@@ -215,7 +291,7 @@ class LegacyProfileMarkdownRenderer {
 				return `\`\`\`${language}\n${node.value}\n\`\`\``;
 			}
 			case 'mathBlock':
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
+				// Story C: display math is a native legacy-flavor construct.
 				return `$$\n${node.value}\n$$`;
 			case 'table':
 				return this.visitTable(node, path);
@@ -230,7 +306,7 @@ class LegacyProfileMarkdownRenderer {
 				return joinBlocks([...blocks, caption]);
 			}
 			case 'callout': {
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
+				// Story C: native GFM alert blockquote — kind line then quoted body.
 				const body = joinBlocks(
 					node.children.map((child, index) => this.visitBlock(child, `${path}/children/${index}`))
 				);
@@ -328,7 +404,7 @@ class LegacyProfileMarkdownRenderer {
 			case 'codeInline':
 				return renderCodeSpan(node.value);
 			case 'mathInline':
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
+				// Story C: inline math is a native legacy-flavor construct.
 				return `$${node.value}$`;
 			case 'link':
 				return this.renderLink(node, path);
@@ -338,9 +414,21 @@ class LegacyProfileMarkdownRenderer {
 				)})`;
 			case 'break':
 				return '\n';
-			case 'footnoteRef':
-				this.degrade(node.kind, DIAGNOSTIC_CODES.unsupportedKind, path);
-				return `[^${node.reference}]`;
+			case 'footnoteRef': {
+				// Story C: stable reference output resolved against the profile's
+				// definitions index; when no definition is available the raw
+				// reference is still emitted plus a stable diagnostic — never a
+				// silent loss.
+				const definition = this.footnoteIndex.get(node.reference);
+				if (definition === undefined) {
+					this.diagnostics.push({
+						code: DIAGNOSTIC_CODES.footnoteRefWithoutDefinition,
+						path
+					});
+					return `[^${node.reference}]`;
+				}
+				return `[^${definitionLabel(definition)}]`;
+			}
 			case 'unknownInline':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.unknownInline, path);
 				return this.visitLooseInlineChildren(node, path);
@@ -440,6 +528,17 @@ class LegacyProfileMarkdownRenderer {
 			.map(line => (line.length > 0 ? `> ${line}` : '>'))
 			.join('\n');
 	}
+}
+
+/**
+ * Stable output label of one footnote definition: the human-readable label
+ * (marker text) when present, else the engine-minted definition id — the
+ * same key the appended `[^key]: content` definition line uses, so a
+ * reference and its definition always name the same marker. Pure and
+ * total.
+ */
+function definitionLabel(definition: ProfileFootnoteDefinition): string {
+	return definition.label ?? definition.id;
 }
 
 /**

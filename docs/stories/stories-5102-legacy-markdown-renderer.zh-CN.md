@@ -51,3 +51,11 @@
 测试：新增 `tests/integration/legacy-profile-renderer.test.ts`，运行全部 209 golden、math/code/footnote/callout 精确子集。
 
 验收：零未解释 diff，旧 DOM renderer 生产调用归零。
+
+### Story C 实现说明（生产代码已落地；测试与双跑验收旧主 Agent 负责）
+
+- `src/exporters/legacy-markdown/profile/renderer.ts`：`mathBlock`/`mathInline` 输出 `$$…$$`/`$…$` 正式语义，能力记为 `exact`，不再产生 plain-text degradation；`callout` 以 `> [!kind]` + 逐行引用正文的稳定格式成为正式语义（与旧 DOM renderer 的 alert 格式同构，标题/fold 等 Profile 未携带的字段不伪造）。
+- `footnoteRef` 输出稳定 `[^label]`：Profile 携带 `footnotes` 定义集合时，先构建 definitions/index 映射（主键为定义 id，RFC-3103 校验器即用 id 绑定 reference；可选 label 作为次级别名），引用内联解析为定义的 label（缺 label 时用 id），并在文档末尾按 Profile 顺序追加 `[^key]: content` 定义段（续行缩进四空格）。缺定义时（含集合缺失）保留 `[^reference]` 原样输出并记录稳定诊断 `legacy-md/footnote-ref-without-definition`，不静默丢失。
+- `src/profile/document.ts`：`DocumentProfile` 新增可选 `footnotes` 集合（RFC-3102 `FootnoteDefinition` 形状，type-only 引用）；`src/profile/validation/validator.ts` 的顶层字段白名单相应加入 `footnotes`（全局不变量检查早已支持 duplicate-id / dangling-ref 校验，集合存在时悬空引用在校验边界 fail-closed，renderer 永远拿不到带悬空引用且带定义集合的 Profile）。
+- `src/exporters/registry.ts`：`LegacyProfileMarkdownExporter` 接入 `BUILT_IN_EXPORTER_REGISTRY`，替换 `markdown` 条目的 `renderer: null`；依赖方向为 registry → exporter → renderer/contracts，无循环依赖，`profile/*` 仍为 type-only，通过 module-boundary 门禁。P2 `NormalizedHtml` 适配器未改动。
+- 已知测试锚点更新（主 Agent 验收时处理）：`tests/unit/exporter-registry.test.ts` 中「renderer 为 null / renderer-unavailable」断言钉住的是 Story C 之前的状态，接线后该断言预期失败；其余 1159 个测试全绿。

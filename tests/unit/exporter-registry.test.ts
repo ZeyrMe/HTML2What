@@ -37,7 +37,7 @@ function registryEntry(overrides: Record<string, unknown> = {}): RegisteredExpor
 }
 
 describe('RFC-5101 Story C built-in exporter registry', () => {
-	test('enumerates a frozen built-in registry and honestly reports unavailable renderer', () => {
+	test('enumerates a frozen built-in registry with the Story C markdown renderer', () => {
 		const registry = BUILT_IN_EXPORTER_REGISTRY;
 		const lookup = registry.lookup('markdown');
 
@@ -46,15 +46,17 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 		expect(Object.isFrozen(registry.formats)).toBe(true);
 		expect(lookup.status).toBe('found');
 		if (lookup.status !== 'found') return;
-		expect(lookup.exporter.renderer).toBeNull();
+		expect(lookup.exporter.renderer).not.toBeNull();
+		expect(Object.isFrozen(lookup.exporter.renderer)).toBe(true);
 		expect(Object.isFrozen(lookup)).toBe(true);
 		expect(Object.isFrozen(lookup.exporter)).toBe(true);
 		expect(Object.isFrozen(lookup.exporter.capabilities)).toBe(true);
 
 		const result = runRegisteredExporter(registry, validatedProfile(), 'markdown');
-		expect(result.status).toBe('failure');
-		if (result.status !== 'failure') return;
-		expect(result.diagnostics).toEqual([{ code: 'EXPORT_RENDERER_UNAVAILABLE', path: '' }]);
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		expect(result.output).toBe('');
+		expect(result.diagnostics).toEqual([]);
 		expect(Object.isFrozen(result)).toBe(true);
 	});
 

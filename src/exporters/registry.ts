@@ -11,9 +11,10 @@
  * model RFC-5101 requires.
  *
  * Module constraints (same boundary as `./contracts`):
- * - DOM-free, runtime-import-free: only `./contracts` is imported at
- *   runtime; `profile/*` stays type-only, so the module-boundary gate
- *   accepts this file unchanged.
+ * - DOM-free: runtime imports are limited to `./contracts` and the
+ *   RFC-5102 exporter inside `./legacy-markdown/` (itself DOM-free and
+ *   module-boundary-gated); `profile/*` stays type-only, so the
+ *   module-boundary gate accepts this file unchanged.
  * - No module-level mutable state: the built-in registry is created once
  *   via `createExporterRegistry` and deeply frozen; lookups return frozen
  *   results and never mutate anything.
@@ -21,15 +22,12 @@
  *   `RangeError`; unknown lookups return a frozen `unknown-format` result
  *   instead of guessing.
  *
- * Honest renderer status: RFC-5102 (the legacy Profile -> markdown
- * renderer) is not implemented yet. The `markdown` entry therefore declares
- * `renderer: null` — the format is registered so enumeration, option
- * validation and capability wiring have a stable target, but there is
- * deliberately no executable renderer today. `runRegisteredExporter`
- * surfaces that as a stable failure outcome rather than letting a legacy
- * `NormalizedHtml` exporter masquerade as a `ProfileExporter`. RFC-5102
- * plugs in by replacing the `null` with a real `ProfileExporter`
- * implementation in the literal table below.
+ * Honest renderer status: as of RFC-5102 Story C the `markdown` entry is
+ * backed by the executable `LegacyProfileMarkdownExporter` — the DOM-free
+ * Profile visitor over the legacy markdown flavor. It consumes a
+ * `ValidatedDocumentProfile` only; the P2 `NormalizedHtml` legacy adapter
+ * is deliberately NOT wired here (it consumes a different, unvalidated
+ * input contract and would let raw HTML bypass the Profile boundary).
  */
 
 import {
@@ -49,6 +47,7 @@ import type {
 } from './contracts';
 import type { ProfileNodeKind } from '../profile/nodes';
 import type { ValidatedDocumentProfile } from '../profile/validation/exporter';
+import { LegacyProfileMarkdownExporter } from './legacy-markdown/profile/exporter';
 
 /**
  * One kind's statically declared capability for a registered format. Unlike
@@ -225,19 +224,19 @@ export function createExporterRegistry(
 /**
  * The built-in registry (RFC-5101 Story C). Static and deeply frozen.
  *
- * `markdown` is registered with its media type and no per-kind capability
- * declaration yet (the RFC-5201 matrix owns that), and — honestly —
- * `renderer: null` until RFC-5102 implements the Profile-based legacy
- * markdown renderer. It must not be backed by the P2 `NormalizedHtml`
- * legacy exporter: that exporter consumes a different input contract and
- * wiring it here would let unvalidated HTML bypass the Profile boundary.
+ * `markdown` is registered with its media type, no per-kind capability
+ * declaration yet (the RFC-5201 matrix owns that), and — since RFC-5102
+ * Story C — the executable `LegacyProfileMarkdownExporter`. It must not
+ * be backed by the P2 `NormalizedHtml` legacy exporter: that exporter
+ * consumes a different input contract and wiring it here would let
+ * unvalidated HTML bypass the Profile boundary.
  */
 export const BUILT_IN_EXPORTER_REGISTRY: ExporterRegistry = createExporterRegistry([
 	{
 		format: 'markdown',
 		mediaType: 'text/markdown',
 		capabilities: [],
-		renderer: null
+		renderer: new LegacyProfileMarkdownExporter()
 	}
 ]);
 

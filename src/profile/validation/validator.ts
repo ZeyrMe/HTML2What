@@ -44,6 +44,10 @@ import { extractUrlScheme, VALIDATOR_ALLOWED_URL_SCHEMES } from "../security";
 // model (DOM-free, pure), so the validator enforces exactly the stable-id
 // format the store mints and the two layers cannot drift apart.
 import { isValidProvenanceId } from "../../diagnostics/provenance";
+// RFC-5102 Story C: the canonical `fn<n>` footnote-definition id format is
+// minted by the RFC-3102 reference registry; the validator enforces exactly
+// that format so a malformed id can never reach an exporter.
+import { isValidFootnoteId } from "../references";
 
 /** Closed set of stable validator issue codes. */
 export type ProfileValidationIssueCode =
@@ -72,6 +76,8 @@ export type ProfileValidationIssueCode =
 	| "provenance-confidence-conflict"
 	| "dangling-node-reference"
 	| "dangling-footnote-reference"
+	| "invalid-footnote-id"
+	| "invalid-footnote-label"
 	| "depth-exceeded"
 	| "node-count-exceeded"
 	| "invalid-schema-version"
@@ -1215,6 +1221,11 @@ const PROFILE_FIELDS: readonly string[] = [
 	"resources",
 	"diagnostics",
 	"provenance",
+	// RFC-5102 Story C: optional footnote definitions collection. Its shape
+	// and reference binding are checked by the global invariants pass
+	// (duplicate ids, dangling `footnoteRef` references) whenever present;
+	// the legacy markdown renderer resolves references against it.
+	"footnotes",
 ];
 
 /** Closed set of `DocumentMetadata` properties. */
@@ -1228,6 +1239,9 @@ const CLAIM_FIELDS: readonly string[] = [
 	"confidence",
 	"provenanceRefs",
 ];
+
+/** Closed set of footnote-definition properties (RFC-5102 Story C). */
+const FOOTNOTE_FIELDS: readonly string[] = ["id", "label", "content"];
 
 /** Closed projection fields accepted in the top-level provenance registry. */
 const PROVENANCE_ENTRY_FIELDS: readonly string[] = [
@@ -1422,11 +1436,130 @@ export function validateDocumentProfile(
 		}
 	}
 
+	// RFC-5102 Story C: the optional footnote definitions collection gets
+	// the same fail-closed structural treatment as the content tree — closed
+	// property set, canonical `fn<n>` ids, injection-safe labels (no `]` or
+	// line breaks, which would break the `[^key]: content` markdown surface)
+	// and fully validated content nodes — so a malformed definition can never
+	// reach an exporter renderer.
+	const footnotesCollection = propertyOf(profile, "footnotes");
+	if (footnotesCollection !== undefined) {
+		if (!Array.isArray(footnotesCollection)) {
+			issues.push(
+				issue(
+					"invalid-field-type",
+					"/footnotes",
+					"field 'footnotes' must be an array",
+				),
+			);
+		} else {
+			validateFootnoteDefinitions(footnotesCollection, issues, budget);
+		}
+	}
+
 	// Story B: global duplicate-id / dangling-reference / depth checks run
 	// after the structural pass so structural issues always come first.
 	collectProfileGlobalInvariants(profile, undefined, issues, budget, false);
 
 	return Object.freeze(issues);
+}
+
+/**
+ * RFC-5102 Story C: validate the optional `footnotes` collection entries.
+ * Each definition gets the same fail-closed treatment as a content node:
+ * closed property set, required canonical `fn<n>` id, optional label that
+ * must be an injection-free single-line marker (no `]` or line breaks, the
+ * characters that would break a `[^key]` markdown marker), and a required
+ * `content` array whose children are fully validated as profile nodes.
+ */
+function validateFootnoteDefinitions(
+	footnotes: readonly unknown[],
+	issues: ProfileValidationIssue[],
+	budget: TraversalBudget,
+): void {
+	for (const [index, entry] of footnotes.entries()) {
+		const path = `/footnotes/${index}`;
+		const record = asRecord(entry);
+		if (record === undefined) {
+			issues.push(
+				issue(
+					"invalid-field-type",
+					path,
+					"footnote definition must be an object",
+				),
+			);
+			continue;
+		}
+		checkClosedProperties(
+			record,
+			FOOTNOTE_FIELDS,
+			path,
+			"footnote definition",
+			issues,
+		);
+		const id = propertyOf(record, "id");
+		if (id === undefined) {
+			issues.push(
+				issue("missing-field", `${path}/id`, "missing required field 'id'"),
+			);
+		} else if (typeof id !== "string" || !isValidFootnoteId(id)) {
+			issues.push(
+				issue(
+					"invalid-footnote-id",
+					`${path}/id`,
+					`footnote definition id must match fn<positive integer>, got '${String(id)}'`,
+				),
+			);
+		}
+		const label = propertyOf(record, "label");
+		if (label !== undefined) {
+			if (typeof label !== "string") {
+				issues.push(
+					issue(
+						"invalid-field-type",
+						`${path}/label`,
+						"field 'label' must be a string",
+					),
+				);
+			} else if (label.includes("]") || label.includes("\n") || label.includes("\r")) {
+				issues.push(
+					issue(
+						"invalid-footnote-label",
+						`${path}/label`,
+						"footnote label must not contain ']' or line breaks",
+					),
+				);
+			}
+		}
+		const content = propertyOf(record, "content");
+		if (content === undefined) {
+			issues.push(
+				issue(
+					"missing-field",
+					`${path}/content`,
+					"missing required field 'content'",
+				),
+			);
+		} else if (!Array.isArray(content)) {
+			issues.push(
+				issue(
+					"invalid-field-type",
+					`${path}/content`,
+					"field 'content' must be an array",
+				),
+			);
+		} else {
+			for (const [childIndex, child] of content.entries()) {
+				validateNode(
+					child,
+					`${path}/content/${childIndex}`,
+					issues,
+					0,
+					budget,
+				);
+			}
+		}
+	}
 }
 
 /** Validate metadata claim objects. */
@@ -1901,6 +2034,38 @@ function collectProfileGlobalInvariants(
 			emitDepthIssue,
 			issues,
 		);
+	}
+
+	// RFC-5102 Story C: footnote-definition content trees join the same
+	// global node-id namespace and depth guard as the content tree (a shape
+	// that passes the structural pass is walked; malformed entries were
+	// already reported there and contribute nothing). Entries without a
+	// `content` array — the legacy `footnotes: [{ id }]` shape used by
+	// standalone global-invariant callers — simply contribute no nodes.
+	if (footnotes !== undefined) {
+		for (const [index, entry] of footnotes.entries()) {
+			const entryRecord = asRecord(entry);
+			const entryContent =
+				entryRecord === undefined ? undefined : propertyOf(entryRecord, "content");
+			if (!Array.isArray(entryContent)) {
+				continue;
+			}
+			for (const [childIndex, child] of entryContent.entries()) {
+				collectContentInvariants(
+					child,
+					`/footnotes/${index}/content/${childIndex}`,
+					0,
+					nodeIds,
+					seenNodePaths,
+					reportedDuplicateIds,
+					checkDanglingFootnotes ? definitionIds : undefined,
+					checkDanglingProvenance ? provenanceIds : undefined,
+					budget,
+					emitDepthIssue,
+					issues,
+				);
+			}
+		}
 	}
 
 	// resources: duplicate ids.

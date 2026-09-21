@@ -88,6 +88,17 @@ export interface DocumentProfile {
 	resources: readonly [];
 	diagnostics: readonly [];
 	provenance: readonly ProvenanceEntry[];
+	/**
+	 * Optional footnote definitions (RFC-3102 shape). Omitted by the legacy
+	 * engine path (which carries footnote definitions only inside the DOM
+	 * pipeline); the RFC-3103 validator fail-closed validates this collection
+	 * whenever it is present — closed property set, canonical `fn<n>` ids,
+	 * injection-free labels and fully validated content nodes, plus duplicate
+	 * ids and dangling references in the global invariants — and the
+	 * RFC-5102 markdown renderer resolves `footnoteRef` labels against it.
+	 * Type-only reference: stays within the DOM-free profile modules.
+	 */
+	footnotes?: readonly import("./references").FootnoteDefinition[];
 }
 
 /** Read-only view returned by the profile factory. */

@@ -1,13 +1,15 @@
 /**
- * RFC-5102 Story A — the Profile-based legacy markdown exporter.
+ * RFC-5102 — the Profile-based legacy markdown exporter.
  *
- * Implements the RFC-5101 `ProfileExporter` port over the Story A/B
+ * Implements the RFC-5101 `ProfileExporter` port over the Story A/B/C
  * renderer (`./renderer`): a validated `ValidatedDocumentProfile` in, a
  * frozen discriminated `ExportOutcome` out. Story B adds deterministic
  * YAML frontmatter from profile metadata only (`./frontmatter`, gated by
- * `common.includeFrontmatter`). This class is deliberately NOT wired
- * into the RFC-5101 built-in registry yet — that switch, plus the dual-run
- * replacement of the normalized-HTML `LegacyMarkdownExporter`, is Story C.
+ * `common.includeFrontmatter`). Story C maps math, footnotes and callouts
+ * natively (no plain-text degradation) and wires this exporter into the
+ * RFC-5101 built-in registry (`../../registry`), replacing the placeholder
+ * `renderer: null` markdown entry; the P2 `NormalizedHtml` legacy adapter
+ * stays untouched.
  *
  * Failure policy: with the default `'lossy'` policy any degradation the
  * renderer recorded surfaces as a `lossy` outcome (output preserved, queryable
