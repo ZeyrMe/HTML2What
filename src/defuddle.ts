@@ -1,9 +1,12 @@
 import { MetadataExtractor } from './metadata';
 import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from './types';
-import { ExtractorRegistry } from './extractor-registry';
-import type { ExtractorOptions } from './extractors/_base';
-import { BaseExtractor } from './extractors/_base';
-import { adaptLegacyExtractorSource } from './extractors/legacy-source-adapter';
+import {
+	runAsyncLegacyExtractor,
+	runPreferredAsyncLegacyExtractor,
+	runSyncLegacyExtractor,
+	type LegacyExtractorOptions,
+	type LegacyExtractorRunner
+} from './sources/legacy-extractor-runtime';
 import {
 	MOBILE_WIDTH,
 	BLOCK_ELEMENTS_SELECTOR,
@@ -633,8 +636,8 @@ export class Defuddle {
 	 */
 	async parseAsync(): Promise<DefuddleResponse> {
 		if (this.options.useAsync !== false) {
-			const asyncResult = await this.tryAsyncExtractor(
-				ExtractorRegistry.findPreferredAsyncExtractor.bind(ExtractorRegistry)
+			const asyncResult = await this.tryAsyncSourceExtractor(
+				runPreferredAsyncLegacyExtractor
 			);
 			if (asyncResult) return asyncResult;
 		}
@@ -645,8 +648,8 @@ export class Defuddle {
 			return result;
 		}
 
-		return (await this.tryAsyncExtractor(
-			ExtractorRegistry.findAsyncExtractor.bind(ExtractorRegistry)
+		return (await this.tryAsyncSourceExtractor(
+			runAsyncLegacyExtractor
 		)) ?? result;
 	}
 
@@ -661,12 +664,11 @@ export class Defuddle {
 		try {
 			const url = this.options.url || this.doc.URL;
 			const schemaOrgData = this.getSchemaOrgData();
-			const extractorOpts: ExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
-			const extractor = ExtractorRegistry.findPreferredAsyncExtractor(this.doc, url, schemaOrgData, extractorOpts);
+			const extractorOpts: LegacyExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
+			const execution = await runPreferredAsyncLegacyExtractor(this.doc, url, schemaOrgData, extractorOpts);
 
-			if (extractor) {
-				const extracted = await extractor.extractAsync();
-				return this.getExtractorVariables(extracted.variables) || null;
+			if (execution) {
+				return this.getExtractorVariables(execution.variables) || null;
 			}
 		} catch (error) {
 			console.error('Defuddle', 'Error fetching async variables:', error);
@@ -675,21 +677,27 @@ export class Defuddle {
 		return null;
 	}
 
-	private async tryAsyncExtractor(
-		finder: (document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) => BaseExtractor | null
+	private async tryAsyncSourceExtractor(
+		runner: LegacyExtractorRunner
 	): Promise<DefuddleResponse | null> {
 		try {
 			const url = this.options.url || this.doc.URL;
 			const schemaOrgData = this.getSchemaOrgData();
-			const extractorOpts: ExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
-			const extractor = finder(this.doc, url, schemaOrgData, extractorOpts);
+			const extractorOpts: LegacyExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
+			const startTime = Date.now();
+			const execution = await runner(this.doc, url, schemaOrgData, extractorOpts);
 
-			if (extractor) {
-				const startTime = Date.now();
-				const extracted = await extractor.extractAsync();
+			if (execution) {
 				const pageMetaTags = this._collectMetaTags();
 				const metadata = MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
-				return this.buildExtractorResponse(extracted, metadata, startTime, extractor, pageMetaTags);
+				return this.buildSourceExtractorResponse(
+					execution.contentHtml,
+					execution.variables,
+					execution.extractorId,
+					metadata,
+					startTime,
+					pageMetaTags
+				);
 			}
 		} catch (error) {
 			console.error('Defuddle', 'Error in async extraction:', error);
@@ -777,35 +785,49 @@ export class Defuddle {
 		try {
 			// Use site-specific extractor first, if there is one
 			const url = options.url || this.doc.URL;
-			const extractorOpts: ExtractorOptions = {
-				includeReplies: options.includeReplies as ExtractorOptions['includeReplies'],
+			const extractorOpts: LegacyExtractorOptions = {
+				includeReplies: options.includeReplies as LegacyExtractorOptions['includeReplies'],
 				language: options.language,
 				fetch: options.fetch,
 			};
-			const extractor = ExtractorRegistry.findExtractor(this.doc, url, schemaOrgData, extractorOpts);
-			if (extractor && extractor.canExtract()) {
-				const extracted = extractor.extract();
-				// RFC-2201 Story C: arm the selector-path metadata merge BEFORE
-				// adapting. A structurally invalid selector throws inside
-				// adaptLegacyExtractorSource; historically the recursive pipeline
-				// attempt caught that failure and still merged extractor
-				// variables/extractorType onto its error result, so the merge must
-				// be armed before the adapter can throw. The html path (no
-				// contentSelector) never arms it and returns below untouched.
-				if (extracted.contentSelector) {
+			const extractorRun = runSyncLegacyExtractor(this.doc, url, schemaOrgData, extractorOpts);
+			if (extractorRun.kind === 'selector-adapt-error') {
+				// RFC-2201 Story C: a structurally invalid selector throws inside
+				// the source adaptation; historically the recursive pipeline attempt
+				// caught that failure and still merged extractor
+				// variables/extractorType onto its error result, so the merge is
+				// armed before the original error is rethrown into the catch below.
+				extractorStage = {
+					variables: extractorRun.variables,
+					extractorType: extractorRun.extractorId
+				};
+				throw extractorRun.error;
+			}
+			if (extractorRun.kind === 'stage') {
+				const stageInput = extractorRun.stage;
+				// RFC-2201 Story C: arm the selector-path metadata merge for any
+				// non-html stage (the extractor supplied a contentSelector); the
+				// html path never arms it and returns below untouched.
+				if (stageInput.kind !== 'html') {
 					extractorStage = {
-						variables: extracted.variables,
-						extractorType: extractor.constructor.name.replace('Extractor', '').toLowerCase()
+						variables: extractorRun.variables,
+						extractorType: extractorRun.extractorId
 					};
 				}
-				// Classify the legacy source explicitly. The html input keeps the
-				// direct extractor response path; selector and fallback inputs stay
-				// in this invocation and flow through the shared cleanup pipeline
-				// below — no recursive parseInternal re-entry, and the top-level
-				// retry strategy in parse() is untouched.
-				const stageInput = adaptLegacyExtractorSource(this.doc, extracted);
+				// The html stage keeps the direct source response path; selector
+				// and fallback stages stay in this invocation and flow through the
+				// shared cleanup pipeline below — no recursive parseInternal
+				// re-entry, and the top-level retry strategy in parse() is
+				// untouched.
 				if (stageInput.kind === 'html') {
-					return this.buildExtractorResponse(extracted, metadata, startTime, extractor, pageMetaTags);
+					return this.buildSourceExtractorResponse(
+						stageInput.contentHtml,
+						extractorRun.variables,
+						extractorRun.extractorId,
+						metadata,
+						startTime,
+						pageMetaTags
+					);
 				}
 
 				// kind === 'selector' | 'fallback'. Historical semantics: the
@@ -1829,34 +1851,36 @@ export class Defuddle {
 	}
 
 	/**
-	 * Build a DefuddleResponse from an extractor result with metadata
+	 * Build a DefuddleResponse from a source extractor execution (either the
+	 * sync html stage or an async execution) with metadata
 	 */
-	private buildExtractorResponse(
-		extracted: { contentHtml: string; variables?: { [key: string]: string } },
+	private buildSourceExtractorResponse(
+		contentHtml: string,
+		variables: { [key: string]: string } | undefined,
+		extractorId: string,
 		metadata: ReturnType<typeof MetadataExtractor.extract>,
 		startTime: number,
-		extractor: BaseExtractor,
 		pageMetaTags: MetaTagItem[]
 	): DefuddleResponse {
-		const contentHtml = this._sanitizeExtractorHtml(extracted.contentHtml);
-		const variables = this.getExtractorVariables(extracted.variables);
+		const sanitizedContentHtml = this._sanitizeExtractorHtml(contentHtml);
+		const customVariables = this.getExtractorVariables(variables);
 		return {
-			content: contentHtml,
-			title: extracted.variables?.title || metadata.title,
-			description: extracted.variables?.description || metadata.description,
+			content: sanitizedContentHtml,
+			title: variables?.title || metadata.title,
+			description: variables?.description || metadata.description,
 			domain: metadata.domain,
 			favicon: metadata.favicon,
 			image: metadata.image,
-			language: extracted.variables?.language || metadata.language,
-			published: extracted.variables?.published || metadata.published,
-			author: extracted.variables?.author || metadata.author,
-			site: extracted.variables?.site || metadata.site,
+			language: variables?.language || metadata.language,
+			published: variables?.published || metadata.published,
+			author: variables?.author || metadata.author,
+			site: variables?.site || metadata.site,
 			schemaOrgData: metadata.schemaOrgData,
-			wordCount: this.countHtmlWords(contentHtml),
+			wordCount: this.countHtmlWords(sanitizedContentHtml),
 			parseTime: Math.round(Date.now() - startTime),
-			extractorType: extractor.constructor.name.replace('Extractor', '').toLowerCase(),
+			extractorType: extractorId,
 			metaTags: pageMetaTags,
-			...(variables ? { variables } : {}),
+			...(customVariables ? { variables: customVariables } : {}),
 		};
 	}
 

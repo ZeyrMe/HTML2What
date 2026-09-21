@@ -52,3 +52,16 @@
 测试：全量 fixture、extractor security/options/attributes、双 DOM 与 import-boundary 测试；新增静态测试阻止 core 导入具体 extractor。
 
 验收：新增平台无需修改 orchestrator，旧 BaseExtractor 生产调用归零。
+
+### Story C 实现说明（已实现）
+
+- 新增 `src/sources/legacy-extractor-runtime.ts`，集中承载 registry、BaseExtractor 和具体 extractor 的 legacy runtime 依赖；core 只消费 `runSyncLegacyExtractor` / `runAsyncLegacyExtractor` / `runPreferredAsyncLegacyExtractor` 的冻结 execution。
+- `src/defuddle.ts` 移除 `ExtractorRegistry`、`BaseExtractor` 和 `extractors/*` 直接 import；`tryAsyncExtractor` / `buildExtractorResponse` 旧方法收束为 source adapter 语义，raw extractor 的 `canExtract`、`extract`、`extractAsync` 与 `contentHtml/contentSelector` 兼容转换均留在 source runtime 边界。
+- selector miss、无效 selector、HTML sanitizer、metadata/options、安全清理和 async preferred/fallback 保持原行为；具体 extractor 实现和 registry 注册表不删除，只通过 adapter 进入 core。
+- `docs/generated/release/drill-report.json` 按新增 runtime bundle 重新生成，保证发布 drill 的字节级证据与当前产物一致。
+
+### Story C 独立验收（已通过）
+
+- `tests/integration/extractor-runtime-boundary.test.ts`：4 个用例锁定 core/orchestrator 不得直接导入 registry/具体 extractor、不得调用旧 raw extractor 方法，并验证 runtime 参数转发与冻结 execution。
+- extractor stage/options/security/attributes 相关回归与边界测试通过；linkedom 全量 130 文件、1131 用例通过，JSDOM 全量同为 130 文件、1131 用例通过。
+- `npm run build`、`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors`、`family:manifest:check` 和 release drill 全部通过。
