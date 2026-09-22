@@ -54,4 +54,22 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 
 		expect(renderMarkdownThroughProfile(doc, html)).toBe('Body[^alpha]\n\n[^alpha]: Definition text.');
 	});
+
+	test('preserves callout title and fold markers through the Profile bridge', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = [
+			'<div class="callout" data-callout="info">',
+			'<div class="callout-title"><div class="callout-title-inner">A callout title</div></div>',
+			'<div class="callout-content"><p>Body <strong>content</strong>.</p></div>',
+			'</div>',
+			'<div class="callout" data-callout="faq" data-callout-fold="-">',
+			'<div class="callout-title"><div class="callout-title-inner">Is this foldable?</div></div>',
+			'<div class="callout-content"><p>Hidden body.</p></div>',
+			'</div>'
+		].join('');
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'> [!info] A callout title\n> Body **content**.\n\n> [!faq]- Is this foldable?\n> Hidden body.'
+		);
+	});
 });

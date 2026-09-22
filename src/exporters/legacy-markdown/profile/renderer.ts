@@ -306,11 +306,17 @@ class LegacyProfileMarkdownRenderer {
 				return joinBlocks([...blocks, caption]);
 			}
 			case 'callout': {
-				// Story C: native GFM alert blockquote — kind line then quoted body.
+				// Story C: native callout/alert blockquote — kind line, optional
+				// fold marker (`-`/`+`) and optional verbatim title, then the
+				// quoted body. Nodes without a title render bare `> [!kind]`
+				// (no fabricated title); the adapter defaults the DOM-facing
+				// path to the capitalized kind, matching the legacy renderer.
 				const body = joinBlocks(
 					node.children.map((child, index) => this.visitBlock(child, `${path}/children/${index}`))
 				);
-				return this.prefixQuoteLines(`[!${node.calloutKind}]\n${body}`);
+				const fold = node.fold === undefined ? '' : node.fold;
+				const title = node.title === undefined ? '' : ` ${node.title}`;
+				return this.prefixQuoteLines(`[!${node.calloutKind}]${fold}${title}\n${body}`);
 			}
 			case 'unknownBlock':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.unknownBlock, path);

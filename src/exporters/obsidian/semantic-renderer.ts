@@ -14,12 +14,12 @@
  *   silently, never as a free-form pass-through. Callout children (including
  *   nested callouts) are rendered inside the blockquote; each line, including
  *   blank separator lines, carries the `>` prefix so nesting composes.
- *   As of Profile schema v1.0 the callout node carries no title or fold
- *   field (the RFC-4405 handler consumes them into the HTML intermediate
- *   `data-callout-*` attributes only), so the emitted header is the type
- *   line alone; the type mapping itself is the pure closed-set function
- *   `mapObsidianCalloutKind` and stays the single mapping point when the
- *   Profile schema adds those fields.
+ *   The Profile callout node's optional `title`/`fold` fields
+ *   (RFC-5102 Story C) are not yet rendered by this v1 renderer — the
+ *   header is the type line alone — so a custom title or fold state
+ *   still degrades here; the type mapping itself is the pure closed-set
+ *   function `mapObsidianCalloutKind` and stays the single mapping point
+ *   when this renderer adopts those fields.
  * - **Math** — `mathBlock` renders as Obsidian display math
  *   (`$$` fence on its own lines), `mathInline` as `$…$`; both carry the
  *   serialized TeX source verbatim. The RFC-5201 matrix separately declares
@@ -157,10 +157,32 @@ export function isObsidianCalloutKind(kind: string): boolean {
 /** Mirror of the Profile `ProfileCalloutKind` closed set. */
 const PROFILE_CALLOUT_KINDS = Object.freeze([
 	'note',
+	'abstract',
+	'summary',
+	'tldr',
+	'info',
+	'todo',
 	'tip',
+	'hint',
 	'important',
+	'success',
+	'check',
+	'done',
+	'question',
+	'help',
+	'faq',
 	'warning',
-	'caution'
+	'caution',
+	'attention',
+	'failure',
+	'fail',
+	'missing',
+	'danger',
+	'error',
+	'bug',
+	'example',
+	'quote',
+	'cite'
 ] as const);
 
 /** Fails to compile unless the mirror matches `ProfileCalloutKind` exactly. */

@@ -145,8 +145,13 @@ describe('RFC-3103 Story A profile validator', () => {
 			'unexpected-property:$/location/extra',
 			'invalid-location:$/location'
 		]);
-		expect(issuePaths(validateProfileNode({ kind: 'callout', id: 'n1', calloutKind: 'danger', children: [] }))).toEqual([
+		expect(validateProfileNode({ kind: 'callout', id: 'n1', calloutKind: 'danger', children: [] })).toEqual([]);
+		expect(issuePaths(validateProfileNode({ kind: 'callout', id: 'n1', calloutKind: 'not-a-kind', children: [] }))).toEqual([
 			'invalid-callout-kind:$/calloutKind'
+		]);
+		expect(issuePaths(validateProfileNode({ kind: 'callout', id: 'n1', calloutKind: 'info', title: '', fold: '?', children: [] }))).toEqual([
+			'invalid-callout-title:$/title',
+			'invalid-callout-fold:$/fold'
 		]);
 		expect(issuePaths(validateProfileNode({ kind: 'footnoteRef', id: 'n1', reference: '' }))).toEqual([
 			'invalid-footnote-reference:$/reference'

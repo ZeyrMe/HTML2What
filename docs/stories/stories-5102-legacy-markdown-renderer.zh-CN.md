@@ -84,4 +84,11 @@
 - 执行 Agent 仅修复一个可隔离根因：`src/stages/normalize/profile-canonicalizer.ts` 新增可选共享 `NodeIdSequence`，bridge 在脚注定义子树与主内容树之间复用同一序列；Profile contract、callout schema 和其他行为保持不变。
 - 主 Agent 新增 `tests/integration/legacy-profile-bridge-footnotes.test.ts`，验证跨两次 canonicalize 的节点 ID 全局唯一，并用真实 `#footnotes` DOM 走完 bridge → validate → registry exporter，输出 `Body[^alpha]` 与定义段。
 - 独立验收：linkedom 与 `DOM=jsdom` 专属测试均通过（2/2）；`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml` 全部通过；专属 renderer/registry 测试 13/13 通过。
-- 209 fixture 生产路径复跑结果：148 通过、62 失败；相较修复前 90 失败，24 个由 `duplicate-node-id` 导致的脚注回归消失。剩余 62 个仍包含 callout 标题/fold、评论作者元信息、列表 inline、表格和 math 等未收口差异，故 RFC-5102 继续保持 `proposed`，不得进入 RFC-5103。
+- 脚注修复后的中间复跑结果：209 fixture 中 148 通过、62 失败；相较修复前 90 失败，24 个由 `duplicate-node-id` 导致的脚注回归消失。剩余差异仍包含 callout 标题/fold、评论作者元信息、列表 inline、表格和 math 等未收口项，故 RFC-5102 继续保持 `proposed`，不得进入 RFC-5103。
+
+### Callout 语义增量复核（2026-09-22）
+
+- 执行 Agent 扩展闭集 `ProfileCalloutKind`，增加现有 extractor vocabulary 的 aliases，并新增可选 `title`/`fold`（仅 `-`/`+`）字段；adapter 只接受闭集值，未知 DOM 类型不会原样进入 Profile。
+- bridge 在私有 DOM 清理阶段提取 `.callout-title-inner` 到受控语义字段，不再无条件删除标题；legacy renderer 输出 `> [!kind] Title`、`> [!kind]- Title`，无标题的手工 Profile 仍输出裸 `> [!kind]`。
+- 主 Agent 更新 `tests/unit/profile-validator.test.ts` 并扩展 `tests/integration/legacy-profile-bridge-footnotes.test.ts`，覆盖合法 `danger`、非法 kind/title/fold 和真实 info/faq callout 输出。
+- 独立验收：相关测试 43/43、linkedom 与 `DOM=jsdom` 均通过；`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors` 全部通过；209 fixture 生产路径现为 152 通过、58 失败，4 个 callout 家族 fixture 已转绿。剩余差异仍阻塞 RFC-5102 implemented。

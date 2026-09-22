@@ -211,11 +211,22 @@ function preClean(root: BridgeQueryRoot): void {
 	for (const input of toStaticList(root.querySelectorAll('input[type="checkbox"]'))) {
 		input.remove();
 	}
-	// Callouts: the title subtree is presentation chrome in the legacy
-	// renderer; only `.callout-content` (or the remainder) carries content.
+	// Callouts: the title subtree is presentation chrome (icon SVGs, fold
+	// chevron) in the Profile path; its text is lifted into the safe
+	// `data-callout-title` evidence marker first (RFC-5102 Story C: the
+	// title is no longer unconditionally discarded) and the element is
+	// then removed so only `.callout-content` (or the remainder) carries
+	// content.
 	for (const callout of toStaticList(root.querySelectorAll('[data-callout]'))) {
 		const title = callout.querySelector('.callout-title');
-		if (title !== null) title.remove();
+		if (title !== null) {
+			const inner = title.querySelector('.callout-title-inner');
+			if (inner !== null && callout.getAttribute('data-callout-title') === null) {
+				const text = (inner.textContent ?? '').trim();
+				if (text !== '') callout.setAttribute('data-callout-title', text);
+			}
+			title.remove();
+		}
 	}
 }
 

@@ -47,6 +47,7 @@ import {
 	createEmphasisNode,
 	createStrongNode,
 	createThematicBreakNode,
+	type ProfileCalloutFold,
 	type ProfileCalloutKind
 } from '../../profile/nodes';
 import {
@@ -58,18 +59,51 @@ import {
 } from './dom-adapter';
 import type { UnknownNodeContext, UnknownNodeHandler } from './profile-canonicalizer';
 
+/**
+ * The closed Profile callout kind set (local runtime mirror of
+ * `ProfileCalloutKind`, kept in sync by review). RFC-5102 Story C widened
+ * it to the documented callout vocabulary incl. Obsidian aliases; values
+ * outside the set are not adapted (structural passthrough), so no raw DOM
+ * value leaks into a Profile.
+ */
+const CALLOUT_KINDS: ReadonlySet<string> = new Set([
+	'note',
+	'abstract',
+	'summary',
+	'tldr',
+	'info',
+	'todo',
+	'tip',
+	'hint',
+	'important',
+	'success',
+	'check',
+	'done',
+	'question',
+	'help',
+	'faq',
+	'warning',
+	'caution',
+	'attention',
+	'failure',
+	'fail',
+	'missing',
+	'danger',
+	'error',
+	'bug',
+	'example',
+	'quote',
+	'cite'
+]);
+
 /** Narrow a `data-callout` value onto the closed Profile kind set. */
 function asCalloutKind(value: string): ProfileCalloutKind | undefined {
-	switch (value) {
-		case 'note':
-		case 'tip':
-		case 'important':
-		case 'warning':
-		case 'caution':
-			return value;
-		default:
-			return undefined;
-	}
+	return CALLOUT_KINDS.has(value) ? (value as ProfileCalloutKind) : undefined;
+}
+
+/** Narrow a `data-callout-fold` value onto the closed fold marker set. */
+function asCalloutFold(value: string | null): ProfileCalloutFold | undefined {
+	return value === '-' || value === '+' ? value : undefined;
 }
 
 /** Width descriptor (`Nw`) in a `srcset` token list. */
@@ -448,7 +482,21 @@ function semanticsOf(
 			const callout = el.getAttribute('data-callout');
 			if (callout === null || !hasClass(el, 'callout')) return undefined;
 			const kind = asCalloutKind(callout);
-			return kind === undefined ? undefined : { role: 'callout', calloutKind: kind };
+			if (kind === undefined) return undefined;
+			// Title evidence: `data-callout-title` (lifted by the bridge from
+			// `.callout-title-inner`, or set by the recover handler); when absent,
+			// default to the capitalized kind (the legacy renderer's rule).
+			const explicitTitle = el.getAttribute('data-callout-title')?.trim();
+			const title = explicitTitle === undefined || explicitTitle === ''
+				? kind.charAt(0).toUpperCase() + kind.slice(1)
+				: explicitTitle;
+			const fold = asCalloutFold(el.getAttribute('data-callout-fold'));
+			return {
+				role: 'callout',
+				calloutKind: kind,
+				title,
+				...(fold === undefined ? {} : { fold })
+			};
 		}
 		default:
 			return undefined;

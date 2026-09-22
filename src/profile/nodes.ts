@@ -257,9 +257,48 @@ export type ProfileBlockNode =
 /** Closed set of ATX heading levels, mirroring CommonMark 1-6. */
 export type ProfileHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
-/** Closed set of callout categories (GFM alert kinds). */
+/**
+ * Closed set of callout categories.
+ *
+ * RFC-5102 Story C: the initial GFM alert set is widened to the full
+ * documented callout vocabulary (GitHub alerts, Bootstrap alerts, Hugo/
+ * Docsy admonitions and the Obsidian callout types including their
+ * documented aliases), mirroring `handlers/callouts/evidence-contracts`
+ * `CALLOUT_KINDS`. The set stays closed: raw DOM values outside it are
+ * never leaked into a Profile (they degrade to `note` upstream or are not
+ * adapted at all).
+ */
 export type ProfileCalloutKind =
-	"note" | "tip" | "important" | "warning" | "caution";
+	| "note"
+	| "abstract"
+	| "summary"
+	| "tldr"
+	| "info"
+	| "todo"
+	| "tip"
+	| "hint"
+	| "important"
+	| "success"
+	| "check"
+	| "done"
+	| "question"
+	| "help"
+	| "faq"
+	| "warning"
+	| "caution"
+	| "attention"
+	| "failure"
+	| "fail"
+	| "missing"
+	| "danger"
+	| "error"
+	| "bug"
+	| "example"
+	| "quote"
+	| "cite";
+
+/** Collapse marker: `'-'` collapsed, `'+'` collapsible but open. */
+export type ProfileCalloutFold = "-" | "+";
 
 /** A section heading. Children are inline content. */
 export interface ProfileHeadingNode extends ProfileNodeBase {
@@ -341,6 +380,10 @@ export interface ProfileFigureNode extends ProfileNodeBase {
 export interface ProfileCalloutNode extends ProfileNodeBase {
 	readonly kind: "callout";
 	readonly calloutKind: ProfileCalloutKind;
+	/** Optional verbatim title; omitted (not `undefined`) when the source has none. */
+	readonly title?: string;
+	/** Optional fold marker (`-` collapsed / `+` open-but-foldable); omitted when not foldable. */
+	readonly fold?: ProfileCalloutFold;
 	readonly children: readonly ProfileBlockNode[];
 }
 
@@ -855,6 +898,8 @@ export function createCalloutNode(
 	calloutKind: ProfileCalloutKind,
 	children: readonly ProfileBlockNode[],
 	location?: ProfileSourceLocation,
+	title?: string,
+	fold?: ProfileCalloutFold,
 ): ProfileCalloutNode {
 	const node: ProfileCalloutNode = {
 		kind: "callout",
@@ -862,7 +907,9 @@ export function createCalloutNode(
 		calloutKind,
 		children: frozenChildren(children),
 	};
-	return Object.freeze(location === undefined ? node : { ...node, location });
+	const titled = title === undefined ? node : { ...node, title };
+	const folded = fold === undefined ? titled : { ...titled, fold };
+	return Object.freeze(location === undefined ? folded : { ...folded, location });
 }
 
 /** Create a frozen thematic break node. Leaf: it carries no `children`. */

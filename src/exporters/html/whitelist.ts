@@ -236,10 +236,32 @@ export function urlAttributeFor(element: string): 'href' | 'src' | null {
  */
 export const CALLOUT_KINDS: readonly ProfileCalloutKind[] = Object.freeze([
 	'note',
+	'abstract',
+	'summary',
+	'tldr',
+	'info',
+	'todo',
 	'tip',
+	'hint',
 	'important',
+	'success',
+	'check',
+	'done',
+	'question',
+	'help',
+	'faq',
 	'warning',
-	'caution'
+	'caution',
+	'attention',
+	'failure',
+	'fail',
+	'missing',
+	'danger',
+	'error',
+	'bug',
+	'example',
+	'quote',
+	'cite'
 ]);
 
 const CALLOUT_KIND_INDEX: ReadonlySet<string> = new Set(CALLOUT_KINDS);

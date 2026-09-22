@@ -60,6 +60,8 @@ export type ProfileValidationIssueCode =
 	| "invalid-field-type"
 	| "invalid-heading-level"
 	| "invalid-callout-kind"
+	| "invalid-callout-title"
+	| "invalid-callout-fold"
 	| "invalid-metadata-key"
 	| "invalid-metadata-confidence"
 	| "dangerous-url"
@@ -737,6 +739,8 @@ const KIND_PROPERTIES: Readonly<Record<ProfileNodeKind, readonly string[]>> = {
 		"id",
 		"location",
 		"calloutKind",
+		"title",
+		"fold",
 		"children",
 		"provenanceRefs",
 	],
@@ -762,10 +766,32 @@ const KIND_PROPERTIES: Readonly<Record<ProfileNodeKind, readonly string[]>> = {
 
 const CALLOUT_KINDS: ReadonlySet<string> = new Set([
 	"note",
+	"abstract",
+	"summary",
+	"tldr",
+	"info",
+	"todo",
 	"tip",
+	"hint",
 	"important",
+	"success",
+	"check",
+	"done",
+	"question",
+	"help",
+	"faq",
 	"warning",
 	"caution",
+	"attention",
+	"failure",
+	"fail",
+	"missing",
+	"danger",
+	"error",
+	"bug",
+	"example",
+	"quote",
+	"cite",
 ]);
 
 /** Report unknown extra properties in sorted order (fail closed, never delete). */
@@ -887,7 +913,30 @@ function validateNodeByKind(
 						issue(
 							"invalid-callout-kind",
 							`${path}/calloutKind`,
-							"calloutKind must be one of note/tip/important/warning/caution",
+							"calloutKind must be a member of the closed callout kind set",
+						),
+					);
+				}
+				const title = propertyOf(record, "title");
+				if (
+					title !== undefined &&
+					(typeof title !== "string" || title.trim() === "")
+				) {
+					issues.push(
+						issue(
+							"invalid-callout-title",
+							`${path}/title`,
+							"callout title must be a non-empty string",
+						),
+					);
+				}
+				const fold = propertyOf(record, "fold");
+				if (fold !== undefined && fold !== "-" && fold !== "+") {
+					issues.push(
+						issue(
+							"invalid-callout-fold",
+							`${path}/fold`,
+							"callout fold must be '-' or '+'",
 						),
 					);
 				}

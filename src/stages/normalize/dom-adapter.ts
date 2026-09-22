@@ -20,7 +20,7 @@
  *   canonicalizer observed.
  */
 
-import type { ProfileCalloutKind, ProfileSourceLocation } from '../../profile/nodes';
+import type { ProfileCalloutFold, ProfileCalloutKind, ProfileSourceLocation } from '../../profile/nodes';
 
 /**
  * Structural node kinds the port can express. Mirrors the DOM node type
@@ -104,6 +104,10 @@ export type CanonicalElementSemantics =
 			/** Callout kind mapped from safe evidence (e.g. `data-callout`) onto the closed Profile set. */
 			readonly role: 'callout';
 			readonly calloutKind: ProfileCalloutKind;
+			/** Verbatim title text lifted from safe evidence (`data-callout-title`); omitted when defaulted upstream. */
+			readonly title?: string;
+			/** Fold marker narrowed from `data-callout-fold` evidence: `-` collapsed, `+` open-but-foldable. */
+			readonly fold?: ProfileCalloutFold;
 		};
 
 /**

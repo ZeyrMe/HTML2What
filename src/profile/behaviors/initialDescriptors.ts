@@ -214,7 +214,7 @@ export const INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS: readonly BehaviorDescripto
 		id: 'behavior.callout.default',
 		profileKind: 'callout',
 		inputEvidence: { evidence: ['class:callout', 'element:aside'] },
-		allowedFields: ['calloutKind', 'children'],
+		allowedFields: ['calloutKind', 'children', 'fold', 'title'],
 		htmlProjection: {
 			elements: ['aside', 'blockquote'],
 			summary: 'Admonition boxes standardized from GitHub alerts and callout asides.',

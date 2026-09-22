@@ -6,7 +6,7 @@ Generated from the registered behavior descriptors. Stable column order, sorted 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | behavior.blockquote.default | blockquote | element:blockquote | children | blockquote | blockContainer | plain-text | tests/fixtures/general--cp4space-jordan-algebra.html |
 | behavior.break.default | break | element:br | location | br | inlineLeaf | plain-text | tests/fixtures/elements--br-between-blocks.html |
-| behavior.callout.default | callout | class:callout, element:aside | calloutKind, children | aside, blockquote | blockContainer | plain-text | tests/fixtures/callouts--obsidian-publish-callouts.html |
+| behavior.callout.default | callout | class:callout, element:aside | calloutKind, children, fold, title | aside, blockquote | blockContainer | plain-text | tests/fixtures/callouts--obsidian-publish-callouts.html |
 | behavior.codeBlock.default | codeBlock | element:pre | language, value | pre | blockLeaf | plain-text | tests/fixtures/code-blocks--chroma-linenums.html |
 | behavior.codeInline.default | codeInline | element:code | value | code | inlineLeaf | plain-text | tests/fixtures/issues--168-links-inside-inline-code.html |
 | behavior.delete.default | delete | element:del | children | del, s | inlineContainer | plain-text | tests/fixtures/general--scp-wiki.wikidot.com-scp-9935.html |

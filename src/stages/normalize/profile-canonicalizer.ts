@@ -136,6 +136,10 @@ export type CanonicalizationIssueCode =
 	| 'leaked-dom-attribute'
 	/** A callout carried a `calloutKind` outside the closed Profile set. */
 	| 'invalid-callout-kind'
+	/** A callout carried a `title` that is not a non-empty string; the field was dropped. */
+	| 'invalid-callout-title'
+	/** A callout carried a `fold` marker outside the closed `-`/`+` set; the field was dropped. */
+	| 'invalid-callout-fold'
 	/** A footnote reference carried an empty reference id. */
 	| 'invalid-footnote-reference'
 	/** A heading carried a level outside the closed 1-6 range. */
@@ -422,11 +426,36 @@ const INLINE_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
 /** The closed Profile callout kind set (mirrors `ProfileCalloutKind`). */
 const CALLOUT_KINDS: ReadonlySet<string> = new Set([
 	'note',
+	'abstract',
+	'summary',
+	'tldr',
+	'info',
+	'todo',
 	'tip',
+	'hint',
 	'important',
+	'success',
+	'check',
+	'done',
+	'question',
+	'help',
+	'faq',
 	'warning',
-	'caution'
+	'caution',
+	'attention',
+	'failure',
+	'fail',
+	'missing',
+	'danger',
+	'error',
+	'bug',
+	'example',
+	'quote',
+	'cite'
 ]);
+
+/** The closed callout fold marker set (`-` collapsed / `+` open). */
+const CALLOUT_FOLDS: ReadonlySet<string> = new Set(['-', '+']);
 
 /** Is this element block-producing by tag or by semantic role? */
 export function isBlockProducingElement(
@@ -683,7 +712,7 @@ class Canonicalizer {
 					'invalid-callout-kind',
 					'block',
 					tag,
-					`callout <${tag ?? '?'}> carried kind '${String(semantics.calloutKind)}' outside the closed set {note, tip, important, warning, caution} and was dropped`
+					`callout <${tag ?? '?'}> carried kind '${String(semantics.calloutKind)}' outside the closed callout kind set and was dropped`
 				);
 				return undefined;
 			default:
@@ -993,7 +1022,22 @@ class Canonicalizer {
 		if (semantics?.role === 'callout') {
 			const calloutId = this.mintNodeId();
 			const children = this.descendBlock(element.childNodes);
-			return [Canonicalizer.attach(createCalloutNode(calloutId, semantics.calloutKind, children, element.location), this.domRef(element, 'callout'))];
+			// Defensive field checks (adapters must already validate): a bad
+			// `title` / `fold` drops just that field, never the whole node.
+			const title = semantics.title;
+			const fold = semantics.fold;
+			const safeTitle = typeof title === 'string' && title.trim() !== '' ? title : undefined;
+			if (title !== undefined && safeTitle === undefined) {
+				this.report('invalid-callout-title', 'block', tag, `callout <${tag ?? '?'}> carried an invalid title and the field was dropped`);
+			}
+			const safeFold = typeof fold === 'string' && CALLOUT_FOLDS.has(fold) ? fold : undefined;
+			if (fold !== undefined && safeFold === undefined) {
+				this.report('invalid-callout-fold', 'block', tag, `callout <${tag ?? '?'}> carried a fold marker outside {-, +} and the field was dropped`);
+			}
+			return [Canonicalizer.attach(
+				createCalloutNode(calloutId, semantics.calloutKind, children, element.location, safeTitle, safeFold),
+				this.domRef(element, 'callout')
+			)];
 		}
 
 		switch (tag) {
