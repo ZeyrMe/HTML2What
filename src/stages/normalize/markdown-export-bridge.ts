@@ -81,6 +81,10 @@ function applyLegacyPostProcessing(markdown: string): string {
 	}
 	output = output.replace(/\n*(?<!!)\[]\([^)]+\)\n*/g, '');
 	output = output.replace(/!(?=!\[|\[!\[)/g, '! ');
+	// Turndown keeps a following image directly adjacent to a fenced code
+	// block; the Profile block joiner emits one extra blank line for this
+	// narrow pair, so normalize only that legacy-specific sequence.
+	output = output.replace(/(```[^\n]*\n[\s\S]*?```)(?:\n\n)(!\[)/g, '$1\n$2');
 	output = output.replace(/\n{3,}/g, '\n\n');
 	output = output.replace(BLANK_QUOTE_LINE_RUN, '$1');
 	return output.trim();

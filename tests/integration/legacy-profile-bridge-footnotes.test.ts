@@ -119,4 +119,13 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'1. [Story title](https://example.test/story) ([example.test](https://example.test))'
 		);
 	});
+
+	test('keeps an image adjacent to a preceding fenced code block', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<pre><code>node --prof app.js</code></pre><img src="https://example.test/profile.png">';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'```\nnode --prof app.js\n```\n![](https://example.test/profile.png)'
+		);
+	});
 });
