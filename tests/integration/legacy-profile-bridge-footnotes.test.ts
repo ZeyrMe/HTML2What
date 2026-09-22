@@ -137,4 +137,20 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'| left  right | `a`   `b` |\n| --- | --- |'
 		);
 	});
+
+	test('keeps a paragraph terminal hard break before an image', () => {
+		const doc = parseDocument('<html><body></body></html>');
+
+		expect(renderMarkdownThroughProfile(doc, '<p>First<br></p><img src="https://example.test/a.png">')).toBe(
+			'First  \n\n![](https://example.test/a.png)'
+		);
+	});
+
+	test('keeps consecutive and terminal hard breaks in one paragraph', () => {
+		const doc = parseDocument('<html><body></body></html>');
+
+		expect(renderMarkdownThroughProfile(doc, '<p>First<br><br>Second<br></p><img src="https://example.test/a.png">')).toBe(
+			'First  \n  \nSecond  \n\n![](https://example.test/a.png)'
+		);
+	});
 });

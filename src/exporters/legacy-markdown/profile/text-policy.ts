@@ -133,10 +133,13 @@ export function joinBlocks(blocks: readonly string[]): string {
 /**
  * Inline policy: normalize an assembled inline run — collapse space/tab
  * runs to a single space, drop spaces around hard-break markers, trim each
- * line's leading edge and the whole run, then materialize each hard break
- * as the legacy flavor's `"  \n"` (Turndown's `br` option default). The
- * `\n` markers here are only hard breaks emitted by `break` nodes; text-node
- * newlines were already collapsed by {@link collapseWhitespace}.
+ * line's leading edge and the run's ordinary edge whitespace, then
+ * materialize each hard break as the legacy flavor's `"  \n"` (Turndown's
+ * `br` option default). A trailing hard break survives the trim: a terminal
+ * `break` node (e.g. `<p>First<br></p>`) still renders its `"  \n"`, while
+ * plain-text runs are trimmed exactly as before. The `\n` markers here are
+ * only hard breaks emitted by `break` nodes; text-node newlines were already
+ * collapsed by {@link collapseWhitespace}.
  */
 export function normalizeInline(value: string): string {
 	return value
@@ -145,6 +148,7 @@ export function normalizeInline(value: string): string {
 		.split('\n')
 		.map(line => line.replace(/^ +/, ''))
 		.join('\n')
-		.trim()
+		.replace(/^\s+/, '')
+		.replace(/[^\S\n]+$/, '')
 		.replace(/\n/g, '  \n');
 }
