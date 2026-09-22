@@ -67,6 +67,16 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 		);
 	});
 
+	test('resolves positional references to labelled definitions', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = [
+			'<p>Body<sup id="fnref:1-1">1</sup></p>',
+			'<div id="footnotes"><ol><li id="fn:alpha"><p>Definition text.</p></li></ol></div>'
+		].join('');
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe('Body[^alpha]\n\n[^alpha]: Definition text.');
+	});
+
 	test('preserves callout title and fold markers through the Profile bridge', () => {
 		const doc = parseDocument('<html><body></body></html>');
 		const html = [

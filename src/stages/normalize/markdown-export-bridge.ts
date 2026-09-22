@@ -194,7 +194,11 @@ function liftFootnotes(
 				content: canonicalized.root.children
 			});
 			if (label !== undefined) refMap.set(label.toLowerCase(), minted.id);
-			else refMap.set(String(itemIndex), minted.id);
+			// Legacy pages commonly mix positional references (`fnref:1`) with
+			// labelled definitions (`fn:alpha`). Keep both aliases pointed at the
+			// same minted definition so a label mismatch cannot drop the whole
+			// footnote collection at the bridge boundary.
+			refMap.set(String(itemIndex), minted.id);
 		}
 		list.remove();
 	}
