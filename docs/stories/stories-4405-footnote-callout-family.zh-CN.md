@@ -58,3 +58,10 @@
 - `tests/contract/callout-handler.test.ts`：9 个测试覆盖 GitHub、Bootstrap、Hugo、aside、unknown、标题优先级、Obsidian collapsed、视觉 class、保护、幂等与 detached fail-closed；linkedom/JSDOM 双后端均通过。
 - `tests/contract/footnote-definition.test.ts`：6 个测试覆盖定义恢复及 root-wide family switch；linkedom/JSDOM 双后端均通过。
 - 独立回归：`npm test` 与 `npm run test:jsdom` 均为 127 文件、1114 用例通过；`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors` 与 `family:manifest:check` 全部通过。
+
+## RFC-4405 收口记录（已收口）
+
+- RFC-4405 已标记为 `implemented`（见 [RFC-4405](../rfc/rfc-4405-footnote-callout-family.zh-CN.md) 状态行）。Story A/B/C 全部实现并通过各自独立验收，未重写既有生产逻辑，仅按 Story 交付边界收敛。
+- 代码与测试证据：`src/handlers/footnotes/`（`evidence-reader.ts`、`definition-reader.ts`、`recover-handler.ts`）与 `src/handlers/callouts/`（`evidence-reader.ts`、`recover-handler.ts`）已落地；专属测试 `tests/contract/footnote-reference.test.ts`（20 例）、`tests/contract/footnote-definition.test.ts`（6 例）、`tests/contract/callout-handler.test.ts`（9 例）均在 linkedom/JSDOM 双后端独立通过，Story C 亦可独立验证。
+- 门禁证据：`npm test` 与 `npm run test:jsdom` 全量回归通过（127 文件、1114 用例）；`npm run typecheck`、`npm run lint:types`、`npm run lint:boundaries`、`npm run lint:module-boundaries`、`npm run lint:innerhtml`、`npm run lint:behaviors`、`npm run family:manifest:check` 全部通过。
+- 验收要点达成：过滤前恢复隐藏/正文外脚注与 GitHub/Bootstrap/Obsidian/Hugo callout；视觉 class 仅作为证据，未进入 Profile；未知 callout kind 降级为 `note` 并产生 `NORMALIZE_CALLOUT_UNKNOWN_KIND`；缺失/重复定义分别产生 `NORMALIZE_FOOTNOTE_DANGLING`/`NORMALIZE_FOOTNOTE_DUPLICATE`；legacy `standardizeCallouts` 已被 `recoverCalloutFamily` 替换，过滤后引用不悬空。

@@ -1,6 +1,6 @@
 # RFC-4405：脚注、旁注与 callout 家族迁移
 
-状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4401
+状态：`implemented`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4401
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4405-footnote-callout-family.zh-CN.md)
 
