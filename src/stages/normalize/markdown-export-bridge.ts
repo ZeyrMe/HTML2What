@@ -25,7 +25,7 @@
  *   never a partial or fabricated document).
  */
 
-import { parseHTML } from '../../utils/dom';
+import { escapeHtml, parseHTML } from '../../utils/dom';
 import {
 	createStandardDomAdapter,
 	standardDomAdapterUnknownHandler,
@@ -171,6 +171,79 @@ function protectTextSupElements(
 		if (owner === null) continue;
 		sup.replaceWith(owner.createTextNode(token));
 		restorations.set(token, `<sup>${escapeSubText(text)}</sup>`);
+	}
+	return restorations;
+}
+
+/**
+ * Minimal production fix (RFC-5102 Story C legacy parity, Vimeo embeds):
+ * the standard DOM adapter canonicalizes only YouTube/Twitter/X embed
+ * iframes to images, so a Vimeo player iframe reaches the unknown-node
+ * handler and is dropped without any text. To keep the legacy output
+ * without extending the ProfileNode union, the bridge swaps each safe
+ * Vimeo player iframe (https `player.vimeo.com/video/…` src, no child
+ * markup) for a unique ASCII placeholder token and restores a hand-built
+ * `<iframe>` at the very end of legacy post-processing. Only the fixed
+ * attribute whitelist (src, width, height, frameborder, allow,
+ * allowfullscreen) flows back into the output, attribute-escaped from the
+ * sanitized DOM; `style`, `srcdoc`, event handlers and any other
+ * attribute never do. Tokens are guarded against user text collisions:
+ * a token already present in the source HTML voids that substitution
+ * (the element then degrades to being dropped, as today).
+ */
+const VIMEO_IFRAME_TOKEN_PREFIX = '%%DEFVIMEO-IFRAME-';
+
+const VIMEO_IFRAME_ALLOWED_ATTRIBUTES = [
+	'src',
+	'width',
+	'height',
+	'frameborder',
+	'allow',
+	'allowfullscreen'
+] as const;
+
+function isVimeoPlayerIframeSrc(src: string): boolean {
+	let url: URL;
+	try {
+		url = new URL(src);
+	} catch {
+		return false;
+	}
+	return (
+		url.protocol === 'https:' &&
+		url.hostname === 'player.vimeo.com' &&
+		url.pathname.startsWith('/video/')
+	);
+}
+
+function buildVimeoIframeHtml(iframe: BridgeElement): string {
+	const parts: string[] = [];
+	for (const name of VIMEO_IFRAME_ALLOWED_ATTRIBUTES) {
+		if (!iframe.hasAttribute(name)) continue;
+		parts.push(`${name}="${escapeHtml(iframe.getAttribute(name) ?? '')}"`);
+	}
+	const attributes = parts.length === 0 ? '' : ` ${parts.join(' ')}`;
+	return `<iframe${attributes}></iframe>`;
+}
+
+function protectVimeoIframes(
+	root: BridgeQueryRoot,
+	contentHtml: string
+): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const iframe of toStaticList(root.querySelectorAll('iframe'))) {
+		const src = iframe.getAttribute('src');
+		if (src === null || src === '') continue;
+		if (!isVimeoPlayerIframeSrc(src)) continue;
+		if (iframe.querySelector('*') !== null) continue;
+		const token = `${VIMEO_IFRAME_TOKEN_PREFIX}${index}-TOKEN%%`;
+		index += 1;
+		if (contentHtml.includes(token)) continue;
+		const owner = iframe.ownerDocument;
+		if (owner === null) continue;
+		iframe.replaceWith(owner.createTextNode(token));
+		restorations.set(token, buildVimeoIframeHtml(iframe));
 	}
 	return restorations;
 }
@@ -385,10 +458,12 @@ export function renderMarkdownThroughProfile(
 	// the guard above and stay in place for the `fnref:` evidence lift.
 	const supRestorations = protectTextSupElements(fragment, contentHtml);
 	const xArticleEmptyBlockRestorations = protectXArticleEmptyBlocks(fragment, contentHtml);
+	const vimeoIframeRestorations = protectVimeoIframes(fragment, contentHtml);
 	const inlineRestorations = new Map<string, string>([
 		...subRestorations,
 		...supRestorations,
-		...xArticleEmptyBlockRestorations
+		...xArticleEmptyBlockRestorations,
+		...vimeoIframeRestorations
 	]);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote

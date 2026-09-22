@@ -209,4 +209,23 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 		expect(legacy).toContain('Lorem Ipsum Dolor Sit Amet\n\n \n\nLorem ipsum dolor sit amet');
 		expect(renderMarkdownThroughProfile(doc, response.content)).toBe(legacy);
 	});
+
+	test('keeps Vimeo embeds as a safe iframe through the Profile bridge', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<article><p>A Vimeo video should stay as iframe:</p><iframe src="https://player.vimeo.com/video/45725193?h=a290f71a57" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen=""></iframe></article>';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'A Vimeo video should stay as iframe:\n\n<iframe src="https://player.vimeo.com/video/45725193?h=a290f71a57" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen=""></iframe>'
+		);
+	});
+
+	test('does not restore unsafe or non-whitelisted Vimeo iframe attributes', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<iframe src="https://player.vimeo.com/video/45725193" style="display:none" srcdoc="<script>alert(1)</script>" onload="alert(1)" data-secret="nope"></iframe>';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'<iframe src="https://player.vimeo.com/video/45725193"></iframe>'
+		);
+		expect(renderMarkdownThroughProfile(doc, '<iframe src="https://evil.example/video/1"></iframe>')).toBe('');
+	});
 });
