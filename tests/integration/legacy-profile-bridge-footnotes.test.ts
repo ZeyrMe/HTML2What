@@ -128,4 +128,13 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'```\nnode --prof app.js\n```\n![](https://example.test/profile.png)'
 		);
 	});
+
+	test('preserves legacy spacing between table-cell elements', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<table><tbody><tr><td><div>left</div><div>right</div></td><td><code>a</code><br> <code>b</code></td></tr></tbody></table>';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'| left  right | `a`   `b` |\n| --- | --- |'
+		);
+	});
 });

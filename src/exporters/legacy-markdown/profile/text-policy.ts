@@ -102,16 +102,20 @@ export function renderCodeSpan(value: string): string {
 /**
  * Table-cell policy for the legacy flavor (from the legacy table rule in
  * `src/markdown.ts`): a rendered cell is one line — hard-break markers and
- * stray newlines collapse to a single space — surrounding space is trimmed,
- * and every pipe is then backslash-escaped so cell content can never break
- * the row. Pipe escaping runs last and on the full rendered cell, so pipes
- * inside link labels/destinations are escaped exactly like the legacy
- * renderer did.
+ * stray newlines collapse to a single space, non-breaking spaces become
+ * plain spaces — surrounding space is trimmed, and every pipe is then
+ * backslash-escaped so cell content can never break the row. Pipe escaping
+ * runs last and on the full rendered cell, so pipes inside link
+ * labels/destinations are escaped exactly like the legacy renderer did.
+ * Interior space runs are *not* collapsed: the canonicalizer and renderer
+ * above this boundary already emit the legacy spacing (two spaces between
+ * adjacent p/div blocks in a cell, hard-break line endings), and collapsing
+ * here would destroy it.
  */
 export function escapeLegacyTableCell(value: string): string {
 	return value
+		.replace(/\u00a0/g, ' ')
 		.replace(/\n/g, ' ')
-		.replace(/[ \t]+/g, ' ')
 		.trim()
 		.replace(/\|/g, '\\|');
 }

@@ -138,6 +138,7 @@ class LegacyProfileMarkdownRenderer {
 	/** Story C: definitions indexed by id (the validator's matching key),
 	 * with the human-readable label as a secondary alias. */
 	private readonly footnoteIndex = new Map<string, ProfileFootnoteDefinition>();
+	private preserveTableCellWhitespace = false;
 
 	/**
 	 * Render the root `content` node (`document` kind expected), then the
@@ -398,7 +399,13 @@ class LegacyProfileMarkdownRenderer {
 	/** One table cell: inline run rendered, then flattened to the legacy
 	 * single-line, pipe-escaped cell policy. */
 	private renderTableCell(cell: readonly ProfileInlineNode[], path: string): string {
-		return escapeLegacyTableCell(normalizeInline(this.visitInlineChildren(cell, path)));
+		const previous = this.preserveTableCellWhitespace;
+		this.preserveTableCellWhitespace = true;
+		try {
+			return escapeLegacyTableCell(this.visitInlineChildren(cell, path));
+		} finally {
+			this.preserveTableCellWhitespace = previous;
+		}
 	}
 
 	// -- Inline-level visitor ------------------------------------------------
@@ -408,7 +415,9 @@ class LegacyProfileMarkdownRenderer {
 		this.count(node.kind);
 		switch (node.kind) {
 			case 'text':
-				return escapeLegacyText(collapseWhitespace(node.value));
+				return escapeLegacyText(
+					this.preserveTableCellWhitespace ? node.value : collapseWhitespace(node.value)
+				);
 			case 'emphasis':
 				return this.wrapInline(node.children, '*', path);
 			case 'strong':
@@ -427,7 +436,7 @@ class LegacyProfileMarkdownRenderer {
 					node.title
 				)})`;
 			case 'break':
-				return '\n';
+				return this.preserveTableCellWhitespace ? '  \n' : '\n';
 			case 'footnoteRef': {
 				// Story C: stable reference output resolved against the profile's
 				// definitions index; when no definition is available the raw

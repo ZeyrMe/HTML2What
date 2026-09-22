@@ -781,8 +781,15 @@ class Canonicalizer {
 		}
 	}
 
-	/** Recurse one level deeper in inline context (Story C depth gate). */
-	private descendInline(nodes: readonly CanonicalDomNode[]): ProfileInlineNode[] {
+	/** Recurse one level deeper in inline context (Story C depth gate).
+	 * `preserveWhitespace`/`preserveBlockBoundaries` are table-cell-only
+	 * flags (RFC-5102 Story C): cells render as one legacy line, so raw
+	 * spacing between br/p/div boundaries must survive canonicalization. */
+	private descendInline(
+		nodes: readonly CanonicalDomNode[],
+		preserveWhitespace = false,
+		preserveBlockBoundaries = false
+	): ProfileInlineNode[] {
 		if (this.budget.exhausted) return [];
 		if (this.currentDepth + 1 > this.resourceLimits.maxDepth) {
 			this.tripResource(
@@ -793,7 +800,7 @@ class Canonicalizer {
 		}
 		this.currentDepth += 1;
 		try {
-			return this.canonicalizeInline(nodes);
+			return this.canonicalizeInline(nodes, preserveWhitespace, preserveBlockBoundaries);
 		} finally {
 			this.currentDepth -= 1;
 		}
@@ -1362,7 +1369,7 @@ class Canonicalizer {
 			const semantics = this.readSemantics(child);
 			if (semantics?.role === 'table-cell') {
 				cells.push({
-					cell: this.descendInline(child.childNodes),
+					cell: this.descendInline(child.childNodes, true, true),
 					header: semantics.header
 				});
 				continue;
@@ -1370,7 +1377,7 @@ class Canonicalizer {
 			const tag = child.tagName;
 			if (tag === 'th' || tag === 'td') {
 				cells.push({
-					cell: this.descendInline(child.childNodes),
+					cell: this.descendInline(child.childNodes, true, true),
 					header: tag === 'th'
 				});
 				continue;
@@ -1435,12 +1442,22 @@ class Canonicalizer {
 	 * block-producing elements are illegal here and route through the handler
 	 * or a typed issue; anything else routes to the unknown-node handler.
 	 */
-	canonicalizeInline(nodes: readonly CanonicalDomNode[]): ProfileInlineNode[] {
+	canonicalizeInline(
+		nodes: readonly CanonicalDomNode[],
+		preserveWhitespace = false,
+		preserveBlockBoundaries = false
+	): ProfileInlineNode[] {
 		const parts: ProfileInlineNode[] = [];
 		let textRun: string[] = [];
+		// Legacy table-cell boundary spacing: adjacent p/div blocks in one
+		// cell render separated by two spaces, so whitespace-only text between
+		// them is dropped rather than kept as an extra run.
+		let previousWasBoundaryElement = false;
 		const flushTextRun = (atBoundaryEnd: boolean): void => {
 			if (textRun.length === 0) return;
-			const collapsed = collapseWhitespace(textRun.join(''));
+			const collapsed = preserveWhitespace
+				? textRun.join('')
+				: collapseWhitespace(textRun.join(''));
 			textRun = [];
 			if (collapsed === '') return;
 			// Leading whitespace at paragraph start and trailing whitespace at
@@ -1467,11 +1484,30 @@ class Canonicalizer {
 			if (isNonContentKind(child.kind)) continue;
 			if (isTextKind(child.kind)) {
 				const accepted = this.acceptText(child.text ?? '');
-				if (accepted.length > 0) textRun.push(accepted);
+				const whitespaceOnlyBoundary =
+					preserveBlockBoundaries &&
+					accepted.length > 0 &&
+					collapseWhitespace(accepted).trim() === '';
+				if (accepted.length > 0 && (!whitespaceOnlyBoundary || !previousWasBoundaryElement)) {
+					// A hard break already ends its own line; drop the leading space of
+					// the whitespace run that follows it instead of stacking another.
+					const last = parts[parts.length - 1];
+					const afterBreak = preserveBlockBoundaries && last?.kind === 'break';
+					textRun.push(afterBreak ? accepted.replace(/^ /, '') : accepted);
+				}
+				if (!whitespaceOnlyBoundary) previousWasBoundaryElement = false;
 				if (this.budget.exhausted) break;
 				continue;
 			}
 			flushTextRun(false);
+			const isBoundaryElement =
+				preserveBlockBoundaries &&
+				child.kind === 'element' &&
+				(child.tagName === 'p' || child.tagName === 'div');
+			if (isBoundaryElement && previousWasBoundaryElement) {
+				parts.push(createTextNode(this.mintNodeId(), '  '));
+			}
+			previousWasBoundaryElement = isBoundaryElement;
 			if (child.kind !== 'element' || typeof child.tagName !== 'string') {
 				this.report(
 					'invalid-adapter-node',
