@@ -1,0 +1,264 @@
+/**
+ * RFC-5102 Story C production wiring — normalized HTML → validated Profile
+ * → built-in registry markdown exporter.
+ *
+ * This is the DOM-facing bridge that finally routes the public
+ * `markdown` / `separateMarkdown` response paths through the Profile
+ * boundary: parse the normalized HTML into a private tree, lift the
+ * DOM-facing evidence markers (footnote definitions, callout structure),
+ * canonicalize through the restricted standard-DOM adapter, validate at the
+ * RFC-5101 exporter boundary and export via `BUILT_IN_EXPORTER_REGISTRY`
+ * (`markdown`, legacy flavor). The legacy Turndown renderer is no longer on
+ * the production markdown path.
+ *
+ * Module constraints:
+ * - DOM-facing: may read the injected `Document` (any standard
+ *   implementation) and mutate only the private tree it parsed itself; the
+ *   caller's document is never touched.
+ * - May depend on `stages/normalize` (adapter + canonicalizer),
+ *   `profile/validation/exporter` and `exporters/registry` — never the
+ *   reverse. The exporter itself stays DOM-free; all DOM reading lives in
+ *   this bridge and the adapter.
+ * - Error policy mirrors the legacy path: markdown conversion never throws
+ *   and never blocks the response; on a validation/export failure the
+ *   markdown field falls back to the empty string (observable, testable,
+ *   never a partial or fabricated document).
+ */
+
+import { parseHTML } from '../../utils/dom';
+import {
+	createStandardDomAdapter,
+	standardDomAdapterUnknownHandler,
+	type HostNodeLike
+} from './standard-dom-adapter';
+import { canonicalizeProfile, createNodeIdSequence, type NodeIdSequence } from './profile-canonicalizer';
+import type { FootnoteDefinition } from '../../profile/references';
+import { createFootnoteId } from '../../profile/references';
+import type { MetadataClaim } from '../../profile/document';
+import { validateExporterProfile } from '../../profile/validation/exporter';
+import {
+	BUILT_IN_EXPORTER_REGISTRY,
+	runRegisteredExporter
+} from '../../exporters/registry';
+/**
+ * Structural aliases over the standard lib.dom surface: this module never
+ * imports concrete DOM implementations and stays portable across
+ * linkedom/JSDOM/happy-dom and the browser.
+ */
+type BridgeDocument = Document;
+type BridgeElement = Element;
+type BridgeQueryRoot = Element | DocumentFragment;
+
+function asBridgeElement(node: unknown): Element | undefined {
+	if (typeof node !== 'object' || node === null) return undefined;
+	if ((node as HostNodeLike).nodeType !== 1) return undefined;
+	return node as Element;
+}
+
+function toStaticList<T>(collection: ArrayLike<T>): T[] {
+	const items: T[] = [];
+	for (let index = 0; index < collection.length; index += 1) {
+		const item = collection[index];
+		if (item !== undefined) items.push(item);
+	}
+	return items;
+}
+
+/** Legacy blank quoted-line run (see `src/markdown.ts`). */
+const BLANK_QUOTE_LINE_RUN = /^([ \t]*>[ \t>]*)(?:\n[ \t]*>[ \t>]*)+$/gm;
+
+/**
+ * Legacy post-processing policies applied to the rendered markdown so the
+ * Profile path keeps the legacy flavor's final normalization: leading title
+ * heading removal, empty-link removal, exclamation/image spacing, blank-line
+ * collapsing and blank quote-line run collapsing. Pure string functions.
+ */
+function applyLegacyPostProcessing(markdown: string): string {
+	let output = markdown;
+	const titleMatch = output.match(/^# .+\n+/);
+	if (titleMatch !== null) {
+		output = output.slice(titleMatch[0].length);
+	}
+	output = output.replace(/\n*(?<!!)\[]\([^)]+\)\n*/g, '');
+	output = output.replace(/!(?=!\[|\[!\[)/g, '! ');
+	output = output.replace(/\n{3,}/g, '\n\n');
+	output = output.replace(BLANK_QUOTE_LINE_RUN, '$1');
+	return output.trim();
+}
+
+/** Metadata claims the bridge can lift from a `DefuddleResponse`-shaped bag. */
+export interface ProfileMarkdownMetadataInput {
+	title?: string;
+	description?: string;
+	author?: string;
+	published?: string;
+	site?: string;
+}
+
+function claim(key: MetadataClaim['key'], value: string | undefined): MetadataClaim | undefined {
+	if (value === undefined || value === '') return undefined;
+	return { key, value, source: 'legacy-engine', confidence: 1 };
+}
+
+/** Build deterministic metadata claims from legacy response fields. */
+function metadataClaims(metadata: ProfileMarkdownMetadataInput | undefined): MetadataClaim[] {
+	if (metadata === undefined) return [];
+	const claims: MetadataClaim[] = [];
+	for (const entry of [
+		claim('title', metadata.title),
+		claim('description', metadata.description),
+		claim('author', metadata.author),
+		claim('published', metadata.published),
+		claim('site', metadata.site)
+	]) {
+		if (entry !== undefined) claims.push(entry);
+	}
+	return claims;
+}
+
+/** Result of lifting footnote evidence out of the private tree. */
+interface FootnoteEvidence {
+	readonly definitions: readonly FootnoteDefinition[];
+	/** host marker key (fnref primary id) → definition id */
+	readonly refMap: ReadonlyMap<string, string>;
+	/** all host marker keys found on reference elements */
+	readonly refKeys: readonly string[];
+}
+
+/**
+ * Extract footnote definitions from the legacy `#footnotes` section and
+ * canonicalize their content into Profile nodes. Mutates only the private
+ * tree: removes the leading marker `sup`, backlink anchors and the whole
+ * `#footnotes` ordered list (its content lives on the profile's `footnotes`
+ * collection now).
+ */
+function liftFootnotes(
+	root: BridgeQueryRoot,
+	claims: readonly MetadataClaim[],
+	nodeIdSequence: NodeIdSequence
+): FootnoteEvidence {
+	const definitions: FootnoteDefinition[] = [];
+	const refMap = new Map<string, string>();
+	const refKeys: string[] = [];
+	for (const ref of toStaticList(root.querySelectorAll('sup[id^="fnref:"]'))) {
+		const id = ref.getAttribute('id');
+		if (id === null) continue;
+		const key = id.replace('fnref:', '').split('-')[0] ?? '';
+		if (key !== '') refKeys.push(key);
+	}
+	// The legacy definition list: `ol` whose parent carries id "footnotes".
+	const lists = toStaticList(root.querySelectorAll('ol')).filter((list) => {
+		const parent = list.parentNode;
+		const parentElement = typeof parent === 'object' && parent !== null
+			? asBridgeElement(parent as HostNodeLike)
+			: undefined;
+		return parentElement !== undefined && parentElement.getAttribute('id') === 'footnotes';
+	});
+	for (const list of lists) {
+		const items = toStaticList(list.querySelectorAll('li'));
+		for (const item of items) {
+			const itemIndex = definitions.length + 1;
+			const minted = createFootnoteId(`fn${itemIndex}`);
+			if (!minted.ok) continue;
+			const liId = item.getAttribute('id');
+			let label: string | undefined;
+			if (liId !== null && liId.startsWith('fn:')) {
+				label = liId.replace('fn:', '');
+			} else if (liId !== null) {
+				const match = liId.split('/').pop()?.match(/cite_note-(.+)/);
+				label = match?.[1] ?? liId;
+			}
+			// Remove the leading sup marker and backlink anchors inside the li.
+			for (const sup of toStaticList(item.querySelectorAll('sup'))) {
+				if ((sup.textContent ?? '').trim() === (label ?? '')) sup.remove();
+			}
+			for (const anchor of toStaticList(item.querySelectorAll('a'))) {
+				const href = anchor.getAttribute('href');
+				if (href !== null && href.includes('#fnref')) anchor.remove();
+			}
+			const canonicalized = canonicalizeProfile(item, createStandardDomAdapter(), {
+				onUnknownNode: standardDomAdapterUnknownHandler,
+				metadata: { claims },
+				nodeIdSequence
+			});
+			definitions.push({
+				id: minted.id,
+				...(label === undefined ? {} : { label: label.toLowerCase() }),
+				content: canonicalized.root.children
+			});
+			if (label !== undefined) refMap.set(label.toLowerCase(), minted.id);
+			else refMap.set(String(itemIndex), minted.id);
+		}
+		list.remove();
+	}
+	return { definitions, refMap, refKeys };
+}
+
+/**
+ * Pre-clean the private tree exactly where the legacy renderer applied DOM
+ * removals before rendering: `wbr`, `style`/`script`, footnote backlink
+ * anchors and task-list checkboxes (the checkbox marker has no Profile
+ * representation).
+ */
+function preClean(root: BridgeQueryRoot): void {
+	for (const tag of ['wbr', 'style', 'script']) {
+		for (const el of toStaticList(root.querySelectorAll(tag))) el.remove();
+	}
+	for (const anchor of toStaticList(root.querySelectorAll('a'))) {
+		const href = anchor.getAttribute('href');
+		if (href !== null && href.includes('#fnref')) anchor.remove();
+	}
+	for (const input of toStaticList(root.querySelectorAll('input[type="checkbox"]'))) {
+		input.remove();
+	}
+	// Callouts: the title subtree is presentation chrome in the legacy
+	// renderer; only `.callout-content` (or the remainder) carries content.
+	for (const callout of toStaticList(root.querySelectorAll('[data-callout]'))) {
+		const title = callout.querySelector('.callout-title');
+		if (title !== null) title.remove();
+	}
+}
+
+/**
+ * Convert one normalized HTML string into legacy-flavor markdown through the
+ * Profile boundary (canonicalize → validate → registry export). `doc` is any
+ * standard `Document` implementation used only to parse the private tree.
+ */
+export function renderMarkdownThroughProfile(
+	doc: BridgeDocument,
+	contentHtml: string,
+	metadata?: ProfileMarkdownMetadataInput
+): string {
+	if (contentHtml === '') return '';
+	const claims = metadataClaims(metadata);
+	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
+	preClean(fragment);
+	/**
+	 * RFC-5102 Story C: one shared node-id sequence spans the footnote
+	 * subtree runs and the main content run, so every node minted for this
+	 * Profile (definition contents and main tree) is globally unique — the
+	 * exporter validator fails closed on duplicate node ids.
+	 */
+	const nodeIdSequence = createNodeIdSequence();
+	const evidence = liftFootnotes(fragment, claims, nodeIdSequence);
+	const attachDefinitions =
+		evidence.definitions.length > 0 &&
+		evidence.refKeys.every((key) => evidence.refMap.has(key) || key === '');
+	const result = canonicalizeProfile(fragment, createStandardDomAdapter({
+		footnoteRefMap: evidence.refMap
+	}), {
+		onUnknownNode: standardDomAdapterUnknownHandler,
+		metadata: { claims },
+		nodeIdSequence,
+		...(attachDefinitions ? { footnotes: evidence.definitions } : {})
+	});
+	const validated = validateExporterProfile(result.profile);
+	if (validated.status !== 'success') return '';
+	const outcome = runRegisteredExporter(
+		BUILT_IN_EXPORTER_REGISTRY,
+		validated.profile,
+		'markdown'
+	);
+	if (outcome.status === 'failure') return '';
+	return applyLegacyPostProcessing(outcome.output);
+}

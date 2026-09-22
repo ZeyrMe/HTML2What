@@ -92,7 +92,8 @@ import {
 	validateProfileNode,
 	type ProfileValidationIssue
 } from '../../profile/validation/validator';
-import { createDocumentProfile, type FrozenDocumentProfile } from '../../profile/document';
+import { createDocumentProfile, type DocumentMetadata, type FrozenDocumentProfile } from '../../profile/document';
+import type { FootnoteDefinition } from '../../profile/references';
 import { findLeakedDomAttributeKeys, isProfileAcceptableUrl } from '../../profile/security';
 import type {
 	CanonicalDomNode,
@@ -195,10 +196,38 @@ export type UnknownNodeHandler = (
 
 /** Options for one canonicalizer run. */
 export interface CanonicalizerOptions {
+	/**
+	 * RFC-5102 Story C: shared node-id sequence for nested canonicalizer
+	 * runs. By default every run mints its own `n1, n2, …` sequence — but
+	 * when a DOM-facing caller canonicalizes several subtrees whose nodes
+	 * end up in one Profile (e.g. footnote definition contents alongside
+	 * the main content tree), it must supply one shared sequence so the
+	 * exported Profile never contains duplicate node ids. The sequence only
+	 * ever yields positive integers, so the canonical `n[1-9][0-9]*` wire
+	 * format is preserved; omitting it keeps the documented per-run behavior.
+	 */
+	readonly nodeIdSequence?: NodeIdSequence;
 	/** Required before any unknown element can be consumed. */
 	readonly onUnknownNode?: UnknownNodeHandler;
 	/** RFC-3203 Story C resource limits; documented defaults when omitted. */
 	readonly limits?: CanonicalResourceLimits;
+	/**
+	 * RFC-5102 Story C production wiring: caller-supplied metadata claims
+	 * (DOM-free claim records, already sanitized) written onto the profile's
+	 * metadata layer. The canonicalizer itself never reads the DOM for
+	 * metadata; the DOM-facing host integration owns claim extraction.
+	 */
+	readonly metadata?: DocumentMetadata;
+	/**
+	 * RFC-5102 Story C production wiring: caller-supplied footnote
+	 * definitions (RFC-3102 shape). When present, the definitions are
+	 * attached to the profile's `footnotes` collection so the exporter
+	 * resolves `footnoteRef` labels; the RFC-3103 validator fail-closed
+	 * checks the collection (including dangling references) at the export
+	 * boundary. Definitions must only reference nodes minted by this run
+	 * (or carry engine-minted ids).
+	 */
+	readonly footnotes?: readonly FootnoteDefinition[];
 	/**
 	 * RFC-3302 Story C provenance wiring. When supplied, the canonicalizer
 	 * records DOM-source, extractor/API-fallback and handler-invocation
@@ -233,6 +262,28 @@ export interface CanonicalizerProvenanceOptions {
 	readonly handlerId?: string;
 	/** Content source adopted for this run; recorded against the document root. */
 	readonly adoptedSource?: CanonicalAdoptedSource;
+}
+
+/**
+ * RFC-5102 Story C: externally shareable node-id counter for canonicalizer
+ * runs whose output nodes must coexist in one Profile (see
+ * {@link CanonicalizerOptions.nodeIdSequence}). One monotonic sequence of
+ * positive integers; no host globals, no metaprogramming.
+ */
+export interface NodeIdSequence {
+	/** Yield the next positive integer in the sequence. */
+	next(): number;
+}
+
+/** Create a fresh {@link NodeIdSequence} starting at 1. */
+export function createNodeIdSequence(): NodeIdSequence {
+	let counter = 0;
+	return {
+		next(): number {
+			counter += 1;
+			return counter;
+		}
+	};
 }
 
 /** Frozen result of one `canonicalizeProfile` run. */
@@ -398,6 +449,8 @@ interface AdaptedTableRow {
 class Canonicalizer {
 	private readonly issues: CanonicalizationIssue[] = [];
 	private nextId = 0;
+	/** RFC-5102 Story C: node-id source — shared when the caller supplied one. */
+	private readonly idSequence: NodeIdSequence | undefined;
 	private readonly handler: UnknownNodeHandler | undefined;
 	private readonly resourceLimits: ResolvedCanonicalLimits;
 	private readonly budget: CanonicalResourceBudget;
@@ -415,9 +468,11 @@ class Canonicalizer {
 	constructor(
 		handler: UnknownNodeHandler | undefined,
 		limits?: CanonicalResourceLimits,
-		provenance?: CanonicalizerProvenanceOptions
+		provenance?: CanonicalizerProvenanceOptions,
+		nodeIdSequence?: NodeIdSequence
 	) {
 		this.handler = handler;
+		this.idSequence = nodeIdSequence;
 		this.resourceLimits = resolveCanonicalLimits(limits);
 		this.budget = new CanonicalResourceBudget(this.resourceLimits);
 		this.provenance = provenance;
@@ -426,6 +481,14 @@ class Canonicalizer {
 
 	/** Mint the next `NodeId` (`n1`, `n2`, …) in generation order. */
 	mintNodeId(): NodeId {
+		if (this.idSequence !== undefined) {
+			// Shared sequences only produce canonical positive integers.
+			const shared = createNodeId(`n${this.idSequence.next()}`);
+			if (!shared.ok) {
+				throw new Error('canonicalizer failed to mint a node id from the shared sequence');
+			}
+			return shared.id;
+		}
 		this.nextId += 1;
 		const minted = createNodeId(`n${this.nextId}`);
 		// Unreachable: the counter only produces canonical positive integers.
@@ -1494,7 +1557,12 @@ export function canonicalizeProfile<THostNode>(
 	adapter: DomCanonicalizerAdapter<THostNode>,
 	options: CanonicalizerOptions = {}
 ): CanonicalizationResult {
-	const canonicalizer = new Canonicalizer(options.onUnknownNode, options.limits, options.provenance);
+	const canonicalizer = new Canonicalizer(
+		options.onUnknownNode,
+		options.limits,
+		options.provenance,
+		options.nodeIdSequence
+	);
 	const adaptedRoot = adapter.adapt(root);
 	const documentRoot = canonicalizer.canonicalizeRoot(adaptedRoot);
 	// The content tree is already bounded by the run's own resource budget
@@ -1518,7 +1586,12 @@ export function canonicalizeProfile<THostNode>(
 	// RFC-3302 Story C: populate the profile's provenance registry (full
 	// mode) and always expose the minimal explainability summary.
 	const provenanceEntries = canonicalizer.provenanceEntries();
-	const profile = createDocumentProfile({ claims: [] }, documentRoot, provenanceEntries);
+	const profile = createDocumentProfile(
+		options.metadata ?? { claims: [] },
+		documentRoot,
+		provenanceEntries,
+		options.footnotes
+	);
 	return Object.freeze({
 		root: documentRoot,
 		profile,

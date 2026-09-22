@@ -59,3 +59,29 @@
 - `src/profile/document.ts`：`DocumentProfile` 新增可选 `footnotes` 集合（RFC-3102 `FootnoteDefinition` 形状，type-only 引用）；`src/profile/validation/validator.ts` 的顶层字段白名单相应加入 `footnotes`（全局不变量检查早已支持 duplicate-id / dangling-ref 校验，集合存在时悬空引用在校验边界 fail-closed，renderer 永远拿不到带悬空引用且带定义集合的 Profile）。
 - `src/exporters/registry.ts`：`LegacyProfileMarkdownExporter` 接入 `BUILT_IN_EXPORTER_REGISTRY`，替换 `markdown` 条目的 `renderer: null`；依赖方向为 registry → exporter → renderer/contracts，无循环依赖，`profile/*` 仍为 type-only，通过 module-boundary 门禁。P2 `NormalizedHtml` 适配器未改动。
 - 已知测试锚点更新（主 Agent 验收时处理）：`tests/unit/exporter-registry.test.ts` 中「renderer 为 null / renderer-unavailable」断言钉住的是 Story C 之前的状态，接线后该断言预期失败；其余 1159 个测试全绿。
+
+## 收口审查记录（2025 审查 Agent）
+
+结论：**Story A/B 完整；Story C 生产代码与单元/集成测试完整，但两项验收标准仍未满足，RFC-5102 保持 `proposed`，不得改为 `implemented`。**
+
+### 真实验收证据（本轮实跑）
+
+- RFC-5102 专属测试：`legacy-profile-renderer-basic`（5 用例）、`legacy-profile-renderer-structure`（4 用例）、`integration/legacy-profile-renderer`（6 用例）、`exporter-registry`（含 Story C renderer 接线断言，早已由前任 Agent 更新为期望非 null renderer）全部通过（4 文件 / 20 用例）。
+- 全量 `npm test`：150 文件 / 1253 用例全绿（前任记录的「1159」为当时基线）。
+- 门禁：`npm run typecheck`（root + tests + website）、`lint:types`、`lint:boundaries`、`lint:innerhtml` 全部通过；renderer/`text-policy`/`frontmatter` 无 DOM/parser/source 运行时依赖，`profile/*` 仅 type-only 引用，符合 RFC-5102 边界。
+
+### 未满足的 Story C 验收（阻塞 implemented）
+
+1. **209 golden 双跑未执行**：仓库无任何测试或脚本把 `tests/fixtures/*.html` 经 Profile 路径（canonicalize → validate → `renderProfileMarkdown`）与旧 DOM renderer 输出逐字节对比；`tests/integration/legacy-profile-renderer.test.ts` 只覆盖手工构造的 Profile。
+2. **零 diff 验收未满足**：当前 partial bridge 已将 `src/node.ts` 与 `src/index.full.ts` 的 markdown 路径切换到 `canonicalize → validate → BUILT_IN_EXPORTER_REGISTRY`，旧 DOM renderer 的生产调用已归零；但 209 fixture 仍有结构/语义差异，故不能把这次接线视为完成。剩余差异包含 callout 标题/fold、评论作者元信息、列表 inline、表格和 math，需按独立 Story 继续收口并逐项验收。
+
+### 建议
+
+待上游 Profile 生产管线接线（canonicalizer host adapter + 管线产出 `ValidatedDocumentProfile`）落地后，新增双跑对比测试（或管线级 golden 切换），确认 209 个 Markdown golden 零未解释 diff、`src/node.ts`/`src/index.full.ts` 切换到 `BUILT_IN_EXPORTER_REGISTRY` 后，再把 RFC-5102 状态改为 `implemented`。上一轮未改 `tests/**`，当时未提交 git commit，未触碰 RFC-5103 文档。
+
+### 脚注 ID 修复复核（2026-09-22）
+
+- 执行 Agent 仅修复一个可隔离根因：`src/stages/normalize/profile-canonicalizer.ts` 新增可选共享 `NodeIdSequence`，bridge 在脚注定义子树与主内容树之间复用同一序列；Profile contract、callout schema 和其他行为保持不变。
+- 主 Agent 新增 `tests/integration/legacy-profile-bridge-footnotes.test.ts`，验证跨两次 canonicalize 的节点 ID 全局唯一，并用真实 `#footnotes` DOM 走完 bridge → validate → registry exporter，输出 `Body[^alpha]` 与定义段。
+- 独立验收：linkedom 与 `DOM=jsdom` 专属测试均通过（2/2）；`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml` 全部通过；专属 renderer/registry 测试 13/13 通过。
+- 209 fixture 生产路径复跑结果：148 通过、62 失败；相较修复前 90 失败，24 个由 `duplicate-node-id` 导致的脚注回归消失。剩余 62 个仍包含 callout 标题/fold、评论作者元信息、列表 inline、表格和 math 等未收口差异，故 RFC-5102 继续保持 `proposed`，不得进入 RFC-5103。

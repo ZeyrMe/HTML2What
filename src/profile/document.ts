@@ -13,6 +13,7 @@ import type { ProfileNode } from "./nodes";
 // projection of the DOM-free provenance store's snapshot. Type-only import:
 // this module stays free of runtime imports (see the DOM-free test).
 import type { ProvenanceEntry } from "../diagnostics/provenance";
+import type { FootnoteDefinition } from "./references";
 
 /**
  * Profile schema version: an independent data contract version, explicitly
@@ -181,14 +182,16 @@ function copyProvenanceEntry(entry: ProvenanceEntry): ProvenanceEntry {
  * source, value), and frozen — both the claim objects and the claim list.
  * `provenance` (optional, RFC-3302 Story B) is copied into a frozen array of
  * the store's already-frozen entries; omitting it yields an empty registry,
- * so profiles without provenance stay legal. The profile object itself and
- * its empty `resources` / `diagnostics` collections are frozen too, so the
- * returned profile is fully immutable.
+ * so profiles without provenance stay legal. `footnotes` (optional,
+ * RFC-5102 Story C) is copied into a frozen collection when supplied. The
+ * profile object itself and its empty `resources` / `diagnostics`
+ * collections are frozen too, so the returned profile is fully immutable.
  */
 export function createDocumentProfile(
 	metadata: DocumentMetadata,
 	content: ProfileNode,
 	provenance?: readonly ProvenanceEntry[],
+	footnotes?: readonly FootnoteDefinition[],
 ): FrozenDocumentProfile {
 	const claims: readonly MetadataClaim[] = Object.freeze(
 		metadata.claims
@@ -201,6 +204,10 @@ export function createDocumentProfile(
 	const frozenProvenance: readonly ProvenanceEntry[] = Object.freeze(
 		provenance === undefined ? [] : provenance.map(copyProvenanceEntry),
 	);
+	const frozenFootnotes: readonly FootnoteDefinition[] | undefined =
+		footnotes === undefined
+			? undefined
+			: Object.freeze(footnotes.map((definition) => Object.freeze({ ...definition })));
 	const frozenProfile: DocumentProfile = Object.freeze({
 		schemaVersion: PROFILE_SCHEMA_VERSION,
 		metadata: frozenMetadata,
@@ -208,6 +215,7 @@ export function createDocumentProfile(
 		resources: Object.freeze([]) as readonly [],
 		diagnostics: Object.freeze([]) as readonly [],
 		provenance: frozenProvenance,
+		...(frozenFootnotes === undefined ? {} : { footnotes: frozenFootnotes }),
 	});
 	return frozenProfile;
 }

@@ -1,8 +1,7 @@
 import { Defuddle as DefuddleBase } from './defuddle';
 import { DefuddleOptions, DefuddleResponse } from './types';
 import { createMarkdownContent } from './markdown';
-import { LegacyMarkdownExporter } from './exporters/legacy-markdown';
-import { createNormalizedHtml } from './exporters/contracts';
+import { renderMarkdownThroughProfile } from './stages/normalize/markdown-export-bridge';
 
 // Export types
 export type { DefuddleOptions, DefuddleResponse };
@@ -10,16 +9,20 @@ export type { DefuddleOptions, DefuddleResponse };
 // Export standalone markdown conversion
 export { createMarkdownContent };
 
-// RFC-2302 Story C: route markdown conversion through the exporter port.
-// Only normalized HTML crosses the export boundary — no page Document and no
-// page URL (the legacy renderer ignores its URL argument, and normalized HTML
-// already carries resolved absolute URLs). Response fields and byte behavior
-// are unchanged: `markdown` replaces `content`, `separateMarkdown`
-// populates `contentMarkdown`.
-function applyLegacyMarkdown(result: DefuddleResponse, options: DefuddleOptions): void {
+// RFC-5102 Story C: markdown conversion crosses the Profile boundary —
+// canonicalize → validate → built-in registry markdown exporter. The legacy
+// Turndown renderer is off the production markdown/separateMarkdown path.
+// Response fields and the non-throwing error policy are unchanged:
+// `markdown` replaces `content`, `separateMarkdown` populates `contentMarkdown`.
+function applyLegacyMarkdown(result: DefuddleResponse, options: DefuddleOptions, doc: Document): void {
 	if (!options.markdown && !options.separateMarkdown) return;
-	const exporter = new LegacyMarkdownExporter();
-	const markdown = exporter.export(createNormalizedHtml(result.content)).output;
+	const markdown = renderMarkdownThroughProfile(doc, result.content, {
+		title: result.title,
+		description: result.description,
+		author: result.author,
+		published: result.published,
+		site: result.site
+	});
 	if (options.markdown) {
 		result.content = markdown;
 	} else {
@@ -31,21 +34,23 @@ class Defuddle {
 	static readonly createMarkdownContent = createMarkdownContent;
 	private defuddle: DefuddleBase;
 	private options: DefuddleOptions;
+	private doc: Document;
 
 	constructor(doc: Document, options: DefuddleOptions = {}) {
 		this.defuddle = new DefuddleBase(doc, options);
 		this.options = options;
+		this.doc = doc;
 	}
 
 	parse(): DefuddleResponse {
 		const result = this.defuddle.parse();
-		applyLegacyMarkdown(result, this.options);
+		applyLegacyMarkdown(result, this.options, this.doc);
 		return result;
 	}
 
 	async parseAsync(): Promise<DefuddleResponse> {
 		const result = await this.defuddle.parseAsync();
-		applyLegacyMarkdown(result, this.options);
+		applyLegacyMarkdown(result, this.options, this.doc);
 		return result;
 	}
 }
