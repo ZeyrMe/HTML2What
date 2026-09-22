@@ -228,4 +228,13 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 		);
 		expect(renderMarkdownThroughProfile(doc, '<iframe src="https://evil.example/video/1"></iframe>')).toBe('');
 	});
+
+	test('keeps fenced code blocks inside legacy table cells', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<table><tbody><tr><td><div><pre>typedef /* implementation-defined */ size_t;</pre></div></td><td></td><td><div>(since C++17)</div></td></tr></tbody></table>';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'| ``` typedef /* implementation-defined */ size_t; ``` |  | (since C++17) |\n| --- | --- | --- |'
+		);
+	});
 });

@@ -248,6 +248,33 @@ function protectVimeoIframes(
 	return restorations;
 }
 
+/** Preserve legacy fenced-code rendering for preformatted content in tables. */
+function protectTableCellCodeBlocks(
+	root: BridgeQueryRoot,
+	contentHtml: string
+): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const cell of toStaticList(root.querySelectorAll('td, th'))) {
+		for (const pre of toStaticList(cell.querySelectorAll('pre'))) {
+			if (pre.closest('td, th') !== cell) continue;
+			const code = pre.querySelector('code');
+			const value = (code?.textContent ?? pre.textContent ?? '')
+				.replace(/[ \t\n\r\f]+/g, ' ')
+				.trim();
+			if (value === '') continue;
+			const token = `%%DEFTABLE-CODE-${index}-TOKEN%%`;
+			index += 1;
+			if (contentHtml.includes(token)) continue;
+			const owner = pre.ownerDocument;
+			if (owner === null) continue;
+			pre.replaceWith(owner.createTextNode(token));
+			restorations.set(token, '``` ' + value + ' ```');
+		}
+	}
+	return restorations;
+}
+
 /** Restore protected inline (`sub`/`sup`) tokens in the rendered markdown. */
 function restoreInlineTokens(markdown: string, restorations: ReadonlyMap<string, string>): string {
 	let output = markdown;
@@ -459,11 +486,13 @@ export function renderMarkdownThroughProfile(
 	const supRestorations = protectTextSupElements(fragment, contentHtml);
 	const xArticleEmptyBlockRestorations = protectXArticleEmptyBlocks(fragment, contentHtml);
 	const vimeoIframeRestorations = protectVimeoIframes(fragment, contentHtml);
+	const tableCodeRestorations = protectTableCellCodeBlocks(fragment, contentHtml);
 	const inlineRestorations = new Map<string, string>([
 		...subRestorations,
 		...supRestorations,
 		...xArticleEmptyBlockRestorations,
-		...vimeoIframeRestorations
+		...vimeoIframeRestorations,
+		...tableCodeRestorations
 	]);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote
