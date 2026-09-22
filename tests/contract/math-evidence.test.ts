@@ -122,6 +122,14 @@ describe('RFC-4402 Story A math evidence reader', () => {
 		expect(inline).toMatchObject({ ok: true, value: { display: 'inline' } });
 	});
 
+	test('treats a block math wrapper as display while inline wrappers stay inline', () => {
+		const block = readHtml('<div class="math"><span class="katex">x2</span></div>', 'div');
+		const inline = readHtml('<span class="math"><span class="katex">x2</span></span>', 'span');
+
+		expect(block).toMatchObject({ ok: true, value: { display: 'block' } });
+		expect(inline).toMatchObject({ ok: true, value: { display: 'inline' } });
+	});
+
 	test('prefers image alt LaTeX and retains reconstructed src evidence', () => {
 		const result = readHtml(
 			'<img class="latex" alt="\\alpha + \\beta" src="https://img.example/latex.php?latex=%5Cgamma%20%2B%20%5Cdelta">',

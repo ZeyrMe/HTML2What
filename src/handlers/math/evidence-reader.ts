@@ -451,6 +451,7 @@ function isBlockCandidate(element: DomElement, ancestors: readonly DomElement[])
 			if (
 				token === 'math-block' ||
 				token === 'math-display' ||
+				(token === 'math' && node.tagName === 'div') ||
 				token === 'katex-display' ||
 				token === 'MathJax_Display' ||
 				token === 'mwe-math-fallback-image-display' ||
