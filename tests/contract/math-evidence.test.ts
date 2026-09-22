@@ -114,6 +114,14 @@ describe('RFC-4402 Story A math evidence reader', () => {
 		if (chtml.ok) expect(chtml.value.representations.some(rep => rep.kind === 'mathjax-chtml-mathml')).toBe(true);
 	});
 
+	test('honors explicit math-block and math-inline container classes', () => {
+		const block = readHtml('<span class="math-block" data-math="x^2"><span class="katex">x2</span></span>', 'span');
+		const inline = readHtml('<span class="math-inline" data-math="x^2"><span class="katex">x2</span></span>', 'span');
+
+		expect(block).toMatchObject({ ok: true, value: { display: 'block' } });
+		expect(inline).toMatchObject({ ok: true, value: { display: 'inline' } });
+	});
+
 	test('prefers image alt LaTeX and retains reconstructed src evidence', () => {
 		const result = readHtml(
 			'<img class="latex" alt="\\alpha + \\beta" src="https://img.example/latex.php?latex=%5Cgamma%20%2B%20%5Cdelta">',

@@ -449,6 +449,8 @@ function isBlockCandidate(element: DomElement, ancestors: readonly DomElement[])
 		if (attr(node, 'data-display') === 'block') return true;
 		for (const token of classTokens(node)) {
 			if (
+				token === 'math-block' ||
+				token === 'math-display' ||
 				token === 'katex-display' ||
 				token === 'MathJax_Display' ||
 				token === 'mwe-math-fallback-image-display' ||
@@ -467,6 +469,7 @@ function isInlineCandidate(element: DomElement, ancestors: readonly DomElement[]
 		if (attr(node, 'display') === 'inline') return true;
 		for (const token of classTokens(node)) {
 			if (
+				token === 'math-inline' ||
 				token === 'katex' ||
 				token === 'mwe-math-fallback-image-inline' ||
 				token === 'mwe-math-mathml-inline'
