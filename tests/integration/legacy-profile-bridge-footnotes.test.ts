@@ -168,4 +168,12 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'| Base | Mesa |\n| --- | --- |\n| 7.8mm | \\-- |'
 		);
 	});
+
+	test('drops a figure image wrapper link like the legacy renderer', () => {
+		const doc = parseDocument('<html><body></body></html>');
+
+		expect(renderMarkdownThroughProfile(doc, '<figure><a href="https://example.test/source"><img src="https://example.test/image.png" alt="Figure image"></a></figure>')).toBe(
+			'![Figure image](https://example.test/image.png)'
+		);
+	});
 });

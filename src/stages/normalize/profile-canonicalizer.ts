@@ -1457,7 +1457,12 @@ class Canonicalizer {
 			}
 			contentNodes.push(child);
 		}
-		const children = this.descendBlock(contentNodes);
+		// Story C legacy parity: an image figure (content contains an `<img>`
+		// and no `<p>`) canonicalizes to that image alone, matching the legacy
+		// renderer's figure rule — wrapper links to the full-size asset are
+		// dropped. Other figure shapes keep their full content.
+		const legacyImage = legacyFigureImage(contentNodes);
+		const children = this.descendBlock(legacyImage === undefined ? contentNodes : [legacyImage]);
 		const captionParts: ProfileInlineNode[] = [];
 		for (const caption of captionNodes) {
 			captionParts.push(...this.descendInline(caption.childNodes));
@@ -1698,6 +1703,28 @@ class Canonicalizer {
 	frozenIssues(): readonly CanonicalizationIssue[] {
 		return Object.freeze(this.issues);
 	}
+}
+
+/**
+ * Legacy figure image rule: a figure whose content (outside `<figcaption>`)
+ * contains at least one `<img>` and no `<p>` element is an image figure, and
+ * the legacy renderer emits only that image (plus the caption) — dropping any
+ * link/container wrappers (e.g. Substack's `<a><div><picture>…` full-size
+ * link). Returns the first such `<img>`, or `undefined` when the shape does
+ * not match and the children must be canonicalized as-is.
+ */
+function legacyFigureImage(contentNodes: readonly CanonicalDomNode[]): CanonicalDomNode | undefined {
+	let image: CanonicalDomNode | undefined;
+	const stack: CanonicalDomNode[] = [...contentNodes];
+	while (stack.length > 0) {
+		const node = stack.pop();
+		if (node === undefined || isNonContentKind(node.kind)) continue;
+		if (node.kind !== 'element') continue;
+		if (node.tagName === 'p') return undefined;
+		if (node.tagName === 'img' && image === undefined) image = node;
+		stack.push(...node.childNodes);
+	}
+	return image;
 }
 
 /**
