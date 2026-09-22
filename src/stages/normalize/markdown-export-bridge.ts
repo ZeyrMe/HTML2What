@@ -155,7 +155,14 @@ function liftFootnotes(
 		return parentElement !== undefined && parentElement.getAttribute('id') === 'footnotes';
 	});
 	for (const list of lists) {
-		const items = toStaticList(list.querySelectorAll('li'));
+		// Only direct list children are definitions. Descendant `<li>` nodes
+		// belong to nested lists inside a definition and must remain content,
+		// otherwise each bullet is incorrectly minted as a new footnote.
+		const items: Element[] = [];
+		for (const child of toStaticList(list.childNodes)) {
+			const element = asBridgeElement(child as HostNodeLike);
+			if (element !== undefined && element.nodeName.toLowerCase() === 'li') items.push(element);
+		}
 		for (const item of items) {
 			const itemIndex = definitions.length + 1;
 			const minted = createFootnoteId(`fn${itemIndex}`);

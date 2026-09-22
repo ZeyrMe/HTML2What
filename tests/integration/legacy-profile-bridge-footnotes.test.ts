@@ -55,6 +55,18 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 		expect(renderMarkdownThroughProfile(doc, html)).toBe('Body[^alpha]\n\n[^alpha]: Definition text.');
 	});
 
+	test('keeps nested list items inside their parent footnote definition', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = [
+			'<p>Body<sup id="fnref:alpha-1">1</sup></p>',
+			'<div id="footnotes"><ol><li id="fn:alpha"><p>Definition text.</p><ul><li>Nested detail.</li></ul></li></ol></div>'
+		].join('');
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'Body[^alpha]\n\n[^alpha]: Definition text.\n\n    - Nested detail.'
+		);
+	});
+
 	test('preserves callout title and fold markers through the Profile bridge', () => {
 		const doc = parseDocument('<html><body></body></html>');
 		const html = [
