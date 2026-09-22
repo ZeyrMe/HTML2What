@@ -13,12 +13,13 @@ function readSource(relativePath: string): string {
 const html = '<!doctype html><html><head><title>Entrypoint</title></head><body><article><h1>Title</h1><p>Body <strong>text</strong>.</p></article></body></html>';
 const pageUrl = 'https://example.com/entrypoint';
 
-describe('RFC-2302 Story C exporter entrypoints', () => {
-	test('full and node entrypoints route markdown through the exporter port', () => {
+describe('RFC-5102 Story C exporter entrypoints', () => {
+	test('full and node entrypoints route markdown through the Profile bridge', () => {
 		for (const relativePath of ['src/index.full.ts', 'src/node.ts']) {
 			const source = readSource(relativePath);
-			expect(source).toContain('LegacyMarkdownExporter');
-			expect(source).toContain('createNormalizedHtml');
+			expect(source).toContain('renderMarkdownThroughProfile');
+			expect(source).not.toContain('LegacyMarkdownExporter');
+			expect(source).not.toContain('createNormalizedHtml');
 			expect(source).not.toContain('toMarkdown');
 		}
 	});
