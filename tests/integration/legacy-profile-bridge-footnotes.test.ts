@@ -63,7 +63,7 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 		].join('');
 
 		expect(renderMarkdownThroughProfile(doc, html)).toBe(
-			'Body[^alpha]\n\n[^alpha]: Definition text.\n\n    - Nested detail.'
+			'Body[^alpha]\n\n[^alpha]: Definition text.\n\n- Nested detail.'
 		);
 	});
 

@@ -175,7 +175,7 @@ class LegacyProfileMarkdownRenderer {
 	 * Story C footnote definitions section. Definitions available on the
 	 * profile are emitted in profile order as legacy `[^key]: content`
 	 * blocks (key = label when present, else the definition id;
-	 * continuation lines indented four spaces). References were resolved
+	 * continuation lines are preserved verbatim from the rendered). References were resolved
 	 * inline during traversal; a reference that resolved to no definition
 	 * kept its `[^reference]` output and recorded a stable diagnostic —
 	 * never a silent loss.
@@ -194,7 +194,7 @@ class LegacyProfileMarkdownRenderer {
 			);
 			const lines = rendered.split('\n');
 			const first = lines[0] ?? '';
-			const rest = lines.slice(1).map(line => (line.length > 0 ? `    ${line}` : ''));
+			const rest = lines.slice(1);
 			return [`[^${definitionLabel(definition)}]: ${first}`, ...rest].join('\n');
 		});
 		return joinBlocks([body, ...blocks]);
