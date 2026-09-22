@@ -1,6 +1,6 @@
 # RFC-5203：Obsidian exporter
 
-状态：`proposed`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5201
+状态：`implemented`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5203-obsidian-exporter.zh-CN.md)
 

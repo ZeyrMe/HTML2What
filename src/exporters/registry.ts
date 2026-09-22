@@ -28,6 +28,14 @@
  * `ValidatedDocumentProfile` only; the P2 `NormalizedHtml` legacy adapter
  * is deliberately NOT wired here (it consumes a different, unvalidated
  * input contract and would let raw HTML bypass the Profile boundary).
+ *
+ * RFC-5202/5203/5204 Story C wiring: the built-in table now registers all
+ * six built-in format families — the `markdown` format (whose
+ * `formats.markdown.flavor` option routes between the legacy, CommonMark,
+ * GFM and Obsidian renderers via {@link MarkdownFlavorDispatcher}) plus
+ * the dedicated `commonmark`, `gfm`, `obsidian`, `html` and `plain`
+ * formats with their own exporters. All renderers consume a
+ * `ValidatedDocumentProfile` only.
  */
 
 import {
@@ -35,19 +43,25 @@ import {
 	PROFILE_NODE_KINDS,
 	createExportFailure,
 	isExportFormat,
-	isExportMediaType
-} from './contracts';
+	isExportMediaType,
+	createExporterOptions,
+} from "./contracts";
 import type {
 	ExportFormat,
 	ExportMediaType,
 	ExportOutcome,
 	ExporterCapabilityLevel,
 	ExporterOptions,
-	ProfileExporter
-} from './contracts';
-import type { ProfileNodeKind } from '../profile/nodes';
-import type { ValidatedDocumentProfile } from '../profile/validation/exporter';
-import { LegacyProfileMarkdownExporter } from './legacy-markdown/profile/exporter';
+	ProfileExporter,
+} from "./contracts";
+import type { ProfileNodeKind } from "../profile/nodes";
+import type { ValidatedDocumentProfile } from "../profile/validation/exporter";
+import { LegacyProfileMarkdownExporter } from "./legacy-markdown/profile/exporter";
+import { CommonMarkProfileExporter } from "./commonmark/exporter";
+import { GfmProfileExporter } from "./gfm/exporter";
+import { ObsidianMarkdownProfileExporter } from "./obsidian/exporter";
+import { HtmlProfileExporter } from "./html/exporter";
+import { PlainTextProfileExporter } from "./plain-text/exporter";
 
 /**
  * One kind's statically declared capability for a registered format. Unlike
@@ -79,9 +93,9 @@ export interface RegisteredExporterInput extends RegisteredExporter {}
 
 /** Frozen lookup result: a registered entry or an unknown-format miss. */
 export type ExporterLookupResult =
-	| { readonly status: 'found'; readonly exporter: RegisteredExporter }
+	| { readonly status: "found"; readonly exporter: RegisteredExporter }
 	| {
-			readonly status: 'unknown-format';
+			readonly status: "unknown-format";
 			readonly format: string;
 			/** Deterministically sorted enumeration of what is actually registered. */
 			readonly registeredFormats: readonly ExportFormat[];
@@ -95,8 +109,10 @@ export interface ExporterRegistry {
 	lookup(format: string): ExporterLookupResult;
 }
 
-function isCapabilityLevelValue(value: unknown): value is ExporterCapabilityLevel {
-	if (typeof value !== 'string') return false;
+function isCapabilityLevelValue(
+	value: unknown,
+): value is ExporterCapabilityLevel {
+	if (typeof value !== "string") return false;
 	for (const level of CAPABILITY_LEVELS) {
 		if (level === value) return true;
 	}
@@ -104,7 +120,7 @@ function isCapabilityLevelValue(value: unknown): value is ExporterCapabilityLeve
 }
 
 function isProfileNodeKindValue(value: unknown): value is ProfileNodeKind {
-	if (typeof value !== 'string') return false;
+	if (typeof value !== "string") return false;
 	for (const kind of PROFILE_NODE_KINDS) {
 		if (kind === value) return true;
 	}
@@ -112,24 +128,30 @@ function isProfileNodeKindValue(value: unknown): value is ProfileNodeKind {
 }
 
 function freezeCapabilities(
-	capabilities: readonly RegisteredExporterCapability[]
+	capabilities: readonly RegisteredExporterCapability[],
 ): readonly RegisteredExporterCapability[] {
 	const seen = new Set<ProfileNodeKind>();
 	const frozen: RegisteredExporterCapability[] = [];
 	for (const capability of capabilities) {
 		if (!isProfileNodeKindValue(capability.kind)) {
-			throw new RangeError(`exporter registry: unknown profile kind '${String(capability.kind)}'`);
+			throw new RangeError(
+				`exporter registry: unknown profile kind '${String(capability.kind)}'`,
+			);
 		}
 		if (!isCapabilityLevelValue(capability.level)) {
 			throw new RangeError(
-				`exporter registry: unknown capability level '${String(capability.level)}' for kind '${String(capability.kind)}'`
+				`exporter registry: unknown capability level '${String(capability.level)}' for kind '${String(capability.kind)}'`,
 			);
 		}
 		if (seen.has(capability.kind)) {
-			throw new RangeError(`exporter registry: duplicate capability for kind '${capability.kind}'`);
+			throw new RangeError(
+				`exporter registry: duplicate capability for kind '${capability.kind}'`,
+			);
 		}
 		seen.add(capability.kind);
-		frozen.push(Object.freeze({ kind: capability.kind, level: capability.level }));
+		frozen.push(
+			Object.freeze({ kind: capability.kind, level: capability.level }),
+		);
 	}
 	frozen.sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
 	return Object.freeze(frozen);
@@ -151,31 +173,35 @@ function freezeCapabilities(
  * regardless of table order.
  */
 export function createExporterRegistry(
-	entries: readonly RegisteredExporterInput[]
+	entries: readonly RegisteredExporterInput[],
 ): ExporterRegistry {
 	const byFormat = new Map<ExportFormat, RegisteredExporter>();
 	for (const entry of entries) {
 		if (!isExportFormat(entry.format)) {
-			throw new RangeError(`exporter registry: unknown format '${String(entry.format)}'`);
+			throw new RangeError(
+				`exporter registry: unknown format '${String(entry.format)}'`,
+			);
 		}
 		if (byFormat.has(entry.format)) {
-			throw new RangeError(`exporter registry: duplicate format '${entry.format}'`);
+			throw new RangeError(
+				`exporter registry: duplicate format '${entry.format}'`,
+			);
 		}
 		if (!isExportMediaType(entry.mediaType)) {
 			throw new RangeError(
-				`exporter registry: unsupported media type '${String(entry.mediaType)}' for format '${entry.format}'`
+				`exporter registry: unsupported media type '${String(entry.mediaType)}' for format '${entry.format}'`,
 			);
 		}
 		let renderer: ProfileExporter | null = null;
 		if (entry.renderer !== null) {
 			const source: ProfileExporter = entry.renderer;
 			if (
-				typeof source !== 'object' ||
+				typeof source !== "object" ||
 				source === null ||
-				typeof source.export !== 'function'
+				typeof source.export !== "function"
 			) {
 				throw new RangeError(
-					`exporter registry: renderer for format '${entry.format}' must be a ProfileExporter or null`
+					`exporter registry: renderer for format '${entry.format}' must be a ProfileExporter or null`,
 				);
 			}
 			// Copy the public port surface into a fresh frozen object: the
@@ -188,8 +214,8 @@ export function createExporterRegistry(
 				export: (
 					profile: ValidatedDocumentProfile,
 					format: ExportFormat,
-					options?: ExporterOptions
-				) => bound(profile, format, options)
+					options?: ExporterOptions,
+				) => bound(profile, format, options),
 			});
 		}
 		byFormat.set(
@@ -198,47 +224,126 @@ export function createExporterRegistry(
 				format: entry.format,
 				mediaType: entry.mediaType,
 				capabilities: freezeCapabilities(entry.capabilities),
-				renderer
-			})
+				renderer,
+			}),
 		);
 	}
-	const formats: readonly ExportFormat[] = Object.freeze([...byFormat.keys()].sort());
+	const formats: readonly ExportFormat[] = Object.freeze(
+		[...byFormat.keys()].sort(),
+	);
 	return Object.freeze({
 		formats,
 		lookup(format: string): ExporterLookupResult {
-			if (typeof format === 'string' && isExportFormat(format)) {
+			if (typeof format === "string" && isExportFormat(format)) {
 				const exporter = byFormat.get(format);
 				if (exporter !== undefined) {
-					return Object.freeze({ status: 'found', exporter });
+					return Object.freeze({ status: "found", exporter });
 				}
 			}
 			return Object.freeze({
-				status: 'unknown-format',
+				status: "unknown-format",
 				format: String(format),
-				registeredFormats: formats
+				registeredFormats: formats,
 			});
-		}
+		},
 	});
 }
 
 /**
- * The built-in registry (RFC-5101 Story C). Static and deeply frozen.
+ * The `markdown` format's flavor dispatcher (RFC-5202/5203 Story C wiring).
+ *
+ * The `markdown` format keeps its P5.1 meaning — the legacy dialect — but
+ * its `formats.markdown.flavor` option can now select any of the four
+ * registered markdown renderers. The dispatcher canonicalizes the options
+ * once, reads the flavor, and delegates to the matching exporter with the
+ * dedicated format id that exporter serves. Stateless; holds no mutable
+ * state so concurrent export calls cannot interfere.
+ */
+class MarkdownFlavorDispatcher implements ProfileExporter {
+	private readonly legacy: ProfileExporter =
+		new LegacyProfileMarkdownExporter();
+	private readonly commonmark: ProfileExporter =
+		new CommonMarkProfileExporter();
+	private readonly gfm: ProfileExporter = new GfmProfileExporter();
+	private readonly obsidian: ProfileExporter =
+		new ObsidianMarkdownProfileExporter();
+
+	export(
+		profile: ValidatedDocumentProfile,
+		format: ExportFormat,
+		options?: ExporterOptions,
+	): ExportOutcome {
+		const canonicalOptions = createExporterOptions(options);
+		const flavor =
+			canonicalOptions.formats?.markdown?.flavor ?? "legacy-markdown";
+		const delegate: ProfileExporter =
+			flavor === "legacy-markdown"
+				? this.legacy
+				: flavor === "commonmark"
+					? this.commonmark
+					: flavor === "gfm"
+						? this.gfm
+						: this.obsidian;
+		return delegate.export(
+			profile,
+			flavor === "legacy-markdown" ? "markdown" : flavor,
+			canonicalOptions,
+		);
+	}
+}
+
+/**
+ * The built-in registry (RFC-5101 Story C; widened by the RFC-5202/5203/5204
+ * Story C wiring). Static and deeply frozen.
  *
  * `markdown` is registered with its media type, no per-kind capability
- * declaration yet (the RFC-5201 matrix owns that), and — since RFC-5102
- * Story C — the executable `LegacyProfileMarkdownExporter`. It must not
- * be backed by the P2 `NormalizedHtml` legacy exporter: that exporter
- * consumes a different input contract and wiring it here would let
- * unvalidated HTML bypass the Profile boundary.
+ * declaration yet (the RFC-5201 matrix owns that) and the executable
+ * {@link MarkdownFlavorDispatcher} (legacy flavor by default). The
+ * dedicated `commonmark`/`gfm`/`obsidian` formats are wired to their own
+ * exporters, `html`/`plain` to the RFC-5204 exporters. None of them is
+ * backed by the P2 `NormalizedHtml` legacy exporter: that exporter consumes
+ * a different input contract and wiring it here would let unvalidated HTML
+ * bypass the Profile boundary.
  */
-export const BUILT_IN_EXPORTER_REGISTRY: ExporterRegistry = createExporterRegistry([
-	{
-		format: 'markdown',
-		mediaType: 'text/markdown',
-		capabilities: [],
-		renderer: new LegacyProfileMarkdownExporter()
-	}
-]);
+export const BUILT_IN_EXPORTER_REGISTRY: ExporterRegistry =
+	createExporterRegistry([
+		{
+			format: "markdown",
+			mediaType: "text/markdown",
+			capabilities: [],
+			renderer: new MarkdownFlavorDispatcher(),
+		},
+		{
+			format: "commonmark",
+			mediaType: "text/markdown",
+			capabilities: [],
+			renderer: new CommonMarkProfileExporter(),
+		},
+		{
+			format: "gfm",
+			mediaType: "text/markdown",
+			capabilities: [],
+			renderer: new GfmProfileExporter(),
+		},
+		{
+			format: "obsidian",
+			mediaType: "text/markdown",
+			capabilities: [],
+			renderer: new ObsidianMarkdownProfileExporter(),
+		},
+		{
+			format: "html",
+			mediaType: "text/html",
+			capabilities: [],
+			renderer: new HtmlProfileExporter(),
+		},
+		{
+			format: "plain",
+			mediaType: "text/plain",
+			capabilities: [],
+			renderer: new PlainTextProfileExporter(),
+		},
+	]);
 
 /**
  * Run one export through a registry. Fail-closed and total:
@@ -256,18 +361,18 @@ export function runRegisteredExporter(
 	registry: ExporterRegistry,
 	profile: ValidatedDocumentProfile,
 	format: string,
-	options?: ExporterOptions
+	options?: ExporterOptions,
 ): ExportOutcome {
 	const lookup = registry.lookup(format);
-	if (lookup.status === 'unknown-format') {
+	if (lookup.status === "unknown-format") {
 		return createExportFailure({
-			mediaType: 'text/markdown',
+			mediaType: "text/markdown",
 			diagnostics: [
 				{
-				code: 'EXPORT_UNKNOWN_FORMAT',
-				path: ''
-			}
-			]
+					code: "EXPORT_UNKNOWN_FORMAT",
+					path: "",
+				},
+			],
 		});
 	}
 	const { exporter } = lookup;
@@ -276,10 +381,10 @@ export function runRegisteredExporter(
 			mediaType: exporter.mediaType,
 			diagnostics: [
 				{
-					code: 'EXPORT_RENDERER_UNAVAILABLE',
-					path: ''
-				}
-			]
+					code: "EXPORT_RENDERER_UNAVAILABLE",
+					path: "",
+				},
+			],
 		});
 	}
 	return exporter.renderer.export(profile, exporter.format, options);

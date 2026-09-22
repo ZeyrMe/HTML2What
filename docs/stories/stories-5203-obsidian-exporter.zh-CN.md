@@ -38,8 +38,17 @@
 
 ## Story C：完成 capability 与 corpus 验收
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
 交付：补齐其余 behavior/fallback 和 diagnostics，注册内置 exporter。
 
 测试：新增 `tests/contract/obsidian-exporter.test.ts`，使用 callout/math/footnote/Profile fixtures 生成 golden 并验证 unknown 可读降级。
 
 验收：Node 无 DOM 环境运行，matrix 全覆盖。
+
+### Story C 实现记录
+
+- 生产代码：`src/exporters/obsidian/exporter.ts` 组合 semantic renderer 与 Story B 的 frontmatter、wiki-link、attachment policy；安全映射诊断保持可查询且不丢正文。
+- 注册接线：独立 `obsidian` format 与 `formats.markdown.flavor: 'obsidian'` 路由均进入静态 registry，未引入 vault/storage API。
+- 主 Agent 测试：`tests/contract/obsidian-exporter.test.ts`，验证 callout/math、wiki-link/attachment 映射和 unsafe target fallback，`2/2` 通过。
+- 独立门禁：Node/JSDOM 全量 `150 files / 1253 tests`，`npm run typecheck`、类型/行为/DOM/模块边界及 innerHTML 门禁通过。

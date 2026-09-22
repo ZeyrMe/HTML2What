@@ -46,7 +46,14 @@ import type {
 	ProfileNode,
 	ProfileTableNode
 } from '../../profile/nodes';
-import type { ValidatedDocumentProfile, ExportDiagnostic } from '../contracts';
+import type {
+	ValidatedDocumentProfile,
+	ExportDiagnostic,
+	ExportCapabilityEntry,
+	ExporterCapabilityLevel,
+	ExportDegradation
+} from '../contracts';
+import type { ProfileNodeKind } from '../../profile/nodes';
 import {
 	CODE_LANGUAGE_PATTERN,
 	HEADING_ELEMENTS,
@@ -134,6 +141,29 @@ export interface HtmlFragmentOutput {
 	readonly output: string;
 	/** Frozen, possibly empty diagnostic list. */
 	readonly diagnostics: readonly ExportDiagnostic[];
+	/** Frozen per-kind capability summary (RFC-5101 outcome fields). */
+	readonly capabilities: readonly ExportCapabilityEntry[];
+	/** Frozen per-(kind, strategy) fallbacks applied during rendering. */
+	readonly degradations: readonly ExportDegradation[];
+}
+
+/**
+ * Declared fallback strategy per degraded kind, mirroring the RFC-3201
+ * behavior contract (`profile/behaviors/initialDescriptors`): unknown
+ * markup passes its HTML projection through; everything else degrades to
+ * plain text. Type-only mirror — the registry cannot be runtime-imported
+ * across the exporter boundary.
+ */
+const DEGRADED_KIND_STRATEGY: Readonly<
+	Record<string, 'plain-text' | 'html-passthrough'>
+> = Object.freeze({
+	unknownBlock: 'html-passthrough',
+	unknownInline: 'html-passthrough'
+});
+
+/** The declared strategy for a degraded kind (fail-closed default). */
+function strategyForKind(kind: ProfileNodeKind): 'plain-text' | 'html-passthrough' {
+	return DEGRADED_KIND_STRATEGY[kind] ?? 'plain-text';
 }
 
 /**
@@ -148,7 +178,9 @@ export function serializeHtmlFragment(
 	const output = serializer.renderContent(profile.content);
 	return Object.freeze({
 		output,
-		diagnostics: Object.freeze(serializer.diagnostics)
+		diagnostics: Object.freeze(serializer.diagnostics),
+		capabilities: Object.freeze(serializer.capabilities()),
+		degradations: Object.freeze(serializer.degradations())
 	});
 }
 
@@ -159,6 +191,47 @@ export function serializeHtmlFragment(
 class ProfileHtmlSerializer {
 	/** Diagnostics collected during this call, in emission order. */
 	readonly diagnostics: ExportDiagnostic[] = [];
+
+	/** Per-kind visit counts (capability summary source). */
+	private readonly kindCounts = new Map<ProfileNodeKind, number>();
+
+	/** Per-kind degradation counts (queryable fallback source). */
+	private readonly degradedCounts = new Map<ProfileNodeKind, number>();
+
+	/** Frozen capability entries for the visited kinds, sorted by kind. */
+	capabilities(): ExportCapabilityEntry[] {
+		const entries: ExportCapabilityEntry[] = [];
+		for (const [kind, count] of this.kindCounts) {
+			const level: ExporterCapabilityLevel = this.degradedCounts.has(kind)
+				? 'approximate'
+				: 'exact';
+			entries.push({ kind, level, count });
+		}
+		return entries.sort((a, b) =>
+			a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0,
+		);
+	}
+
+	/** Frozen degradation entries for the degraded kinds, sorted by kind. */
+	degradations(): ExportDegradation[] {
+		const entries: ExportDegradation[] = [];
+		for (const [kind, count] of this.degradedCounts) {
+			entries.push({ kind, strategy: strategyForKind(kind), count });
+		}
+		return entries.sort((a, b) =>
+			a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0,
+		);
+	}
+
+	/** Count one visited node kind. */
+	private count(kind: ProfileNodeKind): void {
+		this.kindCounts.set(kind, (this.kindCounts.get(kind) ?? 0) + 1);
+	}
+
+	/** Record one applied declared fallback for a node kind. */
+	private degrade(kind: ProfileNodeKind): void {
+		this.degradedCounts.set(kind, (this.degradedCounts.get(kind) ?? 0) + 1);
+	}
 
 	/** Record one diagnostic for the node at `path`. */
 	private report(code: string, path: string): void {
@@ -220,6 +293,7 @@ class ProfileHtmlSerializer {
 
 	/** Render any node at `path` (JSON pointer of the node inside the profile). */
 	private renderNode(node: ProfileNode, path: string): string {
+		this.count(node.kind);
 		switch (node.kind) {
 			case 'text':
 				return escapeHtmlText(node.value);
@@ -230,6 +304,7 @@ class ProfileHtmlSerializer {
 				);
 			case 'unknownBlock':
 				this.report(DIAGNOSTIC_CODES.unknownBlock, path);
+				this.degrade('unknownBlock');
 				return this.wrapChildren(
 					'div',
 					node.children,
@@ -237,6 +312,7 @@ class ProfileHtmlSerializer {
 				);
 			case 'unknownInline':
 				this.report(DIAGNOSTIC_CODES.unknownInline, path);
+				this.degrade('unknownInline');
 				return this.wrapChildren(
 					'span',
 					node.children,
@@ -256,6 +332,7 @@ class ProfileHtmlSerializer {
 				return this.renderList(node.ordered, node.items, path);
 			case 'listItem':
 				this.report(DIAGNOSTIC_CODES.unsupportedKind, path);
+				this.degrade('listItem');
 				return this.wrapChildren('li', node.children, `${path}/children`);
 			case 'codeBlock':
 				return this.renderCodeBlock(node.value, node.language, path);
@@ -383,6 +460,7 @@ class ProfileHtmlSerializer {
 				attributes.push(this.attribute('code', 'data-language', language));
 			} else {
 				this.report(DIAGNOSTIC_CODES.languageDropped, path);
+				this.degrade('codeBlock');
 			}
 		}
 		return `${this.openTag('pre', [])}${this.renderElement('code', attributes, escapeHtmlText(value))}</pre>`;
@@ -473,6 +551,7 @@ class ProfileHtmlSerializer {
 			attributes.push(this.attribute('aside', 'data-callout', calloutKind));
 		} else {
 			this.report(DIAGNOSTIC_CODES.calloutKindDropped, path);
+			this.degrade('callout');
 		}
 		const inner = children
 			.map((child, index) =>
@@ -496,6 +575,7 @@ class ProfileHtmlSerializer {
 			attributes.push(this.attribute('a', 'href', node.href));
 		} else {
 			this.report(DIAGNOSTIC_CODES.urlRejected, `${path}/href`);
+			this.degrade('link');
 		}
 		if (node.title !== undefined) {
 			attributes.push(this.attribute('a', 'title', node.title));
@@ -517,6 +597,7 @@ class ProfileHtmlSerializer {
 		}
 		if (!isAdmissibleUrl(node.src)) {
 			this.report(DIAGNOSTIC_CODES.urlRejected, `${path}/src`);
+			this.degrade('image');
 			return '';
 		}
 		const attributes: string[] = [this.attribute('img', 'src', node.src)];

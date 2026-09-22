@@ -56,8 +56,11 @@ import type {
 	ExportFailurePolicy,
 	ExportFormatOptions,
 	ExporterOptions,
+	HtmlExportMode,
+	HtmlFormatOptions,
 	MarkdownFormatOptions,
-	MarkdownFlavor
+	MarkdownFlavor,
+	PlainFormatOptions,
 } from "../../exporters/contracts";
 import { createExporterOptions } from "../../exporters/contracts";
 
@@ -91,7 +94,7 @@ void OPTION_KEYS_MATCH_CLOSED_SET;
 const COMMON_OPTION_KEYS = Object.freeze([
 	"baseUrl",
 	"includeFrontmatter",
-	"failurePolicy"
+	"failurePolicy",
 ] as const);
 
 /** Fails to compile unless the mirror matches the type exactly. */
@@ -102,7 +105,11 @@ const COMMON_OPTION_KEYS_MATCH_CLOSED_SET: ClosedSetIdentity<
 void COMMON_OPTION_KEYS_MATCH_CLOSED_SET;
 
 /** Runtime mirror of the `formats` namespace keys (closed format set). */
-const FORMAT_NAMESPACE_KEYS = Object.freeze(["markdown"] as const);
+const FORMAT_NAMESPACE_KEYS = Object.freeze([
+	"markdown",
+	"plain",
+	"html",
+] as const);
 
 /** Fails to compile unless the mirror matches the type exactly. */
 const FORMAT_NAMESPACE_KEYS_MATCH_CLOSED_SET: ClosedSetIdentity<
@@ -121,6 +128,36 @@ const MARKDOWN_OPTION_KEYS_MATCH_CLOSED_SET: ClosedSetIdentity<
 > = true;
 void MARKDOWN_OPTION_KEYS_MATCH_CLOSED_SET;
 
+/** Runtime mirror of the `plain` format option keys. */
+const PLAIN_OPTION_KEYS = Object.freeze(["includeLinkUrls"] as const);
+
+/** Fails to compile unless the mirror matches the type exactly. */
+const PLAIN_OPTION_KEYS_MATCH_CLOSED_SET: ClosedSetIdentity<
+	(typeof PLAIN_OPTION_KEYS)[number],
+	OptionKeys<PlainFormatOptions>
+> = true;
+void PLAIN_OPTION_KEYS_MATCH_CLOSED_SET;
+
+/** Runtime mirror of the {@link HtmlExportMode} closed set. */
+const HTML_EXPORT_MODES = Object.freeze(["fragment", "document"] as const);
+
+/** Fails to compile unless the mirror matches the type exactly. */
+const HTML_EXPORT_MODES_MATCH_CLOSED_SET: ClosedSetIdentity<
+	(typeof HTML_EXPORT_MODES)[number],
+	HtmlExportMode
+> = true;
+void HTML_EXPORT_MODES_MATCH_CLOSED_SET;
+
+/** Runtime mirror of the {@link HtmlFormatOptions} keys. */
+const HTML_OPTION_KEYS = Object.freeze(["mode", "includeMetadata"] as const);
+
+/** Fails to compile unless the mirror matches the type exactly. */
+const HTML_OPTION_KEYS_MATCH_CLOSED_SET: ClosedSetIdentity<
+	(typeof HTML_OPTION_KEYS)[number],
+	OptionKeys<HtmlFormatOptions>
+> = true;
+void HTML_OPTION_KEYS_MATCH_CLOSED_SET;
+
 /** Runtime mirror of the {@link ExportFailurePolicy} closed set. */
 const FAILURE_POLICIES = Object.freeze(["lossy", "fail"] as const);
 
@@ -132,7 +169,12 @@ const FAILURE_POLICIES_MATCH_CLOSED_SET: ClosedSetIdentity<
 void FAILURE_POLICIES_MATCH_CLOSED_SET;
 
 /** Runtime mirror of the {@link MarkdownFlavor} closed set. */
-const MARKDOWN_FLAVORS = Object.freeze(["legacy-markdown"] as const);
+const MARKDOWN_FLAVORS = Object.freeze([
+	"legacy-markdown",
+	"commonmark",
+	"gfm",
+	"obsidian",
+] as const);
 
 /** Fails to compile unless the mirror matches the type exactly. */
 const MARKDOWN_FLAVORS_MATCH_CLOSED_SET: ClosedSetIdentity<
@@ -181,6 +223,11 @@ export type ExporterBoundaryIssueCode =
 	| "options-common-not-an-object"
 	| "options-formats-not-an-object"
 	| "options-markdown-not-an-object"
+	| "options-plain-not-an-object"
+	| "options-plain-include-link-urls-not-boolean"
+	| "options-html-not-an-object"
+	| "options-html-mode-unknown"
+	| "options-html-include-metadata-not-boolean"
 	| "options-base-url-invalid"
 	| "options-include-frontmatter-not-boolean"
 	| "options-failure-policy-unknown"
@@ -224,8 +271,7 @@ export interface ExporterProfileValidationSuccess {
 
 /** Discriminated result of {@link validateExporterProfile}. */
 export type ExporterProfileValidationResult =
-	| ExporterProfileValidationSuccess
-	| ExporterValidationFailure;
+	ExporterProfileValidationSuccess | ExporterValidationFailure;
 
 /** `validateExporterOptions` success: deep-frozen canonical options. */
 export interface ExporterOptionsValidationSuccess {
@@ -240,8 +286,7 @@ export interface ExporterOptionsValidationSuccess {
 
 /** Discriminated result of {@link validateExporterOptions}. */
 export type ExporterOptionsValidationResult =
-	| ExporterOptionsValidationSuccess
-	| ExporterValidationFailure;
+	ExporterOptionsValidationSuccess | ExporterValidationFailure;
 
 /** `validateExporterRequest` success: branded profile + canonical options. */
 export interface ExporterRequestValidationSuccess {
@@ -252,8 +297,7 @@ export interface ExporterRequestValidationSuccess {
 
 /** Discriminated result of {@link validateExporterRequest}. */
 export type ExporterRequestValidationResult =
-	| ExporterRequestValidationSuccess
-	| ExporterValidationFailure;
+	ExporterRequestValidationSuccess | ExporterValidationFailure;
 
 // ---------------------------------------------------------------------------
 // Helpers (same semantics as the RFC-3103 validator's private helpers).
@@ -286,7 +330,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 function makeIssue(
 	code: ProfileValidationIssueCode | ExporterBoundaryIssueCode,
 	path: string,
-	message: string
+	message: string,
 ): ExporterValidationIssue {
 	return Object.freeze({ code, path, message });
 }
@@ -296,6 +340,15 @@ function isFailurePolicyValue(value: unknown): value is ExportFailurePolicy {
 	if (typeof value !== "string") return false;
 	for (const policy of FAILURE_POLICIES) {
 		if (policy === value) return true;
+	}
+	return false;
+}
+
+/** Fail-closed guard for the {@link HtmlExportMode} closed set. */
+function isHtmlExportModeValue(value: unknown): value is HtmlExportMode {
+	if (typeof value !== "string") return false;
+	for (const mode of HTML_EXPORT_MODES) {
+		if (mode === value) return true;
 	}
 	return false;
 }
@@ -350,7 +403,7 @@ function deepCloneFrozen(value: unknown): unknown {
 function mintValidatedProfile(profile: unknown): ValidatedDocumentProfile {
 	const cloned = deepCloneFrozen({
 		...(profile as Readonly<DocumentProfile>),
-		[validatedProfileBrand]: true
+		[validatedProfileBrand]: true,
 	});
 	return cloned as ValidatedDocumentProfile;
 }
@@ -365,7 +418,7 @@ function checkClosedOptionKeys(
 	allowedKeys: readonly string[],
 	path: string,
 	what: string,
-	issues: ExporterValidationIssue[]
+	issues: ExporterValidationIssue[],
 ): void {
 	const known = new Set(allowedKeys);
 	for (const key of Object.keys(record)
@@ -375,8 +428,8 @@ function checkClosedOptionKeys(
 			makeIssue(
 				"options-unexpected-property",
 				`${path}/${pointerSegment(key)}`,
-				`unexpected property '${key}' on ${what}`
-			)
+				`unexpected property '${key}' on ${what}`,
+			),
 		);
 	}
 }
@@ -395,7 +448,7 @@ function checkClosedOptionKeys(
  *   value; `undefined` values fail the type check instead of defaulting.
  */
 function validateOptionsSchema(
-	input: unknown
+	input: unknown,
 ): readonly ExporterValidationIssue[] {
 	const issues: ExporterValidationIssue[] = [];
 	const record = asRecord(input);
@@ -404,8 +457,8 @@ function validateOptionsSchema(
 			makeIssue(
 				"options-not-an-object",
 				"$",
-				"exporter options must be a plain object"
-			)
+				"exporter options must be a plain object",
+			),
 		);
 		return Object.freeze(issues);
 	}
@@ -418,8 +471,8 @@ function validateOptionsSchema(
 				makeIssue(
 					"options-common-not-an-object",
 					"/common",
-					"common options must be a plain object"
-				)
+					"common options must be a plain object",
+				),
 			);
 		} else {
 			checkClosedOptionKeys(
@@ -427,7 +480,7 @@ function validateOptionsSchema(
 				COMMON_OPTION_KEYS,
 				"/common",
 				"common options",
-				issues
+				issues,
 			);
 			if (hasOwnKey(commonRecord, "baseUrl")) {
 				const baseUrl = propertyOf(commonRecord, "baseUrl");
@@ -436,23 +489,23 @@ function validateOptionsSchema(
 						makeIssue(
 							"options-base-url-invalid",
 							"/common/baseUrl",
-							"baseUrl must be a non-empty string"
-						)
+							"baseUrl must be a non-empty string",
+						),
 					);
 				}
 			}
 			if (hasOwnKey(commonRecord, "includeFrontmatter")) {
 				const includeFrontmatter = propertyOf(
 					commonRecord,
-					"includeFrontmatter"
+					"includeFrontmatter",
 				);
 				if (typeof includeFrontmatter !== "boolean") {
 					issues.push(
 						makeIssue(
 							"options-include-frontmatter-not-boolean",
 							"/common/includeFrontmatter",
-							"includeFrontmatter must be a boolean"
-						)
+							"includeFrontmatter must be a boolean",
+						),
 					);
 				}
 			}
@@ -463,8 +516,8 @@ function validateOptionsSchema(
 						makeIssue(
 							"options-failure-policy-unknown",
 							"/common/failurePolicy",
-							"failurePolicy must be 'lossy' or 'fail'"
-						)
+							"failurePolicy must be 'lossy' or 'fail'",
+						),
 					);
 				}
 			}
@@ -478,8 +531,8 @@ function validateOptionsSchema(
 				makeIssue(
 					"options-formats-not-an-object",
 					"/formats",
-					"format options namespace must be a plain object"
-				)
+					"format options namespace must be a plain object",
+				),
 			);
 		} else {
 			checkClosedOptionKeys(
@@ -487,27 +540,27 @@ function validateOptionsSchema(
 				FORMAT_NAMESPACE_KEYS,
 				"/formats",
 				"format options namespace",
-				issues
+				issues,
 			);
 			if (hasOwnKey(formatsRecord, "markdown")) {
 				const markdownRecord = asRecord(
-					propertyOf(formatsRecord, "markdown")
+					propertyOf(formatsRecord, "markdown"),
 				);
 				if (markdownRecord === undefined) {
 					issues.push(
 						makeIssue(
 							"options-markdown-not-an-object",
 							"/formats/markdown",
-							"markdown format options must be a plain object"
-						)
-						);
+							"markdown format options must be a plain object",
+						),
+					);
 				} else {
 					checkClosedOptionKeys(
 						markdownRecord,
 						MARKDOWN_OPTION_KEYS,
 						"/formats/markdown",
 						"markdown format options",
-						issues
+						issues,
 					);
 					if (hasOwnKey(markdownRecord, "flavor")) {
 						const flavor = propertyOf(markdownRecord, "flavor");
@@ -516,8 +569,94 @@ function validateOptionsSchema(
 								makeIssue(
 									"options-markdown-flavor-unknown",
 									"/formats/markdown/flavor",
-									"flavor must be 'legacy-markdown'"
-								)
+									"flavor must be 'legacy-markdown', 'commonmark', 'gfm' or 'obsidian'",
+								),
+							);
+						}
+					}
+				}
+			}
+			if (hasOwnKey(formatsRecord, "plain")) {
+				const plainRecord = asRecord(
+					propertyOf(formatsRecord, "plain"),
+				);
+				if (plainRecord === undefined) {
+					issues.push(
+						makeIssue(
+							"options-plain-not-an-object",
+							"/formats/plain",
+							"plain format options must be a plain object",
+						),
+					);
+				} else {
+					checkClosedOptionKeys(
+						plainRecord,
+						PLAIN_OPTION_KEYS,
+						"/formats/plain",
+						"plain format options",
+						issues,
+					);
+					if (hasOwnKey(plainRecord, "includeLinkUrls")) {
+						const includeLinkUrls = propertyOf(
+							plainRecord,
+							"includeLinkUrls",
+						);
+						if (typeof includeLinkUrls !== "boolean") {
+							issues.push(
+								makeIssue(
+									"options-plain-include-link-urls-not-boolean",
+									"/formats/plain/includeLinkUrls",
+									"includeLinkUrls must be a boolean",
+								),
+							);
+						}
+					}
+				}
+			}
+			if (hasOwnKey(formatsRecord, "html")) {
+			const htmlRecord = asRecord(
+				propertyOf(formatsRecord, "html"),
+			);
+			if (htmlRecord === undefined) {
+				issues.push(
+					makeIssue(
+						"options-html-not-an-object",
+						"/formats/html",
+						"html format options must be a plain object",
+					),
+				);
+			} else {
+				checkClosedOptionKeys(
+					htmlRecord,
+					HTML_OPTION_KEYS,
+					"/formats/html",
+					"html format options",
+					issues,
+				);
+				if (hasOwnKey(htmlRecord, "mode")) {
+					const mode = propertyOf(htmlRecord, "mode");
+					if (!isHtmlExportModeValue(mode)) {
+						issues.push(
+							makeIssue(
+								"options-html-mode-unknown",
+								"/formats/html/mode",
+								"mode must be 'fragment' or 'document'",
+							),
+						);
+						}
+					}
+					if (hasOwnKey(htmlRecord, "includeMetadata")) {
+						const includeMetadata = propertyOf(
+							htmlRecord,
+							"includeMetadata",
+						);
+						if (typeof includeMetadata !== "boolean") {
+							issues.push(
+								makeIssue(
+									"options-html-include-metadata-not-boolean",
+									"/formats/html/includeMetadata",
+									"includeMetadata must be a boolean",
+								),
 							);
 						}
 					}
@@ -546,7 +685,7 @@ function validateOptionsSchema(
  * input is untouched). No renderer is called from here.
  */
 export function validateExporterProfile(
-	input: unknown
+	input: unknown,
 ): ExporterProfileValidationResult {
 	const issues: ExporterValidationIssue[] = [];
 	const record = asRecord(input);
@@ -555,10 +694,13 @@ export function validateExporterProfile(
 			makeIssue(
 				"not-an-object",
 				"$",
-				"document profile must be an object"
-			)
+				"document profile must be an object",
+			),
 		);
-		return Object.freeze({ status: "failure", issues: Object.freeze(issues) });
+		return Object.freeze({
+			status: "failure",
+			issues: Object.freeze(issues),
+		});
 	}
 	const profileIssues = validateDocumentProfile(input);
 	for (const entry of profileIssues) {
@@ -569,16 +711,19 @@ export function validateExporterProfile(
 			makeIssue(
 				"missing-field",
 				"/schemaVersion",
-				"missing required field 'schemaVersion' (an explicit schema version is required at the export boundary)"
-			)
+				"missing required field 'schemaVersion' (an explicit schema version is required at the export boundary)",
+			),
 		);
 	}
 	if (issues.length > 0) {
-		return Object.freeze({ status: "failure", issues: Object.freeze(issues) });
+		return Object.freeze({
+			status: "failure",
+			issues: Object.freeze(issues),
+		});
 	}
 	return Object.freeze({
 		status: "success",
-		profile: mintValidatedProfile(record)
+		profile: mintValidatedProfile(record),
 	});
 }
 
@@ -592,7 +737,7 @@ export function validateExporterProfile(
  * `undefined` — when defaults are wanted.)
  */
 export function validateExporterOptions(
-	input: unknown
+	input: unknown,
 ): ExporterOptionsValidationResult {
 	const issues = validateOptionsSchema(input);
 	if (issues.length > 0) {
@@ -600,7 +745,7 @@ export function validateExporterOptions(
 	}
 	return Object.freeze({
 		status: "success",
-		options: createExporterOptions(input as ExporterOptions)
+		options: createExporterOptions(input as ExporterOptions),
 	});
 }
 
@@ -617,7 +762,7 @@ export function validateExporterOptions(
  * brand.
  */
 export function validateExporterRequest(
-	input: unknown
+	input: unknown,
 ): ExporterRequestValidationResult {
 	const record = asRecord(input);
 	if (record === undefined) {
@@ -627,9 +772,9 @@ export function validateExporterRequest(
 				makeIssue(
 					"request-not-an-object",
 					"$",
-					"exporter request must be a plain object"
-				)
-			])
+					"exporter request must be a plain object",
+				),
+			]),
 		});
 	}
 	const issues: ExporterValidationIssue[] = [];
@@ -640,8 +785,8 @@ export function validateExporterRequest(
 			makeIssue(
 				"request-unexpected-property",
 				`/${pointerSegment(key)}`,
-				`unexpected property '${key}' on exporter request`
-			)
+				`unexpected property '${key}' on exporter request`,
+			),
 		);
 	}
 
@@ -652,8 +797,8 @@ export function validateExporterRequest(
 			Object.freeze({
 				code: "not-an-object" as const,
 				path: "/profile",
-				message: "document profile must be an object"
-			})
+				message: "document profile must be an object",
+			}),
 		);
 	} else {
 		for (const entry of validateDocumentProfile(profileValue)) {
@@ -661,9 +806,11 @@ export function validateExporterRequest(
 				Object.freeze({
 					code: entry.code,
 					path:
-						entry.path === "$" ? "/profile" : `/profile${entry.path}`,
-					message: entry.message
-				})
+						entry.path === "$"
+							? "/profile"
+							: `/profile${entry.path}`,
+					message: entry.message,
+				}),
 			);
 		}
 		if (!hasOwnKey(profileRecord, "schemaVersion")) {
@@ -671,27 +818,35 @@ export function validateExporterRequest(
 				makeIssue(
 					"missing-field",
 					"/profile/schemaVersion",
-					"missing required field 'schemaVersion' (an explicit schema version is required at the export boundary)"
-				)
+					"missing required field 'schemaVersion' (an explicit schema version is required at the export boundary)",
+				),
 			);
 		}
 	}
 
 	const optionsPresent = hasOwnKey(record, "options");
 	if (optionsPresent) {
-		for (const entry of validateOptionsSchema(propertyOf(record, "options"))) {
+		for (const entry of validateOptionsSchema(
+			propertyOf(record, "options"),
+		)) {
 			issues.push(
 				Object.freeze({
 					code: entry.code,
-					path: entry.path === "$" ? "/options" : `/options${entry.path}`,
-					message: entry.message
-				})
+					path:
+						entry.path === "$"
+							? "/options"
+							: `/options${entry.path}`,
+					message: entry.message,
+				}),
 			);
 		}
 	}
 
 	if (issues.length > 0) {
-		return Object.freeze({ status: "failure", issues: Object.freeze(issues) });
+		return Object.freeze({
+			status: "failure",
+			issues: Object.freeze(issues),
+		});
 	}
 	const optionsValue = propertyOf(record, "options");
 	return Object.freeze({
@@ -700,6 +855,6 @@ export function validateExporterRequest(
 		options:
 			optionsValue === undefined
 				? createExporterOptions(undefined)
-				: createExporterOptions(optionsValue as ExporterOptions)
+				: createExporterOptions(optionsValue as ExporterOptions),
 	});
 }

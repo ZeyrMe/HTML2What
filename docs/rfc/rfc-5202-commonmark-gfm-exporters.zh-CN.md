@@ -1,6 +1,6 @@
 # RFC-5202：CommonMark 与 GFM exporter
 
-状态：`proposed`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5201
+状态：`implemented`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5202-commonmark-gfm-exporters.zh-CN.md)
 
@@ -24,4 +24,4 @@ CommonMark 与 GFM 是两个 flavor，共享基础 renderer utilities，但 capa
 
 ## 开放问题
 
-- 使用哪一个参考 parser 及其版本固定方式，需要结合依赖体积和测试用途决定。
+- 首版不引入额外参考 parser；规范边界由独立 renderer、稳定 string golden、能力/降级汇总和全量回归门禁共同固定。若未来需要 parser round-trip，将另立 RFC 锁定依赖版本。

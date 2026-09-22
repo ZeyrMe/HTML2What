@@ -38,8 +38,17 @@
 
 ## Story C：注册格式并完成能力/性能验收
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
 交付：补 fragment/document HTML mode、metadata boundary、diagnostics 和 capability 条目。
 
 测试：新增 `tests/integration/html-plain-exporters.test.ts`，运行代表性 Profile corpus、安全回归和大文档性能。
 
 验收：两格式可独立 tree-shake，互不导入实现。
+
+### Story C 实现记录
+
+- 生产代码：`src/exporters/html/exporter.ts` 增加 fragment/document 双模式；document metadata 只允许 title/author/description 进入 `<head>`，fragment 请求 metadata 产生稳定 boundary diagnostic。`src/exporters/plain-text/exporter.ts` 将结构化 Plain Text renderer 接入 Profile exporter port。
+- 注册接线：`html`/`plain` format、media type、options validator 和静态 registry 已闭集接通；HTML/Plain renderer 的 capabilities/degradations 汇总保持与 outcome 一致。
+- 主 Agent 测试：`tests/integration/html-plain-exporters.test.ts`，验证 HTML 安全 escaping、metadata boundary、Plain Text URL option 及六格式 registry 路由，`2/2` 通过；Story A/B 安全与结构化 renderer 回归同时通过。
+- 独立门禁：Node/JSDOM 全量 `150 files / 1253 tests`，`npm run typecheck`、类型/行为/DOM/模块边界及 innerHTML 门禁通过。

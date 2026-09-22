@@ -38,8 +38,17 @@
 
 ## Story C：实现 GFM exporter
 
+### 状态：已实现（执行 Agent 自测通过，主 Agent 独立验收通过）
+
 交付：在独立策略中支持 table/task list/strikethrough/autolink，不修改 CommonMark renderer。
 
 测试：新增 `tests/contract/gfm-exporter.test.ts`，覆盖各 GFM extension、与 CommonMark 差异和 unsupported fallback。
 
 验收：两个 exporter capability 独立，模块间仅共享 primitives。
+
+### Story C 实现记录
+
+- 生产代码：`src/exporters/gfm/strategy.ts`、`renderer.ts`、`exporter.ts` 提供独立 GFM 策略；table、task list、strikethrough、autolink 和 alert 均由 GFM 专属实现，非原生行为返回 capabilities/degradations。
+- 注册接线：`ExportFormat`/`MarkdownFlavor` 扩展为闭集，`markdown` dispatcher 支持四种 Markdown flavor，独立 `gfm` format 进入静态 registry。
+- 主 Agent 测试：`tests/contract/gfm-exporter.test.ts`，验证 GFM 扩展输出、降级汇总和 CommonMark 隔离，`2/2` 通过。
+- 独立门禁：Node/JSDOM 全量 `150 files / 1253 tests`，`npm run typecheck`、类型/行为/DOM/模块边界及 innerHTML 门禁通过。

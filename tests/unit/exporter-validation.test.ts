@@ -76,7 +76,11 @@ describe('RFC-5101 Story B exporter validation', () => {
 		if (result.status !== 'success') return;
 		expect(result.options).toEqual({
 			common: { includeFrontmatter: false, failurePolicy: 'lossy' },
-			formats: { markdown: { flavor: 'legacy-markdown' } }
+			formats: {
+				markdown: { flavor: 'legacy-markdown' },
+				plain: { includeLinkUrls: false },
+				html: { mode: 'fragment', includeMetadata: false }
+			}
 		});
 		expect(Object.isFrozen(result)).toBe(true);
 		expect(Object.isFrozen(result.options)).toBe(true);
@@ -89,7 +93,7 @@ describe('RFC-5101 Story B exporter validation', () => {
 		const result = validateExporterOptions({
 			unknown: true,
 			common: { baseUrl: 42, includeFrontmatter: 'yes', failurePolicy: 'repair', extra: true },
-			formats: { html: {}, markdown: { flavor: 'gfm', extra: true } }
+			formats: { rtf: {}, markdown: { flavor: 'turndown', extra: true } }
 		});
 
 		expect(result.status).toBe('failure');
@@ -99,7 +103,7 @@ describe('RFC-5101 Story B exporter validation', () => {
 			'options-base-url-invalid:/common/baseUrl',
 			'options-include-frontmatter-not-boolean:/common/includeFrontmatter',
 			'options-failure-policy-unknown:/common/failurePolicy',
-			'options-unexpected-property:/formats/html',
+			'options-unexpected-property:/formats/rtf',
 			'options-unexpected-property:/formats/markdown/extra',
 			'options-markdown-flavor-unknown:/formats/markdown/flavor'
 		]);

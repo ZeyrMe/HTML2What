@@ -12,12 +12,11 @@
  * (`exporters/legacy-markdown/`): it shares only the flavor-neutral Story A
  * primitives (`./primitives`) and the frozen frontmatter prefix builder for
  * the `common.includeFrontmatter` option; nothing under
- * `exporters/legacy-markdown/` is modified by RFC-5202. Flavor selection in
- * the contract's closed option set still names the legacy dialect, so this
- * exporter accepts the `markdown` format and renders its own CommonMark
- * semantics regardless of the legacy-flavor default the option carries —
- * widening `MarkdownFlavor` is a contracts change owned by RFC-5101/5202
- * Story C wiring, not by this module.
+ * `exporters/legacy-markdown/` is modified by RFC-5202. The exporter is
+ * registered under the dedicated `commonmark` format (RFC-5202 Story C
+ * wiring) and renders its own CommonMark semantics regardless of the
+ * markdown option's flavor; the `markdown` format routes to this exporter
+ * when `formats.markdown.flavor` is `'commonmark'`.
  *
  * Failure policy: with the default `'lossy'` policy any degradation the
  * renderer recorded surfaces as a `lossy` outcome (output preserved,
@@ -39,21 +38,21 @@ import {
 	type ExportOutcome,
 	type ExporterOptions,
 	type ProfileExporter,
-	type ValidatedDocumentProfile
-} from '../contracts';
-import { renderLegacyFrontmatter } from '../legacy-markdown/profile/frontmatter';
-import { renderProfileCommonMark } from './renderer';
+	type ValidatedDocumentProfile,
+} from "../contracts";
+import { renderLegacyFrontmatter } from "../legacy-markdown/profile/frontmatter";
+import { renderProfileCommonMark } from "./renderer";
 
 /** The only format this exporter serves (RFC-5101 closed set member). */
-const SUPPORTED_FORMAT: ExportFormat = 'markdown';
+const SUPPORTED_FORMAT: ExportFormat = "commonmark";
 
 /** Media type of every output produced by the CommonMark flavor. */
-const MEDIA_TYPE = 'text/markdown' as const;
+const MEDIA_TYPE = "text/markdown" as const;
 
 /** Stable failure diagnostic for an unsupported format request. */
 const UNSUPPORTED_FORMAT_DIAGNOSTIC = Object.freeze({
-	code: 'commonmark/unsupported-format',
-	path: ''
+	code: "commonmark/unsupported-format",
+	path: "",
 } as const);
 
 /**
@@ -66,12 +65,12 @@ export class CommonMarkProfileExporter implements ProfileExporter {
 	export(
 		profile: ValidatedDocumentProfile,
 		format: ExportFormat,
-		options?: ExporterOptions
+		options?: ExporterOptions,
 	): ExportOutcome {
 		if (format !== SUPPORTED_FORMAT) {
 			return createExportFailure({
 				mediaType: MEDIA_TYPE,
-				diagnostics: [UNSUPPORTED_FORMAT_DIAGNOSTIC]
+				diagnostics: [UNSUPPORTED_FORMAT_DIAGNOSTIC],
 			});
 		}
 		const canonicalOptions = createExporterOptions(options);
@@ -87,14 +86,14 @@ export class CommonMarkProfileExporter implements ProfileExporter {
 				output,
 				mediaType: MEDIA_TYPE,
 				diagnostics: rendered.diagnostics,
-				capabilities: rendered.capabilities
+				capabilities: rendered.capabilities,
 			});
 		}
-		if (canonicalOptions.common?.failurePolicy === 'fail') {
+		if (canonicalOptions.common?.failurePolicy === "fail") {
 			return createExportFailure({
 				mediaType: MEDIA_TYPE,
 				diagnostics: rendered.diagnostics,
-				capabilities: rendered.capabilities
+				capabilities: rendered.capabilities,
 			});
 		}
 		return createExportLossy({
@@ -102,7 +101,7 @@ export class CommonMarkProfileExporter implements ProfileExporter {
 			mediaType: MEDIA_TYPE,
 			diagnostics: rendered.diagnostics,
 			capabilities: rendered.capabilities,
-			degradations: rendered.degradations
+			degradations: rendered.degradations,
 		});
 	}
 }

@@ -41,7 +41,7 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 		const registry = BUILT_IN_EXPORTER_REGISTRY;
 		const lookup = registry.lookup('markdown');
 
-		expect(registry.formats).toEqual(['markdown']);
+		expect(registry.formats).toEqual(['commonmark', 'gfm', 'html', 'markdown', 'obsidian', 'plain']);
 		expect(Object.isFrozen(registry)).toBe(true);
 		expect(Object.isFrozen(registry.formats)).toBe(true);
 		expect(lookup.status).toBe('found');
@@ -61,20 +61,20 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 	});
 
 	test('returns deterministic frozen misses without guessing an implementation', () => {
-		const first = BUILT_IN_EXPORTER_REGISTRY.lookup('gfm');
-		const second = BUILT_IN_EXPORTER_REGISTRY.lookup('gfm');
+		const first = BUILT_IN_EXPORTER_REGISTRY.lookup('rtf');
+		const second = BUILT_IN_EXPORTER_REGISTRY.lookup('rtf');
 
 		expect(first).toEqual({
 			status: 'unknown-format',
-			format: 'gfm',
-			registeredFormats: ['markdown']
+			format: 'rtf',
+			registeredFormats: ['commonmark', 'gfm', 'html', 'markdown', 'obsidian', 'plain']
 		});
 		expect(first).toEqual(second);
 		expect(Object.isFrozen(first)).toBe(true);
 		if (first.status !== 'unknown-format') return;
 		expect(Object.isFrozen(first.registeredFormats)).toBe(true);
 
-		const result = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, validatedProfile(), 'gfm');
+		const result = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, validatedProfile(), 'rtf');
 		expect(result.status).toBe('failure');
 		if (result.status !== 'failure') return;
 		expect(result.diagnostics).toEqual([{ code: 'EXPORT_UNKNOWN_FORMAT', path: '' }]);
@@ -103,10 +103,10 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 
 	test('rejects duplicate, unknown, and malformed registry entries fail-closed', () => {
 		expect(() => createExporterRegistry([registryEntry(), registryEntry()])).toThrow(RangeError);
-		expect(() => Reflect.apply(createExporterRegistry, undefined, [[registryEntry({ format: 'gfm' })]])).toThrow(
+		expect(() => Reflect.apply(createExporterRegistry, undefined, [[registryEntry({ format: 'rtf' })]])).toThrow(
 			RangeError
 		);
-		expect(() => Reflect.apply(createExporterRegistry, undefined, [[registryEntry({ mediaType: 'text/html' })]])).toThrow(
+		expect(() => Reflect.apply(createExporterRegistry, undefined, [[registryEntry({ mediaType: 'application/pdf' })]])).toThrow(
 			RangeError
 		);
 		expect(() => Reflect.apply(createExporterRegistry, undefined, [[registryEntry({ renderer: {} })]])).toThrow(

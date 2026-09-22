@@ -229,6 +229,46 @@ export interface ObsidianSemanticRenderResult {
 }
 
 /**
+ * RFC-5203 Story C local contract extension: the outcome of one injected
+ * wiki-link conversion attempt. A non-empty `markdown` replaces the whole
+ * standard link; an empty `markdown` keeps the standard link; either way
+ * the diagnostics are surfaced (never dropped).
+ */
+export interface ObsidianLinkConversionOutcome {
+	/** Replacement markdown (e.g. `[[Note|alias]]`), or `''` to keep the standard link. */
+	readonly markdown: string;
+	readonly diagnostics?: readonly ExportDiagnostic[];
+}
+
+/**
+ * RFC-5203 Story C local contract extension: the outcome of one injected
+ * attachment-path rewrite. `path` is the `src` to render (the original on
+ * any rejection — content is never dropped), diagnostics surfaced as-is.
+ */
+export interface ObsidianAttachmentPathOutcome {
+	/** The image `src` to render; the caller keeps the original on rejection. */
+	readonly path: string;
+	readonly diagnostics?: readonly ExportDiagnostic[];
+}
+
+/**
+ * RFC-5203 Story C local contract extension: optional per-call, pure
+ * link/attachment policies injected by the Story C exporter (backed by the
+ * Story B option functions). Omitted hooks keep Story A behavior exactly;
+ * provided hooks are pure callbacks with no DOM, filesystem or vault access.
+ */
+export interface ObsidianSemanticRenderHooks {
+	/** Convert one link before standard rendering; `undefined` keeps the standard link silently. */
+	readonly convertLink?: (
+		href: string,
+		label: string,
+		formattedTitle: string
+	) => ObsidianLinkConversionOutcome | undefined;
+	/** Rewrite one image `src` before standard rendering; `undefined` keeps the original. */
+	readonly resolveAttachment?: (src: string) => ObsidianAttachmentPathOutcome | undefined;
+}
+
+/**
  * Exhaustiveness gate for the renderer's kind switches. In a switch that
  * covers every kind union member the `default` branch sees `never`, so this
  * call type-checks; an unhandled new kind is a compile error and an
@@ -255,15 +295,22 @@ type ProfileFootnoteDefinition = NonNullable<DocumentProfile['footnotes']>[numbe
  * queryable diagnostics, per-kind capabilities and degradations.
  */
 export function renderObsidianSemantic(
-	profile: ValidatedDocumentProfile
+	profile: ValidatedDocumentProfile,
+	hooks?: Readonly<ObsidianSemanticRenderHooks>
 ): ObsidianSemanticRenderResult {
-	const renderer = new ObsidianSemanticRenderer();
+	const renderer = new ObsidianSemanticRenderer(hooks);
 	const output = renderer.renderRoot(profile.content, profile.footnotes);
 	return renderer.finish(output);
 }
 
 /** Per-call renderer state: output assembly plus queryable bookkeeping. */
 class ObsidianSemanticRenderer {
+	/** RFC-5203 Story C injected link/attachment policies (read-only). */
+	private readonly hooks: Readonly<ObsidianSemanticRenderHooks> | undefined;
+
+	constructor(hooks: Readonly<ObsidianSemanticRenderHooks> | undefined) {
+		this.hooks = hooks;
+	}
 	private readonly diagnostics: ExportDiagnostic[] = [];
 	private readonly kindCounts = new Map<ProfileNodeKind, number>();
 	private readonly degradationCounts = new Map<ProfileNodeKind, number>();
@@ -544,10 +591,22 @@ class ObsidianSemanticRenderer {
 				return `$${node.value}$`;
 			case 'link':
 				return this.renderLink(node, path);
-			case 'image':
-				return `![${node.alt ?? ''}](${formatLegacyLinkDestination(node.src)}${this.renderImageTitle(
+			case 'image': {
+				// Story C: an injected attachment policy may rewrite the `src`;
+				// the caller keeps the original path on rejection, so the image is
+				// never dropped and the diagnostics are surfaced.
+				const resolution = this.hooks?.resolveAttachment?.(node.src);
+				let src = node.src;
+				if (resolution !== undefined) {
+					src = resolution.path;
+					for (const diagnostic of resolution.diagnostics ?? []) {
+						this.diagnostics.push({ ...diagnostic });
+					}
+				}
+				return `![${node.alt ?? ''}](${formatLegacyLinkDestination(src)}${this.renderImageTitle(
 					node.title
 				)})`;
+			}
 			case 'break':
 				return '\n';
 			case 'footnoteRef': {
@@ -594,11 +653,19 @@ class ObsidianSemanticRenderer {
 	}
 
 	private renderLink(node: ProfileLinkNode, path: string): string {
-		// Story A: links stay standard markdown; wiki-link conversion is an
-		// explicit Story B option triggered only by caller-provided mappings.
 		const label = normalizeInline(this.visitInlineChildren(node.children, path));
-		const destination = formatLegacyLinkDestination(node.href);
 		const title = formatLegacyLinkTitle(node.title ?? null);
+		// Story C: an injected wiki-link policy may replace the standard link;
+		// an empty replacement keeps the standard link and the diagnostics are
+		// surfaced either way (never dropped).
+		const conversion = this.hooks?.convertLink?.(node.href, label, title);
+		if (conversion !== undefined) {
+			for (const diagnostic of conversion.diagnostics ?? []) {
+				this.diagnostics.push({ ...diagnostic });
+			}
+			if (conversion.markdown.length > 0) return conversion.markdown;
+		}
+		const destination = formatLegacyLinkDestination(node.href);
 		return `[${label}](${destination}${title})`;
 	}
 

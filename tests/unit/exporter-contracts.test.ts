@@ -4,6 +4,7 @@ import {
 	DEFAULT_EXPORTER_OPTIONS,
 	DEFAULT_COMMON_EXPORT_OPTIONS,
 	DEFAULT_MARKDOWN_FORMAT_OPTIONS,
+	DEFAULT_PLAIN_FORMAT_OPTIONS,
 	createExporterCapabilitySummary,
 	createExporterOptions,
 	createExportFailure,
@@ -77,26 +78,40 @@ describe('RFC-5101 Story A profile exporter contract', () => {
 
 		expect(options).toEqual({
 			common: { baseUrl: 'https://example.test/docs/', includeFrontmatter: true, failurePolicy: 'lossy' },
-			formats: { markdown: { flavor: 'legacy-markdown' } }
+			formats: {
+				markdown: { flavor: 'legacy-markdown' },
+				plain: { includeLinkUrls: false },
+				html: { mode: 'fragment', includeMetadata: false }
+			}
 		});
 		expect(options).not.toBe(input);
 		expect(Object.isFrozen(options)).toBe(true);
 		expect(Object.isFrozen(options.common)).toBe(true);
 		expect(Object.isFrozen(options.formats)).toBe(true);
 		expect(Object.isFrozen(options.formats?.markdown)).toBe(true);
+		expect(Object.isFrozen(options.formats?.plain)).toBe(true);
+		expect(DEFAULT_PLAIN_FORMAT_OPTIONS.includeLinkUrls).toBe(false);
 		expect(Object.isFrozen(DEFAULT_EXPORTER_OPTIONS)).toBe(true);
 		expect(Object.isFrozen(DEFAULT_EXPORTER_OPTIONS.common)).toBe(true);
 		expect(Object.isFrozen(DEFAULT_EXPORTER_OPTIONS.formats)).toBe(true);
 		expect(DEFAULT_COMMON_EXPORT_OPTIONS.failurePolicy).toBe('lossy');
 		expect(DEFAULT_MARKDOWN_FORMAT_OPTIONS.flavor).toBe('legacy-markdown');
+		expect(DEFAULT_PLAIN_FORMAT_OPTIONS.includeLinkUrls).toBe(false);
 	});
 
 	test('guards the closed format and media type sets', () => {
 		expect(isExportFormat('markdown')).toBe(true);
-		expect(isExportFormat('gfm')).toBe(false);
+		expect(isExportFormat('commonmark')).toBe(true);
+		expect(isExportFormat('gfm')).toBe(true);
+		expect(isExportFormat('obsidian')).toBe(true);
+		expect(isExportFormat('html')).toBe(true);
+		expect(isExportFormat('plain')).toBe(true);
+		expect(isExportFormat('rtf')).toBe(false);
 		expect(isExportFormat(null)).toBe(false);
 		expect(isExportMediaType('text/markdown')).toBe(true);
-		expect(isExportMediaType('text/html')).toBe(false);
+		expect(isExportMediaType('text/html')).toBe(true);
+		expect(isExportMediaType('text/plain')).toBe(true);
+		expect(isExportMediaType('application/pdf')).toBe(false);
 	});
 
 	test('creates frozen success, lossy, and failure outcomes with stable narrowing', () => {
@@ -183,7 +198,7 @@ describe('RFC-5101 Story A profile exporter contract', () => {
 		expect(() => createExportSuccess({
 			output: 'x',
 			// @ts-expect-error Runtime factory also rejects media types outside the closed set.
-			mediaType: 'text/html'
+			mediaType: 'application/pdf'
 		})).toThrow(RangeError);
 	});
 });

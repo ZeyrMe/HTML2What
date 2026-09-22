@@ -28,7 +28,7 @@ const unvalidated: ValidatedDocumentProfile = unvalidatedProfile;
 void unvalidated;
 
 // @ts-expect-error Unknown formats must be rejected by the closed option namespace.
-const unknownFormat: ExporterOptions = { formats: { html: {} } };
+const unknownFormat: ExporterOptions = { formats: { pdf: {} } };
 void unknownFormat;
 
 // @ts-expect-error Unknown failure policy values are not part of the closed set.

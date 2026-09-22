@@ -1,6 +1,6 @@
 # RFC-5204：安全 HTML 与 Plain Text exporter
 
-状态：`proposed`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5201
+状态：`implemented`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 依赖：RFC-5201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5204-html-plain-exporters.zh-CN.md)
 
@@ -28,4 +28,4 @@ HTML exporter 从 Profile 重建受限语义 HTML，不回放源 DOM；Plain Tex
 
 ## 开放问题
 
-- HTML exporter 是否提供 fragment/document 两种模式，以及 metadata 注入边界。
+- 已决策：默认输出 `fragment`；显式 `document` 模式才允许把白名单 metadata claim 注入 `<head>`，fragment 模式请求 metadata 只报告 boundary diagnostic。

@@ -60,7 +60,7 @@ describe('RFC-5202 Story B CommonMark exporter', () => {
 			{ id: footnoteId('fn1'), label: '1', content: [createTextNode(nodeId(), 'source')] },
 		]);
 
-		const result = new CommonMarkProfileExporter().export(profile, 'markdown');
+		const result = new CommonMarkProfileExporter().export(profile, 'commonmark');
 		expect(result.status).toBe('lossy');
 		if (result.status !== 'lossy') return;
 		expect(result.output).toContain('## Title');
@@ -92,7 +92,7 @@ describe('RFC-5202 Story B CommonMark exporter', () => {
 				createParagraphNode(nodeId(), [createMathInlineNode(nodeId(), 'x')]),
 			]),
 		);
-		const result = new CommonMarkProfileExporter().export(profile, 'markdown', {
+		const result = new CommonMarkProfileExporter().export(profile, 'commonmark', {
 			common: { failurePolicy: 'fail' },
 		});
 		expect(result.status).toBe('failure');

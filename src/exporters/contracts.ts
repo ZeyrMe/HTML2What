@@ -47,9 +47,9 @@
  *   RFC-5101 Story B validator boundary.
  */
 
-import type { ProfileNodeKind } from '../profile/nodes';
-import type { BehaviorFallbackStrategy } from '../profile/behaviors/types';
-import type { ValidatedDocumentProfile } from '../profile/validation/exporter';
+import type { ProfileNodeKind } from "../profile/nodes";
+import type { BehaviorFallbackStrategy } from "../profile/behaviors/types";
+import type { ValidatedDocumentProfile } from "../profile/validation/exporter";
 
 declare const normalizedHtmlBrand: unique symbol;
 
@@ -70,7 +70,7 @@ export function createNormalizedHtml(html: string): NormalizedHtml {
 }
 
 /** Markdown flavors an exporter may emit. P2 ships only the legacy flavor. */
-export type ExportFlavor = 'legacy-markdown';
+export type ExportFlavor = "legacy-markdown";
 
 /**
  * Expression-policy options for one export call. This describes *how* to
@@ -86,8 +86,8 @@ export interface ExportOptions {
 
 /** Default option values. Frozen; never mutate or derive state from it. */
 export const DEFAULT_EXPORT_OPTIONS: Readonly<ExportOptions> = Object.freeze({
-	flavor: 'legacy-markdown',
-	includeFrontmatter: false
+	flavor: "legacy-markdown",
+	includeFrontmatter: false,
 });
 
 /**
@@ -130,14 +130,18 @@ export interface Exporter<I, O> {
  * array; provided diagnostics are copied entry by entry, then frozen, so the
  * caller's arrays and objects are never aliased or mutated.
  */
-export function createExporterResult(result: ExporterResultInput): ExporterResult {
+export function createExporterResult(
+	result: ExporterResultInput,
+): ExporterResult {
 	const diagnostics: readonly ExporterDiagnostic[] = result.diagnostics
-		? result.diagnostics.map(diagnostic => Object.freeze({ ...diagnostic }))
+		? result.diagnostics.map((diagnostic) =>
+				Object.freeze({ ...diagnostic }),
+			)
 		: [];
 	return Object.freeze({
 		output: result.output,
 		mediaType: result.mediaType,
-		diagnostics: Object.freeze(diagnostics)
+		diagnostics: Object.freeze(diagnostics),
 	});
 }
 
@@ -167,17 +171,28 @@ export type { ValidatedDocumentProfile };
 
 /**
  * Closed set of registered built-in export formats. The value selects the
- * exporter (RFC-5101 Story C wires this set to a static registry); it is
- * never code — no remote or host-supplied implementations.
+ * exporter (the RFC-5101 Story C registry wires this set to the static
+ * built-in table); it is never code — no remote or host-supplied
+ * implementations. RFC-5202/5203/5204 Story C widened the set from the
+ * P5.1 `markdown`-only set to the six built-in format families the
+ * RFC-5201 capability matrix covers.
  */
-export type ExportFormat = 'markdown';
+export type ExportFormat =
+	"markdown" | "commonmark" | "gfm" | "obsidian" | "html" | "plain";
 
 /** Stable enumeration of {@link ExportFormat} values (deterministic order). */
-export const EXPORT_FORMATS: readonly ExportFormat[] = Object.freeze(['markdown']);
+export const EXPORT_FORMATS: readonly ExportFormat[] = Object.freeze([
+	"markdown",
+	"commonmark",
+	"gfm",
+	"obsidian",
+	"html",
+	"plain",
+]);
 
 /** Runtime guard for the closed format set (fail-closed on unknown values). */
 export function isExportFormat(value: unknown): value is ExportFormat {
-	if (typeof value !== 'string') return false;
+	if (typeof value !== "string") return false;
 	for (const format of EXPORT_FORMATS) {
 		if (format === value) return true;
 	}
@@ -186,16 +201,21 @@ export function isExportFormat(value: unknown): value is ExportFormat {
 
 /**
  * Closed set of media types the P5 contract emits. The first batch of text
- * exporters is limited to string output (RFC-5101 open question).
+ * exporters is limited to string output (RFC-5101 open question); RFC-5204
+ * Story C added the safe HTML fragment and plain text media types.
  */
-export type ExportMediaType = 'text/markdown';
+export type ExportMediaType = "text/markdown" | "text/html" | "text/plain";
 
 /** Stable enumeration of {@link ExportMediaType} values. */
-export const EXPORT_MEDIA_TYPES: readonly ExportMediaType[] = Object.freeze(['text/markdown']);
+export const EXPORT_MEDIA_TYPES: readonly ExportMediaType[] = Object.freeze([
+	"text/markdown",
+	"text/html",
+	"text/plain",
+]);
 
 /** Runtime guard for the closed media-type set. */
 export function isExportMediaType(value: unknown): value is ExportMediaType {
-	if (typeof value !== 'string') return false;
+	if (typeof value !== "string") return false;
 	for (const mediaType of EXPORT_MEDIA_TYPES) {
 		if (mediaType === value) return true;
 	}
@@ -210,7 +230,7 @@ export function isExportMediaType(value: unknown): value is ExportMediaType {
  *   degradation; the result still carries output.
  * - `'fail'`: return a failure result with no output.
  */
-export type ExportFailurePolicy = 'lossy' | 'fail';
+export type ExportFailurePolicy = "lossy" | "fail";
 
 /**
  * Generic (format-independent) export configuration. Closed set: only
@@ -232,11 +252,15 @@ export interface CommonExportOptions {
 }
 
 /**
- * Closed set of markdown dialects rendered by the `markdown` format. P5.1
- * freezes the legacy renderer as the only dialect; commonmark/gfm flavors
- * arrive with the P5.2 exporter matrix.
+ * Closed set of markdown dialects selectable for the `markdown` format.
+ * P5.1 froze the legacy renderer as the only dialect; RFC-5202/5203 Story C
+ * widened the set with the CommonMark, GFM and Obsidian flavors so the
+ * `markdown` format can route between the four registered markdown
+ * renderers (the dedicated `commonmark`/`gfm`/`obsidian` formats always
+ * render their own dialect regardless of this option).
  */
-export type MarkdownFlavor = 'legacy-markdown';
+export type MarkdownFlavor =
+	"legacy-markdown" | "commonmark" | "gfm" | "obsidian";
 
 /** Dialect options for the `markdown` format. Closed set. */
 export interface MarkdownFormatOptions {
@@ -247,6 +271,49 @@ export interface MarkdownFormatOptions {
 /** Per-format options, keyed by closed-set format name. */
 export interface ExportFormatOptions {
 	readonly markdown?: MarkdownFormatOptions;
+	readonly plain?: PlainFormatOptions;
+	readonly html?: HtmlFormatOptions;
+}
+
+/** Options for the `plain` format. Closed set. */
+export interface PlainFormatOptions {
+	/** Append reference-style link URLs after link text. Default `false`. */
+	readonly includeLinkUrls?: boolean;
+}
+
+/**
+ * Closed set of HTML output shapes. `fragment` (default) emits the bare
+ * restricted body content; `document` wraps it in a full
+ * `<!DOCTYPE html><html><head></head><body>...</body></html>` skeleton.
+ */
+export type HtmlExportMode = "fragment" | "document";
+
+/** Stable enumeration of {@link HtmlExportMode} values. */
+export const HTML_EXPORT_MODES: readonly HtmlExportMode[] = Object.freeze([
+	"fragment",
+	"document",
+]);
+
+/** Runtime guard for the closed HTML mode set (fail-closed). */
+export function isHtmlExportMode(value: unknown): value is HtmlExportMode {
+	if (typeof value !== "string") return false;
+	for (const mode of HTML_EXPORT_MODES) {
+		if (mode === value) return true;
+	}
+	return false;
+}
+
+/** Options for the `html` format. Closed set. */
+export interface HtmlFormatOptions {
+	/** Output shape. Default `'fragment'`. */
+	readonly mode?: HtmlExportMode;
+	/**
+	 * Emit whitelisted metadata claims (`title`/`author`/`description`) into
+	 * the document `<head>`. Only meaningful in `document` mode; requesting
+	 * it in `fragment` mode yields an `html/metadata-requires-document-mode`
+	 * diagnostic. Default `false`.
+	 */
+	readonly includeMetadata?: boolean;
 }
 
 /** One complete export-call configuration: generic fields + namespaces. */
@@ -256,21 +323,41 @@ export interface ExporterOptions {
 }
 
 /** Frozen defaults for {@link CommonExportOptions}. */
-export const DEFAULT_COMMON_EXPORT_OPTIONS: Readonly<CommonExportOptions> = Object.freeze({
-	includeFrontmatter: false,
-	failurePolicy: 'lossy'
-});
+export const DEFAULT_COMMON_EXPORT_OPTIONS: Readonly<CommonExportOptions> =
+	Object.freeze({
+		includeFrontmatter: false,
+		failurePolicy: "lossy",
+	});
 
 /** Frozen defaults for {@link MarkdownFormatOptions}. */
-export const DEFAULT_MARKDOWN_FORMAT_OPTIONS: Readonly<MarkdownFormatOptions> = Object.freeze({
-	flavor: 'legacy-markdown'
-});
+export const DEFAULT_MARKDOWN_FORMAT_OPTIONS: Readonly<MarkdownFormatOptions> =
+	Object.freeze({
+		flavor: "legacy-markdown",
+	});
+
+/** Frozen defaults for {@link PlainFormatOptions}. */
+export const DEFAULT_PLAIN_FORMAT_OPTIONS: Readonly<PlainFormatOptions> =
+	Object.freeze({
+		includeLinkUrls: false,
+	});
+
+/** Frozen defaults for {@link HtmlFormatOptions}. */
+export const DEFAULT_HTML_FORMAT_OPTIONS: Readonly<HtmlFormatOptions> =
+	Object.freeze({
+		mode: "fragment",
+		includeMetadata: false,
+	});
 
 /** Frozen defaults for one complete {@link ExporterOptions}. */
-export const DEFAULT_EXPORTER_OPTIONS: Readonly<ExporterOptions> = Object.freeze({
-	common: DEFAULT_COMMON_EXPORT_OPTIONS,
-	formats: Object.freeze({ markdown: DEFAULT_MARKDOWN_FORMAT_OPTIONS })
-});
+export const DEFAULT_EXPORTER_OPTIONS: Readonly<ExporterOptions> =
+	Object.freeze({
+		common: DEFAULT_COMMON_EXPORT_OPTIONS,
+		formats: Object.freeze({
+			markdown: DEFAULT_MARKDOWN_FORMAT_OPTIONS,
+			plain: DEFAULT_PLAIN_FORMAT_OPTIONS,
+			html: DEFAULT_HTML_FORMAT_OPTIONS,
+		}),
+	});
 
 /**
  * Normalize one export configuration into its frozen canonical form:
@@ -281,21 +368,45 @@ export const DEFAULT_EXPORTER_OPTIONS: Readonly<ExporterOptions> = Object.freeze
  * schema validation of untrusted options belong to the RFC-5101 Story B
  * validator.
  */
-export function createExporterOptions(options?: ExporterOptions): ExporterOptions {
+export function createExporterOptions(
+	options?: ExporterOptions,
+): ExporterOptions {
 	const common = options?.common;
 	const markdown = options?.formats?.markdown;
+	const plain = options?.formats?.plain;
+	const html = options?.formats?.html;
 	return Object.freeze({
 		common: Object.freeze({
-			...(common?.baseUrl !== undefined ? { baseUrl: common.baseUrl } : {}),
+			...(common?.baseUrl !== undefined
+				? { baseUrl: common.baseUrl }
+				: {}),
 			includeFrontmatter:
-				common?.includeFrontmatter ?? DEFAULT_COMMON_EXPORT_OPTIONS.includeFrontmatter ?? false,
-			failurePolicy: common?.failurePolicy ?? DEFAULT_COMMON_EXPORT_OPTIONS.failurePolicy ?? 'lossy'
+				common?.includeFrontmatter ??
+				DEFAULT_COMMON_EXPORT_OPTIONS.includeFrontmatter ??
+				false,
+			failurePolicy:
+				common?.failurePolicy ??
+				DEFAULT_COMMON_EXPORT_OPTIONS.failurePolicy ??
+				"lossy",
 		}),
 		formats: Object.freeze({
 			markdown: Object.freeze({
-				flavor: markdown?.flavor ?? DEFAULT_MARKDOWN_FORMAT_OPTIONS.flavor ?? 'legacy-markdown'
-			})
-		})
+				flavor:
+					markdown?.flavor ??
+					DEFAULT_MARKDOWN_FORMAT_OPTIONS.flavor ??
+					"legacy-markdown",
+			}),
+			plain: Object.freeze({
+				includeLinkUrls: plain?.includeLinkUrls ?? false,
+			}),
+			html: Object.freeze({
+				mode: html?.mode ?? DEFAULT_HTML_FORMAT_OPTIONS.mode ?? "fragment",
+				includeMetadata:
+					html?.includeMetadata ??
+					DEFAULT_HTML_FORMAT_OPTIONS.includeMetadata ??
+					false,
+			}),
+		}),
 	});
 }
 
@@ -324,7 +435,7 @@ export interface ExportDiagnostic {
  * `exact` (native rendering), `approximate` (declared fallback applied) or
  * `unsupported` (behavior cannot be represented by the format).
  */
-export type ExporterCapabilityLevel = 'exact' | 'approximate' | 'unsupported';
+export type ExporterCapabilityLevel = "exact" | "approximate" | "unsupported";
 
 // --- Closed-set runtime guards for profile-derived literals ---------------
 //
@@ -346,30 +457,30 @@ type ClosedSetIdentity<Mirror, Closed> = [Mirror] extends [Closed]
 /** Runtime mirror of the RFC-3101 `ProfileNodeKind` closed set (exported for
  * the RFC-5101 Story C registry's closed-set validation). */
 export const PROFILE_NODE_KINDS = Object.freeze([
-	'text',
-	'document',
-	'unknownBlock',
-	'unknownInline',
-	'heading',
-	'paragraph',
-	'blockquote',
-	'list',
-	'listItem',
-	'codeBlock',
-	'mathBlock',
-	'table',
-	'figure',
-	'callout',
-	'thematicBreak',
-	'emphasis',
-	'strong',
-	'delete',
-	'codeInline',
-	'mathInline',
-	'link',
-	'image',
-	'break',
-	'footnoteRef'
+	"text",
+	"document",
+	"unknownBlock",
+	"unknownInline",
+	"heading",
+	"paragraph",
+	"blockquote",
+	"list",
+	"listItem",
+	"codeBlock",
+	"mathBlock",
+	"table",
+	"figure",
+	"callout",
+	"thematicBreak",
+	"emphasis",
+	"strong",
+	"delete",
+	"codeInline",
+	"mathInline",
+	"link",
+	"image",
+	"break",
+	"footnoteRef",
 ] as const);
 
 /** Fails to compile unless {@link PROFILE_NODE_KINDS} matches the type exactly. */
@@ -381,9 +492,9 @@ void PROFILE_NODE_KINDS_MATCH_CLOSED_SET;
 
 /** Runtime mirror of the RFC-3201 `BehaviorFallbackStrategy` closed set. */
 const BEHAVIOR_FALLBACK_STRATEGIES = Object.freeze([
-	'plain-text',
-	'html-passthrough',
-	'omit'
+	"plain-text",
+	"html-passthrough",
+	"omit",
 ] as const);
 
 /** Fails to compile unless the mirror matches the type exactly. */
@@ -395,7 +506,11 @@ void BEHAVIOR_FALLBACK_STRATEGIES_MATCH_CLOSED_SET;
 
 /** Runtime mirror of the {@link ExporterCapabilityLevel} closed set
  * (exported for the RFC-5101 Story C registry's closed-set validation). */
-export const CAPABILITY_LEVELS = Object.freeze(['exact', 'approximate', 'unsupported'] as const);
+export const CAPABILITY_LEVELS = Object.freeze([
+	"exact",
+	"approximate",
+	"unsupported",
+] as const);
 
 /** Fails to compile unless the mirror matches the type exactly. */
 const CAPABILITY_LEVELS_MATCH_CLOSED_SET: ClosedSetIdentity<
@@ -405,23 +520,27 @@ const CAPABILITY_LEVELS_MATCH_CLOSED_SET: ClosedSetIdentity<
 void CAPABILITY_LEVELS_MATCH_CLOSED_SET;
 
 function isProfileNodeKindValue(value: unknown): value is ProfileNodeKind {
-	if (typeof value !== 'string') return false;
+	if (typeof value !== "string") return false;
 	for (const kind of PROFILE_NODE_KINDS) {
 		if (kind === value) return true;
 	}
 	return false;
 }
 
-function isBehaviorFallbackStrategyValue(value: unknown): value is BehaviorFallbackStrategy {
-	if (typeof value !== 'string') return false;
+function isBehaviorFallbackStrategyValue(
+	value: unknown,
+): value is BehaviorFallbackStrategy {
+	if (typeof value !== "string") return false;
 	for (const strategy of BEHAVIOR_FALLBACK_STRATEGIES) {
 		if (strategy === value) return true;
 	}
 	return false;
 }
 
-function isCapabilityLevelValue(value: unknown): value is ExporterCapabilityLevel {
-	if (typeof value !== 'string') return false;
+function isCapabilityLevelValue(
+	value: unknown,
+): value is ExporterCapabilityLevel {
+	if (typeof value !== "string") return false;
 	for (const level of CAPABILITY_LEVELS) {
 		if (level === value) return true;
 	}
@@ -453,29 +572,39 @@ export interface ExporterCapabilitySummary {
  * determinism, and deeply frozen. Omitted input yields an empty summary.
  */
 export function createExporterCapabilitySummary(
-	entries?: readonly ExportCapabilityEntry[]
+	entries?: readonly ExportCapabilityEntry[],
 ): ExporterCapabilitySummary {
 	const seen = new Set<ProfileNodeKind>();
 	const frozen: ExportCapabilityEntry[] = [];
 	for (const entry of entries ?? []) {
 		if (!isProfileNodeKindValue(entry.kind)) {
-			throw new RangeError(`capability summary: unknown profile kind '${String(entry.kind)}'`);
+			throw new RangeError(
+				`capability summary: unknown profile kind '${String(entry.kind)}'`,
+			);
 		}
 		if (!isCapabilityLevelValue(entry.level)) {
 			throw new RangeError(
-				`capability summary: unknown capability level '${String(entry.level)}' for kind '${entry.kind}'`
+				`capability summary: unknown capability level '${String(entry.level)}' for kind '${entry.kind}'`,
 			);
 		}
 		if (seen.has(entry.kind)) {
-			throw new RangeError(`capability summary: duplicate entry for kind '${entry.kind}'`);
+			throw new RangeError(
+				`capability summary: duplicate entry for kind '${entry.kind}'`,
+			);
 		}
 		seen.add(entry.kind);
 		if (!Number.isInteger(entry.count) || entry.count < 0) {
 			throw new RangeError(
-				`capability summary: non-negative integer count required for kind '${entry.kind}'`
+				`capability summary: non-negative integer count required for kind '${entry.kind}'`,
 			);
 		}
-		frozen.push(Object.freeze({ kind: entry.kind, level: entry.level, count: entry.count }));
+		frozen.push(
+			Object.freeze({
+				kind: entry.kind,
+				level: entry.level,
+				count: entry.count,
+			}),
+		);
 	}
 	frozen.sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
 	return Object.freeze({ entries: Object.freeze(frozen) });
@@ -493,36 +622,40 @@ export interface ExportDegradation {
 	readonly count: number;
 }
 
-function freezeDegradations(degradations: readonly ExportDegradation[]): readonly ExportDegradation[] {
+function freezeDegradations(
+	degradations: readonly ExportDegradation[],
+): readonly ExportDegradation[] {
 	const seen = new Set<string>();
 	const frozen: ExportDegradation[] = [];
 	for (const degradation of degradations) {
 		if (!isProfileNodeKindValue(degradation.kind)) {
-			throw new RangeError(`degradations: unknown profile kind '${String(degradation.kind)}'`);
+			throw new RangeError(
+				`degradations: unknown profile kind '${String(degradation.kind)}'`,
+			);
 		}
 		if (!isBehaviorFallbackStrategyValue(degradation.strategy)) {
 			throw new RangeError(
-				`degradations: unknown fallback strategy '${String(degradation.strategy)}' for kind '${degradation.kind}'`
+				`degradations: unknown fallback strategy '${String(degradation.strategy)}' for kind '${degradation.kind}'`,
 			);
 		}
 		const key = `${degradation.kind}\u0000${degradation.strategy}`;
 		if (seen.has(key)) {
 			throw new RangeError(
-				`degradations: duplicate entry for kind '${degradation.kind}' with strategy '${degradation.strategy}'`
+				`degradations: duplicate entry for kind '${degradation.kind}' with strategy '${degradation.strategy}'`,
 			);
 		}
 		seen.add(key);
 		if (!Number.isInteger(degradation.count) || degradation.count < 0) {
 			throw new RangeError(
-				`degradations: non-negative integer count required for kind '${degradation.kind}'`
+				`degradations: non-negative integer count required for kind '${degradation.kind}'`,
 			);
 		}
 		frozen.push(
 			Object.freeze({
 				kind: degradation.kind,
 				strategy: degradation.strategy,
-				count: degradation.count
-			})
+				count: degradation.count,
+			}),
 		);
 	}
 	frozen.sort((a, b) => {
@@ -548,38 +681,49 @@ interface ExportOutcomeInputBase {
 }
 
 function freezeOutcomeShared(
-	input: ExportOutcomeInputBase
+	input: ExportOutcomeInputBase,
 ): Readonly<ExportOutcomeShared> {
 	if (!isExportMediaType(input.mediaType)) {
-		throw new RangeError(`export outcome: unsupported media type '${String(input.mediaType)}'`);
+		throw new RangeError(
+			`export outcome: unsupported media type '${String(input.mediaType)}'`,
+		);
 	}
 	const diagnostics = input.diagnostics ?? [];
 	for (const diagnostic of diagnostics) {
-		if (typeof diagnostic.code !== 'string' || diagnostic.code.length === 0) {
-			throw new RangeError('export diagnostic: a non-empty stable catalog code is required');
+		if (
+			typeof diagnostic.code !== "string" ||
+			diagnostic.code.length === 0
+		) {
+			throw new RangeError(
+				"export diagnostic: a non-empty stable catalog code is required",
+			);
 		}
-		if (typeof diagnostic.path !== 'string') {
-			throw new RangeError(`export diagnostic '${diagnostic.code}': path must be a string profile path`);
+		if (typeof diagnostic.path !== "string") {
+			throw new RangeError(
+				`export diagnostic '${diagnostic.code}': path must be a string profile path`,
+			);
 		}
 	}
 	return Object.freeze({
 		mediaType: input.mediaType,
 		diagnostics: Object.freeze(
-			diagnostics.map(diagnostic => Object.freeze({ code: diagnostic.code, path: diagnostic.path }))
+			diagnostics.map((diagnostic) =>
+				Object.freeze({ code: diagnostic.code, path: diagnostic.path }),
+			),
 		),
-		capabilities: createExporterCapabilitySummary(input.capabilities)
+		capabilities: createExporterCapabilitySummary(input.capabilities),
 	});
 }
 
 /** An export that produced output with no degradation. */
 export interface ExportSuccess extends ExportOutcomeShared {
-	readonly status: 'success';
+	readonly status: "success";
 	readonly output: string;
 }
 
 /** An export that produced output but at least one behavior needed its declared fallback. */
 export interface ExportLossy extends ExportOutcomeShared {
-	readonly status: 'lossy';
+	readonly status: "lossy";
 	readonly output: string;
 	/** Non-empty, queryable per (kind, strategy). */
 	readonly degradations: readonly ExportDegradation[];
@@ -587,7 +731,7 @@ export interface ExportLossy extends ExportOutcomeShared {
 
 /** An export that produced no output; at least one diagnostic explains why. */
 export interface ExportFailure extends ExportOutcomeShared {
-	readonly status: 'failure';
+	readonly status: "failure";
 	/** Non-empty: the reason(s) the export failed. */
 	readonly diagnostics: readonly ExportDiagnostic[];
 }
@@ -634,8 +778,8 @@ export interface ExportFailureInput extends ExportOutcomeInputBase {
 export function createExportSuccess(input: ExportSuccessInput): ExportSuccess {
 	return Object.freeze({
 		...freezeOutcomeShared(input),
-		status: 'success',
-		output: input.output
+		status: "success",
+		output: input.output,
 	});
 }
 
@@ -647,14 +791,16 @@ export function createExportSuccess(input: ExportSuccessInput): ExportSuccess {
  */
 export function createExportLossy(input: ExportLossyInput): ExportLossy {
 	if (input.degradations.length === 0) {
-		throw new RangeError('export outcome: a lossy result must carry at least one degradation');
+		throw new RangeError(
+			"export outcome: a lossy result must carry at least one degradation",
+		);
 	}
 	const degradations = freezeDegradations(input.degradations);
 	return Object.freeze({
 		...freezeOutcomeShared(input),
-		status: 'lossy',
+		status: "lossy",
 		output: input.output,
-		degradations
+		degradations,
 	});
 }
 
@@ -665,11 +811,13 @@ export function createExportLossy(input: ExportLossyInput): ExportLossy {
  */
 export function createExportFailure(input: ExportFailureInput): ExportFailure {
 	if (input.diagnostics.length === 0) {
-		throw new RangeError('export outcome: a failure result must carry at least one diagnostic');
+		throw new RangeError(
+			"export outcome: a failure result must carry at least one diagnostic",
+		);
 	}
 	return Object.freeze({
 		...freezeOutcomeShared(input),
-		status: 'failure'
+		status: "failure",
 	});
 }
 
@@ -683,6 +831,6 @@ export interface ProfileExporter {
 	export(
 		profile: ValidatedDocumentProfile,
 		format: ExportFormat,
-		options?: ExporterOptions
+		options?: ExporterOptions,
 	): ExportOutcome;
 }
