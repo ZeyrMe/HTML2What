@@ -508,6 +508,17 @@ function hasListItemBlockDescendant(nodes: readonly CanonicalDomNode[]): boolean
 	return false;
 }
 
+/** Style wrappers stay inline only when their subtree has no block content. */
+function hasBlockProducingDescendant(nodes: readonly CanonicalDomNode[]): boolean {
+	for (const node of nodes) {
+		if (node.kind !== 'element') continue;
+		if (isBlockProducingElement(node, node.semantics) || hasBlockProducingDescendant(node.childNodes)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /** One adapted table row plus whether it came from a `<thead>` group. */
 interface AdaptedTableRow {
 	readonly cells: readonly { readonly cell: ProfileTableCell; readonly header: boolean }[];
@@ -1037,7 +1048,7 @@ class Canonicalizer {
 			// Legacy pages commonly use a root-level <em>/<strong> around a
 			// loose paragraph. Treat these style nodes as part of the surrounding
 			// inline run so their emphasis is retained and joins adjacent text.
-			if (INLINE_STYLE_TAGS.has(child.tagName)) {
+			if (INLINE_STYLE_TAGS.has(child.tagName) && !hasBlockProducingDescendant([child])) {
 				pendingInline.push(child);
 				continue;
 			}

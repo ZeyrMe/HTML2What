@@ -331,9 +331,12 @@ class LegacyProfileMarkdownRenderer {
 	 * Render a list in the legacy flavor (Story B). Mirrors the legacy DOM
 	 * renderer's `list`/`listItem` rules: `- ` bullets / `N. ` numbers, one
 	 * line per item (blank lines inside an item are dropped), every
-	 * continuation line indented by one tab. Nested list indentation is
-	 * supplied by each enclosing list item's continuation join, matching the
-	 * legacy Turndown rule without adding a second depth prefix here.
+	 * continuation line indented by one tab. Each item carries the legacy
+	 * `listItem` depth prefix (`level - 1` tabs); the legacy `list` rule's
+	 * `content.trim()` strips the leading tabs of the first item only, so
+	 * non-first items keep an extra depth level of indentation relative to
+	 * the first item. Nested indentation is supplied by each enclosing list
+	 * item's continuation join.
 	 */
 	private listDepth = 0;
 
@@ -355,9 +358,15 @@ class LegacyProfileMarkdownRenderer {
 				// tab, matching the legacy `listItem` rule's `join('\n\t')`.
 				const body = itemLines.join('\n\t');
 				const marker = `${node.ordered ? `${index + 1}. ` : '- '}`;
-				return `${marker}${body}`;
+				// Legacy `listItem` depth prefix (`level - 1` tabs). Kept for every
+				// item; the first item's is stripped by the list-level trim below.
+				const prefix = '\t'.repeat(depth - 1);
+				return `${prefix}${marker}${body}`;
 			});
-			return items.filter(item => item.length > 0).join('\n');
+			const joined = items.filter(item => item.length > 0).join('\n');
+			// Legacy `list` rule `content.trim()`: strips the leading whitespace of
+			// the first line, i.e. the first item's depth prefix.
+			return joined.replace(/^[ \t]*/, '');
 		} finally {
 			this.listDepth = previousDepth;
 		}

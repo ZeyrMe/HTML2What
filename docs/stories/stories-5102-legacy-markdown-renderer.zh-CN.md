@@ -92,3 +92,10 @@
 - bridge 在私有 DOM 清理阶段提取 `.callout-title-inner` 到受控语义字段，不再无条件删除标题；legacy renderer 输出 `> [!kind] Title`、`> [!kind]- Title`，无标题的手工 Profile 仍输出裸 `> [!kind]`。
 - 主 Agent 更新 `tests/unit/profile-validator.test.ts` 并扩展 `tests/integration/legacy-profile-bridge-footnotes.test.ts`，覆盖合法 `danger`、非法 kind/title/fold 和真实 info/faq callout 输出。
 - 独立验收：相关测试 43/43、linkedom 与 `DOM=jsdom` 均通过；`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors` 全部通过；209 fixture 生产路径现为 152 通过、58 失败，4 个 callout 家族 fixture 已转绿。剩余差异仍阻塞 RFC-5102 implemented。
+
+### Story C 最终验收（2026-09-22）
+
+- 主 Agent 收口列表深度、布局表换行、inline code 样式和 Profile canonicalizer 的块级样式包装；新增真实 fixture 回归覆盖 LessWrong nested list、Obsidian ordered-list/fence、Paul Graham attribution、Blogger attribution 与 nested layout table。
+- linkedom 与 `DOM=jsdom` 全量测试均通过：151 个测试文件、1287 个用例；209 个 fixture 的 Markdown golden 全部一致，`tests/expected/**` 未修改。
+- `npm run typecheck`、`npm run lint:types`、`npm run lint:behaviors`、`npm run lint:boundaries`、`npm run lint:module-boundaries`、`npm run lint:innerhtml` 和 `npm run build` 均通过。
+- 已独立检查 `src/node.ts`、`src/index.full.ts`：生产 Markdown 路径只调用 Profile bridge，未调用旧 DOM renderer；Story C 两项验收标准均满足，RFC-5102 可进入 `implemented`。

@@ -1,6 +1,6 @@
 # RFC-5102：旧 Markdown 逻辑迁移到 Profile renderer
 
-状态：`proposed`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-5101、RFC-4406
+状态：`implemented`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-5101、RFC-4406
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5102-legacy-markdown-renderer.zh-CN.md)
 
@@ -29,3 +29,11 @@ HTML renderer 与 Profile renderer 双跑，逐 fixture 对比。发现 Profile 
 ## 开放问题
 
 - 历史不规范但已被用户依赖的 Markdown 行为，哪些保留为 legacy flavor，哪些在新 flavor 修正。
+
+## 实施验收（2026-09-22）
+
+- `src/node.ts` 与 `src/index.full.ts` 的 `markdown` / `separateMarkdown` 生产路径均经过 `canonicalize → validate → BUILT_IN_EXPORTER_REGISTRY`；旧 DOM/Turndown renderer 不再被生产入口调用。
+- 209 个 `tests/fixtures/*.html` 均通过现有 Markdown golden 比对，未修改任何 `tests/expected/**` 文件，达到零未解释 diff。
+- linkedom 与 `DOM=jsdom` 全量回归均通过：151 个测试文件、1287 个用例；Story C 专项集成和合同测试亦通过。
+- `npm run typecheck`、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml` 与 `npm run build` 全部通过。
+- RFC-5102 验收条件（golden 一致、Profile kind 有 renderer/fallback、renderer 包无 DOM 依赖）均已满足；后续兼容性变更须按 RFC-5103 的冻结流程执行。

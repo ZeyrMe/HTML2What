@@ -36,6 +36,19 @@ function canonicalizeFragment(html: string, nodeIdSequence: NodeIdSequence) {
 	});
 }
 
+async function markdownForFixture(fileName: string, url: string): Promise<string> {
+	const html = readFileSync(new URL(`../fixtures/${fileName}`, import.meta.url), 'utf8');
+	const doc = parseDocument(html, url);
+	const offlineFetch: typeof fetch = async () => {
+		throw new Error('network disabled in fixture regression tests');
+	};
+	const response = await Defuddle(doc, url, { separateMarkdown: true, fetch: offlineFetch });
+	if (response.contentMarkdown === undefined) {
+		throw new Error(`fixture ${fileName} did not produce markdown`);
+	}
+	return response.contentMarkdown;
+}
+
 describe('RFC-5102 Story C Profile bridge footnotes', () => {
 	test('shares one node-id sequence across nested canonicalizer runs', () => {
 		const sequence = createNodeIdSequence();
@@ -245,5 +258,89 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 		expect(renderMarkdownThroughProfile(doc, html)).toBe(
 			'Diagram:\n\n<svg class="diagram" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="40" fill="none" stroke="black"></circle><text x="50" y="55" text-anchor="middle">Node</text></svg>'
 		);
+	});
+
+	test('flattens a layout table while retaining nested data tables and hard breaks', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = [
+			'<table><tbody><tr><td>',
+			'<strong>First</strong><table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>',
+			'<br><strong>Second</strong><table><tbody><tr><td>C</td><td>D</td></tr></tbody></table>',
+			'</td></tr></tbody></table>'
+		].join('');
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'**First**\n\n| A | B |\n| --- | --- |\n\n  \n**Second**\n\n| C | D |\n| --- | --- |'
+		);
+	});
+
+	test('keeps Gmail div-delimited comment lines as quoted paragraphs', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<div class="gmail"><blockquote><div class="comment-content"><div>Hi<div>First line</div><div>Second line</div></div></div></blockquote></div>';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'> Hi\n> \n> First line\n> \n> Second line'
+		);
+	});
+
+	test('keeps safe data images without widening Profile URL acceptance', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<img src="data:image/png;base64,AAAA" alt="preview"> <img src="javascript:alert(1)" alt="bad">';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'![preview](data:image/png;base64,AAAA)'
+		);
+	});
+
+	test('preserves inline emphasis inside code and legacy font containers', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<blockquote><p><code>Use <i>true</i> values</code> <font>in this note</font></p></blockquote>';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'> `Use *true* values` in this note'
+		);
+	});
+
+	test('preserves malformed LessWrong nested-list depth from the legacy golden', async () => {
+		const markdown = await markdownForFixture(
+			'general--lesswrong.com-s-N7nDePaNabJdnbXeE-p-vJFdjigzmcXMhNTsx.html',
+			'https://lesswrong.com/s/N7nDePaNabJdnbXeE/p/vJFdjigzmcXMhNTsx'
+		);
+
+		expect(markdown).toContain(
+			'\t\t\t\t\t\t- [Conditioning Generative Models for Alignment](https://lesswrong.com/posts/JqnkeqaPseTgxLgEL/conditioning-generative-models-for-alignment) by Jozdien'
+		);
+		expect(markdown).toContain('\t\t- **Distribution specification.**');
+		expect(markdown).toContain('\t\t- What factors influence generalization behavior?');
+	});
+
+	test('does not add a blank line between an Obsidian ordered item and its fence', async () => {
+		const markdown = await markdownForFixture(
+			'general--obsidian.md-blog-verify-obsidian-sync-encryption.html',
+			'https://obsidian.md-blog-verify-obsidian-sync-encryption'
+		);
+
+		expect(markdown).toMatch(/3\. Go to the Console and run the following code, by copy\/pasting it and pressing the Return key:\n[ \t]*```javascript/);
+		expect(markdown).not.toMatch(/3\. Go to the Console and run the following code, by copy\/pasting it and pressing the Return key:\n[ \t]*\n[ \t]*```javascript/);
+	});
+
+	test('keeps layout-table quote attribution blocks separated', async () => {
+		const markdown = await markdownForFixture(
+			'table-layout--paulgraham.com-makersschedule.html',
+			'https://paulgraham.com/makerschedule.html'
+		);
+
+		expect(markdown).toContain('– Charles Dickens\n\nJuly 2009');
+		expect(markdown).not.toContain('– Charles Dickens July 2009');
+	});
+
+	test('keeps Blogger blockquote attribution on one quoted line', async () => {
+		const markdown = await markdownForFixture(
+			'table-layout--blogger-two-column.html',
+			'https://example.com/blogger-two-column'
+		);
+
+		expect(markdown).toContain('> [18 comments](https://www.example.com/comments/post/12345) this item posted by the management [5/27/2004 11:57:00 PM](http://blog.example.com/2004/05/one-minute-guide.html)');
+		expect(markdown).not.toContain('> [18 comments](https://www.example.com/comments/post/12345)\n>\n> this item posted by the management');
 	});
 });

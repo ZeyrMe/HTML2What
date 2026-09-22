@@ -69,9 +69,10 @@ const BLANK_QUOTE_LINE_RUN = /^([ \t]*>[ \t>]*)(?:\n[ \t]*>[ \t>]*)+$/gm;
 
 /** Placeholder prefix for safe inline image data kept across Profile URL policy. */
 const DATA_IMAGE_TOKEN_PREFIX = '%%DEFDATA-IMAGE-';
+const LAYOUT_BREAK_TOKEN_PREFIX = '%%DEFLAYOUT-BREAK-';
 
-function isElementNode(node: Node): node is BridgeElement {
-	return node.nodeType === 1;
+function isElementNode(node: Node | null): node is BridgeElement {
+	return node !== null && node.nodeType === 1;
 }
 
 function owningTable(element: BridgeElement): BridgeElement | undefined {
@@ -113,6 +114,58 @@ function flattenLayoutTables(root: BridgeQueryRoot): void {
 			while (cell.firstChild !== null) replacement.appendChild(cell.firstChild);
 		}
 		table.replaceWith(replacement);
+	}
+}
+
+/** Keep Turndown's two-space hard break after a nested layout-table section. */
+function protectLayoutTableBreaks(
+	root: BridgeQueryRoot,
+	contentHtml: string
+): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const br of toStaticList(root.querySelectorAll('br'))) {
+		let previous: Node | null = br.previousSibling;
+		while (previous !== null && previous.nodeType === 3 && (previous.nodeValue ?? '').trim() === '') {
+			previous = previous.previousSibling;
+		}
+		let next: Node | null = br.nextSibling;
+		while (next !== null && next.nodeType === 3 && (next.nodeValue ?? '').trim() === '') {
+			next = next.nextSibling;
+		}
+		const previousElement = isElementNode(previous) ? previous : undefined;
+		const nextElement = isElementNode(next) ? next : undefined;
+		if (previousElement?.tagName.toLowerCase() !== 'table') continue;
+		if (nextElement === undefined || !['b', 'strong'].includes(nextElement.tagName.toLowerCase())) continue;
+		const token = `${LAYOUT_BREAK_TOKEN_PREFIX}${index}-TOKEN%%`;
+		index += 1;
+		if (contentHtml.includes(token) || br.ownerDocument === null) continue;
+		br.replaceWith(br.ownerDocument.createTextNode(token));
+		restorations.set(token, '  \n');
+	}
+	return restorations;
+}
+
+/** Preserve inline emphasis that legacy Turndown leaves inside code spans. */
+function normalizeInlineCodeMarkup(root: BridgeQueryRoot): void {
+	const markers = new Map([
+		['em', '*'], ['i', '*'], ['strong', '**'], ['b', '**'],
+		['del', '~~'], ['s', '~~'], ['strike', '~~']
+	]);
+	const serialize = (node: Node): string => {
+		if (node.nodeType === 3 || node.nodeType === 4) return node.nodeValue ?? '';
+		if (!isElementNode(node)) return '';
+		const marker = markers.get(node.tagName.toLowerCase());
+		const value = toStaticList(node.childNodes).map(serialize).join('');
+		return marker === undefined ? value : `${marker}${value}${marker}`;
+	};
+	for (const code of toStaticList(root.querySelectorAll('code'))) {
+		if (code.closest('pre') !== null) continue;
+		const hasStyledDescendant = toStaticList(code.querySelectorAll('em, i, strong, b, del, s, strike')).length > 0;
+		if (!hasStyledDescendant || code.ownerDocument === null) continue;
+		const value = toStaticList(code.childNodes).map(serialize).join('');
+		while (code.firstChild !== null) code.removeChild(code.firstChild);
+		code.appendChild(code.ownerDocument.createTextNode(value));
 	}
 }
 
@@ -587,12 +640,17 @@ function applyLegacyPostProcessing(
 	// in the legacy renderer; its restored leading-space marker identifies this
 	// narrow boundary without changing ordinary inline math paragraphs.
 	output = output.replace(/^(%%DEFMATHJAX-SPACE-\d+-TOKEN%%[^\n]*)\n\n(?=\$\$)/gm, '$1\n');
+	output = output.replace(/(  \n) (?=\*\*)/g, '$1');
 	// Turndown keeps a following image directly adjacent to a fenced code
 	// block; the Profile block joiner emits one extra blank line for this
 	// narrow pair, so normalize only that legacy-specific sequence.
 	output = output.replace(/(```[^\n]*\n[\s\S]*?```)(?:\n\n)(!\[)/g, '$1\n$2');
 	output = output.replace(/\n{3,}/g, '\n\n');
+	// Legacy list items keep a following fenced code block adjacent; only
+	// remove the separator when the preceding line is an ordered-list item.
+	output = output.replace(/^([ \t]*\d+\.\s+[^\n]*)\n\n(?=[ \t]*```[^\n]*\n)/gm, '$1\n');
 	output = output.replace(BLANK_QUOTE_LINE_RUN, '$1');
+	output = output.replace(/(%%DEFLAYOUT-BREAK-\d+-TOKEN%%) (?=\*\*)/g, '$1');
 	output = restoreInlineTokens(output, inlineRestorations);
 	return output.trim();
 }
@@ -752,6 +810,7 @@ function preClean(root: BridgeQueryRoot): void {
 	}
 	flattenLayoutTables(root);
 	normalizeGmailCommentContent(root);
+	normalizeInlineCodeMarkup(root);
 }
 
 /**
@@ -767,6 +826,7 @@ export function renderMarkdownThroughProfile(
 	if (contentHtml === '') return '';
 	const claims = metadataClaims(metadata);
 	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
+	const layoutBreakRestorations = protectLayoutTableBreaks(fragment, contentHtml);
 	preClean(fragment);
 	const subRestorations = protectTextSubElements(fragment, contentHtml);
 	// Must run before `liftFootnotes`: footnote-marker `sup`s are skipped by
@@ -786,6 +846,7 @@ export function renderMarkdownThroughProfile(
 		...tableCodeRestorations,
 		...svgRestorations,
 		...dataImageRestorations,
+		...layoutBreakRestorations,
 		...looseMathJaxRestorations
 	]);
 	/**
