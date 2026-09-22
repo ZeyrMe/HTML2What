@@ -105,6 +105,12 @@ describe('RFC-4402 Story C math family switch', () => {
 		expect(markdown).not.toMatch(/katex-mathml|katex-html|MathJax_SVG|mjx-/i);
 	});
 
+	test('exports formula-only image paragraphs as display math', () => {
+		const markdown = parseWithDefuddle('math--small-equation-image.html', true);
+		expect(markdown).toContain('$$\n\\operatorname{fn}(x,y) = \\exp(x) - \\log(y)\n$$');
+		expect(markdown).toContain('$$\n\\begin{align*} \\exp(z)');
+	});
+
 	test('keeps the exporter independent from engine-specific DOM recovery', () => {
 		const source = readFileSync(`${ROOT}/src/markdown.ts`, 'utf8');
 		expect(source).not.toMatch(/querySelector(?:All)?\([^)]*katex/i);

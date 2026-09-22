@@ -430,7 +430,19 @@ const REPRESENTATION_PRIORITY: Readonly<Record<MathRepresentationKind, number>> 
 	'image-src-latex': 30,
 };
 
+/** Formula images that are the only content of a paragraph are display math. */
+function isOnlyElementInParagraph(element: DomElement, ancestors: readonly DomElement[]): boolean {
+	const parent = ancestors[0];
+	if (parent?.tagName !== 'p') return false;
+	const elementChildren = parent.childNodes.filter(isElementNode);
+	if (elementChildren.length !== 1 || elementChildren[0] !== element) return false;
+	return parent.childNodes.every((child) =>
+		child === element || (child.nodeKind === 'text' && child.text.trim() === '')
+	);
+}
+
 function isBlockCandidate(element: DomElement, ancestors: readonly DomElement[]): boolean {
+	if (element.tagName === 'img' && isOnlyElementInParagraph(element, ancestors)) return true;
 	for (const node of [element, ...ancestors]) {
 		const display = attr(node, 'display');
 		if (display === 'block' || display === 'true') return true;
