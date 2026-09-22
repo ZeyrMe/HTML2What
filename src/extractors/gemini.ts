@@ -83,9 +83,10 @@ export class GeminiExtractor extends ConversationExtractor {
 					const title = link.querySelector('.title')?.textContent?.trim() || '';
 					
 					if (url && (domain || title)) {
+						const label = title ? `${domain}: ${title}` : domain;
 						this.footnotes.push({
 							url,
-							text: escapeHtml(title ? `${domain}: ${title}` : domain)
+							text: `<a href="${escapeHtml(url)}" target="_blank">${escapeHtml(label)}</a>`
 						});
 					}
 				}

@@ -97,7 +97,7 @@ export abstract class ConversationExtractor extends BaseExtractor {
 					${footnotes.map((footnote, index) => `
 						<li class="footnote" id="fn:${index + 1}">
 							<p>
-								<a href="${escapeHtml(footnote.url)}" target="_blank">${footnote.text}</a>&nbsp;<a href="#fnref:${index + 1}" class="footnote-backref">↩</a>
+							${footnote.text}&nbsp;<a href="#fnref:${index + 1}" class="footnote-backref">↩</a>
 							</p>
 						</li>
 					`).join('')}

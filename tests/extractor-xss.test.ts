@@ -129,6 +129,14 @@ describe('ConversationExtractor markup escaping', () => {
 		assertNoExecutableAttributes(html);
 	});
 
+	test('preserves subclass-built footnote links without nesting another link', () => {
+		const html = build([{ author: 'You', content: '<p>hi</p>', metadata: { role: 'user' } }], [
+			{ url: 'https://example.com/source', text: '<a href="https://example.com/source">example.com</a>' },
+		]);
+		expect(html).toContain('<a href="https://example.com/source">example.com</a>');
+		expect(html).not.toContain('<a href="https://example.com/source" target="_blank"><a ');
+	});
+
 	test('message content is still passed through as HTML', () => {
 		const html = build([{
 			author: 'You',
