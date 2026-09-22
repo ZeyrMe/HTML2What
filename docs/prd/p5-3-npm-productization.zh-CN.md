@@ -1,6 +1,6 @@
 # P5.3 NPM 引擎产品化
 
-状态：`planned`  | 依赖：P5.1、P5.2  | 类型：发布准备
+状态：`implemented`  | 依赖：P5.1、P5.2  | 类型：发布准备
 
 子 RFC：[RFC-5301](../rfc/rfc-5301-public-api-error-model.zh-CN.md)、[RFC-5302](../rfc/rfc-5302-package-layout-build-targets.zh-CN.md)、[RFC-5303](../rfc/rfc-5303-version-compatibility-policy.zh-CN.md)、[RFC-5304](../rfc/rfc-5304-release-governance.zh-CN.md)
 
@@ -36,3 +36,9 @@ const output = exportDocument(document, { format: 'gfm' })
 ## 明确不做
 
 本 PRD 不创建浏览器扩展，不实现 popup、picker、权限申请、storage、订阅更新或规则下载。那些内容属于独立的 `html2what-extension` 项目和后续 PRD。
+
+## 实现与独立验收证据
+
+- RFC-5301/5302/5303/5304 已分别完成公共 API、exports/build、版本兼容和发布治理；运行时仍不公开 `src/core`、handlers、rules、exporters 内部路径。
+- 发布门禁覆盖 attribution、MIT license、生产依赖许可证、SPDX SBOM、固定 Node toolchain、双 DOM 回归、fixture/golden diff、bundle size、tarball 内容、clean-install、compatibility report 与离线 release drill。
+- 主线程独立验收：RFC-5304 专属测试 `3 files / 13 tests`、Node/JSDOM 全量 `158 files / 1315 tests`，构建、typecheck、全部类型/行为/边界 lint、pack、clean-install smoke、pipeline dry-run 和 release drill 均通过；正式发布仅允许由 tag workflow 执行并生成 provenance attestation。

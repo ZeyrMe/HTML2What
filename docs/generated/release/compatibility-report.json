@@ -41,6 +41,8 @@
 	"exporter": {
 		"entrypoints": [
 			".",
+			"./browser",
+			"./compat",
 			"./full",
 			"./node"
 		],
