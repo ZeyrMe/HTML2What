@@ -1273,6 +1273,13 @@ class Canonicalizer {
 				continue;
 			}
 			if (tag === 'thead' || tag === 'tbody' || tag === 'tfoot') {
+				const directCells: { cell: ProfileTableCell; header: boolean }[] = [];
+				const flushDirectCells = (): void => {
+					if (directCells.length > 0) {
+						rows.push({ cells: [...directCells], inHead: tag === 'thead' });
+						directCells.length = 0;
+					}
+				};
 				for (const groupChild of child.childNodes) {
 					if (this.budget.exhausted) break;
 					if (!this.budget.tryConsumeNode()) {
@@ -1283,15 +1290,37 @@ class Canonicalizer {
 						break;
 					}
 					if (isNonContentKind(groupChild.kind)) continue;
+					if (isTextKind(groupChild.kind)) {
+						// Whitespace between a group's direct cells is insignificant in
+						// table context and must not split the aggregated header row.
+						if (collapseWhitespace(groupChild.text ?? '').trim() === '') continue;
+						flushDirectCells();
+						this.reportUnrepresentableTableChild(groupChild);
+						continue;
+					}
 					if (groupChild.kind === 'element' && groupChild.tagName === 'tr') {
+						flushDirectCells();
 						rows.push(this.canonicalizeTableRow(groupChild, tag === 'thead'));
 						continue;
 					}
-					if (groupChild.kind === 'element' && TABLE_SCAFFOLD_TAGS.has(groupChild.tagName ?? '')) {
-						continue;
+					if (groupChild.kind === 'element') {
+						const groupTag = groupChild.tagName;
+						if (groupTag === 'th' || groupTag === 'td') {
+							this.canonicalizeTableCellInto(directCells, groupChild);
+							continue;
+						}
+						const groupSemantics = this.readSemantics(groupChild);
+						if (groupSemantics?.role === 'table-cell') {
+							this.canonicalizeTableCellInto(directCells, groupChild);
+							continue;
+						}
+						flushDirectCells();
+						if (TABLE_SCAFFOLD_TAGS.has(groupTag ?? '')) continue;
 					}
+					flushDirectCells();
 					this.reportUnrepresentableTableChild(groupChild);
 				}
+				flushDirectCells();
 				continue;
 			}
 			if (TABLE_SCAFFOLD_TAGS.has(tag)) continue;
@@ -1366,33 +1395,41 @@ class Canonicalizer {
 				);
 				continue;
 			}
-			const semantics = this.readSemantics(child);
-			if (semantics?.role === 'table-cell') {
-				cells.push({
-					cell: this.descendInline(child.childNodes, true, true),
-					header: semantics.header
-				});
-				continue;
-			}
-			const tag = child.tagName;
-			if (tag === 'th' || tag === 'td') {
-				cells.push({
-					cell: this.descendInline(child.childNodes, true, true),
-					header: tag === 'th'
-				});
-				continue;
-			}
-			// Non-cell element: the handler may opt in; produced inline nodes
-			// form one extra (non-header) cell so nothing is silently lost.
-			const produced = this.handleUnknown(child, 'inline');
-			const cellInline: ProfileInlineNode[] = [];
-			for (const node of produced) {
-				const inline = asLegalInline(node);
-				if (inline !== undefined) cellInline.push(inline);
-			}
-			if (cellInline.length > 0) cells.push({ cell: cellInline, header: false });
+			this.canonicalizeTableCellInto(cells, child);
 		}
 		return { cells, inHead };
+	}
+
+	/** Canonicalize one cell-shaped child (`th`/`td` or `table-cell` role) into `cells`. */
+	private canonicalizeTableCellInto(
+		cells: { cell: ProfileTableCell; header: boolean }[],
+		child: CanonicalDomNode
+	): void {
+		const semantics = this.readSemantics(child);
+		if (semantics?.role === 'table-cell') {
+			cells.push({
+				cell: this.descendInline(child.childNodes, true, true),
+				header: semantics.header
+			});
+			return;
+		}
+		const tag = child.tagName;
+		if (tag === 'th' || tag === 'td') {
+			cells.push({
+				cell: this.descendInline(child.childNodes, true, true),
+				header: tag === 'th'
+			});
+			return;
+		}
+		// Non-cell element: the handler may opt in; produced inline nodes
+		// form one extra (non-header) cell so nothing is silently lost.
+		const produced = this.handleUnknown(child, 'inline');
+		const cellInline: ProfileInlineNode[] = [];
+		for (const node of produced) {
+			const inline = asLegalInline(node);
+			if (inline !== undefined) cellInline.push(inline);
+		}
+		if (cellInline.length > 0) cells.push({ cell: cellInline, header: false });
 	}
 
 	/** Materialize one adapted row into a Profile row. */

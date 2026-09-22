@@ -38,6 +38,7 @@ describe('RFC-5102 Story A text policy', () => {
 		expect(renderCodeSpan('a`b')).toBe('``a`b``');
 		expect(joinBlocks(['one', '', 'two'])).toBe('one\n\ntwo');
 		expect(normalizeInline(' one \n two ')).toBe('one  \ntwo');
+		expect(collapseWhitespace('left\u2009right')).toBe('left\u2009right');
 	});
 });
 

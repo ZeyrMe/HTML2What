@@ -160,4 +160,12 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 		expect(renderMarkdownThroughProfile(doc, '<p>2021<sub>5ya</sub></p>')).toBe('2021<sub>5ya</sub>');
 		expect(renderMarkdownThroughProfile(doc, '<p><sub data-x="evil"><em>5ya</em></sub></p>')).toBe('*5ya*');
 	});
+
+	test('treats direct thead cells as one legacy table header row', () => {
+		const doc = parseDocument('<html><body></body></html>');
+
+		expect(renderMarkdownThroughProfile(doc, '<table><thead><th>Base</th><th>Mesa</th></thead><tbody><tr><td>7.8mm</td><td>--</td></tr></tbody></table>')).toBe(
+			'| Base | Mesa |\n| --- | --- |\n| 7.8mm | \\-- |'
+		);
+	});
 });

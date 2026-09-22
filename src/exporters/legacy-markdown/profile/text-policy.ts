@@ -42,7 +42,7 @@
  * the final inline assembly deterministic.
  */
 export function collapseWhitespace(value: string): string {
-	return value.replace(/\s+/g, ' ');
+	return value.replace(/[ \t\n\r\f]+/g, ' ');
 }
 
 /**
