@@ -659,12 +659,17 @@ export function standardDomUnknownHandler(context: UnknownNodeContext): ReturnTy
 	// Inline-only container in a block slot: an unknown element whose
 	// subtree contains no block-producing child (e.g. `div.comment-metadata`
 	// with only text/`span`/`strong`/`a` content) is wrapped into one
-	// paragraph so its inline semantics survive the slot crossing. Raw DOM
-	// attributes still never cross: only the canonicalized inline children
-	// enter the paragraph.
+	// paragraph so its inline semantics survive the slot crossing. The
+	// element itself is canonicalized in the inline slot (not just its
+	// children) so a tag that carries its own inline role in the
+	// canonicalizer — the `code` tag fallback — keeps that role (e.g. a
+	// `<dt>`'s structural block passthrough routes a bare `<code>` here).
+	// Plain containers stay transparent: their inline-slot passthrough
+	// canonicalizes exactly the same children as before. Raw DOM attributes
+	// still never cross: only canonicalized inline nodes enter the paragraph.
 	if (context.slot === 'block' && !hasBlockProducingDescendant(node)) {
 		const paragraphId = context.mintNodeId();
-		const inline = context.canonicalizeInline(node.childNodes);
+		const inline = context.canonicalizeInline([node]);
 		if (inline.length > 0) {
 			return createParagraphNode(paragraphId, inline);
 		}

@@ -176,4 +176,12 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'![Figure image](https://example.test/image.png)'
 		);
 	});
+
+	test('preserves inline code in definition terms', () => {
+		const doc = parseDocument('<html><body></body></html>');
+
+		expect(renderMarkdownThroughProfile(doc, '<dl><dt><code>Array()</code></dt><dd>Creates an Array.</dd></dl>')).toBe(
+			'`Array()`\n\nCreates an Array.'
+		);
+	});
 });
