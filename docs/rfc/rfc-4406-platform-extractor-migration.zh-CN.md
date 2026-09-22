@@ -1,6 +1,6 @@
 # RFC-4406：站点 extractor 与平台 adapter 收敛
 
-状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4402、RFC-4403、RFC-4404、RFC-4405
+状态：`implemented`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4402、RFC-4403、RFC-4404、RFC-4405
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4406-platform-extractor-migration.zh-CN.md)
 
@@ -31,3 +31,5 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-4406-platform-extracto
 ## 开放问题
 
 - 迁移批次按平台复杂度还是 fixture 覆盖度排序；accepted 前需给出批次表。
+
+已于收口时解决：按输入模式分三批（复杂度优先），批次表见 Story 文档“最终收口记录”。

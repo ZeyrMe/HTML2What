@@ -65,3 +65,23 @@
 - `tests/integration/extractor-runtime-boundary.test.ts`：4 个用例锁定 core/orchestrator 不得直接导入 registry/具体 extractor、不得调用旧 raw extractor 方法，并验证 runtime 参数转发与冻结 execution。
 - extractor stage/options/security/attributes 相关回归与边界测试通过；linkedom 全量 130 文件、1131 用例通过，JSDOM 全量同为 130 文件、1131 用例通过。
 - `npm run build`、`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors`、`family:manifest:check` 和 release drill 全部通过。
+
+## 最终收口记录（RFC-4406 → implemented）
+
+- 收口结论：Story A/B/C 三个 Story 的代码、测试与文档均已完成；本次收口未改生产代码，仅将 RFC 状态由 `proposed` 更新为 `implemented`，并补齐开放问题要求的迁移批次表。
+- 实现落点：
+  - Story A — `src/extractors/migration-inventory.ts`（28 条冻结审阅记录，含 26 个 registry concrete extractor + `BaseExtractor`/`ConversationExtractor`），`tests/unit/extractor-migration-inventory.test.ts`。
+  - Story B — `src/sources/platform-adapters.ts`（三批 descriptor、独立 `legacy|new` flag、scoped rollback、DOM fallback），`tests/integration/platform-source-adapters.test.ts`。
+  - Story C — `src/sources/legacy-extractor-runtime.ts`（集中 legacy runtime 依赖），`src/defuddle.ts` 移除 registry/BaseExtractor/extractors 直接 import，`tests/integration/extractor-runtime-boundary.test.ts`。
+- 迁移批次表（26 个 concrete extractor，按输入模式分三批；开放问题已解决，采用平台复杂度优先排序）：
+
+  | 批次 | 模式 | extractor（26） | 回退 |
+  | --- | --- | --- | --- |
+  | 1 | `selector`（16） | xarticle、gmail、hackernews、github、linkedin、threads、bluesky、medium、c2wiki、substack、nytimes、wikipedia、mastodon、discourse、leetcode、lwn | DOM adapter 恒为最后 fallback |
+  | 2 | `sync-content`（1） | bbcode-data | 同上 |
+  | 3 | `async-api`（9） | twitter、xoembed、reddit、youtube、bilibili、chatgpt、claude、grok、gemini | API 失败/无 network capability 必回退 DOM |
+
+- 验收证据：
+  - RFC-4406 专属测试：`tests/unit/extractor-migration-inventory.test.ts` + `tests/integration/platform-source-adapters.test.ts` + `tests/integration/extractor-runtime-boundary.test.ts` — 3 文件 17 用例全部通过（本次收口实测）。
+  - 门禁（本次收口实测）：`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:innerhtml` 通过；Story A/B/C 阶段历史记录中 `npm run build`、`lint:module-boundaries`、`lint:behaviors`、`family:manifest:check`、release drill 及双 DOM 全量（linkedom/JSDOM 各 130 文件 1131 用例）均通过。
+  - 验收条款对照：28 个 extractor 均有清单/fixture/目标归属（Story A 测试断言）；`contentHtml`/`contentSelector` 历史分叉收束进 source runtime 边界（Story C 边界测试锁定 core 不再直接导入 extractor）；新增同平台站点只需在 `platform-adapters.ts` 增加纯数据 descriptor，无需修改 orchestrator。
