@@ -68,12 +68,63 @@ function toStaticList<T>(collection: ArrayLike<T>): T[] {
 const BLANK_QUOTE_LINE_RUN = /^([ \t]*>[ \t>]*)(?:\n[ \t]*>[ \t>]*)+$/gm;
 
 /**
+ * Minimal production fix (fixture `footnotes--maggieappleton.com-xanadu-patterns`):
+ * the legacy Markdown renderer passed pure-text `<sub>` elements through as
+ * raw HTML, while the Profile canonicalizer has no `sub` representation and
+ * drops the element keeping only its text. To keep the legacy output without
+ * extending the ProfileNode union, the bridge swaps each safe pure-text
+ * `<sub>` for a unique ASCII placeholder token that survives markdown
+ * escaping unchanged, then restores the reconstructed `<sub>...</sub>` at
+ * the very end of legacy post-processing. Tokens are guarded against user
+ * text collisions: a token already present in the source HTML voids that
+ * substitution (the element then degrades to plain text, as today). Only
+ * pure-text content is restored — attributes and child markup never flow
+ * back into the output.
+ */
+const SUB_TOKEN_PREFIX = '%%DEFSUB-TOKEN-';
+
+function escapeSubText(text: string): string {
+	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function protectTextSubElements(
+	root: BridgeQueryRoot,
+	contentHtml: string
+): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const sub of toStaticList(root.querySelectorAll('sub'))) {
+		const text = sub.textContent ?? '';
+		if (text === '' || sub.querySelector('*') !== null) continue;
+		const token = `${SUB_TOKEN_PREFIX}${index}-TOKEN%%`;
+		index += 1;
+		if (contentHtml.includes(token)) continue;
+		const owner = sub.ownerDocument;
+		if (owner === null) continue;
+		sub.replaceWith(owner.createTextNode(token));
+		restorations.set(token, `<sub>${escapeSubText(text)}</sub>`);
+	}
+	return restorations;
+}
+
+function restoreSubTokens(markdown: string, restorations: ReadonlyMap<string, string>): string {
+	let output = markdown;
+	for (const [token, html] of restorations) {
+		output = output.split(token).join(html);
+	}
+	return output;
+}
+
+/**
  * Legacy post-processing policies applied to the rendered markdown so the
  * Profile path keeps the legacy flavor's final normalization: leading title
  * heading removal, empty-link removal, exclamation/image spacing, blank-line
  * collapsing and blank quote-line run collapsing. Pure string functions.
  */
-function applyLegacyPostProcessing(markdown: string): string {
+function applyLegacyPostProcessing(
+	markdown: string,
+	subRestorations: ReadonlyMap<string, string> = new Map()
+): string {
 	let output = markdown;
 	const titleMatch = output.match(/^# .+\n+/);
 	if (titleMatch !== null) {
@@ -87,6 +138,7 @@ function applyLegacyPostProcessing(markdown: string): string {
 	output = output.replace(/(```[^\n]*\n[\s\S]*?```)(?:\n\n)(!\[)/g, '$1\n$2');
 	output = output.replace(/\n{3,}/g, '\n\n');
 	output = output.replace(BLANK_QUOTE_LINE_RUN, '$1');
+	output = restoreSubTokens(output, subRestorations);
 	return output.trim();
 }
 
@@ -259,6 +311,7 @@ export function renderMarkdownThroughProfile(
 	const claims = metadataClaims(metadata);
 	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
 	preClean(fragment);
+	const subRestorations = protectTextSubElements(fragment, contentHtml);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote
 	 * subtree runs and the main content run, so every node minted for this
@@ -286,5 +339,5 @@ export function renderMarkdownThroughProfile(
 		'markdown'
 	);
 	if (outcome.status === 'failure') return '';
-	return applyLegacyPostProcessing(outcome.output);
+	return applyLegacyPostProcessing(outcome.output, subRestorations);
 }

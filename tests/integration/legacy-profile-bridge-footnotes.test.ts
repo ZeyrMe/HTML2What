@@ -153,4 +153,11 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'First  \n  \nSecond  \n\n![](https://example.test/a.png)'
 		);
 	});
+
+	test('preserves safe text-only sub markup without restoring attributes', () => {
+		const doc = parseDocument('<html><body></body></html>');
+
+		expect(renderMarkdownThroughProfile(doc, '<p>2021<sub>5ya</sub></p>')).toBe('2021<sub>5ya</sub>');
+		expect(renderMarkdownThroughProfile(doc, '<p><sub data-x="evil"><em>5ya</em></sub></p>')).toBe('*5ya*');
+	});
 });
