@@ -45,6 +45,7 @@ import {
 	createBreakNode,
 	createDeleteNode,
 	createEmphasisNode,
+	createParagraphNode,
 	createStrongNode,
 	createThematicBreakNode,
 	type ProfileCalloutFold,
@@ -570,6 +571,63 @@ const INLINE_STYLE_TAGS: ReadonlyMap<string, 'emphasis' | 'strong' | 'delete'> =
 ]);
 
 /**
+ * Tags that produce a structural block (or list item) when canonicalized in
+ * a block slot. A subtree containing any of these is NOT inline-only and
+ * keeps the block passthrough so its structure is not flattened into a
+ * paragraph. Container tags (`div`, `span`, `article`, …) are deliberately
+ * absent: by themselves they produce no block node.
+ */
+const BLOCK_PRODUCING_TAGS: ReadonlySet<string> = new Set([
+	'p',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'ul',
+	'ol',
+	'li',
+	'dl',
+	'dt',
+	'dd',
+	'blockquote',
+	'table',
+	'thead',
+	'tbody',
+	'tfoot',
+	'tr',
+	'figure',
+	'figcaption',
+	'pre',
+	'hr'
+]);
+
+/** Adapter semantic roles that produce a block node in a block slot. */
+const BLOCK_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
+	'heading',
+	'list',
+	'code-block',
+	'math-block',
+	'callout',
+	'table-cell'
+]);
+
+/** Does this canonical subtree contain any block-producing child? */
+function hasBlockProducingDescendant(node: CanonicalDomNode): boolean {
+	if (node.kind !== 'element') return false;
+	const tag = node.tagName ?? '';
+	if (BLOCK_PRODUCING_TAGS.has(tag)) return true;
+	if (node.semantics !== undefined && BLOCK_SEMANTIC_ROLES.has(node.semantics.role)) {
+		return true;
+	}
+	for (const child of node.childNodes) {
+		if (hasBlockProducingDescendant(child)) return true;
+	}
+	return false;
+}
+
+/**
  * Unknown-node handler for the standard-DOM production wiring. Everything
  * the structural canonicalizer does not know routes here:
  *
@@ -597,6 +655,20 @@ export function standardDomUnknownHandler(context: UnknownNodeContext): ReturnTy
 		if (inlineStyle === 'emphasis') return createEmphasisNode(context.mintNodeId(), children);
 		if (inlineStyle === 'strong') return createStrongNode(context.mintNodeId(), children);
 		return createDeleteNode(context.mintNodeId(), children);
+	}
+	// Inline-only container in a block slot: an unknown element whose
+	// subtree contains no block-producing child (e.g. `div.comment-metadata`
+	// with only text/`span`/`strong`/`a` content) is wrapped into one
+	// paragraph so its inline semantics survive the slot crossing. Raw DOM
+	// attributes still never cross: only the canonicalized inline children
+	// enter the paragraph.
+	if (context.slot === 'block' && !hasBlockProducingDescendant(node)) {
+		const paragraphId = context.mintNodeId();
+		const inline = context.canonicalizeInline(node.childNodes);
+		if (inline.length > 0) {
+			return createParagraphNode(paragraphId, inline);
+		}
+		return undefined;
 	}
 	// Structural passthrough in the requested slot.
 	return context.slot === 'inline'

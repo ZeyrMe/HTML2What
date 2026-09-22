@@ -531,7 +531,7 @@ class LegacyProfileMarkdownRenderer {
 		if (block.length === 0) return '';
 		return block
 			.split('\n')
-			.map(line => (line.length > 0 ? `> ${line}` : '>'))
+			.map(line => (line.length > 0 ? `> ${line}` : '> '))
 			.join('\n');
 	}
 }

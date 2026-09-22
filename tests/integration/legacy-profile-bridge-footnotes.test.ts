@@ -72,4 +72,29 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'> [!info] A callout title\n> Body **content**.\n\n> [!faq]- Is this foldable?\n> Hidden body.'
 		);
 	});
+
+	test('wraps inline-only comment metadata in one paragraph', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = [
+			'<blockquote>',
+			'<div class="comment">',
+			'<div class="comment-metadata"><span class="comment-author"><strong>Bob @bob@other.social</strong></span> · <a href="https://example.test/comments/1">2026-04-20</a></div>',
+			'<div class="comment-content"><p>Comment body.</p></div>',
+			'</div>',
+			'</blockquote>'
+		].join('');
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'> **Bob @bob@other.social** · [2026-04-20](https://example.test/comments/1)\n> \n> Comment body.'
+		);
+	});
+
+	test('keeps pure-inline list item containers on one markdown line', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<ol><li><a href="https://example.test/story">Story title</a> <span class="sitebit">(<a href="https://example.test">example.test</a>)</span></li></ol>';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'1. [Story title](https://example.test/story) ([example.test](https://example.test))'
+		);
+	});
 });

@@ -423,6 +423,20 @@ const INLINE_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
 	'footnote-ref'
 ]);
 
+/** Structural descendants that keep a list item in block context. */
+const LIST_ITEM_BLOCK_TAGS: ReadonlySet<string> = new Set([
+	'li',
+	'dl',
+	'dt',
+	'dd',
+	'thead',
+	'tbody',
+	'tfoot',
+	'tr',
+	'hr',
+	'figcaption'
+]);
+
 /** The closed Profile callout kind set (mirrors `ProfileCalloutKind`). */
 const CALLOUT_KINDS: ReadonlySet<string> = new Set([
 	'note',
@@ -466,6 +480,19 @@ export function isBlockProducingElement(
 		return true;
 	}
 	return BLOCK_STRUCTURE_TAGS.has(element.tagName ?? '');
+}
+
+/** Detect structural content below a list item before choosing its slot. */
+function hasListItemBlockDescendant(nodes: readonly CanonicalDomNode[]): boolean {
+	for (const node of nodes) {
+		if (node.kind !== 'element') continue;
+		const semantics = node.semantics;
+		if (isBlockProducingElement(node, semantics) || LIST_ITEM_BLOCK_TAGS.has(node.tagName ?? '') || semantics?.role === 'table-cell') {
+			return true;
+		}
+		if (hasListItemBlockDescendant(node.childNodes)) return true;
+	}
+	return false;
 }
 
 /** One adapted table row plus whether it came from a `<thead>` group. */
@@ -926,22 +953,32 @@ class Canonicalizer {
 
 	/**
 	 * Canonicalize a node list in block context. Structural elements yield
-	 * their Profile node; runs of top-level text aggregate into one paragraph
-	 * per run; anything else routes to the unknown-node handler.
+	 * their Profile node; a run of consecutive inline-only content (text
+	 * nodes and inline-semantic elements) aggregates into one paragraph per
+	 * run — so inline semantics (strong/links/code…) shared by one source
+	 * run stay in one paragraph instead of being split; anything else routes
+	 * to the unknown-node handler.
 	 */
 	canonicalizeBlock(nodes: readonly CanonicalDomNode[]): ProfileBlockNode[] {
 		const blocks: ProfileBlockNode[] = [];
-		let textRun: string[] = [];
-		const flushTextRun = (): void => {
-			if (textRun.length === 0) return;
-			const collapsed = collapseWhitespace(textRun.join('')).trim();
-			textRun = [];
-			if (collapsed === '') return;
-			blocks.push(
-				createParagraphNode(this.mintNodeId(), [
-					createTextNode(this.mintNodeId(), collapsed)
-				])
-			);
+		// Pending inline-only source nodes, flushed as one paragraph whenever
+		// a block-producing sibling interrupts the run or the list ends.
+		let pendingInline: CanonicalDomNode[] = [];
+		const flushInlineRun = (): void => {
+			if (pendingInline.length === 0) return;
+			// Container-first id order (documented Story A invariant): mint the
+			// paragraph id before its inline children. Whitespace-only runs are
+			// dropped without minting so id sequences stay gap-free.
+			if (pendingInline.every((node) => isTextKind(node.kind) && collapseWhitespace(node.text ?? '').trim() === '')) {
+				pendingInline = [];
+				return;
+			}
+			const run = pendingInline;
+			pendingInline = [];
+			const paragraphId = this.mintNodeId();
+			const inline = this.descendInline(run);
+			if (inline.length === 0) return;
+			blocks.push(createParagraphNode(paragraphId, inline));
 		};
 
 		for (const child of nodes) {
@@ -955,12 +992,9 @@ class Canonicalizer {
 			}
 			if (isNonContentKind(child.kind)) continue;
 			if (isTextKind(child.kind)) {
-				const accepted = this.acceptText(child.text ?? '');
-				if (accepted.length > 0) textRun.push(accepted);
-				if (this.budget.exhausted) break;
+				pendingInline.push(child);
 				continue;
 			}
-			flushTextRun();
 			if (child.kind !== 'element' || typeof child.tagName !== 'string') {
 				this.report(
 					'invalid-adapter-node',
@@ -970,7 +1004,18 @@ class Canonicalizer {
 				);
 				continue;
 			}
-			const structural = this.canonicalizeBlockElement(child);
+			const semantics = this.readSemantics(child);
+			// Inline semantic elements join the current run instead of each
+			// becoming its own paragraph, so a source run like "I use <a>…</a>
+			// for …" keeps its inline semantics in one paragraph. Unknown
+			// containers still route through the block-slot handler (which owns
+			// the inline-only container policy).
+			if (semantics !== undefined && INLINE_SEMANTIC_ROLES.has(semantics.role)) {
+				pendingInline.push(child);
+				continue;
+			}
+			flushInlineRun();
+			const structural = this.canonicalizeBlockElement(child, semantics);
 			if (structural !== undefined) {
 				blocks.push(...structural);
 				continue;
@@ -980,7 +1025,7 @@ class Canonicalizer {
 				if (block !== undefined) blocks.push(block);
 			}
 		}
-		flushTextRun();
+		flushInlineRun();
 		return blocks;
 	}
 
@@ -989,9 +1034,11 @@ class Canonicalizer {
 	 * nodes, or return `undefined` when the element is not structural and
 	 * must route through the unknown-node handler.
 	 */
-	private canonicalizeBlockElement(element: CanonicalDomNode): readonly ProfileBlockNode[] | undefined {
+	private canonicalizeBlockElement(
+		element: CanonicalDomNode,
+		semantics: CanonicalElementSemantics | undefined
+	): readonly ProfileBlockNode[] | undefined {
 		const tag = element.tagName ?? '';
-		const semantics = this.readSemantics(element);
 
 		// Semantics first: an adapter may map non-standard markup (e.g. a
 		// div-based heading or list) onto a semantic role.
@@ -1144,7 +1191,9 @@ class Canonicalizer {
 			}
 			if (child.tagName === 'li') {
 				const itemId = this.mintNodeId();
-				const children = this.descendBlock(child.childNodes);
+				const children = hasListItemBlockDescendant(child.childNodes)
+					? this.descendBlock(child.childNodes)
+					: this.canonicalizeListItemInlineChildren(child.childNodes);
 				items.push(createListItemNode(itemId, children, child.location));
 				continue;
 			}
@@ -1158,6 +1207,15 @@ class Canonicalizer {
 			}
 		}
 		return createListNode(listId, ordered, items, element.location);
+	}
+
+	/** Wrap a pure-inline list item into one paragraph, preserving inline order. */
+	private canonicalizeListItemInlineChildren(
+		nodes: readonly CanonicalDomNode[]
+	): ProfileBlockNode[] {
+		const inline = this.descendInline(nodes);
+		if (inline.length === 0) return [];
+		return [createParagraphNode(this.mintNodeId(), inline)];
 	}
 
 	// -- Tables ---------------------------------------------------------------
