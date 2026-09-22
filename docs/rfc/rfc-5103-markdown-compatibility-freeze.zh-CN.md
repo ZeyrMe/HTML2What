@@ -1,6 +1,6 @@
 # RFC-5103：Markdown 兼容门禁与例外流程
 
-状态：`proposed`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-5102
+状态：`implemented`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-5102
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5103-markdown-compatibility-freeze.zh-CN.md)
 
@@ -30,3 +30,11 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5103-markdown-compatib
 ## 开放问题
 
 - legacy flavor 的长期支持期限应在 NPM 版本策略中确定。
+
+## 实施验收（2026-09-22）
+
+- Story A/B/C 已实现：只读 baseline manifest、fail-closed diff classifier/allowlist，以及隐私受限的 CI compatibility report。
+- baseline 已校验为 `209` 个 fixture、`209` 个 expected；manifest 生成与校验不写入 `tests/expected/**`，并拒绝缺失、孤立、路径越界、未知字段和 symlink 写入目标。
+- linkedom 与 `DOM=jsdom` 的 RFC-5103 专项测试均通过 `30/30`（Story A `12`、Story B `11`、Story C `7`）。
+- clean compatibility report 四类 diff（markdown/profile/diagnostics/fixture）均为 `0`，退出码为 `0`；报告不包含 hash、正文、allowlist 原因全文、秘密、绝对路径或时间戳。
+- RFC-5103 的三个验收条件均满足；legacy Markdown 兼容差异现由该门禁和显式 allowlist 管理。
