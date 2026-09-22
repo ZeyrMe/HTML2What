@@ -107,7 +107,45 @@ function protectTextSubElements(
 	return restorations;
 }
 
-function restoreSubTokens(markdown: string, restorations: ReadonlyMap<string, string>): string {
+/**
+ * Minimal production fix (RFC-5102 Story C legacy parity, fixture
+ * `issues--144-arxiv-footnote-marks`): the legacy Markdown renderer kept
+ * non-footnote `<sup>` elements (e.g. `<sup class="note">2</sup>`) as raw
+ * HTML, while the Profile canonicalizer has no `sup` representation beyond
+ * footnote references and drops the element keeping only its text. The same
+ * placeholder-token technique as `protectTextSubElements` bridges the gap:
+ * - only pure-text `sup` elements are protected (no child elements),
+ * - footnote markers (`id="fnref:…"`) are left untouched so `liftFootnotes`
+ *   and the adapter's `footnote-ref` semantics still claim them,
+ * - only the text is restored — attributes and child markup never flow
+ *   back into the output (no raw DOM reaches the exporter).
+ */
+const SUP_TOKEN_PREFIX = '%%DEFSUP-TOKEN-';
+
+function protectTextSupElements(
+	root: BridgeQueryRoot,
+	contentHtml: string
+): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const sup of toStaticList(root.querySelectorAll('sup'))) {
+		const id = sup.getAttribute('id');
+		if (id !== null && id.startsWith('fnref:')) continue;
+		const text = sup.textContent ?? '';
+		if (text === '' || sup.querySelector('*') !== null) continue;
+		const token = `${SUP_TOKEN_PREFIX}${index}-TOKEN%%`;
+		index += 1;
+		if (contentHtml.includes(token)) continue;
+		const owner = sup.ownerDocument;
+		if (owner === null) continue;
+		sup.replaceWith(owner.createTextNode(token));
+		restorations.set(token, `<sup>${escapeSubText(text)}</sup>`);
+	}
+	return restorations;
+}
+
+/** Restore protected inline (`sub`/`sup`) tokens in the rendered markdown. */
+function restoreInlineTokens(markdown: string, restorations: ReadonlyMap<string, string>): string {
 	let output = markdown;
 	for (const [token, html] of restorations) {
 		output = output.split(token).join(html);
@@ -123,7 +161,7 @@ function restoreSubTokens(markdown: string, restorations: ReadonlyMap<string, st
  */
 function applyLegacyPostProcessing(
 	markdown: string,
-	subRestorations: ReadonlyMap<string, string> = new Map()
+	inlineRestorations: ReadonlyMap<string, string> = new Map()
 ): string {
 	let output = markdown;
 	const titleMatch = output.match(/^# .+\n+/);
@@ -138,7 +176,7 @@ function applyLegacyPostProcessing(
 	output = output.replace(/(```[^\n]*\n[\s\S]*?```)(?:\n\n)(!\[)/g, '$1\n$2');
 	output = output.replace(/\n{3,}/g, '\n\n');
 	output = output.replace(BLANK_QUOTE_LINE_RUN, '$1');
-	output = restoreSubTokens(output, subRestorations);
+	output = restoreInlineTokens(output, inlineRestorations);
 	return output.trim();
 }
 
@@ -312,6 +350,10 @@ export function renderMarkdownThroughProfile(
 	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
 	preClean(fragment);
 	const subRestorations = protectTextSubElements(fragment, contentHtml);
+	// Must run before `liftFootnotes`: footnote-marker `sup`s are skipped by
+	// the guard above and stay in place for the `fnref:` evidence lift.
+	const supRestorations = protectTextSupElements(fragment, contentHtml);
+	const inlineRestorations = new Map<string, string>([...subRestorations, ...supRestorations]);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote
 	 * subtree runs and the main content run, so every node minted for this
@@ -339,5 +381,5 @@ export function renderMarkdownThroughProfile(
 		'markdown'
 	);
 	if (outcome.status === 'failure') return '';
-	return applyLegacyPostProcessing(outcome.output, subRestorations);
+	return applyLegacyPostProcessing(outcome.output, inlineRestorations);
 }

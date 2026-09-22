@@ -184,4 +184,15 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'`Array()`\n\nCreates an Array.'
 		);
 	});
+
+	test('preserves safe text-only sup markup without altering footnote references', () => {
+		const doc = parseDocument('<html><body></body></html>');
+
+		expect(renderMarkdownThroughProfile(doc, '<p>Rafael<sup class="note">2</sup>, Archit<sup>1</sup></p>')).toBe(
+			'Rafael<sup>2</sup>, Archit<sup>1</sup>'
+		);
+		expect(renderMarkdownThroughProfile(doc, '<p>Body<sup id="fnref:alpha-1">1</sup></p><div id="footnotes"><ol><li id="fn:alpha"><p>Definition.</p></li></ol></div>')).toBe(
+			'Body[^alpha]\n\n[^alpha]: Definition.'
+		);
+	});
 });
