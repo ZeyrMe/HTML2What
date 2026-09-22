@@ -145,6 +145,32 @@ describe('RFC-5102 Story C Profile special semantics', () => {
 		]);
 	});
 
+	test('promotes the first body row when a table has no canonical header', () => {
+		const profile = validatedProfile({
+			kind: 'document',
+			id: 'n1',
+			children: [{
+				kind: 'table',
+				id: 'n2',
+				header: [],
+				rows: [
+					[
+						[{ kind: 'text', id: 'n3', value: 'Name' }],
+						[{ kind: 'text', id: 'n4', value: 'Score' }]
+					],
+					[
+						[{ kind: 'text', id: 'n5', value: 'Alice' }],
+						[{ kind: 'text', id: 'n6', value: '95' }]
+					]
+				]
+			}]
+		});
+
+		expect(renderProfileMarkdown(profile).output).toBe(
+			'| Name | Score |\n| --- | --- |\n| Alice | 95 |'
+		);
+	});
+
 	test('runs through the built-in registry without changing the validated profile', () => {
 		const profile = validatedProfile({ kind: 'document', id: 'n1', children: [{ kind: 'paragraph', id: 'n2', children: [text(3, 'ready')] }] });
 		const before = JSON.stringify(profile);

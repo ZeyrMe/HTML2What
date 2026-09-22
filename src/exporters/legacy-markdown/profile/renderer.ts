@@ -376,15 +376,23 @@ class LegacyProfileMarkdownRenderer {
 				this.renderTableCell(cell, `${path}/rows/${rowIndex}/${cellIndex}`)
 			)
 		);
+		// Legacy header policy: the canonicalizer only fills `header` from a
+		// `<thead>` group or an all-`<th>` first row; when it is empty the
+		// legacy renderer (`src/markdown.ts`) promoted the first body row to
+		// the header line and never emitted an empty header row before the
+		// separator.
+		const headerIsEmpty = header.length === 0 && rows.length > 0;
+		const headerLine = headerIsEmpty ? (rows[0] ?? []) : header;
+		const bodyRows = headerIsEmpty ? rows.slice(1) : rows;
 		// Legacy ragged-table policy (`src/markdown.ts`): a markdown table's
 		// width is fixed by its separator row, and source tables can be ragged,
 		// so every row (header included) is sized to the widest row — trailing
 		// columns are preserved and short rows are padded with empty cells.
-		const width = Math.max(header.length, ...rows.map(row => row.length));
+		const width = Math.max(headerLine.length, ...bodyRows.map(row => row.length));
 		const line = (cells: readonly string[]): string =>
 			`| ${Array.from({ length: width }, (_, index) => cells[index] ?? '').join(' | ')} |`;
 		const separator = `| ${Array.from({ length: width }, () => '---').join(' | ')} |`;
-		return [line(header), separator, ...rows.map(line)].join('\n');
+		return [line(headerLine), separator, ...bodyRows.map(line)].join('\n');
 	}
 
 	/** One table cell: inline run rendered, then flattened to the legacy
