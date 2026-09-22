@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { parseDocument } from '../helpers';
+import { Defuddle } from '../../src/node';
+import { createMarkdownContent } from '../../src/markdown';
 import { isRecord } from '../../src/utils/unknown';
 import {
 	canonicalizeProfile,
@@ -194,5 +197,16 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 		expect(renderMarkdownThroughProfile(doc, '<p>Body<sup id="fnref:alpha-1">1</sup></p><div id="footnotes"><ol><li id="fn:alpha"><p>Definition.</p></li></ol></div>')).toBe(
 			'Body[^alpha]\n\n[^alpha]: Definition.'
 		);
+	});
+
+	test('preserves the legacy title-to-body whitespace gap for an X Article', async () => {
+		const url = 'https://x.com/example/article/123';
+		const html = readFileSync(new URL('../fixtures/general--x.com-article.html', import.meta.url), 'utf8');
+		const doc = parseDocument(html, url);
+		const response = await Defuddle(doc, url);
+		const legacy = createMarkdownContent(response.content, url);
+
+		expect(legacy).toContain('Lorem Ipsum Dolor Sit Amet\n\n \n\nLorem ipsum dolor sit amet');
+		expect(renderMarkdownThroughProfile(doc, response.content)).toBe(legacy);
 	});
 });

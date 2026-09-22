@@ -122,6 +122,37 @@ function protectTextSubElements(
  */
 const SUP_TOKEN_PREFIX = '%%DEFSUP-TOKEN-';
 
+/**
+ * X Article's extracted author metadata is an empty block to the legacy
+ * renderer: its `<meta>` children produce a single space-only line between
+ * the title block and the first paragraph. Preserve that narrow legacy
+ * artifact through the Profile boundary without carrying DOM or attributes
+ * into the exporter.
+ */
+const X_ARTICLE_EMPTY_BLOCK_TOKEN_PREFIX = '%%DEFX-EMPTY-BLOCK-';
+
+function protectXArticleEmptyBlocks(
+	root: BridgeQueryRoot,
+	contentHtml: string
+): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const article of toStaticList(root.querySelectorAll('article.x-article'))) {
+		for (const child of toStaticList(article.children)) {
+			if (child.tagName.toLowerCase() !== 'div') continue;
+			if ((child.textContent ?? '').trim() !== '' || child.querySelector('meta') === null) continue;
+			const token = `${X_ARTICLE_EMPTY_BLOCK_TOKEN_PREFIX}${index}-TOKEN%%`;
+			index += 1;
+			if (contentHtml.includes(token)) continue;
+			const owner = child.ownerDocument;
+			if (owner === null) continue;
+			child.replaceWith(owner.createTextNode(token));
+			restorations.set(token, ' ');
+		}
+	}
+	return restorations;
+}
+
 function protectTextSupElements(
 	root: BridgeQueryRoot,
 	contentHtml: string
@@ -353,7 +384,12 @@ export function renderMarkdownThroughProfile(
 	// Must run before `liftFootnotes`: footnote-marker `sup`s are skipped by
 	// the guard above and stay in place for the `fnref:` evidence lift.
 	const supRestorations = protectTextSupElements(fragment, contentHtml);
-	const inlineRestorations = new Map<string, string>([...subRestorations, ...supRestorations]);
+	const xArticleEmptyBlockRestorations = protectXArticleEmptyBlocks(fragment, contentHtml);
+	const inlineRestorations = new Map<string, string>([
+		...subRestorations,
+		...supRestorations,
+		...xArticleEmptyBlockRestorations
+	]);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote
 	 * subtree runs and the main content run, so every node minted for this
