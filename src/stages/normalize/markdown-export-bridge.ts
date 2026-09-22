@@ -275,7 +275,131 @@ function protectTableCellCodeBlocks(
 	return restorations;
 }
 
-/** Restore protected inline (`sub`/`sup`) tokens in the rendered markdown. */
+/**
+ * MathJax owns its SVG preview and the math evidence reader has a separate
+ * recovery path for it. Restoring that preview as raw HTML would bypass the
+ * recovered MathML/TeX representation, so only ordinary SVG elements are
+ * bridged here.
+ */
+function isMathJaxSvg(element: BridgeElement): boolean {
+	for (let current: Element | null = element; current !== null; current = current.parentElement) {
+		const tagName = current.tagName.toLowerCase();
+		if (tagName === 'math' || tagName === 'mjx-container') return true;
+		if (current.getAttribute('jax')?.toLowerCase() === 'svg') return true;
+		const className = current.getAttribute('class') ?? '';
+		if (className.split(/\s+/).some(token => token === 'MathJax' || token === 'MathJax_SVG')) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Tiny anonymous SVG separators/icons are presentation chrome, not content. */
+function isDecorativeTinySvg(element: BridgeElement): boolean {
+	if (
+		element.hasAttribute('id') ||
+		element.hasAttribute('class') ||
+		element.hasAttribute('viewBox')
+	) {
+		return false;
+	}
+	const width = Number.parseFloat(element.getAttribute('width') ?? '');
+	const height = Number.parseFloat(element.getAttribute('height') ?? '');
+	return (Number.isFinite(width) && width > 0 && width < 33) ||
+		(Number.isFinite(height) && height > 0 && height < 33);
+}
+
+function escapeSvgText(text: string): string {
+	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+interface SvgSerializationContext {
+	readonly chunks: string[];
+	lastTextChunkIndex: number | undefined;
+	lastTextValue: string | undefined;
+}
+
+function appendSvgText(context: SvgSerializationContext, rawText: string): void {
+	let text = rawText.replace(/[ \r\n\t]+/g, ' ');
+	if (text === '') return;
+	// Match Turndown's collapseWhitespace traversal: leading indentation is
+	// dropped when no meaningful text precedes it, while one space after text
+	// remains between inline SVG elements.
+	if (text.startsWith(' ') && (context.lastTextValue === undefined || context.lastTextValue.endsWith(' '))) {
+		text = text.slice(1);
+	}
+	if (text === '') return;
+	context.chunks.push(escapeSvgText(text));
+	context.lastTextChunkIndex = context.chunks.length - 1;
+	context.lastTextValue = text;
+}
+
+/**
+ * Serialize the sanitized SVG subtree deterministically. DOM implementations
+ * disagree about whether empty SVG elements use `/>` or explicit end tags;
+ * explicit end tags keep the Profile bridge output stable across linkedom and
+ * JSDOM while preserving the DOM's sanitized attributes and text.
+ */
+function serializeSvgNode(node: Node, context: SvgSerializationContext): void {
+	if (node.nodeType === 3 || node.nodeType === 4) {
+		appendSvgText(context, node.nodeValue ?? '');
+		return;
+	}
+	if (node.nodeType === 8) {
+		context.chunks.push(`<!--${node.nodeValue ?? ''}-->`);
+		return;
+	}
+	if (node.nodeType !== 1) return;
+	const element = node as BridgeElement;
+	const attributes = toStaticList(element.attributes)
+		.map(attribute => ` ${attribute.name}="${escapeHtml(attribute.value)}"`)
+		.join('');
+	const tagName = element.tagName.toLowerCase();
+	context.chunks.push(`<${tagName}${attributes}>`);
+	for (const child of toStaticList(element.childNodes)) serializeSvgNode(child, context);
+	context.chunks.push(`</${tagName}>`);
+}
+
+function serializeSvgElement(element: BridgeElement): string {
+	const context: SvgSerializationContext = {
+		chunks: [],
+		lastTextChunkIndex: undefined,
+		lastTextValue: undefined
+	};
+	serializeSvgNode(element, context);
+	if (context.lastTextChunkIndex !== undefined) {
+		const index = context.lastTextChunkIndex;
+		const chunk = context.chunks[index];
+		if (chunk !== undefined) context.chunks[index] = chunk.replace(/ $/, '');
+	}
+	return context.chunks.join('');
+}
+
+/** Preserve sanitized ordinary SVG markup through the DOM-free Profile path. */
+function protectSvgElements(
+	root: BridgeQueryRoot,
+	contentHtml: string
+): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const svg of toStaticList(root.querySelectorAll('svg'))) {
+		// A nested SVG is covered by its outer SVG token. Detached descendants
+		// are also skipped after their ancestor has been replaced.
+		if (svg.parentElement !== null && svg.parentElement.closest('svg') !== null) continue;
+		if (svg.parentNode === null || isMathJaxSvg(svg) || isDecorativeTinySvg(svg)) continue;
+		const token = `%%DEFSVG-${index}-TOKEN%%`;
+		index += 1;
+		if (contentHtml.includes(token)) continue;
+		const owner = svg.ownerDocument;
+		if (owner === null) continue;
+		const markup = serializeSvgElement(svg);
+		svg.replaceWith(owner.createTextNode(token));
+		restorations.set(token, markup);
+	}
+	return restorations;
+}
+
+/** Restore protected bridge tokens in the rendered markdown. */
 function restoreInlineTokens(markdown: string, restorations: ReadonlyMap<string, string>): string {
 	let output = markdown;
 	for (const [token, html] of restorations) {
@@ -487,12 +611,14 @@ export function renderMarkdownThroughProfile(
 	const xArticleEmptyBlockRestorations = protectXArticleEmptyBlocks(fragment, contentHtml);
 	const vimeoIframeRestorations = protectVimeoIframes(fragment, contentHtml);
 	const tableCodeRestorations = protectTableCellCodeBlocks(fragment, contentHtml);
+	const svgRestorations = protectSvgElements(fragment, contentHtml);
 	const inlineRestorations = new Map<string, string>([
 		...subRestorations,
 		...supRestorations,
 		...xArticleEmptyBlockRestorations,
 		...vimeoIframeRestorations,
-		...tableCodeRestorations
+		...tableCodeRestorations,
+		...svgRestorations
 	]);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote

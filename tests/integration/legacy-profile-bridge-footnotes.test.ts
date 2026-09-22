@@ -237,4 +237,13 @@ describe('RFC-5102 Story C Profile bridge footnotes', () => {
 			'| ``` typedef /* implementation-defined */ size_t; ``` |  | (since C++17) |\n| --- | --- | --- |'
 		);
 	});
+
+	test('preserves sanitized SVG markup through the Profile bridge', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const html = '<p>Diagram:</p><svg class="diagram" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="40" fill="none" stroke="black"></circle><text x="50" y="55" text-anchor="middle">Node</text></svg>';
+
+		expect(renderMarkdownThroughProfile(doc, html)).toBe(
+			'Diagram:\n\n<svg class="diagram" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="40" fill="none" stroke="black"></circle><text x="50" y="55" text-anchor="middle">Node</text></svg>'
+		);
+	});
 });
