@@ -1,6 +1,6 @@
 # RFC-5101：Exporter 配置、结果与诊断契约
 
-状态：`proposed`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-3103、RFC-3303
+状态：`implemented`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-3103、RFC-3303
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5101-exporter-contract.zh-CN.md)
 

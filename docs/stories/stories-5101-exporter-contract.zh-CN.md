@@ -71,3 +71,19 @@
 
 - `tests/unit/exporter-registry.test.ts`：5 个用例覆盖内置静态注册、冻结与确定性 lookup、未知格式 failure、能力复制/排序/冻结、重复/非法条目 fail-closed，以及 Profile exporter 转发。
 - 独立验收命令：双 DOM 全量测试、`npm run typecheck`、类型/DOM/module-boundary/innerHTML/behavior 静态门禁、`npm run build` 与 `npm run release:drill`。
+
+## 最终收口记录（RFC-5101 implemented，2026-09-22）
+
+Story A/B/C 均已实现并自测通过，无真实生产缺口；RFC 状态由 `proposed` 更新为 `implemented`。
+
+代码边界：
+- Story A：`src/exporters/contracts.ts` — `ValidatedDocumentProfile` opaque brand（类型仅 re-export）、闭集 format/mediaType/options、success/lossy/failure 判别联合、带 Profile path 的 diagnostics、capability summary 与深冻结 factory（运行时闭集镜像 + `ClosedSetIdentity` 编译期钉扎）。
+- Story B：`src/profile/validation/exporter.ts` — `validateExporterProfile` / `validateExporterOptions` / `validateExporterRequest`（`unknown` 入参）：显式 `schemaVersion` 要求、未知字段/显式 `undefined` fail-closed、组合请求 path re-root、brand 模块私有铸造（深拷贝+深冻结，输入不别名不变更）。
+- Story C：`src/exporters/registry.ts` — 静态字面量 registry，重复/未知 format、非法 mediaType/renderer fail-closed（`RangeError`），registry/条目/能力深冻结、确定性枚举与 lookup；`runRegisteredExporter` 对未知格式与无 renderer 格式返回稳定 failure。（后续 RFC-5202/5203/5204 已把六种内置格式接入可执行 renderer，均在同一边界内。）
+
+真实验收证据（本收口命令实测）：
+- `npx vitest run tests/unit/exporter-contracts.test.ts tests/unit/exporter-validation.test.ts tests/unit/exporter-registry.test.ts` — 3 个文件 21 个用例全部通过。
+- `npm run typecheck`（root + tests + website 三个工程，含 `tests/unit/exporter-contracts.test-d.ts` 与 `exporter-validation.test-d.ts` 型级排他用例）通过。
+- `npm run lint:types`（无 `any`/断言逃逸）、`npm run lint:boundaries`（无具体 DOM 泄露）、`npm run lint:module-boundaries`（29 个 exporter 文件仅依赖 exporters/ + type-only `profile/*`）、`npm run lint:innerhtml` 全部通过。
+
+已知挂起项（不属于 RFC-5101 范围，不阻塞收口）：exporter diagnostics 的 RFC-3301 catalog code 成员校验与 JSON Pointer 语法校验仍归属后续公共诊断边界（见 Story B 模块 scope note）；`markdown` 之外的格式选项（`plain`/`html`）由后续 RFC 扩展，validator 已同步覆盖。
