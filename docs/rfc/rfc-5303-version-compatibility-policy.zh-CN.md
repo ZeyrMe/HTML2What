@@ -1,6 +1,6 @@
 # RFC-5303：SemVer、Profile 与 handler ABI 兼容策略
 
-状态：`proposed`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5301、RFC-4201
+状态：`implemented`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5301、RFC-4201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibility-policy.zh-CN.md)
 
@@ -26,6 +26,14 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibi
 - 典型变更案例有版本决策测试表。
 - 规则包和序列化 Profile 可在加载前判断兼容。
 - migration guide 模板覆盖 major 升级。
+
+## 实现与独立验收证据
+
+- `src/public/compatibility/manifest.ts` 定义 package/Profile/handler/rule compiler/rule engine/exporter capability 六个独立维度，提供严格解析、固定字段序列化、未知字段拒绝和深冻结结果。
+- `src/public/compatibility/classifier.ts` 使用显式 patch/minor/major 兼容表；未知 future change kind fail-closed 为 major 并要求 release。
+- `src/public/compatibility/gate.ts` 在 Profile validator 或 rule runtime 加载前检查 schema 范围与 ABI 三元组；序列化 JSON、未知 kind、malformed input 和 hostile runtime input 均返回稳定错误码而不抛异常。`migration-guide.ts` 提供 major 迁移说明模板。
+- 主线程独立验收：RFC-5303 三份专属测试 `3 files / 11 tests` 通过；Node 与 JSDOM 全量均为 `158 files / 1315 tests`；`npm run build`、`npm run typecheck`、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml` 全部通过。
+- 发布演练证据已按当前构建重新生成：`npm run release:drill -- --write` 通过，离线 tarball 安装并验证 root/browser/node/compat/full exports。
 
 ## 开放问题
 

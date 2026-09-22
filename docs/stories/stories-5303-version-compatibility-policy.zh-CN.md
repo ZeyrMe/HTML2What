@@ -2,9 +2,9 @@
 
 父 RFC：[RFC-5303](../rfc/rfc-5303-version-compatibility-policy.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：只有 package version，无 Profile/handler/rule ABI 兼容表。目标边界：`src/public/compatibility/` 纯版本逻辑。
+当前锚点：`src/public/compatibility/` 已冻结 package、Profile、handler、rule ABI 与 exporter capability 的纯版本契约；不进入 DOM 或 runtime 编排。
 
-## Story A：定义多维 compatibility manifest
+## Story A：定义多维 compatibility manifest（`implemented`）
 
 交付：记录 package、Profile schema、handler ABI、rule compiler/exporter capability 版本及兼容范围。
 
@@ -12,7 +12,9 @@
 
 验收：不把所有版本强制等同 package version。
 
-## Story B：实现变更分类器与 SemVer 门禁
+实现说明：`manifest.ts` 提供六维 manifest、严格 parser/constructor、固定字段序列化和深冻结 current manifest；package SemVer、Profile schema range、handler/rule ABI 与 exporter capability 独立建模。
+
+## Story B：实现变更分类器与 SemVer 门禁（`implemented`）
 
 交付：用明确表判定 Profile/API/error/output/handler/rule 变更是 patch/minor/major。
 
@@ -20,7 +22,9 @@
 
 验收：发布脚本不能仅根据 TypeScript API 猜版本。
 
-## Story C：实现加载前兼容检查与迁移说明
+实现说明：`classifier.ts` 使用显式变更表覆盖 optional field、exporter、Profile 删除/重解释、默认输出、handler params 与 ABI 变化；未知 future kind 统一按 major fail-closed。
+
+## Story C：实现加载前兼容检查与迁移说明（`implemented`）
 
 交付：读取 serialized Profile/rule package 时先判断兼容，拒绝不支持 major；生成 migration guide 模板。
 
@@ -28,3 +32,6 @@
 
 验收：不兼容数据不会进入 validator/runtime 后才随机失败。
 
+实现说明：`gate.ts` 在加载前拒绝不支持的 Profile major/minor、handler/compiler/engine ABI mismatch、malformed JSON 与 unknown input kind；`migration-guide.ts` 生成 major 升级迁移模板。运行时 hostile input（`null`、数字、数组和缺少 kind 的对象）统一返回 `input-kind-unsupported`，不抛异常。
+
+独立验收：RFC-5303 专属测试 `3 files / 11 tests`、Node/JSDOM 全量 `158 files / 1315 tests`、build、typecheck、全部类型/行为/边界 lint 及离线 release drill 均通过。
