@@ -30,10 +30,10 @@ Defuddle can be used as a replacement for [Mozilla Readability](https://github.c
 
 ## Usage
 
-### Browser
+### Browser (legacy API)
 
 ```javascript
-import Defuddle from 'defuddle';
+import Defuddle from 'defuddle/compat';
 
 // Parse the current document
 const defuddle = new Defuddle(document);
@@ -73,7 +73,45 @@ const dom = new JSDOM(html, { url: 'https://example.com/article' });
 const result = await Defuddle(dom.window.document, 'https://example.com/article');
 ```
 
-_Note: for `defuddle/node` to import properly, the module format in your `package.json` has to be set to `{ "type": "module" }`_
+The ESM examples above use `import`; the package also declares CommonJS `require` conditions for the same public entrypoints.
+
+### Entrypoints
+
+The package exposes five public entrypoints (Node.js >= 20 required, enforced via `engines`):
+
+| Entrypoint | Purpose |
+|-----------|---------|
+| `defuddle` (root) | The RFC-5301 public API: `read`, `exportDocument`, and public types |
+| `defuddle/browser` | Same public API via the browser adapter — no Node imports, no optional dependencies |
+| `defuddle/node` | Same public API plus the legacy `Defuddle` class/functional API; owns the optional linkedom parser dependency |
+| `defuddle/compat` | Legacy-only `default` export of the `Defuddle` class (UMD bundle) |
+| `defuddle/full` | Legacy `default` export plus Markdown export capability (UMD bundle) |
+
+#### Public API: `read` / `exportDocument`
+
+```javascript
+import { read, exportDocument } from 'defuddle';
+
+// Node: a string input is parsed with the optional linkedom dependency
+const result = await read(htmlString, { url: 'https://example.com/article' });
+
+if (result.status === 'success') {
+	const exported = exportDocument(result.profile, { format: 'markdown' });
+	if (exported.status === 'success') {
+		console.log(exported.output);
+	}
+}
+```
+
+`read` accepts a DOM `Document`, or an HTML string **together with an injected `parseHtml` port**. In the browser entry there is no built-in parser: string input requires `{ parseHtml: (html, url?) => Document }` in `ReadOptions`, and `read` fails with a `parse-html-required` issue if it is missing. On Node (`defuddle/node`) a string without an injected `parseHtml` falls back to the optional linkedom dependency.
+
+#### Legacy API (`compat` / `full`)
+
+```javascript
+import Defuddle from 'defuddle/compat';
+
+const result = new Defuddle(document).parse();
+```
 
 ### CLI
 

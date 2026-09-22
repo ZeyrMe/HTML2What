@@ -14,8 +14,8 @@
 	},
 	"tarball": {
 		"filename": "defuddle-0.19.4.tgz",
-		"sizeBytes": 1231995,
-		"integritySha512": "sha512-3N4OQAiUSvzrCGjxiVcJem8cODEmdaUn/raO0Ap0731cvMMCEROGsQK2uAEp3JN7otvtwIZbidAPhGSWdFlfbA=="
+		"sizeBytes": 2640447,
+		"integritySha512": "sha512-bpxJ3oY6OzvctkBUtw7DST6GPxP/IMhYYT0guyIq44QgHd6VULNDKjQ31ZTYn/12XtWgkRvQfLUiN0rego6LQw=="
 	},
 	"tamper": null,
 	"consumer": {
@@ -26,6 +26,8 @@
 			"version": "0.19.4",
 			"exports": [
 				".",
+				"./browser",
+				"./compat",
 				"./full",
 				"./node"
 			]
@@ -36,11 +38,19 @@
 				"status": "pass"
 			},
 			{
-				"id": "./full",
+				"id": "./browser",
 				"status": "pass"
 			},
 			{
 				"id": "./node",
+				"status": "pass"
+			},
+			{
+				"id": "./compat",
+				"status": "pass"
+			},
+			{
+				"id": "./full",
 				"status": "pass"
 			}
 		]
@@ -71,11 +81,19 @@
 			"status": "pass"
 		},
 		{
-			"id": "consumer-entrypoint./full",
+			"id": "consumer-entrypoint./browser",
 			"status": "pass"
 		},
 		{
 			"id": "consumer-entrypoint./node",
+			"status": "pass"
+		},
+		{
+			"id": "consumer-entrypoint./compat",
+			"status": "pass"
+		},
+		{
+			"id": "consumer-entrypoint./full",
 			"status": "pass"
 		}
 	],

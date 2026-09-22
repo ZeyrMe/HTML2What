@@ -151,7 +151,7 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 			expect.objectContaining({ name: 'temml', version: packageJson.optionalDependencies.temml }),
 			expect.objectContaining({ name: 'turndown', version: packageJson.optionalDependencies.turndown }),
 		]));
-		expect(report.exporter.entrypoints).toEqual(['.', './full', './node']);
+		expect(report.exporter.entrypoints).toEqual(['.', './browser', './compat', './full', './node']);
 		expect(report.profile.schemaVersion).toBe('1.0');
 		expect(report.ruleAbi.status).toContain('planned');
 	});

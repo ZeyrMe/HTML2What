@@ -38,16 +38,23 @@ import { serializeStable } from './lib/sbom.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORT_PATH = path.join('docs', 'generated', 'release', 'drill-report.json');
 
-/** Public entrypoints the consumer must be able to resolve after install.
- * `import` entrypoints are dependency-free UMD bundles and are imported
- * from the consumer install; `resolve` entrypoints runtime-depend on
- * optionalDependencies (linkedom/turndown), which a deterministic drill
- * install omits — for those the export map resolution is verified instead. */
+/** Public entrypoints the consumer must verify after install.
+ * Root/browser/node expose the RFC-5301 named API (`read`/`exportDocument`);
+ * compat/full expose only the legacy UMD `default` export. The drill install
+ * runs with `--omit=optional` (linkedom/turndown omitted), so node/browser
+ * entrypoints are only imported and their named exports checked — parsing
+ * paths that would touch the omitted optional dependencies are not exercised
+ * here (covered by the post-publish smoke, not the offline drill). */
 const ENTRYPOINTS = /** @type {const} */ ([
-	{ id: '.', kind: 'import' },
-	{ id: './full', kind: 'import' },
-	{ id: './node', kind: 'resolve' }
+	{ id: '.', check: 'named' },
+	{ id: './browser', check: 'named' },
+	{ id: './node', check: 'named' },
+	{ id: './compat', check: 'legacy-default' },
+	{ id: './full', check: 'legacy-default' }
 ]);
+
+/** Exact sorted set of export-map IDs the installed package must declare. */
+const EXPECTED_EXPORT_IDS = ['.', './browser', './compat', './full', './node'];
 
 // ---------------------------------------------------------------------------
 // Semver helpers (pure; no dependencies).
@@ -173,42 +180,24 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 			return { status: 'fail', detail: `installed version "${String(installedPkg.version)}" !== "${expectedVersion}"` };
 		}
 
-		// Resolve every public entrypoint from the consumer copy. Dependency-free
-		// UMD entrypoints are also imported; optional-dependency entrypoints are
-		// resolved through the export map only (omitted from the offline install).
+		// Resolve every public entrypoint from the consumer copy. The install
+		// omits optional dependencies, so every entrypoint is imported and its
+		// export shape checked: named `read`/`exportDocument` for root/browser/
+		// node, legacy `default` for compat/full.
 		/** @type {Array<{id: string, status: string, detail?: string}>} */
 		const entrypointResults = [];
 		for (const entry of ENTRYPOINTS) {
 			const spec = entry.id === '.' ? expectedName : `${expectedName}/${entry.id.slice(2)}`;
-			if (entry.kind === 'resolve') {
-				// ESM resolution (the ./node export is import-only, so CJS
-				// require.resolve would fail by design).
-				const check = spawnSync(
-					process.execPath,
-					[
-					'--input-type=module',
-					'-e',
-					`if (!import.meta.resolve(${JSON.stringify(spec)})) process.exit(3);`
-				],
-					{ cwd: installDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
-				);
-				entrypointResults.push(
-					check.status === 0
-						? { id: entry.id, status: 'pass' }
-						: {
-							id: entry.id,
-							status: 'fail',
-							detail: `import.meta.resolve exited ${String(check.status)}: ${check.stderr.trim().split('\n').slice(0, 4).join(' | ')}`
-						}
-				);
-				continue;
-			}
+			const assertion =
+				entry.check === 'named'
+					? "if (typeof m.read !== 'function' || typeof m.exportDocument !== 'function') process.exit(4);"
+					: "if (typeof m.default !== 'function' && typeof m.default !== 'object') process.exit(4);";
 			const check = spawnSync(
 				process.execPath,
 				[
 					'--input-type=module',
 					'-e',
-					`const m = await import(${JSON.stringify(spec)}); if (typeof m.default !== 'function' && typeof m.default !== 'object') process.exit(3);`
+					`const m = await import(${JSON.stringify(spec)}); ${assertion}`
 				],
 				{ cwd: installDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
 			);
@@ -216,10 +205,10 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 				check.status === 0
 					? { id: entry.id, status: 'pass' }
 					: {
-							id: entry.id,
-							status: 'fail',
-							detail: `import exited ${String(check.status)}: ${check.stderr.trim().split('\n').slice(0, 7).join(' | ')}`
-						}
+						id: entry.id,
+						status: 'fail',
+						detail: `import exited ${String(check.status)}: ${check.stderr.trim().split('\n').slice(0, 7).join(' | ')}`
+					}
 			);
 		}
 		const failedEntry = entrypointResults.find((r) => r.status === 'fail');
@@ -230,8 +219,23 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 				entrypoints: entrypointResults
 			};
 		}
+		const missingEntryIds = EXPECTED_EXPORT_IDS.filter(
+			(id) => !entrypointResults.some((r) => r.id === id)
+		);
+		if (missingEntryIds.length > 0) {
+			return {
+				status: 'fail',
+				detail: `entrypoint IDs missing from verification: ${missingEntryIds.join(', ')}`
+			};
+		}
 
 		const declaredExports = Object.keys(installedPkg.exports ?? {}).sort();
+		if (JSON.stringify(declaredExports) !== JSON.stringify(EXPECTED_EXPORT_IDS)) {
+			return {
+				status: 'fail',
+					detail: `export map [${declaredExports.join(', ')}] !== expected [${EXPECTED_EXPORT_IDS.join(', ')}]`
+			};
+		}
 		return {
 			status: 'pass',
 			detail: 'installed from tarball offline; name/version/exports verified',

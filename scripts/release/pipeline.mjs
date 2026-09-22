@@ -112,7 +112,7 @@ const STEPS = [
 	{
 		id: 'pack',
 		command: 'node scripts/release/check-pack.mjs --json',
-		reason: 'Tarball content gate: LICENSE, README, package.json and dist/ must be included.'
+		reason: 'Tarball content gate: LICENSE, README, attribution, package.json and dist/ must be included; internal directories are denied.'
 	},
 	{
 		id: 'clean-install-smoke',

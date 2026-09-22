@@ -75,8 +75,14 @@ export { DefuddleClass, DefuddleOptions, DefuddleResponse };
 
 // RFC-5301: stable public API surface (read / exportDocument) as named
 // exports on the Node entry. The legacy Defuddle API above is unchanged.
-export { read } from './public/node';
-export { exportDocument } from './public/export-document';
+// RFC-5302: these are const re-exports, not `export { x } from` re-exports,
+// so the CommonJS build emits plain `exports.read = ...` assignments that
+// Node's cjs-module-lexer can detect for named `import('defuddle')` access.
+import { read as nodeReadImpl } from './public/node';
+import { exportDocument as exportDocumentImpl } from './public/export-document';
+
+export const read = nodeReadImpl;
+export const exportDocument = exportDocumentImpl;
 export type {
 	ReadOptions,
 	ReadResult,

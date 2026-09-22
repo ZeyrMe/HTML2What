@@ -7,7 +7,7 @@ module.exports = (env, argv) => {
 	// Common configuration for both bundles
 	const commonConfig = {
 		mode: argv.mode || 'production',
-		devtool: isDevelopment ? 'source-map' : false,
+		devtool: 'source-map',
 		resolve: {
 			extensions: ['.tsx', '.ts', '.js'],
 		},
