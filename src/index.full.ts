@@ -1,5 +1,12 @@
+// RFC-5301: the public API (read / exportDocument) intentionally is NOT
+// re-exported here and is not a static member of this class. This UMD entry
+// must stay limited to the legacy Defuddle API: statically pulling the
+// public API into the bundle inflates its size and creates a UMD TDZ hazard
+// ("Cannot access 'c' before initialization"). Consumers import the public
+// API from `defuddle/node` (src/node.ts) or `src/public/*` directly.
+
 import { Defuddle as DefuddleBase } from './defuddle';
-import { DefuddleOptions, DefuddleResponse } from './types';
+import type { DefuddleOptions, DefuddleResponse } from './types';
 import { createMarkdownContent } from './markdown';
 import { renderMarkdownThroughProfile } from './stages/normalize/markdown-export-bridge';
 

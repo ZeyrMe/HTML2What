@@ -72,3 +72,17 @@ export async function Defuddle(
 }
 
 export { DefuddleClass, DefuddleOptions, DefuddleResponse };
+
+// RFC-5301: stable public API surface (read / exportDocument) as named
+// exports on the Node entry. The legacy Defuddle API above is unchanged.
+export { read } from './public/node';
+export { exportDocument } from './public/export-document';
+export type {
+	ReadOptions,
+	ReadResult,
+	ExportDocumentOptions,
+	ExportDocumentResult,
+	PublicApiError,
+	PublicApiErrorCode,
+	PublicApiIssue
+} from './public';

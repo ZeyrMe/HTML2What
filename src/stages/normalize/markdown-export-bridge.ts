@@ -36,6 +36,7 @@ import type { FootnoteDefinition } from '../../profile/references';
 import { createFootnoteId } from '../../profile/references';
 import type { MetadataClaim } from '../../profile/document';
 import { validateExporterProfile } from '../../profile/validation/exporter';
+import type { ExporterValidationIssue, ValidatedDocumentProfile } from '../../profile/validation/exporter';
 import {
 	BUILT_IN_EXPORTER_REGISTRY,
 	runRegisteredExporter
@@ -814,16 +815,28 @@ function preClean(root: BridgeQueryRoot): void {
 }
 
 /**
- * Convert one normalized HTML string into legacy-flavor markdown through the
- * Profile boundary (canonicalize → validate → registry export). `doc` is any
- * standard `Document` implementation used only to parse the private tree.
+ * RFC-5301 Story A: the canonicalize → validate half of the bridge, kept
+ * behavior-identical to the markdown path and exposed so the public `read`
+ * API can mint the same frozen validated profile without invoking an
+ * exporter.
  */
-export function renderMarkdownThroughProfile(
+export type ContentProfileBuildResult =
+	| {
+			readonly status: 'success';
+			readonly profile: ValidatedDocumentProfile;
+			/** Host inline-token restorations for the legacy markdown post-processor. */
+			readonly inlineRestorations: ReadonlyMap<string, string>;
+		}
+	| { readonly status: 'failure'; readonly issues: readonly ExporterValidationIssue[] };
+
+export function buildValidatedContentProfile(
 	doc: BridgeDocument,
 	contentHtml: string,
 	metadata?: ProfileMarkdownMetadataInput
-): string {
-	if (contentHtml === '') return '';
+): ContentProfileBuildResult {
+	if (contentHtml === '') {
+		return { status: 'failure', issues: [{ code: 'not-an-object' as const, path: '$', message: 'no content extracted' }] };
+	}
 	const claims = metadataClaims(metadata);
 	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
 	const layoutBreakRestorations = protectLayoutTableBreaks(fragment, contentHtml);
@@ -869,12 +882,29 @@ export function renderMarkdownThroughProfile(
 		...(attachDefinitions ? { footnotes: evidence.definitions } : {})
 	});
 	const validated = validateExporterProfile(result.profile);
-	if (validated.status !== 'success') return '';
+	if (validated.status !== 'success') {
+		return { status: 'failure', issues: validated.issues };
+	}
+	return { status: 'success', profile: validated.profile, inlineRestorations };
+}
+
+/**
+ * Convert one normalized HTML string into legacy-flavor markdown through the
+ * Profile boundary (canonicalize → validate → registry export). `doc` is any
+ * standard `Document` implementation used only to parse the private tree.
+ */
+export function renderMarkdownThroughProfile(
+	doc: BridgeDocument,
+	contentHtml: string,
+	metadata?: ProfileMarkdownMetadataInput
+): string {
+	const built = buildValidatedContentProfile(doc, contentHtml, metadata);
+	if (built.status !== 'success') return '';
 	const outcome = runRegisteredExporter(
 		BUILT_IN_EXPORTER_REGISTRY,
-		validated.profile,
+		built.profile,
 		'markdown'
 	);
 	if (outcome.status === 'failure') return '';
-	return applyLegacyPostProcessing(outcome.output, inlineRestorations);
+	return applyLegacyPostProcessing(outcome.output, built.inlineRestorations);
 }
