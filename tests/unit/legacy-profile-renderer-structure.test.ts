@@ -70,7 +70,7 @@ describe('RFC-5102 Story B Profile structure renderer', () => {
 
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
-		expect(result.output).toBe('> quoted\n\n- one\n\t\t1. nested');
+		expect(result.output).toBe('> quoted\n\n- one\n\t1. nested');
 		expect(result.diagnostics).toEqual([]);
 		expect(result.capabilities.entries.find(entry => entry.kind === 'list')?.level).toBe('exact');
 		expect(result.capabilities.entries.find(entry => entry.kind === 'blockquote')?.level).toBe('exact');

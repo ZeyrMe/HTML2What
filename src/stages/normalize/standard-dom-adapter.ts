@@ -214,6 +214,19 @@ function embeddedTex(mathML: string): string {
 	return '';
 }
 
+/** Convert a serialized MathML payload when it has no embedded TeX source. */
+function convertMathMLToLatex(mathML: string): string {
+	try {
+		const { MathMLToLaTeX } = require('mathml-to-latex') as {
+			MathMLToLaTeX: { convert: (value: string) => string };
+		};
+		return MathMLToLaTeX.convert(mathML).trim();
+	} catch {
+		// The core browser bundle may omit the optional converter dependency.
+		return '';
+	}
+}
+
 /** Does the subtree contain presentational MathML child elements? */
 function hasMathMLChildren(el: HostElementLike): boolean {
 	const mathmlNames = new Set([
@@ -416,7 +429,12 @@ function semanticsOf(
 		const markerFormat = el.getAttribute('data-defuddle-math-format');
 		if (markerFormat === 'mathml' && latex !== '') {
 			const embedded = embeddedTex(latex);
-			if (embedded !== '') latex = embedded;
+			if (embedded !== '') {
+				latex = embedded;
+			} else {
+				const converted = convertMathMLToLatex(latex);
+				if (converted !== '') latex = converted;
+			}
 		}
 		latex = latex.trim();
 		if (latex !== '') {

@@ -423,6 +423,19 @@ const INLINE_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
 	'footnote-ref'
 ]);
 
+/** Inline style tags can appear directly in a legacy block flow. */
+const INLINE_STYLE_TAGS: ReadonlySet<string> = new Set([
+	'em',
+	'i',
+	'strong',
+	'b',
+	'del',
+	's',
+	'strike',
+	'br',
+	'font'
+]);
+
 /** Structural descendants that keep a list item in block context. */
 const LIST_ITEM_BLOCK_TAGS: ReadonlySet<string> = new Set([
 	'li',
@@ -1018,6 +1031,13 @@ class Canonicalizer {
 			// containers still route through the block-slot handler (which owns
 			// the inline-only container policy).
 			if (semantics !== undefined && INLINE_SEMANTIC_ROLES.has(semantics.role)) {
+				pendingInline.push(child);
+				continue;
+			}
+			// Legacy pages commonly use a root-level <em>/<strong> around a
+			// loose paragraph. Treat these style nodes as part of the surrounding
+			// inline run so their emphasis is retained and joins adjacent text.
+			if (INLINE_STYLE_TAGS.has(child.tagName)) {
 				pendingInline.push(child);
 				continue;
 			}

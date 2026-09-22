@@ -331,12 +331,9 @@ class LegacyProfileMarkdownRenderer {
 	 * Render a list in the legacy flavor (Story B). Mirrors the legacy DOM
 	 * renderer's `list`/`listItem` rules: `- ` bullets / `N. ` numbers, one
 	 * line per item (blank lines inside an item are dropped), every
-	 * continuation line indented by one tab, and nested-list markers
-	 * prefixed with one tab per nesting level — so a nested item under a
-	 * top-level bullet renders at two tabs, exactly like the legacy output
-	 * (the nested list's own tab plus the enclosing item's continuation
-	 * tab). `listDepth` is per-render-call state (reset every render) and
-	 * never escapes the renderer instance's single-threaded traversal.
+	 * continuation line indented by one tab. Nested list indentation is
+	 * supplied by each enclosing list item's continuation join, matching the
+	 * legacy Turndown rule without adding a second depth prefix here.
 	 */
 	private listDepth = 0;
 
@@ -357,9 +354,7 @@ class LegacyProfileMarkdownRenderer {
 				// Continuation lines (nested lists, further paragraphs) get one
 				// tab, matching the legacy `listItem` rule's `join('\n\t')`.
 				const body = itemLines.join('\n\t');
-				const marker = `${'\t'.repeat(Math.max(0, depth - 1))}${
-					node.ordered ? `${index + 1}. ` : '- '
-				}`;
+				const marker = `${node.ordered ? `${index + 1}. ` : '- '}`;
 				return `${marker}${body}`;
 			});
 			return items.filter(item => item.length > 0).join('\n');

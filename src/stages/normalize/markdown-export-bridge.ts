@@ -67,6 +67,126 @@ function toStaticList<T>(collection: ArrayLike<T>): T[] {
 /** Legacy blank quoted-line run (see `src/markdown.ts`). */
 const BLANK_QUOTE_LINE_RUN = /^([ \t]*>[ \t>]*)(?:\n[ \t]*>[ \t>]*)+$/gm;
 
+/** Placeholder prefix for safe inline image data kept across Profile URL policy. */
+const DATA_IMAGE_TOKEN_PREFIX = '%%DEFDATA-IMAGE-';
+
+function isElementNode(node: Node): node is BridgeElement {
+	return node.nodeType === 1;
+}
+
+function owningTable(element: BridgeElement): BridgeElement | undefined {
+	for (let current: BridgeElement | null = element.parentElement; current !== null; current = current.parentElement) {
+		if (current.tagName.toLowerCase() === 'table') return current;
+	}
+	return undefined;
+}
+
+/** A direct row/cell of a table, excluding descendants of nested tables. */
+function isDirectTableElement(element: BridgeElement, table: BridgeElement): boolean {
+	if (owningTable(element) !== table) return false;
+	if (element.tagName.toLowerCase() === 'tr') return true;
+	return element.tagName.toLowerCase() === 'td' || element.tagName.toLowerCase() === 'th';
+}
+
+/**
+ * Legacy Turndown flattens layout tables (single-column or table-containing)
+ * into their direct cell contents. Profile tables only accept inline cells,
+ * so this has to happen before canonicalization while nested data tables stay
+ * inside the moved cell content.
+ */
+function flattenLayoutTables(root: BridgeQueryRoot): void {
+	for (const table of toStaticList(root.querySelectorAll('table'))) {
+		const parentTable = table.parentElement?.closest('table') ?? null;
+		if (parentTable !== null) continue;
+		const nested = table.querySelector('table') !== null;
+		const rows = toStaticList(table.querySelectorAll('tr')).filter(row => isDirectTableElement(row, table));
+		const cells = toStaticList(table.querySelectorAll('td, th')).filter(cell =>
+			isDirectTableElement(cell, table) && cell.parentElement?.tagName.toLowerCase() === 'tr'
+		);
+		const counts = rows.map(row => cells.filter(cell => cell.parentElement === row).length);
+		const singleColumn = rows.length > 0 && new Set(counts).size === 1 && (counts[0] ?? 0) <= 1;
+		if (!nested && !singleColumn) continue;
+		const owner = table.ownerDocument;
+		if (owner === null || cells.length === 0) continue;
+		const replacement = owner.createDocumentFragment();
+		for (const cell of cells) {
+			while (cell.firstChild !== null) replacement.appendChild(cell.firstChild);
+		}
+		table.replaceWith(replacement);
+	}
+}
+
+/** Preserve Gmail's div-delimited comment lines as real paragraphs. */
+function normalizeGmailCommentContent(root: BridgeQueryRoot): void {
+	for (const content of toStaticList(root.querySelectorAll('.gmail .comment-content'))) {
+		const directDivs = toStaticList(content.children).filter(child => child.tagName.toLowerCase() === 'div');
+		if (directDivs.length === 0) continue;
+		const blocks: Node[][] = [];
+		const addBlock = (nodes: Node[]): void => {
+			if (nodes.some(node => !isElementNode(node) ? (node.textContent ?? '').trim() !== '' : true)) {
+				blocks.push(nodes);
+			}
+		};
+		const walk = (nodes: Node[]): void => {
+			let inline: Node[] = [];
+			const flush = (): void => {
+				if (inline.length > 0) addBlock(inline);
+				inline = [];
+			};
+			for (const node of nodes) {
+				if (isElementNode(node) && node.tagName.toLowerCase() === 'div') {
+					const children = toStaticList(node.childNodes);
+					const hasNestedDiv = children.some(child => isElementNode(child) && child.tagName.toLowerCase() === 'div');
+					if (hasNestedDiv) {
+						for (const child of children) {
+							if (isElementNode(child) && child.tagName.toLowerCase() === 'div') {
+								flush();
+								walk([child]);
+							} else {
+								inline.push(child);
+							}
+						}
+						flush();
+					} else {
+						flush();
+						addBlock(children);
+					}
+				} else {
+					inline.push(node);
+				}
+			}
+			flush();
+		};
+		walk(toStaticList(content.childNodes));
+		if (blocks.length === 0) continue;
+		while (content.firstChild !== null) content.removeChild(content.firstChild);
+		for (const nodes of blocks) {
+			const paragraph = content.ownerDocument.createElement('p');
+			for (const node of nodes) paragraph.appendChild(node);
+			content.appendChild(paragraph);
+		}
+	}
+}
+
+/** Protect data-image URLs rejected by the Profile URL policy. */
+function protectDataImages(root: BridgeQueryRoot, contentHtml: string): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const image of toStaticList(root.querySelectorAll('img'))) {
+		const src = image.getAttribute('src') ?? '';
+		if (!/^data:image\/[a-z0-9.+-]+;/i.test(src)) continue;
+		const token = `${DATA_IMAGE_TOKEN_PREFIX}${index}-TOKEN%%`;
+		index += 1;
+		if (contentHtml.includes(token) || image.ownerDocument === null) continue;
+		const alt = image.getAttribute('alt') ?? '';
+		const title = image.getAttribute('title');
+		const titleSuffix = title === null ? '' : ` "${title.replace(/"/g, '\\\"')}"`;
+		image.replaceWith(image.ownerDocument.createTextNode(token));
+		restorations.set(token, `![${alt}](${src}${titleSuffix})`);
+	}
+	return restorations;
+}
+
 /**
  * Minimal production fix (fixture `footnotes--maggieappleton.com-xanadu-patterns`):
  * the legacy Markdown renderer passed pure-text `<sub>` elements through as
@@ -192,6 +312,39 @@ function protectTextSupElements(
  * (the element then degrades to being dropped, as today).
  */
 const VIMEO_IFRAME_TOKEN_PREFIX = '%%DEFVIMEO-IFRAME-';
+
+/** Preserve the leading space Turndown keeps for loose MathJax runs. */
+const LOOSE_MATHJAX_SPACE_TOKEN_PREFIX = '%%DEFMATHJAX-SPACE-';
+
+function protectLooseMathJaxLeadingSpaces(
+	root: BridgeQueryRoot,
+	contentHtml: string
+): ReadonlyMap<string, string> {
+	const restorations = new Map<string, string>();
+	let index = 0;
+	for (const container of toStaticList(root.querySelectorAll(
+		'mjx-container, [data-defuddle-math-display="inline"][data-defuddle-math-engine="mathjax-v3"]'
+	))) {
+		if (container.getAttribute('display') === 'true') continue;
+		const ownerElement = container.parentElement;
+		if (ownerElement !== null && ['p', 'li', 'blockquote'].includes(ownerElement.tagName.toLowerCase())) continue;
+		let previous: Node | null = container.previousSibling;
+		while (previous !== null && previous.nodeType === 3 && (previous.nodeValue ?? '').trim() === '') {
+			previous = previous.previousSibling;
+		}
+		if (previous !== null && previous.nodeType === 3) continue;
+		const token = `${LOOSE_MATHJAX_SPACE_TOKEN_PREFIX}${index}-TOKEN%%`;
+		index += 1;
+		if (contentHtml.includes(token)) continue;
+		const owner = container.ownerDocument;
+		if (owner === null) continue;
+		const parent = container.parentNode;
+		if (parent === null) continue;
+		parent.insertBefore(owner.createTextNode(token), container);
+		restorations.set(token, ' ');
+	}
+	return restorations;
+}
 
 const VIMEO_IFRAME_ALLOWED_ATTRIBUTES = [
 	'src',
@@ -425,6 +578,15 @@ function applyLegacyPostProcessing(
 	}
 	output = output.replace(/\n*(?<!!)\[]\([^)]+\)\n*/g, '');
 	output = output.replace(/!(?=!\[|\[!\[)/g, '! ');
+	// The legacy equation-table path emits adjacent display equations without
+	// an empty paragraph between them. Profile block joining inserts one blank
+	// line for every pair, so collapse only a fence immediately followed by
+	// another display fence.
+	output = output.replace(/(\$\$\n[\s\S]*?\n\$\$)\n\n(?=\$\$)/g, '$1\n');
+	// A loose inline MathJax run is followed directly by its display equation
+	// in the legacy renderer; its restored leading-space marker identifies this
+	// narrow boundary without changing ordinary inline math paragraphs.
+	output = output.replace(/^(%%DEFMATHJAX-SPACE-\d+-TOKEN%%[^\n]*)\n\n(?=\$\$)/gm, '$1\n');
 	// Turndown keeps a following image directly adjacent to a fenced code
 	// block; the Profile block joiner emits one extra blank line for this
 	// narrow pair, so normalize only that legacy-specific sequence.
@@ -588,6 +750,8 @@ function preClean(root: BridgeQueryRoot): void {
 			title.remove();
 		}
 	}
+	flattenLayoutTables(root);
+	normalizeGmailCommentContent(root);
 }
 
 /**
@@ -612,13 +776,17 @@ export function renderMarkdownThroughProfile(
 	const vimeoIframeRestorations = protectVimeoIframes(fragment, contentHtml);
 	const tableCodeRestorations = protectTableCellCodeBlocks(fragment, contentHtml);
 	const svgRestorations = protectSvgElements(fragment, contentHtml);
+	const dataImageRestorations = protectDataImages(fragment, contentHtml);
+	const looseMathJaxRestorations = protectLooseMathJaxLeadingSpaces(fragment, contentHtml);
 	const inlineRestorations = new Map<string, string>([
 		...subRestorations,
 		...supRestorations,
 		...xArticleEmptyBlockRestorations,
 		...vimeoIframeRestorations,
 		...tableCodeRestorations,
-		...svgRestorations
+		...svgRestorations,
+		...dataImageRestorations,
+		...looseMathJaxRestorations
 	]);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote

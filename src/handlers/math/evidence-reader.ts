@@ -470,6 +470,7 @@ function isInlineCandidate(element: DomElement, ancestors: readonly DomElement[]
 		if (attr(node, 'display') === 'inline') return true;
 		for (const token of classTokens(node)) {
 			if (
+				(token === 'math' && node.tagName !== 'div') ||
 				token === 'math-inline' ||
 				token === 'katex' ||
 				token === 'mwe-math-fallback-image-inline' ||
