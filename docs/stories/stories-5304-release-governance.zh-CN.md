@@ -34,4 +34,4 @@
 
 实现说明：`release-drill.mjs` 在离线 tarball 安装前复核 sha512，篡改注入 fail-closed；rollback target 要求严格低于候选版本，runbook 明确 deprecate、回滚和 emergency patch 的 release/package/security owner 责任边界，演练不会执行真实发布。
 
-独立验收：Story A/B/C 专属测试、Node/JSDOM 全量 `161 files / 1333 tests`，build、typecheck、类型/行为/边界 lint、pack、clean-install smoke、pipeline dry-run 与 release drill 均通过。
+独立验收：Story A/B/C 专属测试、Node/JSDOM 全量 `166 files / 1368 tests`，build、typecheck、类型/行为/边界 lint、pack、clean-install smoke、pipeline dry-run 与 release drill 均通过。

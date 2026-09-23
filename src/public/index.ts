@@ -10,6 +10,7 @@
 
 export { read } from './node';
 export { exportDocument } from './export-document';
+export { loadRulePackage } from '../rules/loader/load-rule-package';
 export {
 	createPublicApiFailure,
 	isPublicApiErrorCode,
@@ -37,3 +38,10 @@ export type {
 	ExporterOptions,
 } from '../exporters/contracts';
 export type { ValidatedDocumentProfile } from '../profile/validation/exporter';
+export type {
+	LoadRulePackageResult,
+	LoadedRulePackage,
+	RulePackageLoadError,
+	RulePackageLoadReason,
+	RulePackageLoaderInput,
+} from '../rules/loader/contracts';

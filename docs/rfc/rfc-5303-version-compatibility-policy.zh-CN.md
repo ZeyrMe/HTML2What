@@ -1,6 +1,6 @@
 # RFC-5303：SemVer、Profile 与 handler ABI 兼容策略
 
-状态：`accepted`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5301、RFC-4201
+状态：`implemented`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5301、RFC-4201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibility-policy.zh-CN.md)
 
@@ -32,14 +32,15 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibi
 - `src/public/compatibility/manifest.ts` 定义 package/Profile/handler/rule compiler/rule engine/exporter capability 六个独立维度，提供严格解析、固定字段序列化、未知字段拒绝和深冻结结果。
 - `src/public/compatibility/classifier.ts` 使用显式 patch/minor/major 兼容表；未知 future change kind fail-closed 为 major 并要求 release。
 - `src/public/compatibility/gate.ts` 已提供 Profile/schema 与 ABI 检查、稳定错误码和 major 迁移说明模板；Profile validator 路径已接入该 gate。
-- RFC-5303 manifest/classifier/Profile gate 与 rule-package linker/runtime 聚焦测试、Node/JSDOM 回归、build、typecheck 与边界 lint 均通过；这些证据仍不等于外部 rule-package loader 已完成。
+- RFC-5303 manifest/classifier/Profile gate、rule-package linker/runtime 与外部 loader 聚焦测试、Node/JSDOM 回归、build、typecheck 与边界 lint 均通过；`loadRulePackage()` 已接入 `defuddle/node`、`defuddle/browser` 与 `src/public` 生产入口。
 - 发布演练证据已按当前构建重新生成：`npm run release:drill -- --write` 通过，离线 tarball 安装并验证 root/browser/node/compat/full exports。
 
 ## 开放问题
 
 - 是否承诺跨 minor 读取旧 Profile 序列化数据：明确延期到后续持久化兼容 RFC；在该 RFC 落地前不承诺跨 minor 的持久化读取。
 
-## 待完成项（2026-09-23）
+## 收口记录（2026-09-23）
 
-- 规则 package 的 linker 与 URL runtime index 已统一调用 compatibility gate，并覆盖 handler/compiler/engine ABI；仓库仍没有外部 rule-package loader 或生产编排调用者，Story C 的 loader 接线仍 pending。
-- Story C 的 rule-package runtime 接线和生产集成测试完成前，RFC 保持 `accepted`，不得标记为 `implemented`；完成后需重新运行本 RFC 的专属测试和共同回归。
+- `src/rules/loader/load-rule-package.ts` 提供唯一外部加载边界：严格解码输入后依次执行 compile、compatibility gate、link 和 URL index；malformed package、ABI mismatch、unknown handler、selector 错误和依赖循环均 fail-closed。
+- `loadRulePackage()` 已从 Node、browser 和 public 入口导出；`tests/unit/rule-package-loader.test.ts` 与 `tests/integration/rule-package-loader.test.ts` 覆盖成功路径、hostile input、稳定错误码、ABI mismatch、未知 handler、依赖循环和 URL 查询。
+- Story C 的生产接线已完成；RFC 保持实现状态，但 P5.3 仍受 P5.1/P5.2 依赖链约束。

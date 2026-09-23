@@ -39,10 +39,10 @@ const output = exportDocument(document, { format: 'gfm' })
 
 ## 实现与独立验收证据
 
-- RFC-5301/5302 已完成公共 API 与 exports/build；RFC-5303/5304 的可复用实现和发布演练已具备，但因 rule-package runtime gate 及依赖链尚未收口，二者保持 `accepted`，不得描述为已完成阶段。
+- RFC-5301/5302/5303/5304 的公共 API、rule-package runtime loader、exports/build、兼容策略和发布演练均已完成独立验收；P5.3 仍受 P5.1/P5.2 前置 PRD 的依赖链约束。
 - 发布门禁覆盖 attribution、MIT license、生产依赖许可证、SPDX SBOM、固定 Node toolchain、双 DOM 回归、fixture/golden diff、bundle size、tarball 内容、clean-install、compatibility report 与离线 release drill。
-- 主线程独立验收：RFC-5304 专属测试、Node/JSDOM 全量 `161 files / 1333 tests`，构建、typecheck、全部类型/行为/边界 lint、pack、clean-install smoke、pipeline dry-run 和 release drill 均通过；正式发布仅允许由 tag workflow 执行并生成 provenance attestation。
+- 主线程独立验收：RFC-5304 专属测试、Node/JSDOM 全量 `166 files / 1368 tests`，构建、typecheck、全部类型/行为/边界 lint、pack、clean-install smoke、pipeline dry-run 和 release drill 均通过；正式发布仅允许由 tag workflow 执行并生成 provenance attestation。
 
 ## 状态说明（2026-09-23）
 
-公共 API、构建和发布工具已可运行，但 RFC-5303 的 rule-package runtime gate 尚未接入真实加载路径，且 P5.1/P5.2 仍未完成依赖链验收。因此本 PRD 保持 `in-progress`；发布演练通过不等于产品阶段已 `accepted`。
+公共 API、构建、外部 rule-package loader 和发布工具均已可运行并完成独立验收，但 P5.1/P5.2 仍未完成依赖链验收。因此本 PRD 保持 `in-progress`；局部 RFC 完成和发布演练通过不等于产品阶段已 `accepted`。

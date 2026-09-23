@@ -12,9 +12,11 @@
 
 import { read as browserReadImpl } from './public/browser';
 import { exportDocument as exportDocumentImpl } from './public/export-document';
+import { loadRulePackage as loadRulePackageImpl } from './rules/loader/load-rule-package';
 
 export const read = browserReadImpl;
 export const exportDocument = exportDocumentImpl;
+export const loadRulePackage = loadRulePackageImpl;
 
 export type {
 	ReadOptions,
@@ -28,5 +30,10 @@ export type {
 	ExportDocumentFailure,
 	PublicApiError,
 	PublicApiErrorCode,
-	PublicApiIssue
+	PublicApiIssue,
+	LoadRulePackageResult,
+	LoadedRulePackage,
+	RulePackageLoadError,
+	RulePackageLoadReason,
+	RulePackageLoaderInput
 } from './public';
