@@ -56,7 +56,7 @@
 
 ```text
 npm run typecheck
-npm test  # 155 个测试文件 / 1236 个测试
+npm test  # 155 个测试文件 / 1238 个测试
 npm run release:check
 npm run release:drill
 ```

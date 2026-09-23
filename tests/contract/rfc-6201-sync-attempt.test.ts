@@ -1,11 +1,32 @@
 /** RFC-6201 Story B: synchronous orchestrator attempts expose canonical output. */
 
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseDocument } from '../helpers';
 import { ExtractionSession } from '../../src/application/extraction-session';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
+import { ExtractorRegistry } from '../../src/extractor-registry';
+import { BaseExtractor } from '../../src/extractors/_base';
+import type { ExtractorResult } from '../../src/types/extractors';
+
+class CanonicalHtmlExtractor extends BaseExtractor {
+	canExtract(): boolean {
+		return true;
+	}
+
+	extract(): ExtractorResult {
+		return {
+			content: '',
+			contentHtml: '<article><p>Extractor canonical body</p></article>',
+			variables: { title: 'Extractor canonical title' },
+		};
+	}
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe('RFC-6201 canonical synchronous attempt', () => {
 	test('retry policy does not call the legacy attempt API', () => {
@@ -34,5 +55,23 @@ describe('RFC-6201 canonical synchronous attempt', () => {
 		expect(result.contentHtml).toContain('<article>');
 		expect('content' in result).toBe(false);
 		expect('wordCount' in result).toBe(false);
+	});
+
+	test('sync HTML extractor output stays canonical before projection', () => {
+		vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
+			(doc, url, schemaOrgData, options) => new CanonicalHtmlExtractor(doc, url, schemaOrgData, options),
+		);
+		const session = new ExtractionSession(
+			parseDocument('<html><body><p>source body</p></body></html>', 'https://example.test/extractor'),
+			{ url: 'https://example.test/extractor', useAsync: false },
+		);
+		session.begin();
+		const result = session.runAttemptCanonical();
+
+		expect(isCanonicalStageExport(result)).toBe(true);
+		expect(result.contentHtml).toContain('Extractor canonical body');
+		expect(result.metadata.title).toBe('Extractor canonical title');
+		expect(result.extractorType).toBe('canonicalhtml');
+		expect('content' in result).toBe(false);
 	});
 });
