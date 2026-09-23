@@ -17,10 +17,11 @@ import type { FootnoteDefinition } from "./references";
 
 /**
  * Profile schema version: an independent data contract version, explicitly
- * not the NPM package version. It is defined here rather than imported from
- * the validator module so that this module stays DOM-free and free of
- * runtime imports; its value must stay in sync with the validator's
- * `PROFILE_SCHEMA_VERSION`.
+ * not the NPM package version. This is the single canonical definition
+ * (RFC-3103 Story C): the RFC-3103 validator imports and re-exports this
+ * exact constant, so the written contract and the validated contract can
+ * never drift apart. Kept local so this module stays DOM-free and free of
+ * runtime imports (see the DOM-free test).
  */
 export interface ProfileSchemaVersion {
 	readonly major: number;

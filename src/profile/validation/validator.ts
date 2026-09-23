@@ -155,18 +155,13 @@ export function serializeProfileValidationIssue(
 // Story C — schema version contract and compatibility check
 // ---------------------------------------------------------------------------
 
-/**
- * Profile schema version: an independent data contract version, explicitly
- * not the NPM package version.
- */
-export interface ProfileSchemaVersion {
-	readonly major: number;
-	readonly minor: number;
-}
+import { PROFILE_SCHEMA_VERSION, type ProfileSchemaVersion } from "../document";
 
-/** The schema version this validator implements. */
-export const PROFILE_SCHEMA_VERSION: Readonly<ProfileSchemaVersion> =
-	Object.freeze({ major: 1, minor: 0 });
+// Re-exported for API stability: callers that imported the version from the
+// validator keep working, and both spellings are provably the same constant
+// (see `tests/unit/profile-schema-version-single-source.test.ts`).
+export { PROFILE_SCHEMA_VERSION };
+export type { ProfileSchemaVersion };
 
 /** Result of {@link checkProfileSchemaVersion}. */
 export interface ProfileSchemaCompatibility {
