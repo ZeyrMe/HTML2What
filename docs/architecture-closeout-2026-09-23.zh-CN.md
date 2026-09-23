@@ -6,8 +6,8 @@
 
 ## 结论
 
-- 当前规划状态以[硬分叉前全量规划审计](planning-audit-2026-09-23-hard-fork.zh-CN.md)为准：P2.1-P2.3、P3.1-P3.3、P4.1-P4.2 为 `deferred`；P4.3、P4.4、P5.2、P5.3 为 `in-progress`；P6.1 为 `planned`；P2.4 与 P5.1 为 `superseded`。当前没有已 `accepted` 的 PRD。
-- RFC 状态同样已重新归类：23 项 `deferred`、17 项 `in-progress`、RFC-4405 一项 `implemented`、RFC-6101 一项 `proposed`，以及 RFC-2401/RFC-5102/RFC-5103 三项 `superseded`。局部代码或历史验收记录不再被解释为父级 PRD/RFC 已完成。
+- 当前规划状态以[硬分叉前全量规划审计](planning-audit-2026-09-23-hard-fork.zh-CN.md)为准：P2.1-P2.3、P3.1-P3.3、P4.1-P4.2 为 `deferred`；P4.3、P4.4、P5.2、P5.3、P6.1 为 `in-progress`；P2.4 与 P5.1 为 `superseded`。当前没有已 `accepted` 的 PRD。
+- RFC 状态同样已重新归类：23 项 `deferred`、18 项 `in-progress`、RFC-4405 一项 `implemented`，以及 RFC-2401/RFC-5102/RFC-5103 三项 `superseded`。局部代码或历史验收记录不再被解释为父级 PRD/RFC 已完成；RFC-6101 只有 Story A 完成，整体仍为 `in-progress`。
 - 本轮已完成的是 RFC-5303/RFC-5301/RFC-5302 的生产契约修复及其历史证据整理；这些能力仍属于硬分叉前的局部实现，最终公共边界、exporter、source contract 和删除范围以 RFC-6101 为准。
 
 ## 事实面

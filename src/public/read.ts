@@ -16,7 +16,7 @@
  */
 
 import { Defuddle } from '../defuddle';
-import { buildValidatedContentProfile } from '../stages/normalize/markdown-export-bridge';
+import { buildValidatedContentProfile } from '../stages/normalize/build-content';
 import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { createPublicApiFailure, createReadFailedFailure } from './errors';
 import type { PublicApiIssue, PublicApiIssueInput } from './errors';

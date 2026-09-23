@@ -6,13 +6,15 @@
 
 ## Story A：冻结新公共契约与 golden 基线
 
-状态：`planned`
+状态：`implemented`
 
 交付：新 `read` / `exportDocument` API、new Profile schema/version、SourceDocument、exporter contract 和新 golden manifest。
 
 测试：contract tests 覆盖新 API 成功/失败 union、旧输入拒绝、Profile/source/exporter 闭集、golden manifest 确定性。
 
 完成条件：新 contract 不依赖 `DefuddleResponse`、legacy flavor 或旧 compatibility gate；新 golden 成为唯一验收基线。
+
+独立验收（2026-09-23）：`tests/contract/hard-fork-contract.test.ts` 与 `tests/contract/hard-fork-golden.test.ts` 共 17 个用例通过；`npm run typecheck`、`npm run build`、类型/DOM/module-boundary/innerHTML 门禁、package exports/release smoke 通过；全量回归由执行 Agent 报告 172 文件 / 1407 测试通过，并由主 Agent 复跑 Story A 与 package/release 关键集合通过。
 
 ## Story B：删除旧公共入口与 response projection
 

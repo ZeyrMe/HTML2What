@@ -53,6 +53,11 @@
 			"import": "./dist/index.full.js",
 			"require": "./dist/index.full.js"
 		},
+		"./hardfork": {
+			"types": "./dist/hardfork.d.ts",
+			"import": "./dist/hardfork.js",
+			"require": "./dist/hardfork.js"
+		},
 		"./node": {
 			"types": "./dist/node.d.ts",
 			"import": "./dist/node.js",
@@ -89,7 +94,8 @@
 		"release:pipeline": "node scripts/release/pipeline.mjs",
 		"release:drill": "node scripts/release/release-drill.mjs --write",
 		"compatibility:manifest": "node scripts/compatibility/baseline-manifest.mjs",
-		"compatibility:report": "node scripts/compatibility/baseline-manifest.mjs --write docs/generated/release/markdown-current-manifest.json && node scripts/compatibility/compatibility-report.mjs --baseline docs/generated/release/markdown-baseline-manifest.json --current docs/generated/release/markdown-current-manifest.json"
+		"compatibility:report": "node scripts/compatibility/baseline-manifest.mjs --write docs/generated/release/markdown-current-manifest.json && node scripts/compatibility/compatibility-report.mjs --baseline docs/generated/release/markdown-baseline-manifest.json --current docs/generated/release/markdown-current-manifest.json",
+		"test:update-hardfork-goldens": "UPDATE_HARD_FORK_GOLDENS=1 TZ=UTC vitest run tests/contract/hard-fork-golden.test.ts"
 	},
 	"keywords": [
 		"readability",

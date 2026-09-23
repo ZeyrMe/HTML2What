@@ -14,8 +14,8 @@
 	},
 	"tarball": {
 		"filename": "defuddle-0.19.4.tgz",
-		"sizeBytes": 2762634,
-		"integritySha512": "sha512-w0efuaBXmI5nHEARJQeHZjBrmo7Unyl50sK1mHaDeWrJiykeh9I+PUtKtuwa7pUk07L/YOc3nxn95Q9Vv304Xw=="
+		"sizeBytes": 2783613,
+		"integritySha512": "sha512-uzsTb9qcHv8oV++QI1/+i/TrKpG0q6cKTtaQ4CbSs0RaGXiKq/NjdtIfZ6U5UownxRnavKvMa6wYy5Mkfk+ing=="
 	},
 	"tamper": null,
 	"consumer": {
@@ -30,6 +30,7 @@
 				"./compat",
 				"./compatibility",
 				"./full",
+				"./hardfork",
 				"./node"
 			]
 		},
@@ -56,6 +57,10 @@
 			},
 			{
 				"id": "./full",
+				"status": "pass"
+			},
+			{
+				"id": "./hardfork",
 				"status": "pass"
 			}
 		]
@@ -103,6 +108,10 @@
 		},
 		{
 			"id": "consumer-entrypoint./full",
+			"status": "pass"
+		},
+		{
+			"id": "consumer-entrypoint./hardfork",
 			"status": "pass"
 		}
 	],

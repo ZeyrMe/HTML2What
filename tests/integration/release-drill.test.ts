@@ -71,6 +71,7 @@ describe('RFC-5304 Story C release drill', () => {
 			{ id: './compatibility', status: 'pass' },
 			{ id: './compat', status: 'pass' },
 			{ id: './full', status: 'pass' },
+			{ id: './hardfork', status: 'pass' },
 		]);
 		expect(report.provenance.offline).toBe(true);
 		expect(report.provenance.installFlags).toEqual(expect.arrayContaining([

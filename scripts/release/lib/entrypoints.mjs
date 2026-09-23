@@ -11,6 +11,7 @@ export const PUBLIC_ENTRYPOINTS = Object.freeze([
 	{ id: './compatibility', check: 'compatibility' },
 	{ id: './compat', check: 'legacy-default' },
 	{ id: './full', check: 'legacy-default' },
+	{ id: './hardfork', check: 'named' },
 ]);
 
 export const PUBLIC_EXPORT_IDS = Object.freeze(

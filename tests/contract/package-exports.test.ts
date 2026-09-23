@@ -19,7 +19,7 @@ function runNode(source: string) {
 
 describe('RFC-5302 Story A package exports', () => {
 	test('publishes only the documented root and adapter/compat entries', () => {
-		expect(Object.keys(packageJson.exports).sort()).toEqual(['.', './browser', './compat', './compatibility', './full', './node']);
+		expect(Object.keys(packageJson.exports).sort()).toEqual(['.', './browser', './compat', './compatibility', './full', './hardfork', './node']);
 	});
 
 	test('resolves named public API from root, browser, and node entries', () => {

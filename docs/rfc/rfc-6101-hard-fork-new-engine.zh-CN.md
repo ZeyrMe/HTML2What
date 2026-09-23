@@ -1,8 +1,10 @@
 # RFC-6101：独立新引擎硬分叉与兼容层删除
 
-状态：`proposed`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 替代：P2.4 / RFC-2401 的兼容目标、P5.1 / RFC-5102 / RFC-5103 的 legacy Markdown 目标
+状态：`in-progress`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 替代：P2.4 / RFC-2401 的兼容目标、P5.1 / RFC-5102 / RFC-5103 的 legacy Markdown 目标
 
 Story 拆分：[A-D 与测试计划](../stories/stories-6101-hard-fork-new-engine.zh-CN.md)
+
+当前进度：Story A 已完成独立验收并冻结新契约与 golden；Story B-D 尚未实施。RFC 保持 `in-progress`，不得将 Story A 的完成扩大解释为旧公共入口、旧 exporter 或 legacy runtime 已删除。
 
 ## 决策摘要
 

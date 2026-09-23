@@ -1,0 +1,137 @@
+{
+	"manifestVersion": 1,
+	"fixtures": [
+		"basic-article",
+		"lists-and-quotes",
+		"table-data"
+	],
+	"formats": [
+		"commonmark",
+		"gfm",
+		"obsidian",
+		"html",
+		"plain"
+	],
+	"entries": [
+		{
+			"fixture": "basic-article",
+			"format": "commonmark",
+			"status": "success",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/basic-article.commonmark.md",
+			"sha256": "4ccd9a2ee26daab6eb9df07f95066eacec40ee538210170f252012264ea42c6a"
+		},
+		{
+			"fixture": "basic-article",
+			"format": "gfm",
+			"status": "success",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/basic-article.gfm.md",
+			"sha256": "4ccd9a2ee26daab6eb9df07f95066eacec40ee538210170f252012264ea42c6a"
+		},
+		{
+			"fixture": "basic-article",
+			"format": "obsidian",
+			"status": "success",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/basic-article.obsidian.md",
+			"sha256": "4ccd9a2ee26daab6eb9df07f95066eacec40ee538210170f252012264ea42c6a"
+		},
+		{
+			"fixture": "basic-article",
+			"format": "html",
+			"status": "success",
+			"mediaType": "text/html",
+			"outputFile": "expected/basic-article.html.html",
+			"sha256": "527e7baf1604130af39c672f6def6ca2e89a7594c596ae6a9859a1812b72a01c"
+		},
+		{
+			"fixture": "basic-article",
+			"format": "plain",
+			"status": "success",
+			"mediaType": "text/plain",
+			"outputFile": "expected/basic-article.plain.txt",
+			"sha256": "e8d00ad312241a7e8653d74142999bc7216b2e43c0755fc21dc711c72a161834"
+		},
+		{
+			"fixture": "lists-and-quotes",
+			"format": "commonmark",
+			"status": "success",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/lists-and-quotes.commonmark.md",
+			"sha256": "9344b03318b19b211caca61735cf6381be9d3c2c9f0b0fd0e3338906eeb53688"
+		},
+		{
+			"fixture": "lists-and-quotes",
+			"format": "gfm",
+			"status": "success",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/lists-and-quotes.gfm.md",
+			"sha256": "9344b03318b19b211caca61735cf6381be9d3c2c9f0b0fd0e3338906eeb53688"
+		},
+		{
+			"fixture": "lists-and-quotes",
+			"format": "obsidian",
+			"status": "success",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/lists-and-quotes.obsidian.md",
+			"sha256": "9344b03318b19b211caca61735cf6381be9d3c2c9f0b0fd0e3338906eeb53688"
+		},
+		{
+			"fixture": "lists-and-quotes",
+			"format": "html",
+			"status": "lossy",
+			"mediaType": "text/html",
+			"outputFile": "expected/lists-and-quotes.html.html",
+			"sha256": "13ce426cfece4a0c88d1f839c26aa29e1825d8d8d5229dfd6d0d162d4b9534d9"
+		},
+		{
+			"fixture": "lists-and-quotes",
+			"format": "plain",
+			"status": "success",
+			"mediaType": "text/plain",
+			"outputFile": "expected/lists-and-quotes.plain.txt",
+			"sha256": "3102e28fcecff388c852a07ca5ee5433e2938424d860f474d0fd9373d9e015ba"
+		},
+		{
+			"fixture": "table-data",
+			"format": "commonmark",
+			"status": "lossy",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/table-data.commonmark.md",
+			"sha256": "28a0e011db154fcccbfd48f79a23ff3943d219665d6a6a29bc84ae8cfaf565c3"
+		},
+		{
+			"fixture": "table-data",
+			"format": "gfm",
+			"status": "lossy",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/table-data.gfm.md",
+			"sha256": "4ae56f3c2893a11c64cf711d2e6096c94757ca27415562fc29a96896fd4c61c3"
+		},
+		{
+			"fixture": "table-data",
+			"format": "obsidian",
+			"status": "success",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/table-data.obsidian.md",
+			"sha256": "4ae56f3c2893a11c64cf711d2e6096c94757ca27415562fc29a96896fd4c61c3"
+		},
+		{
+			"fixture": "table-data",
+			"format": "html",
+			"status": "success",
+			"mediaType": "text/html",
+			"outputFile": "expected/table-data.html.html",
+			"sha256": "ece30f885ca5d34384fd3fcdb74a818c9f13d6ba6cd4e8909ee33378efc59451"
+		},
+		{
+			"fixture": "table-data",
+			"format": "plain",
+			"status": "success",
+			"mediaType": "text/plain",
+			"outputFile": "expected/table-data.plain.txt",
+			"sha256": "be8b20e0501d3b9da05e83de5183ed8b9e2d0df187d121b446264d66d3f5bd6f"
+		}
+	]
+}

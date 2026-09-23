@@ -4,9 +4,9 @@
 
 ## 总体结论
 
-- PRD 索引共 16 项：9 项 `deferred`、4 项 `in-progress`、1 项 `planned`、2 项 `superseded`；原先的 P2.4 `accepted` 已因硬分叉目标改为历史 superseded。
-- RFC 索引共 45 项：23 项 `deferred`、17 项 `in-progress`、1 项 `implemented`、1 项 `proposed`、3 项 `superseded`。`in-progress` 表示已有局部实现或验收记录，但仍需依赖闭合或 RFC-6101 重基线。
-- Story 索引共 136 项：45 个 Story pack；既有 44 个 pack 固定 A/B/C，RFC-6101 额外拆为 A-D。21 个 pack 含实现/验收记录（17 个进行中、1 个已实现、3 个历史 superseded），24 个 pack 没有实现证据（23 个 deferred 加 1 个 planned 的 RFC-6101 pack）。Story pack 不再各自重复一套可能漂移的总状态，统一继承本审计矩阵；单个 Story 的历史验收状态保留在正文中。
+- PRD 索引共 16 项：9 项 `deferred`、5 项 `in-progress`、0 项 `planned`、2 项 `superseded`；原先的 P2.4 `accepted` 已因硬分叉目标改为历史 superseded。
+- RFC 索引共 45 项：23 项 `deferred`、18 项 `in-progress`、1 项 `implemented`、0 项 `proposed`、3 项 `superseded`。`in-progress` 表示已有局部实现或验收记录，但仍需依赖闭合或 RFC-6101 重基线。
+- Story 索引共 136 项：45 个 Story pack；既有 44 个 pack 固定 A/B/C，RFC-6101 额外拆为 A-D。22 个 pack 含实现/验收记录（18 个进行中、1 个已实现、3 个历史 superseded），23 个 pack 没有实现证据（RFC-6101 的 B-D 仍是 planned）。Story pack 不再各自重复一套可能漂移的总状态，统一继承本审计矩阵；单个 Story 的历史验收状态保留在正文中。
 
 ## PRD 审计
 
@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | P2.1-P2.3 | `deferred` | input/context、orchestrator、export boundary 没有统一的父 PRD 验收记录；现有局部代码不能替代依赖闭环 | 重新核对 RFC-2101 至 RFC-2302；满足新契约后再接受，旧兼容部分按 RFC-6101 重定义 |
 | P2.4 | `superseded` | 历史兼容接管已完成，但“保留 facade/旧行为”与硬分叉冲突 | RFC-6101 接管最终产品边界 |
-| P3.1-P3.3 | `deferred` | Story pack 没有完整实现/独立验收记录，Profile、canonicalization、diagnostics 依赖链未正式闭合 | 先完成新 Profile/diagnostics contract，再由 RFC-6101 Story A 重新冻结 |
+| P3.1-P3.3 | `deferred` | 旧 P3 目标仍没有完整父级验收；Story A 已冻结硬分叉 Profile/export boundary，但不替代旧 P3 依赖链的正式收口 | 只补硬分叉仍需要的 Profile/diagnostics 能力，避免恢复旧兼容目标 |
 | P4.1-P4.2 | `deferred` | source contract 与 handler lifecycle 的 Story pack 无完整实现证据 | 先补 source/handler contract 和安全验收 |
 | P4.3 | `in-progress` | RFC-4301 至 RFC-4303 有实现记录，但父 PRD 未完成依赖验收和状态收口 | 区分代码完成与 PRD accepted，补父级验收 |
 | P4.4 | `in-progress` | RFC-4402 至 RFC-4406 多数已有实现记录，但 family migration 的父级完成判定和文档状态未统一 | 删除旧 migration 目标前，按 RFC-6101 Story D 重新裁定保留/删除范围 |
@@ -40,7 +40,7 @@ RFC-4405 是当前唯一仍可独立视为 `implemented` 的 RFC：它描述的�
 - RFC-5102 / RFC-5103：legacy Markdown renderer 与 209 golden compatibility freeze 不再是硬分叉目标，标记 `superseded`。
 - RFC-5101、RFC-5301、RFC-5302、RFC-5303：其中的 exporter、error、package 和版本治理基础可复用，但兼容旧入口/旧格式的条款必须按 RFC-6101 重审，不能原样继承。
 
-### 仍可作为新产品基础的已实现 RFC
+### 仍可作为新产品基础的历史实现
 
 RFC-4406、RFC-5201 至 RFC-5204、RFC-5304 的部分能力可以保留，但必须重新确认它们是否依赖 legacy flavor、compat exports 或旧版本 gate。保留代码不等于保留原兼容承诺。
 
@@ -51,7 +51,7 @@ RFC-4406、RFC-5201 至 RFC-5204、RFC-5304 的部分能力可以保留，但必
 - `stories-4301` 至 `stories-4303`、`stories-4401` 至 `stories-4404`、`stories-4406`、`stories-5101`、`stories-5201` 至 `stories-5204`、`stories-5301` 至 `stories-5304`：`in-progress`，有实现说明或测试记录，但缺父级收口或 RFC-6101 重基线。
 - `stories-4405`：`implemented`，能力实现和专项验收记录齐全，待 Story D 做新边界复核。
 - `stories-5102`、`stories-5103` 的历史兼容目标被废弃，但它们的实现记录必须保留为历史证据，不能删除；新工作转移到 RFC-6101 Story A/C。
-- RFC-6101 新增 Story A-D，当前全部 `planned`，因为本次任务只建立硬分叉规划，没有执行破坏性代码删除。
+- RFC-6101 Story A 已 `implemented`；Story B-D 仍为 `planned`。A 只冻结新契约和 golden，不代表旧入口、旧 exporter 或 legacy runtime 已删除。
 
 ## 未完成原因分类
 
@@ -63,4 +63,4 @@ RFC-4406、RFC-5201 至 RFC-5204、RFC-5304 的部分能力可以保留，但必
 
 ## 审计结论
 
-当前不能宣称“所有 PRD、RFC、Story 均完成”。可以确认的是：旧编排器接管阶段已经完成；硬分叉本身仍处于规划阶段。下一阶段应执行 RFC-6101 Story A-D，并在每个 Story 完成后同步父 RFC、PRD 和本审计报告。
+当前不能宣称“所有 PRD、RFC、Story 均完成”。可以确认的是：旧编排器接管阶段已经完成；硬分叉已进入实施阶段，Story A 完成，B-D 尚未完成。下一阶段从 RFC-6101 Story B 继续，并在每个 Story 完成后同步父 RFC、PRD 和本审计报告。

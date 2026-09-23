@@ -10,9 +10,24 @@
 		"esModuleInterop": true,
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true,
-		"lib": ["ES2020", "DOM", "DOM.Iterable"],
-		"types": ["node"]
+		"lib": [
+			"ES2020",
+			"DOM",
+			"DOM.Iterable"
+		],
+		"types": [
+			"node"
+		]
 	},
-	"include": ["src/node.ts", "src/browser.ts", "src/cli.ts", "src/compatibility.ts"],
-	"exclude": ["node_modules", "dist"]
+	"include": [
+		"src/node.ts",
+		"src/browser.ts",
+		"src/cli.ts",
+		"src/compatibility.ts",
+		"src/hardfork.ts"
+	],
+	"exclude": [
+		"node_modules",
+		"dist"
+	]
 }

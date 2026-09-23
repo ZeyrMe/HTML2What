@@ -1,0 +1,9 @@
+An opening paragraph with bold, italic, and a reference link.
+
+## Code
+
+    function greet() {
+      return 'hello';
+    }
+
+Closing paragraph with an image: [image: A diagram]
