@@ -7,12 +7,12 @@
  *
  * 1. consumes an `ExtractionRequest` (RFC-2401 Story A contract);
  * 2. performs preparation (RFC-2103) and the context/ownership clone
- *    (RFC-2101/2102) through the legacy extraction session;
- * 3. evaluates the frozen legacy retry fact matrix as `AttemptPolicy` rules
+ *    (RFC-2101/2102) through the extraction session;
+ * 3. evaluates the frozen retry fact matrix as `AttemptPolicy` rules
  *    (`src/core/pipeline/attempt-policy.ts`) — no retry or fallback decision
  *    lives in the facade or in stage functions;
  * 4. invokes the unique orchestrator once per attempt, each on an independent
- *    working clone, via the stage adapters in src/stages/legacy/ports.ts;
+ *    working clone, via the stage adapters in src/stages/ports.ts;
  * 5. assembles the `ExtractionResult`.
  *
  * Dependency direction (RFC-2401): facade -> this module -> core orchestrator
@@ -39,7 +39,7 @@ import type {
 	ExtractionRequest,
 	ExtractionResult
 } from './contracts/extraction';
-import { LegacyExtractionSession } from './legacy-session';
+import { ExtractionSession } from './extraction-session';
 
 /**
  * Public handle returned by `createApplicationExtraction`. The facade holds
@@ -77,7 +77,7 @@ function outcomeOf(response: DefuddleResponse): { wordCount: number; contentLeng
  * judged against the incumbent as updated by the hidden retry.
  */
 function runAttemptPolicy(
-	session: LegacyExtractionSession,
+	session: ExtractionSession,
 	initial: DefuddleResponse,
 	attempts: AttemptSummary[],
 	throwIfAborted: (boundary: string) => void
@@ -206,7 +206,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 		: request.options;
 	const signal = request.signal;
 	const checkAborted = (boundary: string): void => throwIfAborted(signal, boundary);
-	const session = new LegacyExtractionSession(request.document, options);
+	const session = new ExtractionSession(request.document, options);
 
 	const extract = (): ExtractionResult => {
 		// Cooperative cancellation: refuse to start before the ownership
@@ -253,8 +253,5 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 		}
 	};
 }
-
-/** Re-exported for entry-point tests that need to reach the session factory. */
-export { LegacyExtractionSession };
 
 export type { AttemptRule };

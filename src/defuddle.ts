@@ -1,18 +1,17 @@
 /**
- * `Defuddle` public API facade (RFC-2401 Story B).
+ * `Defuddle` public API facade (RFC-2401 Story B/C).
  *
- * Since the production-path takeover this class is a pure facade: it builds
- * an `ExtractionRequest`, delegates to the application extraction use case
- * (src/application/extract.ts), and translates the `ExtractionResult` back
- * into the public `DefuddleResponse`. It owns no retry, fallback, or stage
- * sequencing decisions, and imports no stage, handler, extractor, or
- * markdown implementations — those live behind the use case, the unique
- * orchestrator (src/core/pipeline/orchestrator.ts), and the stage adapters
- * (src/stages/legacy/ports.ts).
+ * This class is a pure facade: it builds an `ExtractionRequest`, delegates to
+ * the application extraction use case (src/application/extract.ts), and
+ * translates the `ExtractionResult` back into the public `DefuddleResponse`.
+ * It owns no retry, fallback, or stage sequencing decisions, and imports no
+ * stage, handler, extractor, or markdown implementations — those live behind
+ * the use case, the unique orchestrator (src/core/pipeline/orchestrator.ts),
+ * and the stage adapters (src/stages/ports.ts).
  *
- * The historical legacy orchestration (retry chain, `parseInternal`,
- * `runOrchestratedPipeline`) is retained as unreachable rollback material in
- * src/application/legacy-session.ts and is removed in RFC-2401 Story C.
+ * The historical legacy orchestration (retry chain and its aliases) was
+ * deleted by the RFC-2401 Story C legacy retirement; the application use
+ * case is the only entry.
  */
 
 import type { DefuddleOptions, DefuddleResponse } from './types';

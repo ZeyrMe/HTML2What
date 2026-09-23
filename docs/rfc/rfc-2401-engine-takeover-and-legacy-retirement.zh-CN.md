@@ -1,10 +1,10 @@
 # RFC-2401：新引擎接管与 legacy Defuddle 编排器退役
 
-状态：`proposed`  | 父 PRD：[P2.4](../prd/p2-4-engine-takeover-legacy-retirement.zh-CN.md)  | 依赖：RFC-2201、RFC-2202、RFC-2203、RFC-2301、RFC-3103、RFC-3303、RFC-4102、RFC-4203
+状态：`implemented`  | 父 PRD：[P2.4](../prd/p2-4-engine-takeover-legacy-retirement.zh-CN.md)  | 依赖：RFC-2201、RFC-2202、RFC-2203、RFC-2301、RFC-3103、RFC-3303、RFC-4102、RFC-4203
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
 
-当前执行证据：[Story A 事实矩阵](../stories/2401-story-a-retry-fact-matrix.zh-CN.md)、[Story B 接管验收](../stories/2401-story-b-takeover-evidence.zh-CN.md)。RFC 仍保持 `proposed`，直到 Story C 完成旧编排器与迁移期门禁退役。
+当前执行证据：[Story A 事实矩阵](../stories/2401-story-a-retry-fact-matrix.zh-CN.md)、[Story B 接管验收](../stories/2401-story-b-takeover-evidence.zh-CN.md)、Story C 退役验收（见 Stories-2401 与独立测试）。RFC-2401 已完成实现。
 
 ## 决策摘要
 
@@ -114,3 +114,10 @@ src/stages/*、src/sources/*、src/handlers/*
 - `ExtractionResult` 中的 attempt 摘要是否对公共 API 暴露，还是仅用于 debug/profile（与 RFC-5301 的错误模型如何衔接）。
 - `AttemptPolicy` 是否需要在 P4.4 平台迁移期间允许 per-source 覆盖，还是保持全局唯一。
 - schema.org retry 中"sanitized clone 上搜索再回原 working doc"的语义在 use case 中如何映射为 attempt 输入，是否需要 context 级的临时文档替换 port。
+
+## 实现收口记录
+
+- Story C 已删除旧 retry 链、`parseInternal`、`runOrchestratedPipeline`、`src/stages/legacy/` 与对应 legacy 命名；生产 `src` 中旧标识零匹配。
+- `Defuddle` facade 仍只负责 request/result 翻译；唯一 `runOrchestrator` 位于 `src/core/pipeline/orchestrator.ts`，应用层通过 `ExtractionSession` 注入 stage ports。
+- RFC-4401 family migration harness、family-switch gate、输入/DOM ownership/sanitizer/Profile/handler ABI/公共 API/golden/XSS/no-mutate 等永久门禁未删除。
+- 主 Agent 独立验收测试：`tests/integration/legacy-retirement.test.ts`（3/3）；完整回归与构建/类型/边界检查均通过。

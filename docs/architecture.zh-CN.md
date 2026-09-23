@@ -310,8 +310,8 @@ Git 操作要求：
 
 | 入口 | 当前实现 | 现有验证 |
 | --- | --- | --- |
-| 普通 DOM 提取 | `src/defuddle.ts` 的 `parse()`/`parseInternal()`，由 `src/node.ts` 和 browser entry 组装 | `tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
-| `contentSelector` extractor | `parseInternal({ contentSelector })`，先选定 DOM 根再走统一清理管线 | `tests/debug.test.ts` 的 contentSelector 场景、template 安全测试 |
+| 普通 DOM 提取 | `src/defuddle.ts` 的 `parse()`，经 application use case（`src/application/extract.ts`）驱动 `ExtractionSession`（`src/application/extraction-session.ts`）与唯一 orchestrator（RFC-2401 Story B 接管，Story C 已删除历史 `parseInternal`/旧 retry 链） | `tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
+| `contentSelector` extractor | 每 attempt 以 `contentSelector` 覆盖选项先选定 DOM 根再走统一清理管线（历史 `parseInternal({ contentSelector })` 已退役） | `tests/debug.test.ts` 的 contentSelector 场景、template 安全测试 |
 | 直接 `contentHtml` extractor | `buildExtractorResponse()` 对 extractor 返回 HTML 做统一清理和 metadata 合并 | `tests/extractor-options.test.ts`、各平台 extractor fixture |
 | async/API extractor | `parseAsync()`、`ExtractorRegistry` 和 `extractAsync()`；网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
 | Markdown 转换 | `src/node.ts` 调用 `toMarkdown()`；独立转换器为 `src/markdown.ts` | `tests/markdown.test.ts`、209 个 fixture Markdown golden |
@@ -331,7 +331,7 @@ Git 操作要求：
 
 已知结构债务：
 
-1. `parseInternal` 同时承担编排、重试、adapter、过滤、规范化和安全收尾。
+1. 历史 `parseInternal` 同时承担编排、重试、adapter、过滤、规范化和安全收尾；该实现已随 RFC-2401 Story C 的 legacy retirement 删除，重试决策现由 `AttemptPolicy` 唯一持有。
 2. `removeByContentPattern` 是近千行启发式集合。
 3. `createMarkdownContent` 把多个 Markdown 方言策略混在一个函数中。
 4. 直接返回 `contentHtml` 的 extractor 绕过大部分完整规范化；返回 `contentSelector` 的 extractor 会重新进入完整管线。

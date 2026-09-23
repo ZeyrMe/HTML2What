@@ -39,6 +39,8 @@
 
 ## Story C：legacy 编排器与迁移期门禁退役
 
+验收状态：`accepted`。
+
 交付：
 
 - 删除 `parseInternal`、`runOrchestratedPipeline`、`LegacyPipelineInput` 及 facade 内的 legacy retry 残留；确认仓库唯一 orchestrator。
@@ -48,5 +50,13 @@
 测试：删除前重跑 Story B 全量回归；删除后重跑公共 API 契约测试、orchestrator 状态机测试、AttemptPolicy 测试、209 golden、JSDOM、XSS、no-mutate；代码搜索断言 `parseInternal`/`runOrchestratedPipeline` 零匹配。
 
 验收：以 P2.4 完成判定三维（contract / production-path / legacy-retirement）逐项核对；永久门禁清单全部在运行；迁移期门禁删除有评审记录。
+
+### Story C 实现与独立验收记录
+
+- 删除 `src/application/extraction-session.ts` 尾部旧 retry 链及 `parseInternal`/`runOrchestratedPipeline`；文件由原 `legacy-session.ts` 中性迁移而来。
+- `src/stages/legacy/ports.ts` 迁移为 `src/stages/ports.ts`，`Legacy*` 类型与 `createLegacyStagePorts` 改为中性命名；生产 `src` 中旧标识零匹配。
+- `src/defuddle.ts` 保持纯 facade；`runOrchestrator` 唯一实现仍在核心管线，RFC-4401 harness 与 family-switch gate 未误删。
+- 主 Agent 新增 `tests/integration/legacy-retirement.test.ts`，覆盖旧标识清零、唯一 orchestrator/应用路径和永久门禁保留，3/3 通过。
+- 独立回归：`npm test`、`npm run test:jsdom`（各 170 files / 1390 tests）、`npm run typecheck`、`npm run build`、`npm run lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors`、`npm run release:drill -- --write` 与 release-drill/family-switch 专项均通过。
 
 回滚边界：删除提交本身可 revert 恢复旧入口，但 revert 意味着接管失败——必须重新评审 RFC-2401 状态，不允许把 revert 当作常规回滚手段。

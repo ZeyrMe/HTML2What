@@ -7,10 +7,10 @@
 ```text
 public entry -> Defuddle facade -> application extraction use case
   -> AttemptPolicy -> runOrchestrator
-  -> src/stages/legacy/ports.ts stage adapters
+  -> src/stages/ports.ts stage adapters
 ```
 
-`Defuddle` 只构造 `ExtractionRequest` 并翻译 `ExtractionResult`。旧 retry 链、`parseInternal` 和 `runOrchestratedPipeline` 仅作为 Story C 删除前的不可达回滚材料保留在 `LegacyExtractionSession`，没有生产入口调用点。
+`Defuddle` 只构造 `ExtractionRequest` 并翻译 `ExtractionResult`。旧 retry 链及其别名（历史 `parseInternal` / `runOrchestratedPipeline`）在 RFC-2401 Story C 的 legacy retirement 中已从 `ExtractionSession`（原 `LegacyExtractionSession`，位于 `src/application/extraction-session.ts`）删除；application use case 是唯一入口，`runOrchestrator` 是唯一五阶段 orchestrator。
 
 ## 验收证据
 

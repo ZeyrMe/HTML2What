@@ -1,22 +1,21 @@
 /**
- * Legacy five-stage adapter ports (RFC-2401 Story B).
+ * Five-stage adapter ports (RFC-2401 Story B; legacy retired in Story C).
  *
- * This module owns the stage adapters that used to live inside
- * `Defuddle.runOrchestratedPipeline` (RFC-2202 Story B compat adapter). The
- * bodies are moved verbatim — same order, same profileStep keys, same debug
- * removal accumulation, same fallback/error results — so routing through the
- * single orchestrator (`src/core/pipeline/orchestrator.ts`) changes nothing
- * observable. The only change is ownership: the adapters are no longer owned
- * by the facade; they are injected into the orchestrator by the application
- * extraction use case (and by the retained legacy rollback material).
+ * This module owns the stage adapters that historically lived inside the
+ * `Defuddle` engine class. The bodies are moved verbatim — same order, same
+ * profileStep keys, same debug removal accumulation, same fallback/error
+ * results — so routing through the single orchestrator
+ * (src/core/pipeline/orchestrator.ts) changes nothing observable. The only
+ * change is ownership: the adapters are injected into the orchestrator by the
+ * application extraction use case (src/application/extract.ts).
  *
- * The adapters operate against `LegacyStageHost` — a structural view of the
- * legacy extraction session (src/application/legacy-session.ts) that provides
- * the historical helper methods. The host interface keeps this module
- * decoupled from the application layer (no reverse dependency on the use
- * case or session class).
+ * The adapters operate against `StageHost` — a structural view of the
+ * extraction session (src/application/extraction-session.ts) that provides
+ * the helper methods. The host interface keeps this module decoupled from the
+ * application layer (no reverse dependency on the use case or session
+ * class).
  *
- * Stage mapping (verbatim from the legacy parseInternal steps):
+ * Stage mapping (one attempt = find → recover → filter → normalize → export):
  * - find: locate the main content element (contentSelector or scoring, then
  *   data-defuddle expansion and schema.org text refinement).
  * - recover: metadata-block removal plus footnote/callout family recovery —
@@ -27,9 +26,9 @@
  * - export: sanitize, serialize, and assemble the `DefuddleResponse`.
  */
 
-import type { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from '../../types';
-import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
-import type { ProcessingContext } from '../../core/input/create-context';
+import type { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from '../types';
+import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
+import type { ProcessingContext } from '../core/input/create-context';
 import {
 	createExportedOutput,
 	createFilteredContent,
@@ -42,54 +41,54 @@ import {
 	type NormalizedContent,
 	type RecoveredContent,
 	type StageSourceReference
-} from '../../core/pipeline/contracts';
-import type { OrchestratorPorts } from '../../core/pipeline/orchestrator';
-import { standardizeContent } from '../../standardize';
-import { standardizeFootnotes } from '../../elements/footnotes';
-import { recoverMathFamily } from '../recover/math';
-import { recoverCodeFamily } from '../recover/code';
-import { recoverMediaFamily } from '../recover/media';
-import { recoverCalloutFamily } from '../recover/callouts';
-import { recoverFootnoteFamily } from '../recover/footnotes';
-import { deduplicateMediaImages } from '../normalize/media-resources';
-import { removeSmallImages } from '../../removals/small-images';
-import { removeHiddenElements } from '../../removals/hidden';
-import { removeBySelector } from '../../removals/selectors';
-import { removeByContentPattern, removeEyebrowLabel } from '../../removals/content-patterns';
-import { removeMetadataBlock } from '../../removals/metadata-block';
-import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../../diagnostics/aggregate';
-import { ContentScorer } from '../../removals/scoring';
+} from '../core/pipeline/contracts';
+import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
+import { standardizeContent } from '../standardize';
+import { standardizeFootnotes } from '../elements/footnotes';
+import { recoverMathFamily } from './recover/math';
+import { recoverCodeFamily } from './recover/code';
+import { recoverMediaFamily } from './recover/media';
+import { recoverCalloutFamily } from './recover/callouts';
+import { recoverFootnoteFamily } from './recover/footnotes';
+import { deduplicateMediaImages } from './normalize/media-resources';
+import { removeSmallImages } from '../removals/small-images';
+import { removeHiddenElements } from '../removals/hidden';
+import { removeBySelector } from '../removals/selectors';
+import { removeByContentPattern, removeEyebrowLabel } from '../removals/content-patterns';
+import { removeMetadataBlock } from '../removals/metadata-block';
+import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
+import { ContentScorer } from '../removals/scoring';
 
 /**
  * Extractor metadata pending merge into a result produced on the
- * selector/fallback stage path (RFC-2201 Story C). Captured when the legacy
- * source adapter classifies an extractor's output, and applied to whatever
- * this pipeline invocation returns — mirroring the merge the historical
- * recursive parseInternal wrapper applied to its inner result.
+ * selector/fallback stage path (RFC-2201 Story C). Captured when the source
+ * adapter classifies an extractor's output, and applied to whatever this
+ * pipeline invocation returns — mirroring the merge the historical recursive
+ * attempt wrapper applied to its inner result.
  */
-export interface ExtractorStageMerge {
+export interface ExtractorMetadataMerge {
 	readonly variables: { [key: string]: string } | undefined;
 	readonly extractorType: string;
 }
 
 /**
- * Content element threaded through the legacy five-step pipeline (RFC-2202
- * Story B compat adapter). `null` when find locates no main content; the
- * recover/filter/normalize ports then pass through without mutating anything
- * and export produces the sanitized-body fallback result.
+ * Content element threaded through the five-step pipeline. `null` when find
+ * locates no main content; the recover/filter/normalize ports then pass
+ * through without mutating anything and export produces the sanitized-body
+ * fallback result.
  */
-export type LegacyContentElement = Element | null;
+export type StageContentElement = Element | null;
 
 /**
- * Compat-adapter input: a snapshot of everything the five legacy parseInternal
+ * Per-attempt pipeline input: a snapshot of everything the five extraction
  * steps need, captured once per invocation after the extractor routing has
  * settled. Accumulators (`removalSink`, `profile`) are the same objects the
- * inline steps wrote to, so timings and debug records keep their legacy shape
- * (RFC-2203 Story C: removal records now arrive as deduplicated diagnostics
- * events projected back onto `DebugInfo.removals`); nothing here is replaced
- * while the orchestrator runs.
+ * inline steps wrote to, so timings and debug records keep their historical
+ * shape (RFC-2203 Story C: removal records now arrive as deduplicated
+ * diagnostics events projected back onto `DebugInfo.removals`); nothing here
+ * is replaced while the orchestrator runs.
  */
-export interface LegacyPipelineInput {
+export interface PipelineAttemptInput {
 	/** Per-attempt working clone; the removal steps mutate it. */
 	readonly clone: Document;
 	/** Merged options: defaults + caller options + retry/extractor overrides. */
@@ -108,23 +107,22 @@ export interface LegacyPipelineInput {
 	readonly profile: Record<string, number>;
 	/** Whether profiling is enabled (`options.profile ?? false`). */
 	readonly doProfile: boolean;
-	/** parseInternal start time, used for `parseTime`. */
+	/** Attempt start time, used for `parseTime`. */
 	readonly startTime: number;
 	/** Cached page meta tags attached to the result. */
 	readonly pageMetaTags: MetaTagItem[];
 	/** Extractor metadata merge armed on the selector/fallback path, if any. */
-	readonly extractorStage: ExtractorStageMerge | undefined;
+	readonly extractorStage: ExtractorMetadataMerge | undefined;
 	/** Engine-internal media resources collected during recover. */
-	readonly mediaResourceBridge: { inputs: readonly import('../../profile/resources').ResourceInput[] };
+	readonly mediaResourceBridge: { inputs: readonly import('../profile/resources').ResourceInput[] };
 }
 
 /**
- * Structural host view of the legacy extraction session. The session
- * (src/application/legacy-session.ts) implements this interface with its
- * verbatim historical helper methods; the adapters call them exactly where
- * the inline legacy steps did.
+ * Structural host view of the extraction session. The session
+ * (src/application/extraction-session.ts) implements this interface with its
+ * helper methods; the adapters call them exactly where the inline steps did.
  */
-export interface LegacyStageHost {
+export interface StageHost {
 	readonly debug: boolean;
 	readonly doc: Document;
 	readonly sourceDoc: Document;
@@ -143,30 +141,30 @@ export interface LegacyStageHost {
 	getElementSelector(element: Element): string;
 	countHtmlWords(content: string): number;
 	_serializeFallbackBody(): string;
-	buildBodyFallbackResponse(input: LegacyPipelineInput): DefuddleResponse;
-	withExtractorStageMetadata(result: DefuddleResponse, stage: ExtractorStageMerge): DefuddleResponse;
+	buildBodyFallbackResponse(input: PipelineAttemptInput): DefuddleResponse;
+	withExtractorStageMetadata(result: DefuddleResponse, stage: ExtractorMetadataMerge): DefuddleResponse;
 }
 
 /**
- * Build the five legacy stage adapters as orchestrator ports. Deliberately
- * mechanical: every port body is the verbatim legacy step sequence. No main
- * content (`root === null`) reproduces the legacy early return: recover,
- * filter, and normalize pass through without touching the DOM and export
- * emits the sanitized-body fallback result. The legacy path never issues
- * skip directives, but each port's `skip` still has a defined meaning (the
- * step's mutations do not run and the content passes through untouched) so
- * the port contract stays total.
+ * Build the five stage adapters as orchestrator ports. Deliberately
+ * mechanical: every port body is the verbatim historical step sequence. No
+ * main content (`root === null`) reproduces the historical early return:
+ * recover, filter, and normalize pass through without touching the DOM and
+ * export emits the sanitized-body fallback result. The extraction path never
+ * issues skip directives, but each port's `skip` still has a defined meaning
+ * (the step's mutations do not run and the content passes through untouched)
+ * so the port contract stays total.
  */
-export function createLegacyStagePorts(
-	host: LegacyStageHost,
-	input: LegacyPipelineInput
-): OrchestratorPorts<LegacyPipelineInput, LegacyContentElement, DefuddleResponse> {
+export function createStagePorts(
+	host: StageHost,
+	input: PipelineAttemptInput
+): OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse> {
 	const source: StageSourceReference = {
 		id: host.context.source.url ?? 'no-url',
 		kind: host.context.source.urlSource
 	};
 
-	const find: OrchestratorPorts<LegacyPipelineInput, LegacyContentElement, DefuddleResponse>['find'] = {
+	const find: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['find'] = {
 		run: (pipeline) => {
 			// Find main content
 			const mainContent = pipeline.profileStep('findMainContent', (): Element | null => {
@@ -229,7 +227,7 @@ export function createLegacyStagePorts(
 			)
 	};
 
-	const recover: OrchestratorPorts<LegacyPipelineInput, LegacyContentElement, DefuddleResponse>['recover'] = {
+	const recover: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['recover'] = {
 		run: (previous) => {
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
@@ -350,7 +348,7 @@ export function createLegacyStagePorts(
 			createRecoveredContent({ root: previous.payload.root, changes: [] }, previous)
 	};
 
-	const filter: OrchestratorPorts<LegacyPipelineInput, LegacyContentElement, DefuddleResponse>['filter'] = {
+	const filter: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['filter'] = {
 		run: (previous) => {
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
@@ -424,7 +422,7 @@ export function createLegacyStagePorts(
 			createFilteredContent({ root: previous.payload.root, removedCount: 0 }, previous)
 	};
 
-	const normalize: OrchestratorPorts<LegacyPipelineInput, LegacyContentElement, DefuddleResponse>['normalize'] = {
+	const normalize: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['normalize'] = {
 		run: (previous) => {
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
@@ -467,7 +465,7 @@ export function createLegacyStagePorts(
 			createNormalizedContent({ root: previous.payload.root, html: '' }, previous)
 	};
 
-	const exporter: OrchestratorPorts<LegacyPipelineInput, LegacyContentElement, DefuddleResponse>['export'] = {
+	const exporter: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['export'] = {
 		run: (previous) => {
 			const mainContent = previous.payload.root;
 			if (!mainContent) {

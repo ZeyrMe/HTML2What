@@ -1,6 +1,6 @@
 # P2.4 新引擎接管与 legacy Defuddle 编排器退役
 
-状态：`planned`  | 依赖：P2.1、P2.2、P2.3、P3.1、P3.3、P4.1、P4.2  | 类型：架构迁移 / 兼容层退役
+状态：`accepted`  | 依赖：P2.1、P2.2、P2.3、P3.1、P3.3、P4.1、P4.2  | 类型：架构迁移 / 兼容层退役
 
 子 RFC：[RFC-2401](../rfc/rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
 
@@ -8,11 +8,11 @@
 
 ## 目标
 
-把运行时所有权从 legacy Defuddle 编排器（`Defuddle.parse`/`parseInternal` 中的 retry 链与 `runOrchestratedPipeline` compat adapter）转移到新引擎：application extraction use case 驱动唯一的五阶段 orchestrator，`Defuddle` 类退化为兼容 facade。在替代物完成并经过生产接管验证之后，退役旧编排器、重复 fallback 与迁移期门禁。
+把运行时所有权从 legacy Defuddle 编排器（迁移前 `Defuddle.parse`/`parseInternal` 中的 retry 链与 `runOrchestratedPipeline` compat adapter）转移到新引擎：application extraction use case 驱动唯一的五阶段 orchestrator，`Defuddle` 类退化为兼容 facade。在替代物完成并经过生产接管验证之后，退役旧编排器、重复 fallback 与迁移期门禁。本 PRD 已完成三维验收。
 
 ## 术语定义
 
-- **兼容模式**：当前生产状态。`Defuddle.parse()` 仍持有 retry/fallback 决策，五阶段由 `runOrchestratedPipeline` 内联 compat adapter 逐字重放 legacy 步骤。
+- **兼容模式**：本 PRD 启动时的生产状态；上述入口已在 Story B/C 中退役，保留该定义仅用于解释迁移起点。
 - **完全更新模式**：新引擎的 application use case 持有 `ExtractionRequest` -> orchestrator -> `ExtractionResult` 的完整执行路径，quality retry/fallback 是 orchestrator 的显式 `AttemptPolicy`。
 - **生产接管**：公共入口（`Defuddle` 类、`index.ts`/`index.full.ts`/`node.ts` 的导出）在运行时把请求转发给新引擎；Defuddle facade 只做参数与结果形状的翻译，不再拥有 retry、fallback 或阶段顺序。
 - **门禁退役**：删除仅用于迁移期比对的测试与检查（legacy/new diff、compat adapter 存在性、重复 projection 断言）；永久安全与公共契约门禁不在退役范围。
@@ -56,6 +56,13 @@
 - **contract**：`ExtractionRequest`/`Result`、`AttemptPolicy`、stage ports 契约与测试冻结；门禁分类清单评审通过。
 - **production-path**：公共入口在运行时确实经过 use case -> 唯一 orchestrator，且有专属测试断言（不是仅靠类型推断）；生产接管证据（零 diff 回归报告 + 入口路由测试）归档。
 - **legacy-retirement**：旧入口删除、迁移期门禁删除、文档与索引状态更新，三者全部完成后本 PRD 才可进入验收。
+
+## 完成记录
+
+- `contract`：`ExtractionRequest`/`ExtractionResult`、`AttemptPolicy`、stage ports 与永久门禁测试已冻结并通过。
+- `production-path`：`Defuddle` facade -> application extraction -> `ExtractionSession` -> 唯一 `runOrchestrator`；Story B 接管证据与全量回归报告已归档。
+- `legacy-retirement`：删除 `parseWithLegacyRetries`、`parseInternal`、`runOrchestratedPipeline` 及 `src/stages/legacy/`；旧命名清零，RFC-4401 family migration harness 与永久门禁保留。
+- 独立 Story C 验收：`tests/integration/legacy-retirement.test.ts` 3/3 通过；`npm test`、`npm run test:jsdom`、typecheck、build、类型/边界 lint 与 release drill 均通过。
 
 ## 回滚条件
 

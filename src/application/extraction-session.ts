@@ -1,23 +1,20 @@
 /**
- * Legacy extraction session (RFC-2401 Story B).
+ * Extraction session (RFC-2401 Story B/C).
  *
  * This class is the verbatim relocation of the private engine machinery that
  * used to live inside the `Defuddle` class (src/defuddle.ts): processing
  * context caches (schema.org, metadata, mobile styles, small images), the
  * entry preparation (ownership clone + shadow-DOM/streaming-SSR passes), the
- * per-attempt execution body (historically `parseInternal`), the five-stage
- * adapter host helpers, and the async source-extractor runners.
+ * per-attempt execution body, the five-stage adapter host helpers, and the
+ * async source-extractor runners.
  *
  * Ownership since Story B: the application extraction use case
  * (src/application/extract.ts) drives this session and owns all retry /
  * fallback sequencing through `AttemptPolicy`; the `Defuddle` facade only
  * builds an ExtractionRequest and translates the result. The session itself
- * makes no retry decisions.
- *
- * Rollback material: `parseWithLegacyRetries` (plus the `parseInternal` /
- * `runOrchestratedPipeline` aliases) preserve the historical legacy retry
- * chain verbatim, but nothing on the production path calls them. They are
- * deleted in RFC-2401 Story C.
+ * makes no retry decisions. The historical retry chain and its aliases were
+ * deleted by the RFC-2401 Story C legacy retirement; the use case is the only
+ * entry.
  */
 
 import { MetadataExtractor } from '../metadata';
@@ -47,10 +44,10 @@ import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
 import { runOrchestrator } from '../core/pipeline/orchestrator';
 import {
-	createLegacyStagePorts,
-	type ExtractorStageMerge,
-	type LegacyPipelineInput
-} from '../stages/legacy/ports';
+	createStagePorts,
+	type ExtractorMetadataMerge,
+	type PipelineAttemptInput
+} from '../stages/ports';
 import { prepareDocument } from '../core/input/prepare/runner';
 import { createShadowDomPass } from '../core/input/prepare/shadow-dom';
 import { createStreamingSsrPass } from '../core/input/prepare/streaming-ssr';
@@ -86,18 +83,18 @@ const DEFAULT_PARSE_OPTIONS: DefuddleOptions = {
 	includeReplies: 'extractors'
 };
 
-/** Legacy callers may pass an empty URL meaning "unspecified"; the context treats it as absent. */
+/** Callers may pass an empty URL meaning "unspecified"; the context treats it as absent. */
 function normalizeExplicitUrl(url: string | undefined): string | undefined {
 	return typeof url === 'string' && url !== '' ? url : undefined;
 }
 
-export class LegacyExtractionSession {
+export class ExtractionSession {
 	// this.doc is the engine-owned working document (RFC-2102 Story B):
 	// begin() replaces the caller's document with a clone before the first
 	// mutation, and is briefly reassigned to a sanitized clone during the
 	// schema.org fallback so re-extraction runs against stripped content.
 	// Public read access satisfies the stage-adapter host contract
-	// (src/stages/legacy/ports.ts); only the engine writes it.
+	// (src/stages/ports.ts); only the engine writes it.
 	doc: Document;
 	// Caller-owned, read-only input document. Kept for reads that need the
 	// live document's window (styleSheets, computed layout, shadow roots);
@@ -196,8 +193,8 @@ export class LegacyExtractionSession {
 	}
 
 	/**
-	 * Run one extraction attempt with the given options override
-	 * (historically `parseInternal`). One attempt = extractor routing, an
+	 * Run one extraction attempt with the given options override.
+	 * One attempt = extractor routing, an
 	 * independent working clone, and the five-stage orchestrated pipeline.
 	 * No retry decisions are made here.
 	 */
@@ -262,11 +259,11 @@ export class LegacyExtractionSession {
 		}
 
 		// RFC-2201 Story C: extractor metadata for the selector/fallback stage
-		// path. Set once the legacy source adapter classifies an extractor's
+		// path. Set once the source adapter classifies an extractor's
 		// output; merged into whatever this invocation returns (main result,
 		// fallback body, or error result) exactly like the historical
 		// recursive-call wrapper did.
-		let extractorStage: ExtractorStageMerge | undefined;
+		let extractorStage: ExtractorMetadataMerge | undefined;
 
 		// RFC-4404 Story C: engine-internal media resource bridge. The recover
 		// stage collects the recovered primary resources; the normalize-stage
@@ -376,14 +373,14 @@ export class LegacyExtractionSession {
 			// Apply mobile styles to clone
 			profileStep('applyMobileStyles', () => this.applyMobileStyles(clone, mobileStyles));
 
-			// RFC-2202 Story B / RFC-2401 Story B: from here on, the five legacy
-			// extraction steps (find/recover/filter/normalize/export) are
+			// RFC-2202 Story B / RFC-2401 Story B: from here on, the five extraction
+			// steps (find/recover/filter/normalize/export) are
 			// sequenced by the pure core orchestrator through the stage adapters
-			// in src/stages/legacy/ports.ts. The adapters wrap each step exactly
+			// in src/stages/ports.ts. The adapters wrap each step exactly
 			// as it ran inline — same order, same profileStep keys, same debug
 			// removals, same fallback paths — so the public output is unchanged;
 			// only the sequencing is owned by the core orchestrator.
-			const input: LegacyPipelineInput = {
+			const input: PipelineAttemptInput = {
 				clone,
 				options,
 				metadata,
@@ -398,7 +395,7 @@ export class LegacyExtractionSession {
 				extractorStage,
 				mediaResourceBridge
 			};
-			const orchestrated = runOrchestrator(input, createLegacyStagePorts(this, input));
+			const orchestrated = runOrchestrator(input, createStagePorts(this, input));
 			return orchestrated.output.payload.value;
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
@@ -509,7 +506,7 @@ export class LegacyExtractionSession {
 	}
 
 	// ---------------------------------------------------------------------------
-	// Host helpers for the five stage adapters (src/stages/legacy/ports.ts).
+	// Host helpers for the five stage adapters (src/stages/ports.ts).
 	// Bodies are verbatim relocations of the historical Defuddle private
 	// methods; the adapters call them exactly where the inline steps did.
 	// ---------------------------------------------------------------------------
@@ -1105,12 +1102,12 @@ export class LegacyExtractionSession {
 	}
 
 	/**
-	 * Build the legacy no-content result: the whole (sanitized, URL-resolved)
+	 * Build the no-content fallback result: the whole (sanitized, URL-resolved)
 	 * body with metadata. Shared by the export port's no-main-content branch
 	 * and its skip branch; mirrors the historical early return, including the
 	 * extractor-stage metadata merge and the absence of debug/profile fields.
 	 */
-	buildBodyFallbackResponse(input: LegacyPipelineInput): DefuddleResponse {
+	buildBodyFallbackResponse(input: PipelineAttemptInput): DefuddleResponse {
 		const fallbackContent = this._serializeFallbackBody();
 		const endTime = Date.now();
 		const fallbackResult: DefuddleResponse = {
@@ -1318,11 +1315,11 @@ export class LegacyExtractionSession {
 	/**
 	 * Merge extractor-owned metadata into a pipeline result produced on the
 	 * selector/fallback stage path (RFC-2201 Story C). This is the merge the
-	 * historical recursive parseInternal wrapper applied to its inner result:
+	 * historical recursive attempt wrapper applied to its inner result:
 	 * extractor variables win over page metadata, custom (non-standard)
 	 * variables ride along, and the extractor type is stamped for provenance.
 	 */
-	withExtractorStageMetadata(result: DefuddleResponse, stage: ExtractorStageMerge): DefuddleResponse {
+	withExtractorStageMetadata(result: DefuddleResponse, stage: ExtractorMetadataMerge): DefuddleResponse {
 		const variables = this.getExtractorVariables(stage.variables);
 		return {
 			...result,
@@ -1354,108 +1351,4 @@ export class LegacyExtractionSession {
 		return hasCustom ? custom : undefined;
 	}
 
-	// ---------------------------------------------------------------------------
-	// RFC-2401 Story B rollback material — UNREACHABLE from the production path.
-	//
-	// `parseWithLegacyRetries` is the verbatim legacy retry chain that used to
-	// live in `Defuddle.parse()` (with `runAttempt` in place of the historical
-	// `parseInternal`; `runAttempt` is that method relocated verbatim, and the
-	// five-stage adapters now live in src/stages/legacy/ports.ts in place of
-	// `runOrchestratedPipeline`). The production entry goes through the
-	// application use case (src/application/extract.ts) instead. Reverting the
-	// Story B entry flip restores this chain. Story C deletes it.
-	// ---------------------------------------------------------------------------
-
-	private parseInternal(overrideOptions: Partial<DefuddleOptions> = {}): DefuddleResponse {
-		return this.runAttempt(overrideOptions);
-	}
-
-	private runOrchestratedPipeline(input: LegacyPipelineInput): DefuddleResponse {
-		return runOrchestrator(input, createLegacyStagePorts(this, input)).output.payload.value;
-	}
-
-	parseWithLegacyRetries(): DefuddleResponse {
-		// Try first with default settings
-		let result = this.parseInternal();
-
-		// If result has very little content, try again without clutter removal
-		if (result.wordCount < 200) {
-			this._log('Initial parse returned very little content, trying again');
-			const retryResult = this.parseInternal({
-				removePartialSelectors: false
-			});
-
-			// Only use the retry if it produces significantly more content.
-			// A small increase likely means partial selectors correctly removed
-			// clutter (author blocks, related articles, etc.) from a short article.
-			// A large increase (2x+) suggests partial selectors were too aggressive.
-			if (retryResult.wordCount > result.wordCount * 2) {
-				this._log('Retry produced more content');
-				result = retryResult;
-			}
-		}
-
-		// If still very little content, the page may be an index/listing page
-		// or a page that reveals content at runtime from a hidden wrapper.
-		// Retry once with hidden-element removal disabled.
-		if (result.wordCount < 50) {
-			this._log('Still very little content, retrying without hidden-element removal');
-			const hiddenRetry = this.parseInternal({
-				removeHiddenElements: false
-			});
-			if (hiddenRetry.wordCount > result.wordCount * 2) {
-				this._log('Hidden-element retry produced more content');
-				result = hiddenRetry;
-			}
-
-			// Try targeting the largest hidden subtree directly to avoid body-level
-			// leftovers (e.g. FPS counters) when hidden content is the real article.
-			const hiddenSelector = this.findLargestHiddenContentSelector();
-			if (hiddenSelector) {
-				this._log('Retrying with hidden content selector:', hiddenSelector);
-				const hiddenSelectorRetry = this.parseInternal({
-					removeHiddenElements: false,
-					removePartialSelectors: false,
-					contentSelector: hiddenSelector
-				});
-				if (
-					hiddenSelectorRetry.wordCount > result.wordCount ||
-					(
-						hiddenSelectorRetry.wordCount > Math.max(20, result.wordCount * 0.7) &&
-						hiddenSelectorRetry.content.length < result.content.length
-					)
-				) {
-					this._log('Hidden-selector retry produced better focused content');
-					result = hiddenSelectorRetry;
-				}
-			}
-		}
-
-		// If still very little content, the page may be an index/listing page
-		// where card elements were scored as non-content or removed by partial
-		// selectors (e.g. "post-preview"). Retry with both disabled.
-		if (result.wordCount < 50) {
-			this._log('Still very little content, retrying without scoring/partial selectors (possible index page)');
-			const indexRetry = this.parseInternal({
-				removeLowScoring: false,
-				removePartialSelectors: false,
-				removeContentPatterns: false
-			});
-			if (indexRetry.wordCount > result.wordCount) {
-				this._log('Index page retry produced more content');
-				result = indexRetry;
-			}
-		}
-
-		// If schema.org has text content that is significantly longer than what we
-		// extracted, the scorer likely picked the wrong element from a feed page.
-		// Use a 1.5x threshold to avoid triggering when the difference is small
-		// (e.g. just related-content link text removed).
-		const schemaText = this._getSchemaText(result.schemaOrgData);
-		if (schemaText && this.countHtmlWords(schemaText) > result.wordCount * 1.5) {
-			result = this.applySchemaOrgFallback(schemaText, result);
-		}
-
-		return result;
-	}
 }
