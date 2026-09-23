@@ -6,7 +6,7 @@
 
 所有 RFC 都必须遵守 [工程硬约束](../engineering-constraints.zh-CN.md)；RFC 不能以局部设计为由重新引入 `any`、JavaScript 黑魔法或具体 DOM 实现依赖。
 
-每个 RFC 已进一步拆成 Story A/B/C，共 129 个最小执行单元；模块落点与测试用例见 [Story 索引](../stories/README.zh-CN.md)。
+每个 RFC 已进一步拆成 Story A/B/C，共 132 个最小执行单元；模块落点与测试用例见 [Story 索引](../stories/README.zh-CN.md)。
 
 ## RFC 的职责
 
@@ -33,7 +33,7 @@ proposed -> accepted -> implemented -> superseded
 5. 仍不包含浏览器扩展、picker、popup、storage、权限和订阅实现。
 6. `strict`、禁止 `any`、`noUncheckedIndexedAccess` 和 DOM-free 模块边界属于验收前提，不在每份 RFC 中重复协商。
 
-## P2：管线边界（8 RFC）
+## P2：管线边界（9 RFC）
 
 ### P2.1 处理上下文与不可变输入副本
 
@@ -63,6 +63,14 @@ proposed -> accepted -> implemented -> superseded
 | --- | --- | --- |
 | [RFC-2301](rfc-2301-exporter-port.zh-CN.md) | exporter port 与依赖方向 | RFC-2201 |
 | [RFC-2302](rfc-2302-legacy-markdown-extraction.zh-CN.md) | 历史 Markdown 的零差异迁移 | RFC-2301、RFC-2203 |
+
+### P2.4 新引擎接管与 legacy 编排器退役
+
+分析：接管不是第四个新能力，而是运行时所有权的转移。先用契约与事实矩阵固化 legacy retry 语义，再翻转生产入口，最后退役旧编排器与迁移期门禁；三步必须顺序执行且可独立回滚。
+
+| RFC | 决策 | 依赖 |
+| --- | --- | --- |
+| [RFC-2401](rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md) | 运行时所有权转移到 application use case + 唯一 orchestrator | RFC-2202、RFC-2203、RFC-2301 |
 
 ## P3：Document Profile（9 RFC）
 

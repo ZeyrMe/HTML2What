@@ -31,6 +31,7 @@ P0 基线加固
 | P2.1 | [处理上下文与不可变输入副本](p2-1-context-clone.zh-CN.md) | P0 | `ProcessingContext`、clone/source adapter 边界 |
 | P2.2 | [显式五阶段编排](p2-2-pipeline-orchestration.zh-CN.md) | P2.1 | `find -> recover -> filter -> normalize -> export` 管线 |
 | P2.3 | [exporter 兼容边界](p2-3-export-boundary.zh-CN.md) | P2.2 | 旧 Markdown 行为的兼容适配层 |
+| P2.4 | [新引擎接管与 legacy 编排器退役](p2-4-engine-takeover-legacy-retirement.zh-CN.md) | P2.1 至 P2.3、P3.1、P3.3、P4.1、P4.2 | 生产路径切换到唯一 orchestrator、legacy facade 与门禁退役 |
 | P3.1 | [Profile schema 与 validator](p3-1-profile-schema.zh-CN.md) | P2.2 | 闭集类型、validator、错误模型 |
 | P3.2 | [规范化行为表与 fallback](p3-2-canonicalization.zh-CN.md) | P3.1 | 可审查行为矩阵、canonicalizer |
 | P3.3 | [诊断、来源与恢复状态](p3-3-diagnostics-provenance.zh-CN.md) | P3.1 | provenance、diagnostics、`exact/reconstructed/failed` |

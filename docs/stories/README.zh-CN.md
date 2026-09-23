@@ -1,6 +1,6 @@
 # HTML2What Story 索引
 
-> 状态：规划。43 个 RFC 已拆为 129 个 Story；每个 RFC 固定包含 A/B/C 三个可独立验证的最小执行单元。
+> 状态：规划。44 个 RFC 已拆为 132 个 Story；每个 RFC 固定包含 A/B/C 三个可独立验证的最小执行单元。
 >
 > Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；A/B/C 全部验收后才能进入 RFC 的实现验收。
 
@@ -67,7 +67,7 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 
 ## Story Pack 索引
 
-### P2（8 packs / 24 Stories）
+### P2（9 packs / 27 Stories）
 
 - [RFC-2101 Stories](stories-2101-read-input-context.zh-CN.md)
 - [RFC-2102 Stories](stories-2102-immutable-dom-clone.zh-CN.md)
@@ -77,6 +77,7 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - [RFC-2203 Stories](stories-2203-stage-observability.zh-CN.md)
 - [RFC-2301 Stories](stories-2301-exporter-port.zh-CN.md)
 - [RFC-2302 Stories](stories-2302-legacy-markdown-extraction.zh-CN.md)
+- [RFC-2401 Stories](stories-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
 
 ### P3（9 packs / 27 Stories）
 
