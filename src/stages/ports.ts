@@ -23,10 +23,11 @@
  * - filter: the removal passes (small images, hidden elements, selectors,
  *   scoring, content patterns).
  * - normalize: standardization, URL resolution, image dedupe/cover removal.
- * - export: sanitize, serialize, and assemble the `DefuddleResponse`.
+ * - export: sanitize, serialize, and emit a canonical stage payload.
  */
 
-import type { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from '../types';
+import type { DefuddleMetadata, DefuddleOptions, MetaTagItem } from '../types';
+import type { CanonicalStageExport } from '../application/contracts/canonical-extraction';
 import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import type { ProcessingContext } from '../core/input/create-context';
 import {
@@ -141,8 +142,8 @@ export interface StageHost {
 	getElementSelector(element: Element): string;
 	countHtmlWords(content: string): number;
 	_serializeFallbackBody(): string;
-	buildBodyFallbackResponse(input: PipelineAttemptInput): DefuddleResponse;
-	withExtractorStageMetadata(result: DefuddleResponse, stage: ExtractorMetadataMerge): DefuddleResponse;
+	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport;
+	withExtractorStageCanonical(result: CanonicalStageExport, stage: ExtractorMetadataMerge): CanonicalStageExport;
 }
 
 /**
@@ -158,13 +159,13 @@ export interface StageHost {
 export function createStagePorts(
 	host: StageHost,
 	input: PipelineAttemptInput
-): OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse> {
+): OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport> {
 	const source: StageSourceReference = {
 		id: host.context.source.url ?? 'no-url',
 		kind: host.context.source.urlSource
 	};
 
-	const find: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['find'] = {
+	const find: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['find'] = {
 		run: (pipeline) => {
 			// Find main content
 			const mainContent = pipeline.profileStep('findMainContent', (): Element | null => {
@@ -227,7 +228,7 @@ export function createStagePorts(
 			)
 	};
 
-	const recover: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['recover'] = {
+	const recover: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['recover'] = {
 		run: (previous) => {
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
@@ -348,7 +349,7 @@ export function createStagePorts(
 			createRecoveredContent({ root: previous.payload.root, changes: [] }, previous)
 	};
 
-	const filter: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['filter'] = {
+	const filter: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['filter'] = {
 		run: (previous) => {
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
@@ -422,7 +423,7 @@ export function createStagePorts(
 			createFilteredContent({ root: previous.payload.root, removedCount: 0 }, previous)
 	};
 
-	const normalize: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['normalize'] = {
+	const normalize: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['normalize'] = {
 		run: (previous) => {
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
@@ -465,14 +466,13 @@ export function createStagePorts(
 			createNormalizedContent({ root: previous.payload.root, html: '' }, previous)
 	};
 
-	const exporter: OrchestratorPorts<PipelineAttemptInput, StageContentElement, DefuddleResponse>['export'] = {
+	const exporter: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['export'] = {
 		run: (previous) => {
 			const mainContent = previous.payload.root;
 			if (!mainContent) {
-				// Legacy fallback path: nothing was located, return the whole
-				// sanitized body (no debug/profile fields on this branch).
+				// Nothing was located: emit the canonical fallback payload.
 				return createExportedOutput(
-					{ format: 'defuddle-response', value: host.buildBodyFallbackResponse(input) },
+					{ format: 'canonical-stage', value: host.buildBodyFallbackCanonical(input) },
 					previous
 				);
 			}
@@ -489,40 +489,37 @@ export function createStagePorts(
 			// Never serialize an unsafe root, even after neutralization.
 			const content = unsafeContentRoot ? '' : mainContent.outerHTML;
 			const endTime = Date.now();
-
-			const result: DefuddleResponse = {
-				content,
-				...input.metadata,
-				wordCount: host.countHtmlWords(content),
-				parseTime: Math.round(endTime - input.startTime),
-				metaTags: input.pageMetaTags
+			const canonical: CanonicalStageExport = {
+				contentHtml: content,
+				metadata: {
+					title: input.metadata.title,
+					description: input.metadata.description,
+					author: input.metadata.author,
+					published: input.metadata.published,
+					site: input.metadata.site,
+				},
+				observability: {
+					wordCount: host.countHtmlWords(content),
+					parseMs: Math.round(endTime - input.startTime),
+					...(host.debug ? {
+						contentSelector: debugSelector,
+						...(() => {
+							const removals = input.removalSink.snapshot();
+							const aggregator = createDiagnosticAggregator();
+							aggregateRemovalSnapshot(aggregator, removals);
+							return { removals, diagnostics: aggregator.snapshot() };
+						})(),
+					} : {}),
+					...(host.options.profile ? { profile: input.profile } : {}),
+				},
 			};
-
-			if (host.debug) {
-				const removals = input.removalSink.snapshot();
-				// RFC-3301 Story C: aggregate the removal snapshot through the
-				// DOM-free diagnostic aggregator (stable key/count/order) and
-				// expose it additively; the legacy `removals` projection is kept
-				// unchanged. Fully lazy: nothing runs when debug is off.
-				const aggregator = createDiagnosticAggregator();
-				aggregateRemovalSnapshot(aggregator, removals);
-				result.debug = {
-					contentSelector: debugSelector,
-					removals,
-					diagnostics: aggregator.snapshot()
-				};
-			}
-
-			if (host.options.profile) {
-				result.profile = input.profile;
-			}
 
 			return createExportedOutput(
 				{
-					format: 'defuddle-response',
+					format: 'canonical-stage',
 					value: input.extractorStage
-						? host.withExtractorStageMetadata(result, input.extractorStage)
-						: result
+						? host.withExtractorStageCanonical(canonical, input.extractorStage)
+						: canonical
 				},
 				previous
 			);
@@ -531,7 +528,7 @@ export function createStagePorts(
 		// sanitized-body fallback result instead. (Legacy never skips.)
 		skip: (previous) =>
 			createExportedOutput(
-				{ format: 'defuddle-response', value: host.buildBodyFallbackResponse(input) },
+				{ format: 'canonical-stage', value: host.buildBodyFallbackCanonical(input) },
 				previous
 			)
 	};

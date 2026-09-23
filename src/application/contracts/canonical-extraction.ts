@@ -1,3 +1,5 @@
+import type { DiagnosticAggregate } from '../../diagnostics/aggregate';
+
 /**
  * Canonical extraction result contract (RFC-6201 Story B).
  *
@@ -70,6 +72,49 @@ export interface CanonicalExtractionTiming {
 	readonly parseMs: number;
 }
 
+/**
+ * Structured observability retained for the legacy facade projection.
+ * These fields describe one stage attempt; they are not a public response
+ * shape and are intentionally grouped away from canonical content metadata.
+ */
+export interface CanonicalStageObservability {
+	readonly wordCount: number;
+	readonly parseMs: number;
+	readonly contentSelector?: string;
+	readonly removals?: readonly CanonicalStageRemoval[];
+	readonly diagnostics?: readonly DiagnosticAggregate[];
+	readonly profile?: Readonly<Record<string, number>>;
+}
+
+/** Credential-free removal summary used by stage observability. */
+export interface CanonicalStageRemoval {
+	readonly step: string;
+	readonly selector?: string;
+	readonly reason?: string;
+	readonly text: string;
+	readonly path: string;
+}
+
+/**
+ * Canonical value emitted by the five-stage export port.
+ *
+ * The stage boundary carries normalized content and canonical metadata only;
+ * the legacy `DefuddleResponse` is reconstructed once by ExtractionSession
+ * for the still-supported internal facade.
+ */
+export interface CanonicalStageExport {
+	readonly contentHtml: string;
+	readonly metadata: CanonicalStageMetadata;
+	readonly extractorType?: string;
+	readonly variables?: Readonly<Record<string, string>>;
+	readonly observability: CanonicalStageObservability;
+}
+
+/** Stage-only metadata needed to preserve extractor language overrides. */
+export interface CanonicalStageMetadata extends CanonicalExtractionMetadata {
+	readonly language?: string;
+}
+
 /** A successful canonical extraction. */
 export interface CanonicalExtractionSuccess {
 	readonly status: 'success';
@@ -119,6 +164,19 @@ const CANONICAL_METADATA_FIELDS = new Set([
 	'site',
 ]);
 
+const CANONICAL_STAGE_FIELDS = new Set([
+	'contentHtml',
+	'metadata',
+	'extractorType',
+	'variables',
+	'observability',
+]);
+
+const CANONICAL_STAGE_METADATA_FIELDS = new Set([
+	...CANONICAL_METADATA_FIELDS,
+	'language',
+]);
+
 // ---------------------------------------------------------------------------
 // Runtime guard
 // ---------------------------------------------------------------------------
@@ -154,5 +212,52 @@ export function isCanonicalExtractionResult(
 	for (const key of ['title', 'description', 'author', 'published', 'site']) {
 		if (typeof metadata[key] !== 'string') return false;
 	}
+	return true;
+}
+
+/** Runtime guard for the canonical five-stage export payload. */
+export function isCanonicalStageExport(value: unknown): value is CanonicalStageExport {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+	const candidate = value as Record<string, unknown>;
+	if (Object.keys(candidate).some((key) => !CANONICAL_STAGE_FIELDS.has(key))) return false;
+	if (typeof candidate.contentHtml !== 'string') return false;
+	const metadata = candidate.metadata;
+	if (typeof metadata !== 'object' || metadata === null || Array.isArray(metadata)) return false;
+	if (Object.keys(metadata).some((key) => !CANONICAL_STAGE_METADATA_FIELDS.has(key))) return false;
+	if (!isCanonicalExtractionResult({
+		status: 'success',
+		contentHtml: candidate.contentHtml,
+		metadata: {
+			title: (metadata as Record<string, unknown>).title,
+			description: (metadata as Record<string, unknown>).description,
+			author: (metadata as Record<string, unknown>).author,
+			published: (metadata as Record<string, unknown>).published,
+			site: (metadata as Record<string, unknown>).site,
+		},
+	})) return false;
+	if ((metadata as Record<string, unknown>).language !== undefined && typeof (metadata as Record<string, unknown>).language !== 'string') return false;
+	const observability = candidate.observability;
+	if (typeof observability !== 'object' || observability === null || Array.isArray(observability)) return false;
+	const observation = observability as Record<string, unknown>;
+	if (typeof observation.wordCount !== 'number' || !Number.isFinite(observation.wordCount)) return false;
+	if (typeof observation.parseMs !== 'number' || !Number.isFinite(observation.parseMs)) return false;
+	if (Object.keys(observation).some((key) => !new Set([
+		'wordCount', 'parseMs', 'contentSelector', 'removals', 'diagnostics', 'profile',
+	]).has(key))) return false;
+	if (observation.contentSelector !== undefined && typeof observation.contentSelector !== 'string') return false;
+	if (observation.removals !== undefined && (!Array.isArray(observation.removals) || observation.removals.some((removal) => {
+		if (typeof removal !== 'object' || removal === null || Array.isArray(removal)) return true;
+		const candidate = removal as Record<string, unknown>;
+		if (Object.keys(candidate).some((key) => !new Set(['step', 'selector', 'reason', 'text', 'path']).has(key))) return true;
+		return typeof candidate.step !== 'string' || typeof candidate.text !== 'string' || typeof candidate.path !== 'string'
+			|| (candidate.selector !== undefined && typeof candidate.selector !== 'string')
+			|| (candidate.reason !== undefined && typeof candidate.reason !== 'string');
+	}))) return false;
+	if (observation.diagnostics !== undefined && !Array.isArray(observation.diagnostics)) return false;
+	if (observation.profile !== undefined && (typeof observation.profile !== 'object' || observation.profile === null || Array.isArray(observation.profile)
+		|| Object.values(observation.profile as Record<string, unknown>).some((duration) => typeof duration !== 'number' || !Number.isFinite(duration)))) return false;
+	if (candidate.extractorType !== undefined && typeof candidate.extractorType !== 'string') return false;
+	if (candidate.variables !== undefined && (typeof candidate.variables !== 'object' || candidate.variables === null || Array.isArray(candidate.variables)
+		|| Object.values(candidate.variables as Record<string, unknown>).some((variable) => typeof variable !== 'string'))) return false;
 	return true;
 }

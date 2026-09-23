@@ -22,17 +22,19 @@
 
 验收：source/session contract、no-mutate、cancellation、diagnostics、attempt policy 和旧 response 零生产引用。
 
-当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；legacy-to-canonical projection 目前仍是明确的单点过渡实现，`ExtractionSession`、retry 和 legacy facade 尚未退役。
+当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；stage export 已改为输出独立的 `CanonicalStageExport`，但 `ExtractionSession` 仍在出口处把它投影为 `DefuddleResponse`。legacy-to-canonical projection 目前仍是明确的单点过渡实现，retry 和 legacy facade 尚未退役。
 
-当前证据：`src/application/contracts/canonical-extraction.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`；canonical 定向 3/3、关键回归 34/34、全量回归 151 个测试文件 / 1230 个测试，typecheck 和 release checks 通过。
+当前证据：`src/application/contracts/canonical-extraction.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`；canonical 定向、stage export/debug/golden 定向 18/18，关键回归通过，全量回归 152 个测试文件 / 1232 个测试，typecheck 和 release checks 通过。该证据不代表 Story B 已完成。
 
 ## Story C：五阶段新 contract 接线
 
-状态：`planned`
+状态：`in-progress`
 
-交付：`find -> recover -> filter -> normalize -> export` 传递明确阶段对象；stage ports 不再包装 legacy DOM/response 算法。
+交付：`find -> recover -> filter -> normalize -> export` 传递明确阶段对象；最终 stage ports 不再包装 legacy DOM/response 算法。
 
-验收：stage contract、observer/timing、failure propagation、Profile validation 和 exporter integration tests。
+当前进度：export port 已不再 import 或构造 `DefuddleResponse`，改为输出 `CanonicalStageExport`；其余阶段仍复用 legacy DOM 步骤，且 session 仍保留 projection，因此只完成边界子步骤。
+
+当前证据：`tests/contract/rfc-6201-stage-export.test.ts`、`tests/debug.test.ts`、`tests/contract/hard-fork-golden.test.ts`；18/18 通过。完整 stage contract、observer/timing、failure propagation、Profile validation 和 exporter integration 仍待完成。
 
 ## Story D：legacy runtime、门禁和迁移材料退役
 
