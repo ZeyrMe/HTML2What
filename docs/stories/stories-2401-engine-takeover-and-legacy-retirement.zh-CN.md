@@ -6,6 +6,8 @@
 
 ## Story A：迁移准备——事实矩阵与契约冻结
 
+验收状态：`accepted`。事实矩阵见[独立事实矩阵](2401-story-a-retry-fact-matrix.zh-CN.md)。
+
 交付：
 
 - legacy retry 事实矩阵：逐条记录五段 retry 的触发条件、override、接受阈值、与 schema/hidden-selector 特例（wordCount < 200/50 阈值、2x/1.5x 接受条件、`removePartialSelectors`/`removeHiddenElements`/`removeLowScoring`/`removeContentPatterns`/`contentSelector` override），作为 `AttemptPolicy` 的行为规范。
@@ -19,6 +21,8 @@
 回滚边界：纯新增，revert 即回滚；不产生任何行为变化。
 
 ## Story B：生产路径切换——facade 与唯一 orchestrator
+
+验收状态：`accepted`。接管调用链与独立回归证据见[Story B 接管验收证据](2401-story-b-takeover-evidence.zh-CN.md)。
 
 交付：
 

@@ -4,6 +4,8 @@
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
 
+当前执行证据：[Story A 事实矩阵](../stories/2401-story-a-retry-fact-matrix.zh-CN.md)、[Story B 接管验收](../stories/2401-story-b-takeover-evidence.zh-CN.md)。RFC 仍保持 `proposed`，直到 Story C 完成旧编排器与迁移期门禁退役。
+
 ## 决策摘要
 
 唯一的运行时所有权决策：生产执行路径从 Defuddle legacy 编排器（`parse()` 的 retry 链 + `parseInternal` + `runOrchestratedPipeline` compat adapter）转移到 application extraction use case + 唯一五阶段 orchestrator。`Defuddle` 类退化为兼容 facade，只做 `ExtractionRequest`/`ExtractionResult` 的翻译；legacy 编排器与迁移期门禁在替代物经过生产验证后退役。
