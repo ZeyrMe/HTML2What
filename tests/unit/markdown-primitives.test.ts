@@ -55,4 +55,21 @@ describe('RFC-5202 Story A Markdown primitives', () => {
 		expect(normalizeInline('  a  \n  b  ')).toBe('a  \nb');
 		expect(DEFAULT_BLOCK_SEPARATOR_POLICY.blockSeparator).toBe('\n\n');
 	});
+
+	test('escapes < as well as > in angle-bracket link destinations (CommonMark)', () => {
+		// A Profile-admissible whitespace-carrying href (e.g. a relative
+		// reference or custom scheme) must stay one destination token: CommonMark
+		// forbids unescaped `<` inside `<...>`, and an unescaped `<` would break
+		// the whole link construct.
+		expect(formatLinkDestination('app:open shared page<')).toBe(
+			'<app:open shared page\\<>'
+		);
+		expect(formatLinkDestination('my note <v2> final')).toBe(
+			'<my note \\<v2\\> final>'
+		);
+		// No-whitespace destinations are unaffected.
+		expect(formatLinkDestination('https://example.com/a<b>')).toBe(
+			'https://example.com/a<b>'
+		);
+	});
 });

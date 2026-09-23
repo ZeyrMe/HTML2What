@@ -227,12 +227,15 @@ export function indentListContinuation(
 /**
  * Format a link destination: a destination without whitespace only has its
  * parentheses escaped; one with whitespace (e.g. a custom app scheme like
- * `myapp:open shared page`) is wrapped in angle brackets with any `>`
- * escaped so the destination stays a single inline link target.
+ * `myapp:open shared page`) is wrapped in angle brackets with any `<` or `>`
+ * escaped so the destination stays a single inline link target. CommonMark
+ * forbids unescaped `<` inside an angle-bracketed destination, so leaving it
+ * raw would break the whole link construct (output corruption, not just an
+ * odd-looking URL).
  */
 export function formatLinkDestination(href: string): string {
 	if (!/\s/.test(href)) return href.replace(/([()])/g, '\\$1');
-	return `<${href.replace(/>/g, '\\>')}>`;
+	return `<${href.replace(/[<>]/g, '\\$&')}>`;
 }
 
 /**
