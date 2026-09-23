@@ -2,11 +2,11 @@
 
 > 状态：RFC 按各自文档标注；`implemented` 表示对应 Story A/B/C、专属测试、共同回归和文档证据均已完成。
 >
-> 上游范围由 [PRD 索引](../prd/README.zh-CN.md)定义。本目录把每个 PRD 拆成可以独立评审、实现、测试和回滚的技术决策。当前阶段状态以[架构与交付状态收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)为准。硬分叉规划与全量状态审计见 [P6.1 硬分叉前全量规划审计](../planning-audit-2026-09-23-hard-fork.zh-CN.md)。
+> 上游范围由 [PRD 索引](../prd/README.zh-CN.md)定义。本目录把每个 PRD 拆成可以独立评审、实现、测试和回滚的技术决策。当前阶段状态以[2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)为准。2026-09-23 的审计文件仅保留为历史快照。
 
 所有 RFC 都必须遵守 [工程硬约束](../engineering-constraints.zh-CN.md)；RFC 不能以局部设计为由重新引入 `any`、JavaScript 黑魔法或具体 DOM 实现依赖。
 
-每个 RFC 已进一步拆成 Story A/B/C，共 136 个最小执行单元；RFC-6101 额外拆为 A-D。模块落点与测试用例见 [Story 索引](../stories/README.zh-CN.md)。
+历史 RFC 已拆为各自的 Story pack；当前收口 RFC-6201 额外拆为 A-D。模块落点与测试用例见 [Story 索引](../stories/README.zh-CN.md)。
 
 ## RFC 的职责
 
@@ -194,8 +194,9 @@ proposed -> accepted -> in-progress -> implemented -> superseded
 - RFC 实施发现需要改变父 PRD 范围时，先修改 PRD 并重新评审，不得在 RFC 中暗中扩项。
 - 每份 RFC 的“开放问题”必须在状态变为 `accepted` 前清零或明确延期到新的 RFC。
 
-## P6：独立硬分叉
+## P6：独立硬分叉与内部收口
 
 | RFC | 决策 | 依赖 |
 | --- | --- | --- |
-| [RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md) | 新 API、Profile、SourceDocument、exporter 闭集，以及旧公共入口/兼容层/迁移材料删除 | P6.1 |
+| [RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md) | 硬分叉公共入口和历史兼容目标废弃 | P6.1 |
+| [RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md) | 四大核心 contract、canonical IR、五阶段新接线和 legacy 编排退役 | P6.1、RFC-6101 |

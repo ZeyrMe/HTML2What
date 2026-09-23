@@ -1,11 +1,11 @@
 # HTML2What 规范文档提取引擎设计
 
-> 状态：目标架构与迁移计划，尚未全部实现。
+> 状态：目标架构与迁移计划，尚未全部实现。当前状态以 [2026-09-24 契约收口审计](planning-audit-2026-09-24-contract-closeout.zh-CN.md) 和 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 为准。
 >
 > 当前代码基线：Defuddle `0.19.4`，冻结提交
 > `d4c4bad0dc96ca31b2383328e38061cc1490db47`。
 >
-> 本文是分叉后架构、阶段契约和实施顺序的权威说明。README 继续描述当前可用能力；两者不能混为一谈。
+> 本文是分叉后架构、阶段契约和实施顺序的权威说明。公共 API 已完成硬分叉切换，但 ExtractionSession、DefuddleResponse 和 stage adapter 的内部迁移仍未完成；README 描述当前可用能力，RFC-6201 描述剩余收口工作。
 
 ## 当前范围
 

@@ -1,0 +1,62 @@
+# 硬分叉契约收口与文档状态审计（2026-09-24）
+
+> 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
+
+## 结论
+
+公共 package surface 已完成硬分叉切换：当前 exports 为 `.`、`./browser`、`./node`、`./hardfork`，公共入口为 `read` 与 `exportDocument`。但是内部生产管线仍包含 legacy-compatible extraction/session/stage adapter 语义，因此 P6.1 和 RFC-6101 不能继续标记为整体 `implemented`。
+
+下一阶段由 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 负责收口。它不恢复旧兼容目标，而是把剩余工作重新定义为四个新 contract 和一条内部迁移路径。
+
+## 现役状态矩阵
+
+| 事实面 | 状态 | 结论 |
+| --- | --- | --- |
+| 公共 API | `changed-and-verified` | `read` / `exportDocument` 已是现役入口；旧 `compat` / `full` 不在 exports map |
+| Profile / exporter | `pending` | 新类型和 exporter 存在，但需要 RFC-6201 的闭集契约与 golden 重验收 |
+| Source contract | `pending` | source adapter 能力存在，主 read 管线仍经由 legacy session 语义组装 |
+| Orchestrator | `pending` | 五阶段顺序和观察接口存在，stage ports 仍包装 legacy DOM 算法 |
+| Legacy retirement | `pending` | `DefuddleResponse`、ExtractionSession 的兼容职责和旧 retry 语义仍可达 |
+| 文档 | `changed-and-verified` | 活跃索引、README、CLAUDE 和状态快照已按本文件对齐 |
+| 规则 | `verified-current` | 工程硬约束仍以 `docs/engineering-constraints.zh-CN.md` 为准 |
+| 记忆 | `not-applicable` | 没有获准写入的长期 Agent memory |
+
+## 文档状态
+
+### PRD
+
+- `in-progress`：P6.1（公共边界切换已完成，等待 RFC-6201 收口内部运行时）、P4.3、P4.4、P5.2、P5.3。
+- `deferred`：P2.1、P2.1 input notes、P2.2、P2.3、P3.1、P3.2、P3.3、P4.1、P4.2。
+- `superseded`：P2.4、P5.1。
+
+### RFC
+
+- `implemented`：RFC-4405、RFC-5304。
+- `in-progress`：RFC-2101 至 RFC-2302、RFC-3101 至 RFC-3303、RFC-4101 至 RFC-4103、RFC-4201 至 RFC-4203、RFC-4301 至 RFC-4303、RFC-4402 至 RFC-4404、RFC-5101、RFC-5201 至 RFC-5204、RFC-5301 至 RFC-5302、RFC-6101、RFC-6201。
+- `superseded`：RFC-2401、RFC-4401、RFC-4406、RFC-5102、RFC-5103、RFC-5303。
+
+其中大量 `in-progress` 不是“完全没有代码”，而是缺少新 contract 的生产接线、专属验收或父级收口。历史实现记录不得直接升级为 `implemented`。
+
+### Story
+
+旧 Story pack 继续继承父 RFC 状态。RFC-6101 的 A-D 仅保留为公共边界切换和历史删除证据，不再声称内部 legacy runtime 已经零可达。RFC-6201 新增少量 Story A-D，分别负责四大 contract、canonical IR、五阶段接线和最终退役验收。
+
+## 文档漂移修复范围
+
+本轮已处理以下现役漂移：
+
+1. README 不再把 `defuddle/compat`、`defuddle/full`、legacy default class 或 `format: 'markdown'` 当作现役 API。
+2. CLAUDE.md 不再引用 `src/index.full.ts`、旧 UMD 入口或 legacy 默认类规则。
+3. PRD/RFC/Story 索引明确区分“公共边界已切换”和“内部 legacy 迁移未完成”。
+4. 2026-09-23 审计文件保留为历史快照，并明确不再是当前状态来源。
+
+## 验收证据
+
+当前工作区已通过：
+
+```text
+npm run typecheck
+npm test  # 149 个测试文件 / 1217 个测试
+```
+
+这些结果证明当前代码可构建、可回归，不证明 RFC-6201 的内部迁移已经完成。

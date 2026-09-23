@@ -1,6 +1,8 @@
-# RFC-6101 Stories：独立新引擎硬分叉
+# RFC-6101 Stories：独立新引擎硬分叉（历史边界记录）
 
 父 RFC：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)  | 顺序：A -> B -> C -> D
+
+> 当前 pack 的公共入口切换记录仍有效，但其中关于 legacy source/runtime、stage adapter 和兼容材料已全部删除的完成描述不再代表现状。RFC-6201 接替内部收口；本文件只保留历史决策和验收证据。
 
 本 Story pack 只处理硬分叉边界，不把旧兼容实现伪装成新能力。每个 Story 都必须完成代码、专属测试、共同回归和文档证据后才能接受。
 

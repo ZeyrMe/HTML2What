@@ -1,12 +1,18 @@
 # HTML2What Story 索引
 
-> 状态：规划。45 个 RFC 已拆为 136 个 Story；既有 RFC 固定包含 A/B/C 三个可独立验证的最小执行单元，RFC-6101 硬分叉额外拆为 A-D。
+> 状态：规划。历史 RFC Story pack 保留为依赖和证据索引；RFC-6201 是当前内部收口主线，拆为 A-D 四个可独立验证的最小执行单元。
 >
 > Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；A/B/C 全部验收后才能进入 RFC 的实现验收。
 
-硬分叉规划与全量状态审计见 [P6.1 硬分叉前全量规划审计](../planning-audit-2026-09-23-hard-fork.zh-CN.md)。历史 Story 的实现记录与正式接受状态分开维护。
+当前状态审计见 [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)。历史 Story 的实现记录与正式接受状态分开维护。
 
 状态以规划审计为准：`deferred` 表示暂缓并等待新契约；`in-progress` 表示有局部实现但父级未闭合；`implemented` 表示专属验收完成；`superseded` 表示历史目标被替代；`planned` 表示尚未开始。Story pack 不重复维护独立总状态；未在单个 Story 文件顶部标注状态的 pack 直接继承审计矩阵，正文中的“已实现/已验收”只表示该 Story 的历史证据，不改变父 RFC 当前状态。
+
+## 当前收口主线
+
+| RFC | Story pack | 状态 | 说明 |
+| --- | --- | --- | --- |
+| RFC-6201 | [四大契约收口与 legacy 编排迁移](stories-6201-engine-contract-closeout.zh-CN.md) | `in-progress` | A：契约与 golden；B：canonical IR/session；C：五阶段接线；D：删除 legacy runtime 和门禁 |
 
 ## Story 定义
 
@@ -22,11 +28,9 @@
 
 本次拆分不是按理想目录凭空切割，而是依据当前职责聚集和测试资产：
 
-- `src/defuddle.ts` 约 1,844 行；`parseInternal` 直接编排 clone、shadow/SSR、find、footnote/callout recovery、全部 removals、standardize、URL 处理和最终 response，因此先拆 input/context、stage contracts 与 orchestrator。
-- `src/standardize.ts` 约 1,895 行；同时承担元素重写、属性清理、空白、表格、SVG、自定义元素和特殊语义，因此区分通用 handler 与最后的 DOM-to-Profile normalize stage。
-- `src/elements/footnotes.ts` 约 1,393 行，`images.ts` 约 1,004 行，`code.ts` 约 514 行，数学实现分成 core/full；这些天然形成可独立迁移、测试和回滚的语义家族。
-- `src/removals/content-patterns.ts` 约 1,313 行，另有 selectors/scoring/hidden/small-images；它们保持为 filter bounded context，不允许向 Profile 或 exporter 泄漏。
-- `src/markdown.ts` 约 1,003 行，混合 DOM 读取和多种输出策略；先建立兼容 exporter，再迁移为 Profile visitor，避免同时重写格式。
+- `src/defuddle.ts` 约 95 行，是 legacy facade；主要编排职责已分布在 `src/application/extraction-session.ts`（约 1,354 行）、`src/stages/ports.ts`（约 540 行）和 `src/standardize.ts`（约 1,759 行）。这正是 RFC-6201 要消除的兼容编排分布。
+- `src/elements/footnotes.ts`、`src/elements/images.ts`、`src/removals/content-patterns.ts` 仍是较大的语义/过滤模块；它们可以迁移为 handler 或 filter bounded context，但必须通过新 Profile contract 验收。
+- exporter 已拆到 `src/exporters/`，Profile 和 validator 已拆到 `src/profile/`；不要重新引入单一 `markdown.ts` 或 DOM-to-string 中间真相。
 - `src/extractor-registry.ts` 管理 28 个 `src/extractors/*` 实现，现有 `contentSelector`、`contentHtml` 与 async API 路径行为不同；因此先建立 SourceDocument，再分批迁移平台。
 - 现有 209 个 fixture/golden，以及 math、code、footnote、security、no-mutate、debug、async extractor、linkedom/JSDOM 测试，为 Story 提供可直接复用的回归门禁。
 

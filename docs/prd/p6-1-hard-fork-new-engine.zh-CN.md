@@ -1,6 +1,6 @@
 # P6.1 独立新引擎硬分叉与兼容债务清理
 
-状态：`implemented`  | 前置事实：P2.4 历史接管结果  | 契约依赖：P3.1、P3.2、P3.3、P4.1、P4.2、P4.3、P4.4、P5.2、P5.3  | 类型：产品边界重置 / 破坏性架构迁移
+状态：`in-progress`  | 前置事实：公共硬分叉边界已切换  | 契约依赖：P3.1、P3.2、P3.3、P4.1、P4.2、P4.3、P4.4、P5.2、P5.3  | 类型：产品边界重置 / 破坏性架构迁移
 
 子 RFC：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)
 
@@ -8,7 +8,7 @@
 
 项目确认采用独立硬分叉：当前没有需要保护的下游用户，也不承诺继续兼容上游 Defuddle 的公共 API、旧 Markdown 字节输出、旧 extractor runtime、旧 Profile 或旧 package 入口。P2.4 的“保留 legacy facade 并保持旧行为”只描述历史迁移阶段，不再是最终产品目标。
 
-本 PRD 不否定已有的提取算法、Profile、handler 和 exporter 设计；它废弃的是围绕历史消费者建立的兼容边界与迁移回滚材料。
+本 PRD 不否定已有的提取算法、Profile、handler 和 exporter 设计；它废弃的是围绕历史消费者建立的兼容边界与迁移回滚材料。公共入口已经切换，但内部 legacy 编排迁移尚未完成，剩余范围由 [RFC-6201](../rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 收口。
 
 ## 目标
 
@@ -48,6 +48,8 @@ exporter 只接受新 `ValidatedDocumentProfile`。旧 `legacy-markdown` flavor�
 
 ## 验收标准
 
+> 以下是最终完成标准。当前只满足公共入口和部分发布边界，不能据此把本 PRD 标记为 `implemented`。
+
 1. **新入口闭集**：root/browser/node 只暴露新 API；旧 `Defuddle`、`compat`、`full` 入口和 default class 不再出现在 exports map。
 2. **新契约闭集**：旧 response/Profile/ABI 输入 fail-closed；新 schema、source、exporter contract 有独立 contract tests。
 3. **旧输出基线退出**：legacy Markdown compatibility report、209 个旧 golden 和旧 flavor 分支不再作为生产验收依据；新 golden manifest 通过。
@@ -63,7 +65,7 @@ exporter 只接受新 `ValidatedDocumentProfile`。旧 `legacy-markdown` flavor�
 - `retirement`：旧入口、旧输出、旧 adapter、旧版本 gate、迁移 harness 和 rollback material 删除完成。
 - `rebaseline`：新 golden、性能基线、发布入口和文档已重新验收。
 
-验收结论（2026-09-24）：RFC-6101 Story A-D 全部完成，Node/JSDOM 全量回归、类型/行为/边界门禁、build、package smoke、release check/drill 均通过。P6.1 不再保留运行时兼容模式或历史用户迁移承诺。
+当前状态（2026-09-24）：root/browser/node/hardfork 公共入口已完成硬分叉切换，类型、构建和全量回归通过；但 `DefuddleResponse`、legacy ExtractionSession 职责和 stage adapter 仍存在于生产内部。RFC-6201 的四个 Story 完成后，才能把 P6.1 标记为 `implemented`。
 
 ## 回滚策略
 

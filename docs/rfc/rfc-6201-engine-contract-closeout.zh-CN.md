@@ -1,0 +1,173 @@
+# RFC-6201：新引擎四大契约收口与 legacy 编排迁移
+
+状态：`in-progress`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 接替：RFC-6101 未收口的内部运行时范围
+
+Story 拆分：[RFC-6201 Story pack](../stories/stories-6201-engine-contract-closeout.zh-CN.md)
+
+## 1. 决策摘要
+
+硬分叉的公共边界已经切换，但当前生产管线仍以 legacy extraction/session/stage adapter 语义完成主要工作。本 RFC 将剩余工作定义为一次内部契约迁移，不恢复任何上游或历史兼容承诺。
+
+目标拓扑：
+
+```text
+public adapter
+  -> read(input, options)
+  -> SourceDocument
+  -> find -> recover -> filter -> normalize
+  -> ValidatedDocumentProfile
+  -> exportDocument(profile, options)
+```
+
+`DefuddleResponse`、旧 extractor response、旧 selector/retry 兼容语义不属于目标拓扑。
+
+## 2. 四个核心公共契约
+
+### 2.1 Public API contract
+
+现役公共入口只有：
+
+```ts
+read(input: ReadInput, options?: ReadOptions): Promise<ReadResult>
+exportDocument(profile: ValidatedDocumentProfile, options: ExportOptions): ExportResult
+```
+
+要求：
+
+- root/browser/node/hardfork 入口只暴露新 API 和公共类型。
+- success/lossy/failure union 是唯一结果模型。
+- 旧 `Defuddle`、default class、`compat`、`full`、旧 option alias 不提供运行时恢复路径。
+- `read` 不向调用方暴露 `DefuddleResponse` 或 DOM 中间结果。
+
+### 2.2 Profile contract
+
+Profile 是 exporter 和下游的唯一文档真相：
+
+```ts
+interface ValidatedDocumentProfile {
+  schemaVersion: string
+  metadata: DocumentMetadata
+  content: ProfileNode
+  resources: Resource[]
+  diagnostics: Diagnostic[]
+  provenance: Provenance[]
+}
+```
+
+要求：
+
+- schema/version、节点、资源、引用和属性使用闭集定义。
+- validator 对缺失版本、旧 response、旧 ABI、未知字段 fail closed。
+- canonicalizer 负责 DOM/SourceDocument 到 Profile 的唯一转换。
+- 每个新语义必须同步行为表、validator、exporter capability 和 golden。
+
+### 2.3 Source contract
+
+所有 HTML、DOM、站点 extractor 和异步 API 结果必须先归一为 `SourceDocument`，再进入五阶段管线。
+
+要求：
+
+- source adapter 负责输入所有权、clone、URL、权限、完整性和失败策略。
+- adapter 只能返回 `SourceDocument` 或结构化 source failure。
+- selector、content HTML、API payload 不能作为 application response 在层间传递。
+- API/站点 adapter 失败时按显式 policy 回退 DOM，不隐式回退到 legacy extractor pipeline。
+
+### 2.4 Exporter contract
+
+exporter 只接受 `ValidatedDocumentProfile`，不访问原网页 DOM、规则订阅或用户记忆。
+
+要求：
+
+- 格式闭集为 `commonmark`、`gfm`、`obsidian`、`html`、`plain`。
+- 输出为 success/lossy/failure union。
+- capability matrix 明确 `exact`、`approximate`、`unsupported`。
+- 每一种不可无损表达的节点都必须有显式 degradation 和 diagnostics。
+- exporter golden 只以新 Profile 为基线，不再复用旧 Markdown 字节兼容基线。
+
+## 3. 内部迁移决策
+
+### 3.1 Canonical IR 取代 legacy response
+
+当前：
+
+```text
+legacy DOM processing -> DefuddleResponse -> Profile
+```
+
+目标：
+
+```text
+SourceDocument -> canonical extraction IR -> Profile
+```
+
+`DefuddleResponse` 不得继续作为 stage export port 的输出，也不得由 application 层组装后再转换成 Profile。
+
+### 3.2 ExtractionSession 只保留基础设施职责
+
+保留：clone、input ownership、cancellation、diagnostics、timing、attempt lifecycle。
+
+迁出或删除：旧 metadata schema、fallback body、旧 selector retry、hidden/partial/low-score 兼容 retry、legacy response assembly。
+
+如果某种重试仍属于产品能力，必须成为显式 source/discovery/recovery policy，并拥有独立 contract test。
+
+### 3.3 五阶段直接连接新 contract
+
+`src/core/pipeline/orchestrator.ts` 可以继续作为调度基础设施，但 `src/stages/ports.ts` 不得继续把旧 DOM 算法和 `DefuddleResponse` 包装成新阶段。
+
+五阶段必须只传递明确的阶段对象：
+
+```text
+find -> LocatedContent
+recover -> RecoveredContent
+filter -> FilteredContent
+normalize -> ValidatedDocumentProfile
+export -> ExportResult
+```
+
+### 3.4 旧门禁只保留安全和契约门禁
+
+保留：输入校验、DOM ownership、sanitizer、validator、稳定错误模型、确定性和安全测试。
+
+删除：legacy Markdown compatibility gate、旧 Profile/handler compatibility gate、dual-run diff、rollback flag、migration harness 和旧 release compatibility report。
+
+## 4. Story 顺序与验收
+
+### Story A：冻结四大 contract 与新 golden
+
+- 定稿 Public API、Profile、SourceDocument、Exporter 类型。
+- 为旧输入建立 fail-closed contract tests。
+- 建立 Profile/exporter golden manifest。
+
+### Story B：建立 canonical IR 并迁移 ExtractionSession
+
+- 让 source/extractor 只产出新 IR。
+- 从 session 和 application 中移除 `DefuddleResponse` 组装。
+- 将保留的 retry 改为显式 policy。
+
+### Story C：让五阶段直接使用新 contract
+
+- 收窄 stage ports 输入输出。
+- 删除旧 DOM/response adapter 依赖。
+- 保持 retry、cancellation、observer、timing 等基础设施语义可观测。
+
+### Story D：删除 legacy runtime、门禁和迁移材料
+
+- 删除旧 response、runtime adapter、兼容 gate、migration harness、rollback material。
+- 用新 contract/golden/security/release 测试替代旧兼容基线。
+- 完成文档和静态可达性审计。
+
+## 5. 完成判定
+
+只有同时满足以下条件，本 RFC 才能标记 `implemented`：
+
+1. 生产 `read` 路径不再构造或消费 `DefuddleResponse`。
+2. 五阶段使用 canonical IR/Profile contract，而不是 legacy stage wrapper。
+3. exporter 只消费 validated Profile。
+4. 旧入口、旧输出、旧 extractor/runtime adapter、旧版本 gate、migration harness 和 rollback material 均不可达并已删除。
+5. 新 golden、contract、security、CLI/Worker integration、package/release smoke 全部通过。
+6. README、CLAUDE、PRD、RFC、Story 和状态审计只保留一个现役答案。
+
+## 6. 回滚边界
+
+不提供运行时回滚到旧 Defuddle。迁移失败时停止当前发布并修复新 contract；Git 历史只用于开发诊断，不恢复长期双轨。
+

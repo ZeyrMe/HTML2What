@@ -6,9 +6,9 @@
 
 每个 PRD 的技术决策已经进一步拆分，统一入口见 [RFC 索引](../rfc/README.zh-CN.md)。
 RFC 的最小执行单元与测试计划见 [Story 索引](../stories/README.zh-CN.md)。
-当前代码与交付状态的收尾快照见 [架构与交付状态收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)。
+当前代码与交付状态的收尾快照见 [硬分叉契约收口与文档状态审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)。
 
-硬分叉规划与全量状态审计见 [P6.1 硬分叉前全量规划审计](../planning-audit-2026-09-23-hard-fork.zh-CN.md)。`superseded` 表示历史目标被新产品边界替代，不表示历史证据丢失。
+历史硬分叉审计见 [2026-09-23 历史快照](../planning-audit-2026-09-23-hard-fork.zh-CN.md)；当前状态以 [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md) 为准。`superseded` 表示历史目标被新产品边界替代，不表示历史证据丢失。
 
 所有 PRD 和 RFC 共同受 [工程硬约束](../engineering-constraints.zh-CN.md) 约束，包括禁用 `any`、严格索引检查、禁止 JavaScript 黑魔法和 DOM 实现无关性。
 
@@ -32,7 +32,7 @@ P0 基线加固
 | --- | --- | --- | --- |
 | P2.1 | [处理上下文与不可变输入副本](p2-1-context-clone.zh-CN.md) | P0 | `ProcessingContext`、clone/source adapter 边界 |
 | P2.2 | [显式五阶段编排](p2-2-pipeline-orchestration.zh-CN.md) | P2.1 | `find -> recover -> filter -> normalize -> export` 管线 |
-| P2.3 | [exporter 兼容边界](p2-3-export-boundary.zh-CN.md) | P2.2 | 旧 Markdown 行为的兼容适配层 |
+| P2.3 | [exporter 边界](p2-3-export-boundary.zh-CN.md) | P2.2 | 仅依赖新 Profile/IR 的 exporter 边界；旧 Markdown 兼容目标已废弃 |
 | P2.4 | [新引擎接管与 legacy 编排器退役](p2-4-engine-takeover-legacy-retirement.zh-CN.md) | P2.1 至 P2.3、P3.1、P3.3、P4.1、P4.2 | 生产路径切换到唯一 orchestrator、legacy facade 与门禁退役 |
 | P3.1 | [Profile schema 与 validator](p3-1-profile-schema.zh-CN.md) | P2.2 | 闭集类型、validator、错误模型 |
 | P3.2 | [规范化行为表与 fallback](p3-2-canonicalization.zh-CN.md) | P3.1 | 可审查行为矩阵、canonicalizer |
@@ -49,7 +49,7 @@ P0 基线加固
 
 | PRD | 目标 | 依赖 |
 | --- | --- | --- |
-| P6.1 | [独立新引擎硬分叉与兼容债务清理](p6-1-hard-fork-new-engine.zh-CN.md) | P2.4 历史接管结果、P3/P4/P5 可复用契约 |
+| P6.1 | `in-progress`：[独立新引擎硬分叉与兼容债务清理](p6-1-hard-fork-new-engine.zh-CN.md) | 公共入口已切换；内部收口由 RFC-6201 承接 |
 
 ## P0 前置门禁（不计 PRD）
 
