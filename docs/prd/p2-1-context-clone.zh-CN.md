@@ -46,7 +46,7 @@ interface ProcessingContext {
 
 - `ProcessingContext` 和入口构造器。
 - live DOM 不变的回归测试。
-- 输入来源、克隆策略和错误码的短文档。
+- 输入来源、克隆策略和错误码的短文档：[p2-1-input-clone-notes.zh-CN.md](./p2-1-input-clone-notes.zh-CN.md)。
 - 从现有 `parseInternal` 迁移的最小适配层。
 
 ## 验收标准
