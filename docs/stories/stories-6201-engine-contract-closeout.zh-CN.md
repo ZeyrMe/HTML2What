@@ -22,9 +22,9 @@
 
 验收：source/session contract、no-mutate、cancellation、diagnostics、attempt policy 和旧 response 零生产引用。
 
-当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；stage export 和 async extractor 输出已改为进入独立的 `CanonicalStageExport`，retry policy 的事实输入已收口为 `CanonicalAttemptFacts`，同步 policy 已直接消费 canonical attempt，legacy projection 已集中到 application-owned `src/application/canonical-projection.ts`。`ExtractionSession.runAttempt()` 和 legacy facade 仍保留作为最终投影/历史路径，因此 session 的投影边界和旧 response assembly 尚未退役。
+当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；stage export、同步 extractor 和 async extractor 输出已改为进入独立的 `CanonicalStageExport`，retry policy 的事实输入已收口为 `CanonicalAttemptFacts`，同步 policy 已直接消费 canonical attempt，legacy projection 已集中到 application-owned `src/application/canonical-projection.ts`。`ExtractionSession.runAttempt()` 和 legacy facade 仍保留作为最终投影/历史路径，因此 session 的投影边界和旧 response assembly 尚未退役。
 
-当前证据：`src/application/contracts/canonical-extraction.ts`、`src/application/contracts/extraction.ts`、`src/application/canonical-projection.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`、`tests/contract/rfc-6201-attempt-facts.test.ts`、`tests/contract/rfc-6201-async-stage.test.ts`、`tests/contract/rfc-6201-sync-attempt.test.ts`；canonical/policy/stage/async/sync 定向 10/10，关键回归通过，全量回归 155 个测试文件 / 1236 个测试，typecheck 和 release checks 通过。该证据证明 retry policy 已脱离 legacy response facts，但不代表 Story B 已完成。
+当前证据：`src/application/contracts/canonical-extraction.ts`、`src/application/contracts/extraction.ts`、`src/application/canonical-projection.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`、`tests/contract/rfc-6201-attempt-facts.test.ts`、`tests/contract/rfc-6201-async-stage.test.ts`、`tests/contract/rfc-6201-sync-attempt.test.ts`；canonical/policy/stage/async/sync 定向 11/11，关键回归通过，全量回归 155 个测试文件 / 1237 个测试，typecheck 和 release checks 通过。该证据证明 retry policy 和同步/异步 extractor attempt 已脱离 legacy response assembly，但不代表 Story B 已完成。
 
 ## Story C：五阶段新 contract 接线
 

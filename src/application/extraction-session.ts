@@ -243,7 +243,7 @@ export class ExtractionSession {
 		// Guard against empty/broken documents (e.g. empty HTML, bot-blocked pages)
 		if (!this.doc.documentElement) {
 			const url = this.options.url || '';
-			return {
+			const emptyResult: DefuddleResponse = {
 				content: '',
 				title: '',
 				description: '',
@@ -258,6 +258,7 @@ export class ExtractionSession {
 				schemaOrgData: null,
 				wordCount: 0,
 			};
+			return projectLegacy ? emptyResult : projectLegacyResponseToCanonicalStage(emptyResult);
 		}
 
 		let options = {
@@ -339,14 +340,14 @@ export class ExtractionSession {
 				// top-level retry strategy (now the application use case) is
 				// untouched.
 				if (stageInput.kind === 'html') {
-					return this.buildSourceExtractorResponse(
+					const canonical = this.buildSourceExtractorCanonical(
 						stageInput.contentHtml,
 						extractorRun.variables,
 						extractorRun.extractorId,
 						metadata,
 						startTime,
-						pageMetaTags
 					);
+					return projectLegacy ? this.projectCanonicalStage(canonical) : canonical;
 				}
 
 				// kind === 'selector' | 'fallback'. Historical semantics: the
@@ -440,7 +441,13 @@ export class ExtractionSession {
 				parseTime: Math.round(endTime - startTime),
 				metaTags: pageMetaTags
 			};
-			return extractorStage ? this.withExtractorStageMetadata(errorResult, extractorStage) : errorResult;
+			if (projectLegacy) {
+				return extractorStage ? this.withExtractorStageMetadata(errorResult, extractorStage) : errorResult;
+			}
+			const canonicalError = projectLegacyResponseToCanonicalStage(errorResult);
+			return extractorStage
+				? this.withExtractorStageCanonical(canonicalError, extractorStage)
+				: canonicalError;
 		}
 	}
 
@@ -1412,25 +1419,38 @@ export class ExtractionSession {
 		startTime: number,
 		pageMetaTags: MetaTagItem[]
 	): DefuddleResponse {
+		return projectCanonicalStageToLegacy(
+			this.buildSourceExtractorCanonical(contentHtml, variables, extractorId, metadata, startTime),
+			{ metadata, pageMetaTags },
+		);
+	}
+
+	/** Build extractor output directly in the canonical stage contract. */
+	private buildSourceExtractorCanonical(
+		contentHtml: string,
+		variables: { [key: string]: string } | undefined,
+		extractorId: string,
+		metadata: ReturnType<typeof MetadataExtractor.extract>,
+		startTime: number,
+	): CanonicalStageExport {
 		const sanitizedContentHtml = this._sanitizeExtractorHtml(contentHtml);
 		const customVariables = this.getExtractorVariables(variables);
 		return {
-			content: sanitizedContentHtml,
-			title: variables?.title || metadata.title,
-			description: variables?.description || metadata.description,
-			domain: metadata.domain,
-			favicon: metadata.favicon,
-			image: metadata.image,
-			language: variables?.language || metadata.language,
-			published: variables?.published || metadata.published,
-			author: variables?.author || metadata.author,
-			site: variables?.site || metadata.site,
-			schemaOrgData: metadata.schemaOrgData,
-			wordCount: this.countHtmlWords(sanitizedContentHtml),
-			parseTime: Math.round(Date.now() - startTime),
+			contentHtml: sanitizedContentHtml,
+			metadata: {
+				title: variables?.title || metadata.title,
+				description: variables?.description || metadata.description,
+				author: variables?.author || metadata.author,
+				published: variables?.published || metadata.published,
+				site: variables?.site || metadata.site,
+				language: variables?.language || metadata.language,
+			},
 			extractorType: extractorId,
-			metaTags: pageMetaTags,
 			...(customVariables ? { variables: customVariables } : {}),
+			observability: {
+				wordCount: this.countHtmlWords(sanitizedContentHtml),
+				parseMs: Math.round(Date.now() - startTime),
+			},
 		};
 	}
 

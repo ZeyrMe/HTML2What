@@ -13,8 +13,13 @@ describe('RFC-6201 canonical synchronous attempt', () => {
 			fileURLToPath(new URL('../../src/application/extract.ts', import.meta.url)),
 			'utf8',
 		);
+		const sessionSource = readFileSync(
+			fileURLToPath(new URL('../../src/application/extraction-session.ts', import.meta.url)),
+			'utf8',
+		);
 		expect(source).not.toMatch(/session\.runAttempt\(/);
 		expect(source).toMatch(/session\.runAttemptCanonical\(/);
+		expect(sessionSource).toContain('buildSourceExtractorCanonical');
 	});
 
 	test('normal orchestrator output bypasses legacy response assembly', () => {
