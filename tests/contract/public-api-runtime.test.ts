@@ -114,4 +114,14 @@ describe('RFC-5301 public API runtime contract', () => {
 		if (invalidOptions.status !== 'failure') return;
 		expect(invalidOptions.error.code).toBe('OPTIONS_INVALID');
 	});
+
+	test('does not swallow engine contract errors after parsing', async () => {
+		const brokenDocument = {
+			nodeType: 9,
+			querySelector() {
+				throw new Error('engine invariant');
+			},
+		};
+		await expect(read(brokenDocument as never)).rejects.toThrow('clone-invalid-source');
+	});
 });

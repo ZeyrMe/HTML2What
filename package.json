@@ -21,6 +21,9 @@
 			],
 			"node": [
 				"dist/node.d.ts"
+			],
+			"compatibility": [
+				"dist/compatibility.d.ts"
 			]
 		}
 	},
@@ -39,6 +42,11 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.js",
 			"require": "./dist/index.js"
+		},
+		"./compatibility": {
+			"types": "./dist/compatibility.d.ts",
+			"import": "./dist/compatibility.js",
+			"require": "./dist/compatibility.js"
 		},
 		"./full": {
 			"types": "./dist/index.full.d.ts",
@@ -81,7 +89,7 @@
 		"release:pipeline": "node scripts/release/pipeline.mjs",
 		"release:drill": "node scripts/release/release-drill.mjs --write",
 		"compatibility:manifest": "node scripts/compatibility/baseline-manifest.mjs",
-		"compatibility:report": "node scripts/compatibility/compatibility-report.mjs --baseline docs/generated/release/markdown-baseline-manifest.json --current docs/generated/release/markdown-current-manifest.json"
+		"compatibility:report": "node scripts/compatibility/baseline-manifest.mjs --write docs/generated/release/markdown-current-manifest.json && node scripts/compatibility/compatibility-report.mjs --baseline docs/generated/release/markdown-baseline-manifest.json --current docs/generated/release/markdown-current-manifest.json"
 	},
 	"keywords": [
 		"readability",

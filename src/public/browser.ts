@@ -12,12 +12,14 @@ export async function read(input: unknown, options?: ReadOptions): Promise<ReadR
 		]);
 		return Object.freeze({ status: 'failure' as const, ...payload });
 	}
+	let doc: Document;
 	try {
-		return readDocument(options.parseHtml(input, options.url), options);
+		doc = options.parseHtml(input, options.url);
 	} catch {
 		const payload = createPublicApiFailure('READ_FAILED', 'the input could not be read', [
 			{ code: 'read-failed', path: '/input', message: 'the input could not be read' },
 		]);
 		return Object.freeze({ status: 'failure' as const, ...payload });
 	}
+	return readDocument(doc, options);
 }

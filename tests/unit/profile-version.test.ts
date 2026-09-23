@@ -6,6 +6,7 @@ import {
 	validateDocumentProfile,
 	type ProfileValidationIssue
 } from '../../src/profile/validation/validator';
+import { checkProfileCompatibility, CURRENT_COMPATIBILITY_MANIFEST } from '../../src/compatibility';
 
 function validProfile(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
@@ -53,6 +54,16 @@ describe('RFC-3103 Story C profile schema version', () => {
 		);
 		const invalidIssues = validateDocumentProfile(validProfile({ schemaVersion: null }));
 		expect(invalidIssues[0]).toMatchObject({ code: 'invalid-schema-version', path: '/schemaVersion' });
+	});
+
+	test('runs the RFC-5303 compatibility gate on profile-shaped input', () => {
+		const result = checkProfileCompatibility(
+			{ schemaVersion: { major: 2, minor: 0 } },
+			CURRENT_COMPATIBILITY_MANIFEST,
+		);
+		expect(result.status).toBe('incompatible');
+		if (result.status !== 'incompatible') return;
+		expect(result.error.code).toBe('profile-major-unsupported');
 	});
 
 	test('serializes issues with stable key order and byte-identical output', () => {

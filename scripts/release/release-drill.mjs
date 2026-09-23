@@ -49,12 +49,13 @@ const ENTRYPOINTS = /** @type {const} */ ([
 	{ id: '.', check: 'named' },
 	{ id: './browser', check: 'named' },
 	{ id: './node', check: 'named' },
+	{ id: './compatibility', check: 'compatibility' },
 	{ id: './compat', check: 'legacy-default' },
 	{ id: './full', check: 'legacy-default' }
 ]);
 
 /** Exact sorted set of export-map IDs the installed package must declare. */
-const EXPECTED_EXPORT_IDS = ['.', './browser', './compat', './full', './node'];
+const EXPECTED_EXPORT_IDS = ['.', './browser', './compat', './compatibility', './full', './node'];
 
 // ---------------------------------------------------------------------------
 // Semver helpers (pure; no dependencies).
@@ -191,7 +192,9 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 			const assertion =
 				entry.check === 'named'
 					? "if (typeof m.read !== 'function' || typeof m.exportDocument !== 'function') process.exit(4);"
-					: "if (typeof m.default !== 'function' && typeof m.default !== 'object') process.exit(4);";
+					: entry.check === 'compatibility'
+						? "if (typeof m.checkCompatibility !== 'function' || typeof m.CURRENT_COMPATIBILITY_MANIFEST !== 'object') process.exit(4);"
+						: "if (typeof m.default !== 'function' && typeof m.default !== 'object') process.exit(4);";
 			const check = spawnSync(
 				process.execPath,
 				[

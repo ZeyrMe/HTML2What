@@ -6,6 +6,7 @@
 
 每个 PRD 的技术决策已经进一步拆分，统一入口见 [RFC 索引](../rfc/README.zh-CN.md)。
 RFC 的最小执行单元与测试计划见 [Story 索引](../stories/README.zh-CN.md)。
+当前代码与交付状态的收尾快照见 [架构与交付状态收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)。
 
 所有 PRD 和 RFC 共同受 [工程硬约束](../engineering-constraints.zh-CN.md) 约束，包括禁用 `any`、严格索引检查、禁止 JavaScript 黑魔法和 DOM 实现无关性。
 

@@ -14,8 +14,8 @@
 	},
 	"tarball": {
 		"filename": "defuddle-0.19.4.tgz",
-		"sizeBytes": 2643714,
-		"integritySha512": "sha512-nAyRGfkSiUrmKwNhDEuBhB3/trGEf5hFeux3JvfVlFrl5W+tdHsFVNV82nq2XytKJkRmPGobYt/dbPelA6N+8w=="
+		"sizeBytes": 2668255,
+		"integritySha512": "sha512-YlWi2IP0P9c/usJSTdpYatA8iNGe7L7iy1CaS4dRu5G2CZuT/PIy+a6DJf/2/ybDt2unA9uCkIv9sF6AVd6Jdw=="
 	},
 	"tamper": null,
 	"consumer": {
@@ -28,6 +28,7 @@
 				".",
 				"./browser",
 				"./compat",
+				"./compatibility",
 				"./full",
 				"./node"
 			]
@@ -43,6 +44,10 @@
 			},
 			{
 				"id": "./node",
+				"status": "pass"
+			},
+			{
+				"id": "./compatibility",
 				"status": "pass"
 			},
 			{
@@ -86,6 +91,10 @@
 		},
 		{
 			"id": "consumer-entrypoint./node",
+			"status": "pass"
+		},
+		{
+			"id": "consumer-entrypoint./compatibility",
 			"status": "pass"
 		},
 		{

@@ -92,51 +92,50 @@ export async function readDocument(
 		}
 	}
 
-	try {
-		let doc: Document;
-		if (typeof input === 'string') {
-			const parseHtml = optionsRecord?.parseHtml;
-			if (parseHtml !== undefined) {
-				doc = parseHtml(input, optionsRecord?.url);
-			} else {
-				return failure('READ_INPUT_INVALID', 'a browser parser is required for string input', [
-					{ code: 'parse-html-required', path: '/options/parseHtml', message: 'pass a browser parser for string input' },
-				]);
-			}
-		} else if (isDocumentLike(input)) {
-			doc = input;
-		} else {
-			return failure('READ_INPUT_INVALID', 'read input must be an HTML string or a Document', [
-				{ code: 'input-not-string-or-document', path: '/input', message: 'read input must be an HTML string or a Document' },
+	let doc: Document;
+	if (typeof input === 'string') {
+		const parseHtml = optionsRecord?.parseHtml;
+		if (parseHtml === undefined) {
+			return failure('READ_INPUT_INVALID', 'a browser parser is required for string input', [
+				{ code: 'parse-html-required', path: '/options/parseHtml', message: 'pass a browser parser for string input' },
 			]);
 		}
-
-		// --- Extraction + Profile boundary ---------------------------------
-		const parseOptions = optionsRecord === undefined
-			? {}
-			: { url: optionsRecord.url, useAsync: optionsRecord.useAsync };
-		const response = await new Defuddle(doc, parseOptions).parseAsync();
-
-		const built = buildValidatedContentProfile(doc, response.content, {
-			title: response.title,
-			description: response.description,
-			author: response.author,
-			published: response.published,
-			site: response.site,
-		});
-		if (built.status === 'failure') {
-			return failure(
-				'PROFILE_INVALID',
-				'the extracted content failed profile validation',
-				reRootProfileIssues(built.issues),
-			);
+		try {
+			doc = parseHtml(input, optionsRecord?.url);
+		} catch {
+			return failure('READ_FAILED', 'the input could not be read', [
+				{ code: 'read-failed', path: '/input', message: 'the input could not be read' },
+			]);
 		}
-		return Object.freeze({ status: 'success' as const, profile: built.profile, diagnostics: Object.freeze([]) });
-	} catch {
-		return failure('READ_FAILED', 'the input could not be read', [
-			{ code: 'read-failed', path: '/input', message: 'the input could not be read' },
+	} else if (isDocumentLike(input)) {
+		doc = input;
+	} else {
+		return failure('READ_INPUT_INVALID', 'read input must be an HTML string or a Document', [
+			{ code: 'input-not-string-or-document', path: '/input', message: 'read input must be an HTML string or a Document' },
 		]);
 	}
+
+	// Extraction and profile validation are engine contracts. Unexpected
+	// invariant/dependency errors intentionally propagate to the caller.
+	const parseOptions = optionsRecord === undefined
+		? {}
+		: { url: optionsRecord.url, useAsync: optionsRecord.useAsync };
+	const response = await new Defuddle(doc, parseOptions).parseAsync();
+	const built = buildValidatedContentProfile(doc, response.content, {
+		title: response.title,
+		description: response.description,
+		author: response.author,
+		published: response.published,
+		site: response.site,
+	});
+	if (built.status === 'failure') {
+		return failure(
+			'PROFILE_INVALID',
+			'the extracted content failed profile validation',
+			reRootProfileIssues(built.issues),
+		);
+	}
+	return Object.freeze({ status: 'success' as const, profile: built.profile, diagnostics: Object.freeze([]) });
 }
 
 function failure(

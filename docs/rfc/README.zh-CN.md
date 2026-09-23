@@ -2,7 +2,7 @@
 
 > 状态：RFC 按各自文档标注；`implemented` 表示对应 Story A/B/C、专属测试、共同回归和文档证据均已完成。
 >
-> 上游范围由 [PRD 索引](../prd/README.zh-CN.md)定义。本目录把每个 PRD 拆成可以独立评审、实现、测试和回滚的技术决策。
+> 上游范围由 [PRD 索引](../prd/README.zh-CN.md)定义。本目录把每个 PRD 拆成可以独立评审、实现、测试和回滚的技术决策。当前阶段状态以[架构与交付状态收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)为准。
 
 所有 RFC 都必须遵守 [工程硬约束](../engineering-constraints.zh-CN.md)；RFC 不能以局部设计为由重新引入 `any`、JavaScript 黑魔法或具体 DOM 实现依赖。
 

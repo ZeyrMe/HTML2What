@@ -30,6 +30,23 @@ function profileSchemaVersion() {
 	return match ? `${match[1]}.${match[2]}` : null;
 }
 
+/** Read the DOM-free compatibility manifest source of truth. */
+function compatibilityManifest() {
+	const source = fs.readFileSync(path.join(repoRoot, 'src', 'compatibility', 'manifest.ts'), 'utf8');
+	const packageVersion = /packageVersion:\s*'([^']+)'/.exec(source)?.[1] ?? null;
+	const profile = /profileSchema:\s*\{\s*major:\s*(\d+),\s*minor:\s*(\d+),\s*minCompatibleMinor:\s*(\d+)/s.exec(source);
+	const handlerAbi = /handlerAbi:\s*(\d+)/.exec(source)?.[1] ?? null;
+	const ruleCompilerAbi = /ruleCompilerAbi:\s*(\d+)/.exec(source)?.[1] ?? null;
+	const ruleEngineAbi = /ruleEngineAbi:\s*(\d+)/.exec(source)?.[1] ?? null;
+	return {
+		packageVersion,
+		profileSchema: profile ? { major: Number(profile[1]), minor: Number(profile[2]), minCompatibleMinor: Number(profile[3]) } : null,
+		handlerAbi: handlerAbi === null ? null : Number(handlerAbi),
+		ruleCompilerAbi: ruleCompilerAbi === null ? null : Number(ruleCompilerAbi),
+		ruleEngineAbi: ruleEngineAbi === null ? null : Number(ruleEngineAbi)
+	};
+}
+
 function buildReport() {
 	const pkg = readJson('package.json');
 	const lock = readJson('package-lock.json');
@@ -39,6 +56,7 @@ function buildReport() {
 	const optDeps = pkg.optionalDependencies ?? {};
 	/** @type {Record<string, string>} */
 	const devDeps = pkg.devDependencies ?? {};
+	const manifest = compatibilityManifest();
 	/** @param {string} name */
 	const adapterVersion = (name) => optDeps[name] ?? devDeps[name] ?? null;
 
@@ -65,15 +83,20 @@ function buildReport() {
 		exporter: {
 			entrypoints: Object.keys(pkg.exports ?? {}).sort(),
 			markdownLegacy: 'frozen per RFC-5103 (markdown compatibility freeze)',
-			matrix: 'planned per RFC-5201 (capability matrix); legacy markdown is the only shipped exporter today'
+			matrix: 'CommonMark, GFM, Obsidian, HTML, Plain Text exporters are shipped; capability coverage remains independently gated'
 		},
 		profile: {
 			schemaVersion: profileSchemaVersion(),
-			source: 'PROFILE_SCHEMA_VERSION in src/profile/document.ts'
+			source: 'PROFILE_SCHEMA_VERSION in src/profile/document.ts',
+			compatibilityGate: 'src/compatibility/gate.ts wired into Profile validation'
 		},
 		ruleAbi: {
-			version: null,
-			status: 'planned (RFC-4301 rule schema/packaging); no shipped rule ABI yet'
+			version: {
+				handler: manifest.handlerAbi,
+				compiler: manifest.ruleCompilerAbi,
+				engine: manifest.ruleEngineAbi
+			},
+			status: 'ABI constants and compiler output are shipped; runtime package loading gate remains pending'
 		},
 		provenance: {
 			pipeline: 'scripts/release/pipeline.mjs (never publishes)',

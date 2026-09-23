@@ -48,6 +48,10 @@ import { isValidProvenanceId } from "../../diagnostics/provenance";
 // minted by the RFC-3102 reference registry; the validator enforces exactly
 // that format so a malformed id can never reach an exporter.
 import { isValidFootnoteId } from "../references";
+import {
+	CURRENT_COMPATIBILITY_MANIFEST,
+	checkProfileCompatibility,
+} from "../../compatibility";
 
 /** Closed set of stable validator issue codes. */
 export type ProfileValidationIssueCode =
@@ -1356,9 +1360,20 @@ export function validateDocumentProfile(
 	// stable path `/schemaVersion`.
 	const schemaVersion = propertyOf(profile, "schemaVersion");
 	if (schemaVersion !== undefined) {
-		const compatibility = checkProfileSchemaVersion(schemaVersion);
-		if (!compatibility.compatible && compatibility.issue !== undefined) {
-			issues.push(compatibility.issue);
+		// RFC-5303 gate runs before structural validation. The legacy validator
+		// still owns shape/extra-field diagnostics; the gate owns supported
+		// major/minor ranges so future profiles fail closed at this boundary.
+		const gateResult = checkProfileCompatibility(profile, CURRENT_COMPATIBILITY_MANIFEST);
+		const gateError = gateResult.status === "incompatible" ? gateResult.error.code : undefined;
+		if (gateError === "profile-major-unsupported") {
+			issues.push(issue("unsupported-schema-major", "/schemaVersion", gateResult.status === "incompatible" ? gateResult.error.message : "unsupported schema major"));
+		} else if (gateError === "profile-minor-unsupported") {
+			issues.push(issue("unsupported-schema-minor", "/schemaVersion", gateResult.status === "incompatible" ? gateResult.error.message : "unsupported schema minor"));
+		} else {
+			const compatibility = checkProfileSchemaVersion(schemaVersion);
+			if (!compatibility.compatible && compatibility.issue !== undefined) {
+				issues.push(compatibility.issue);
+			}
 		}
 	}
 

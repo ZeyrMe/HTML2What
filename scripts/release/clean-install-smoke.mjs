@@ -23,13 +23,14 @@ import path from 'node:path';
 import process from 'node:process';
 import { serializeStable } from './lib/sbom.mjs';
 
-const EXPECTED_EXPORTS = ['.', './browser', './compat', './full', './node'];
+const EXPECTED_EXPORTS = ['.', './browser', './compat', './compatibility', './full', './node'];
 
 /** @type {const} */
 const EXPORT_CHECKS = [
 	{ id: '.', mode: 'named', script: "typeof m.read === 'function' && typeof m.exportDocument === 'function'" },
 	{ id: './browser', mode: 'named', script: "typeof m.read === 'function' && typeof m.exportDocument === 'function'" },
 	{ id: './node', mode: 'named', script: "typeof m.read === 'function' && typeof m.exportDocument === 'function'" },
+	{ id: './compatibility', mode: 'compatibility', script: "typeof m.checkCompatibility === 'function' && typeof m.CURRENT_COMPATIBILITY_MANIFEST === 'object'" },
 	{ id: './compat', mode: 'legacy-default', script: "typeof m.default === 'function'" },
 	{ id: './full', mode: 'legacy-default', script: "typeof m.default === 'function'" }
 ];

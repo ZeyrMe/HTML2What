@@ -64,10 +64,11 @@ describe('RFC-5304 Story C release drill', () => {
 		});
 		expect(report.tarball?.sizeBytes).toBeGreaterThan(0);
 		expect(report.tarball?.integritySha512).toMatch(/^sha512-[A-Za-z0-9+/]+=*$/);
-		expect(report.consumer?.entrypoints).toEqual([
+			expect(report.consumer?.entrypoints).toEqual([
 			{ id: '.', status: 'pass' },
 			{ id: './browser', status: 'pass' },
 			{ id: './node', status: 'pass' },
+			{ id: './compatibility', status: 'pass' },
 			{ id: './compat', status: 'pass' },
 			{ id: './full', status: 'pass' },
 		]);
