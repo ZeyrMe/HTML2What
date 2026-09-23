@@ -199,6 +199,9 @@ export async function readDocument(
 			],
 		);
 	}
+	// The source contract intentionally exposes only the DOM-free URL port;
+	// this hard-fork host has already validated the same object as a Document.
+	const ownedDocument = source.value.document as Document;
 
 	// --- Extraction (canonical boundary; no legacy response escapes) -------
 	// Extraction and profile validation are engine contracts: unexpected
@@ -212,7 +215,7 @@ export async function readDocument(
 	// boundary (`extractCanonicalAsync`). The legacy `DefuddleResponse` is
 	// projected once inside that method and never reaches this module.
 	const extraction = createApplicationExtraction({
-		document: doc,
+		document: ownedDocument,
 		url: effectiveUrl,
 		options: {
 			url: effectiveUrl,
@@ -236,7 +239,7 @@ export async function readDocument(
 			],
 		);
 	}
-	const built = buildValidatedContentProfile(doc, canonical.contentHtml, {
+	const built = buildValidatedContentProfile(ownedDocument, canonical.contentHtml, {
 		title: canonical.metadata.title,
 		description: canonical.metadata.description,
 		author: canonical.metadata.author,

@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 公共 API | `changed-and-verified` | `read` / `exportDocument` 已是现役入口；旧 `compat` / `full` 不在 exports map |
 | Profile / exporter | `story-a-verified` | RFC-6201 Story A 已完成闭集契约、fail-closed 输入和 golden 验收；内部 legacy 管线仍待 Story B-D 迁移 |
-| Source contract | `pending` | source adapter 能力存在，主 read 管线仍经由 legacy session 语义组装 |
+| Source contract | `in-progress` | hard-fork `read` 已把 `SourceDocument` 的 owned document 交给 application extraction；session 内部仍以 DOM/legacy extractor helper 为主 |
 | Orchestrator | `in-progress` | export port 已输出 `CanonicalStageExport`，但 find/recover/filter/normalize 仍包装 legacy DOM 算法，session 仍保留 legacy projection |
 | Legacy retirement | `pending` | `DefuddleResponse`、ExtractionSession 的兼容职责和最终 projection 仍可达；retry policy、同步 extractor 和 async extractor 已改为消费/产出 canonical stage |
 | 文档 | `changed-and-verified` | 活跃索引、README、CLAUDE 和状态快照已按本文件对齐 |

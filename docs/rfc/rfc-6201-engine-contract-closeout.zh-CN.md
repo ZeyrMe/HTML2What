@@ -146,7 +146,7 @@ export -> ExportResult
 - 从 session 和 application 中移除 `DefuddleResponse` 组装。
 - 将保留的 retry 改为显式 policy。
 
-当前进度：hard-fork `read` 已切换到 `CanonicalExtractionResult` 边界；同步 `ExtractionSession.runAttemptCanonical()`、同步/异步 extractor 路径和 retry policy 已使用 canonical stage 结果。legacy-to-canonical projection、`runAttempt()` facade 和旧 response assembly 仍保留在 application/session boundary，ExtractionSession 的最终退役尚未完成。
+当前进度：hard-fork `read` 已切换到 `CanonicalExtractionResult` 边界，并把 `SourceDocument` 的 owned document 交给 application extraction；同步 `ExtractionSession.runAttemptCanonical()`、同步/异步 extractor 路径和 retry policy 已使用 canonical stage 结果。legacy-to-canonical projection、`runAttempt()` facade 和旧 response assembly 仍保留在 application/session boundary，ExtractionSession 的最终退役尚未完成。
 
 ### Story C：让五阶段直接使用新 contract
 
