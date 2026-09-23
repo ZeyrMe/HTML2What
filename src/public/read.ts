@@ -17,9 +17,11 @@
 
 import { Defuddle } from '../defuddle';
 import { buildValidatedContentProfile } from '../stages/normalize/markdown-export-bridge';
-import { createPublicApiFailure } from './errors';
-import type { PublicApiIssueInput } from './errors';
+import { getDiagnosticDefinition } from '../diagnostics/catalog';
+import { createPublicApiFailure, createReadFailedFailure } from './errors';
+import type { PublicApiIssue, PublicApiIssueInput } from './errors';
 import type { ReadOptions, ReadResult } from './contracts';
+import type { DefuddleResponse } from '../types';
 
 /** Structural check for a `Document`-shaped value (no concrete class). */
 function isDocumentLike(value: unknown): value is Document {
@@ -39,6 +41,25 @@ function reRootProfileIssues(
 	}));
 }
 
+/** Project internal aggregates into the stable public issue shape. */
+function projectDiagnostics(response: DefuddleResponse): readonly PublicApiIssue[] {
+	const diagnostics = response.debug?.diagnostics ?? [];
+	return Object.freeze(
+		diagnostics.map((diagnostic) =>
+			Object.freeze({
+				code: diagnostic.code,
+				path:
+					diagnostic.location?.kind === 'profile-path'
+						? diagnostic.location.value
+						: `/diagnostics/${diagnostic.stage}`,
+				message:
+					getDiagnosticDefinition(diagnostic.code)?.message ??
+					diagnostic.code,
+			}),
+		),
+	);
+}
+
 /**
  * Read one document into a frozen validated Document Profile.
  *
@@ -46,7 +67,8 @@ function reRootProfileIssues(
  * implementation (linkedom, JSDOM, happy-dom, the browser).
  * @param options Optional URL, injected `parseHtml` port and flags.
  * @returns A discriminated `ReadResult`; never throws for expected
- * failures (malformed input, unreadable source, Profile validation).
+ * failures (malformed input, unreadable source, Profile validation). Set
+ * `options.diagnostics` to opt into projected pipeline diagnostics.
  */
 export async function readDocument(
 	input: unknown,
@@ -66,7 +88,12 @@ export async function readDocument(
 		}
 		optionsRecord = options as ReadOptions;
 		for (const key of Object.keys(optionsRecord as object)) {
-			if (key !== 'url' && key !== 'useAsync' && key !== 'parseHtml') {
+			if (
+				key !== 'url' &&
+				key !== 'useAsync' &&
+				key !== 'diagnostics' &&
+				key !== 'parseHtml'
+			) {
 				return failure('READ_INPUT_INVALID', 'read options contain an unknown property', [
 					{ code: 'options-unexpected-property', path: `/options/${key}`, message: `unexpected read option '${key}'` },
 				]);
@@ -80,6 +107,11 @@ export async function readDocument(
 		if (optionsRecord.useAsync !== undefined && typeof optionsRecord.useAsync !== 'boolean') {
 			return failure('READ_INPUT_INVALID', 'useAsync must be a boolean', [
 				{ code: 'use-async-not-boolean', path: '/options/useAsync', message: 'useAsync must be a boolean' },
+			]);
+		}
+		if (optionsRecord.diagnostics !== undefined && typeof optionsRecord.diagnostics !== 'boolean') {
+			return failure('READ_INPUT_INVALID', 'diagnostics must be a boolean', [
+				{ code: 'diagnostics-not-boolean', path: '/options/diagnostics', message: 'diagnostics must be a boolean' },
 			]);
 		}
 		if (
@@ -103,9 +135,7 @@ export async function readDocument(
 		try {
 			doc = parseHtml(input, optionsRecord?.url);
 		} catch {
-			return failure('READ_FAILED', 'the input could not be read', [
-				{ code: 'read-failed', path: '/input', message: 'the input could not be read' },
-			]);
+			return Object.freeze({ status: 'failure' as const, ...createReadFailedFailure() });
 		}
 	} else if (isDocumentLike(input)) {
 		doc = input;
@@ -119,7 +149,11 @@ export async function readDocument(
 	// invariant/dependency errors intentionally propagate to the caller.
 	const parseOptions = optionsRecord === undefined
 		? {}
-		: { url: optionsRecord.url, useAsync: optionsRecord.useAsync };
+		: {
+				url: optionsRecord.url,
+				useAsync: optionsRecord.useAsync,
+				debug: optionsRecord.diagnostics === true,
+			};
 	const response = await new Defuddle(doc, parseOptions).parseAsync();
 	const built = buildValidatedContentProfile(doc, response.content, {
 		title: response.title,
@@ -135,7 +169,14 @@ export async function readDocument(
 			reRootProfileIssues(built.issues),
 		);
 	}
-	return Object.freeze({ status: 'success' as const, profile: built.profile, diagnostics: Object.freeze([]) });
+	return Object.freeze({
+		status: 'success' as const,
+		profile: built.profile,
+		diagnostics:
+			optionsRecord?.diagnostics === true
+				? projectDiagnostics(response)
+				: Object.freeze([]),
+	});
 }
 
 function failure(

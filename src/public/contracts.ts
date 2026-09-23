@@ -31,6 +31,11 @@ import type {
 export interface ReadOptions {
 	readonly url?: string;
 	readonly useAsync?: boolean;
+	/**
+	 * Include aggregated pipeline diagnostics in a successful result.  The
+	 * default is false so existing reads keep the legacy low-overhead path.
+	 */
+	readonly diagnostics?: boolean;
 	readonly parseHtml?: (html: string, url?: string) => Document;
 }
 

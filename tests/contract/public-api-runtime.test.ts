@@ -69,6 +69,28 @@ describe('RFC-5301 public API runtime contract', () => {
 		expect(result.profile.metadata.claims.some((claim) => claim.key === 'title')).toBe(true);
 	});
 
+	test('projects opt-in pipeline diagnostics while keeping the default empty', async () => {
+		const diagnosticHtml = `<!doctype html><html><body>
+			<main><h1>Article title</h1><p>${'Useful article prose, '.repeat(30)}</p></main>
+			<div class="sidebar">Repeated clutter target</div>
+		</body></html>`;
+		const withoutDiagnostics = await read(diagnosticHtml, { url, useAsync: false });
+		const withDiagnostics = await read(diagnosticHtml, {
+			url,
+			useAsync: false,
+			diagnostics: true
+		});
+
+		expect(withoutDiagnostics.status).toBe('success');
+		if (withoutDiagnostics.status !== 'success') return;
+		expect(withoutDiagnostics.diagnostics).toEqual([]);
+		expect(withDiagnostics.status).toBe('success');
+		if (withDiagnostics.status !== 'success') return;
+		expect(withDiagnostics.diagnostics.length).toBeGreaterThan(0);
+		expect(withDiagnostics.diagnostics.some((diagnostic) => diagnostic.code === 'PIPELINE_REMOVAL_RECORDED')).toBe(true);
+		expect(Object.isFrozen(withDiagnostics.diagnostics)).toBe(true);
+	});
+
 	test('returns structured validation failures without calling an exporter', () => {
 		const invalid = exportDocument({ profile: { content: 'not-a-profile' } }, { format: 'markdown' });
 

@@ -8,6 +8,9 @@ import {
 } from '../../src/profile/document';
 import { createNodeId, createTextNode, withNodeProvenanceRefs } from '../../src/profile/nodes';
 import { createProvenanceStore } from '../../src/diagnostics/provenance';
+import { createFootnoteId } from '../../src/profile/references';
+import type { FootnoteDefinition } from '../../src/profile/references';
+import type { ProfileNode } from '../../src/profile/nodes';
 
 function content() {
 	const result = createNodeId('n1');
@@ -122,5 +125,47 @@ describe('RFC-3102 Story A document profile', () => {
 		expect(JSON.parse(serializeDocumentProfile(profile)).metadata.claims[0]).toEqual({
 			key: 'title', value: 'Legacy', source: 'title', confidence: 1
 		});
+	});
+
+	test('copies and deeply freezes caller-owned content and footnote trees', () => {
+		const rootId = createNodeId('n1');
+		const textId = createNodeId('n2');
+		const footnoteTextId = createNodeId('n3');
+		const footnoteId = createFootnoteId('fn1');
+		if (!rootId.ok || !textId.ok || !footnoteTextId.ok || !footnoteId.ok) throw new Error('test ids must be valid');
+		const mutableText = { kind: 'text' as const, id: textId.id, value: 'before' };
+		const mutableContent: ProfileNode = {
+			kind: 'document',
+			id: rootId.id,
+			children: [mutableText]
+		};
+		const mutableFootnoteText = { kind: 'text' as const, id: footnoteTextId.id, value: 'note before' };
+		const mutableFootnote: FootnoteDefinition = {
+			id: footnoteId.id,
+			label: '1',
+			content: [mutableFootnoteText]
+		};
+
+		const profile = createDocumentProfile(
+			{ claims: [] },
+			mutableContent,
+			undefined,
+			[mutableFootnote]
+		);
+
+		mutableText.value = 'after';
+		mutableFootnoteText.value = 'note after';
+
+		expect(profile.content.kind).toBe('document');
+		if (profile.content.kind !== 'document') return;
+		expect(profile.content.children[0]).toMatchObject({ value: 'before' });
+		expect(profile.footnotes?.[0]?.content[0]).toMatchObject({ value: 'note before' });
+		expect(Object.isFrozen(profile.content)).toBe(true);
+		expect(Object.isFrozen(profile.content.children)).toBe(true);
+		expect(Object.isFrozen(profile.content.children[0])).toBe(true);
+		expect(Object.isFrozen(profile.footnotes)).toBe(true);
+		expect(Object.isFrozen(profile.footnotes?.[0])).toBe(true);
+		expect(Object.isFrozen(profile.footnotes?.[0]?.content)).toBe(true);
+		expect(Object.isFrozen(profile.footnotes?.[0]?.content[0])).toBe(true);
 	});
 });

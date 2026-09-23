@@ -2,7 +2,7 @@
 
 import { readDocument } from './read';
 import type { ReadOptions, ReadResult } from './contracts';
-import { createPublicApiFailure } from './errors';
+import { createPublicApiFailure, createReadFailedFailure } from './errors';
 
 export async function read(input: unknown, options?: ReadOptions): Promise<ReadResult> {
 	if (typeof input !== 'string') return readDocument(input, options);
@@ -16,9 +16,7 @@ export async function read(input: unknown, options?: ReadOptions): Promise<ReadR
 	try {
 		doc = options.parseHtml(input, options.url);
 	} catch {
-		const payload = createPublicApiFailure('READ_FAILED', 'the input could not be read', [
-			{ code: 'read-failed', path: '/input', message: 'the input could not be read' },
-		]);
+		const payload = createReadFailedFailure();
 		return Object.freeze({ status: 'failure' as const, ...payload });
 	}
 	return readDocument(doc, options);

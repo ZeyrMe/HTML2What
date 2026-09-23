@@ -176,6 +176,35 @@ function copyProvenanceEntry(entry: ProvenanceEntry): ProvenanceEntry {
 }
 
 /**
+ * Copy and freeze the plain data tree at the profile boundary.
+ *
+ * Profile nodes and footnote definitions are trees of plain objects and
+ * arrays.  The constructors freeze their own outputs, but a caller can still
+ * provide a structurally valid object assembled by hand.  Copying first is
+ * important: freezing caller-owned objects would unexpectedly mutate them.
+ */
+function copyAndFreeze<T>(value: T, seen = new WeakMap<object, unknown>()): T {
+	if (value === null || typeof value !== 'object') return value;
+
+	const source = value as object;
+	if (seen.has(source)) return seen.get(source) as T;
+
+	if (Array.isArray(value)) {
+		const copy: unknown[] = [];
+		seen.set(source, copy);
+		for (const item of value) copy.push(copyAndFreeze(item, seen));
+		return Object.freeze(copy) as T;
+	}
+
+	const copy: Record<string, unknown> = {};
+	seen.set(source, copy);
+	for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+		copy[key] = copyAndFreeze(item, seen);
+	}
+	return Object.freeze(copy) as T;
+}
+
+/**
  * Build a deeply frozen `DocumentProfile`.
  *
  * Claims are copied (with frozen `provenanceRefs` arrays), sorted by (key,
@@ -207,11 +236,11 @@ export function createDocumentProfile(
 	const frozenFootnotes: readonly FootnoteDefinition[] | undefined =
 		footnotes === undefined
 			? undefined
-			: Object.freeze(footnotes.map((definition) => Object.freeze({ ...definition })));
+			: copyAndFreeze(footnotes);
 	const frozenProfile: DocumentProfile = Object.freeze({
 		schemaVersion: PROFILE_SCHEMA_VERSION,
 		metadata: frozenMetadata,
-		content,
+		content: copyAndFreeze(content),
 		resources: Object.freeze([]) as readonly [],
 		diagnostics: Object.freeze([]) as readonly [],
 		provenance: frozenProvenance,

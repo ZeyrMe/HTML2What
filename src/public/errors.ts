@@ -121,3 +121,13 @@ export function createPublicApiFailure(
 		issues: Object.freeze(frozenIssues),
 	});
 }
+
+/** Create the stable failure returned when an HTML source cannot be parsed. */
+export function createReadFailedFailure(): {
+	readonly error: PublicApiError;
+	readonly issues: readonly PublicApiIssue[];
+} {
+	return createPublicApiFailure('READ_FAILED', 'the input could not be read', [
+		{ code: 'read-failed', path: '/input', message: 'the input could not be read' },
+	]);
+}
