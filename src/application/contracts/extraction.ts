@@ -7,8 +7,8 @@
  * adapter (browser / linkedom / JSDOM), so this module carries no dependency
  * on any DOM lib or implementation.
  *
- * Migration status: not wired into any entry point yet. `Defuddle.parse()`
- * still owns the legacy retry chain; switching the entry is Story B.
+ * Runtime status: the application extraction use case consumes this contract;
+ * `Defuddle` remains a parameter/result facade only.
  */
 
 import type { DefuddleOptions, DefuddleResponse } from '../../types';

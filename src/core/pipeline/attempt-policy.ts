@@ -1,15 +1,15 @@
 /**
  * AttemptPolicy for the successor engine (RFC-2401 Story A).
  *
- * Pure data + pure evaluators that freeze the legacy retry chain currently
- * living in `Defuddle.parse()` (src/defuddle.ts) as explicit policy rules.
+ * Pure data + pure evaluators that freeze the historical retry facts as
+ * explicit policy rules owned by the application extraction use case.
  * Each rule records the trigger condition, the options override it applies,
  * and the acceptance condition for replacing the incumbent result. This
  * module is DOM-free and has no knowledge of how an attempt is executed.
  *
  * Fact-matrix source of truth: docs/stories/2401-story-a-retry-fact-matrix.zh-CN.md
- * Migration status: not consumed by any production entry yet (Story B wires
- * the use case; Story C removes the legacy chain).
+ * Runtime status: consumed by the application extraction use case for every
+ * quality attempt; the historical inline chain has been retired.
  */
 
 /** Options overrides the legacy retry chain can apply to an attempt. */
