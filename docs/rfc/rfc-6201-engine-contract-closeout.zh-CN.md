@@ -132,11 +132,13 @@ export -> ExportResult
 
 ## 4. Story 顺序与验收
 
-### Story A：冻结四大 contract 与新 golden
+### Story A：冻结四大 contract 与新 golden（`implemented`）
 
 - 定稿 Public API、Profile、SourceDocument、Exporter 类型。
 - 为旧输入建立 fail-closed contract tests。
 - 建立 Profile/exporter golden manifest。
+
+验收证据：`tests/contract/rfc-6201-contract.test.ts`、`tests/contract/hard-fork-contract.test.ts`、`tests/contract/hard-fork-golden.test.ts`；定向 27/27，全量 150 个测试文件 / 1227 个测试，typecheck 与 release checks 通过。
 
 ### Story B：建立 canonical IR 并迁移 ExtractionSession
 
@@ -170,4 +172,3 @@ export -> ExportResult
 ## 6. 回滚边界
 
 不提供运行时回滚到旧 Defuddle。迁移失败时停止当前发布并修复新 contract；Git 历史只用于开发诊断，不恢复长期双轨。
-

@@ -13,7 +13,7 @@
 | 事实面 | 状态 | 结论 |
 | --- | --- | --- |
 | 公共 API | `changed-and-verified` | `read` / `exportDocument` 已是现役入口；旧 `compat` / `full` 不在 exports map |
-| Profile / exporter | `pending` | 新类型和 exporter 存在，但需要 RFC-6201 的闭集契约与 golden 重验收 |
+| Profile / exporter | `story-a-verified` | RFC-6201 Story A 已完成闭集契约、fail-closed 输入和 golden 验收；内部 legacy 管线仍待 Story B-D 迁移 |
 | Source contract | `pending` | source adapter 能力存在，主 read 管线仍经由 legacy session 语义组装 |
 | Orchestrator | `pending` | 五阶段顺序和观察接口存在，stage ports 仍包装 legacy DOM 算法 |
 | Legacy retirement | `pending` | `DefuddleResponse`、ExtractionSession 的兼容职责和旧 retry 语义仍可达 |
@@ -56,7 +56,9 @@
 
 ```text
 npm run typecheck
-npm test  # 149 个测试文件 / 1217 个测试
+npm test  # 150 个测试文件 / 1227 个测试
+npm run release:check
+npm run release:drill
 ```
 
-这些结果证明当前代码可构建、可回归，不证明 RFC-6201 的内部迁移已经完成。
+Story A 的新增专属 contract tests 与 hard-fork golden 已通过；这些结果证明公共四大 contract 已冻结并可回归，不证明 RFC-6201 的内部迁移已经完成。
