@@ -16,11 +16,15 @@
 
 ## Story B：canonical IR 与 ExtractionSession 迁移
 
-状态：`planned`
+状态：`in-progress`
 
 交付：source/extractor 只返回 canonical IR；移除 `DefuddleResponse` assembly；保留基础设施 lifecycle；重试改为显式 policy。
 
 验收：source/session contract、no-mutate、cancellation、diagnostics、attempt policy 和旧 response 零生产引用。
+
+当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；legacy-to-canonical projection 目前仍是明确的单点过渡实现，`ExtractionSession`、retry 和 legacy facade 尚未退役。
+
+当前证据：`src/application/contracts/canonical-extraction.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`；canonical 定向 3/3、关键回归 34/34、全量回归 151 个测试文件 / 1230 个测试，typecheck 和 release checks 通过。
 
 ## Story C：五阶段新 contract 接线
 

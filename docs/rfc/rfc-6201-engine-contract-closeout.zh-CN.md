@@ -140,11 +140,13 @@ export -> ExportResult
 
 验收证据：`tests/contract/rfc-6201-contract.test.ts`、`tests/contract/hard-fork-contract.test.ts`、`tests/contract/hard-fork-golden.test.ts`；定向 27/27，全量 150 个测试文件 / 1227 个测试，typecheck 与 release checks 通过。
 
-### Story B：建立 canonical IR 并迁移 ExtractionSession
+### Story B：建立 canonical IR 并迁移 ExtractionSession（`in-progress`）
 
 - 让 source/extractor 只产出新 IR。
 - 从 session 和 application 中移除 `DefuddleResponse` 组装。
 - 将保留的 retry 改为显式 policy。
+
+当前进度：hard-fork `read` 已切换到 `CanonicalExtractionResult` 边界；legacy-to-canonical projection 仍保留在 application boundary，ExtractionSession 与 retry 迁移尚未完成。
 
 ### Story C：让五阶段直接使用新 contract
 

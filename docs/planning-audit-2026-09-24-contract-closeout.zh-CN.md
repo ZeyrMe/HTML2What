@@ -6,7 +6,7 @@
 
 公共 package surface 已完成硬分叉切换：当前 exports 为 `.`、`./browser`、`./node`、`./hardfork`，公共入口为 `read` 与 `exportDocument`。但是内部生产管线仍包含 legacy-compatible extraction/session/stage adapter 语义，因此 P6.1 和 RFC-6101 不能继续标记为整体 `implemented`。
 
-下一阶段由 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 负责收口。它不恢复旧兼容目标，而是把剩余工作重新定义为四个新 contract 和一条内部迁移路径。
+下一阶段由 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 负责收口。它不恢复旧兼容目标，而是把剩余工作重新定义为四个新 contract 和一条内部迁移路径。Story A 已验收；Story B 已开始，但仍处于过渡投影阶段。
 
 ## 现役状态矩阵
 
@@ -61,4 +61,4 @@ npm run release:check
 npm run release:drill
 ```
 
-Story A 的新增专属 contract tests 与 hard-fork golden 已通过；这些结果证明公共四大 contract 已冻结并可回归，不证明 RFC-6201 的内部迁移已经完成。
+Story A 的新增专属 contract tests 与 hard-fork golden 已通过，Story B 的 canonical extraction 子步骤也已通过专属测试；这些结果证明公共四大 contract 已冻结、hard-fork read 已开始脱离 response 消费，不证明 RFC-6201 的内部迁移已经完成。
