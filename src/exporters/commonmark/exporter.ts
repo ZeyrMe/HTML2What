@@ -40,7 +40,7 @@ import {
 	type ProfileExporter,
 	type ValidatedDocumentProfile,
 } from "../contracts";
-import { renderLegacyFrontmatter } from "../legacy-markdown/profile/frontmatter";
+import { renderLegacyFrontmatter } from "../markdown-shared/frontmatter";
 import { renderProfileCommonMark } from "./renderer";
 
 /** The only format this exporter serves (RFC-5101 closed set member). */

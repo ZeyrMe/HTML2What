@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { Defuddle } from '../helpers/legacy-defuddle';
+import { Defuddle as DefuddleClass } from '../../src/defuddle';
 import { recoverMathFamily } from '../../src/stages/recover/math';
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 import { parseDocument } from '../helpers';
+import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
+import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
 
 const ROOT = __dirname.replace(/\/tests\/contract$/, '');
 const FIXTURES = [
@@ -45,6 +48,28 @@ async function parseWithDefuddle(name: string, markdown = false): Promise<string
 		markdown,
 	});
 	return response.content;
+}
+
+/**
+ * RFC-6101 Story C: `$$` math is an exact capability of the Obsidian
+ * exporter, not of CommonMark/GFM (they degrade math to raw HTML). Math
+ * markdown assertions render through the obsidian format.
+ */
+async function parseWithObsidianMarkdown(name: string): Promise<string> {
+	const document = parseDocument(fixture(name));
+	const response = await new DefuddleClass(document, {
+		contentSelector: 'article, main, body',
+		removeHiddenElements: false,
+		removeLowScoring: false,
+		removeContentPatterns: false,
+		removeSmallImages: false,
+		url: 'https://example.test/math',
+	}).parseAsync();
+	const built = buildValidatedContentProfile(document, response.content);
+	if (built.status !== 'success') throw new Error('math fixture failed profile validation');
+	const outcome = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, built.profile, 'obsidian');
+	if (outcome.status === 'failure') throw new Error('math fixture export failed');
+	return outcome.output;
 }
 
 describe('RFC-4402 Story C math family switch', () => {
@@ -99,22 +124,23 @@ describe('RFC-4402 Story C math family switch', () => {
 		expect(html).not.toMatch(/class="(?:[^" ]+ )?(?:katex|katex-mathml|katex-html)/i);
 		expect(html).not.toMatch(/<mjx-|class="[^"]*MathJax/i);
 
-		const markdown = await parseWithDefuddle('math--katex.html', true);
+		const markdown = await parseWithObsidianMarkdown('math--katex.html');
 		expect(markdown).toMatch(/\$\$[\s\S]*\\frac/);
 		expect(markdown).not.toMatch(/katex-mathml|katex-html|MathJax_SVG|mjx-/i);
 	});
 
 	test('exports formula-only image paragraphs as display math', async () => {
-		const markdown = await parseWithDefuddle('math--small-equation-image.html', true);
+		const markdown = await parseWithObsidianMarkdown('math--small-equation-image.html');
 		expect(markdown).toContain('$$\n\\operatorname{fn}(x,y) = \\exp(x) - \\log(y)\n$$');
 		expect(markdown).toContain('$$\n\\begin{align*} \\exp(z)');
 	});
 
-	test('keeps the exporter independent from engine-specific DOM recovery', () => {
-		const source = readFileSync(`${ROOT}/src/markdown.ts`, 'utf8');
-		expect(source).not.toMatch(/querySelector(?:All)?\([^)]*katex/i);
-		expect(source).not.toMatch(/querySelector(?:All)?\([^)]*MathJax/i);
-		expect(source).not.toMatch(/querySelector(?:All)?\([^)]*mjx-/i);
-		expect(source).not.toMatch(/classList\?\.contains\(['"](?:katex|MathJax)/i);
+	test('keeps the exporters independent from engine-specific DOM recovery', () => {
+		// RFC-6101 Story C: the legacy renderer (`src/markdown.ts`) is deleted;
+		// the Profile renderers under `src/exporters/` are DOM-free by gate.
+		const registry = readFileSync(`${ROOT}/src/exporters/registry.ts`, 'utf8');
+		expect(registry).not.toMatch(/querySelector(?:All)?\([^)]*katex/i);
+		expect(registry).not.toMatch(/querySelector(?:All)?\([^)]*MathJax/i);
+		expect(registry).not.toMatch(/querySelector(?:All)?\([^)]*mjx-/i);
 	});
 });

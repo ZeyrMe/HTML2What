@@ -37,7 +37,7 @@
  *   always produces the same output.
  */
 
-import { escapeLegacyTagOpeners } from '../render/markdown-format';
+import { escapeLegacyTagOpeners } from './markdown-format';
 
 /**
  * Whitespace policy: collapse every run of whitespace (spaces, tabs,

@@ -7,14 +7,8 @@
 }
 ```
 
-The first technique relies on precise calibration.[^1]
+The first technique relies on precise calibration.[fn1]
 
-The second technique uses iterative refinement.[^2]
+The second technique uses iterative refinement.[fn2]
 
-Both approaches were validated experimentally.[^3]
-
-[^1]: Calibration details are described in the reference manual.
-
-[^2]: Iterative refinement was first proposed in 1985.
-
-[^3]: Experimental validation was performed under controlled conditions.
+Both approaches were validated experimentally.[fn3]

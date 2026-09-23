@@ -81,7 +81,7 @@ import type { DocumentProfile } from '../../profile/document';
 import {
 	formatLegacyLinkDestination,
 	formatLegacyLinkTitle
-} from '../legacy-markdown/render/markdown-format';
+} from '../markdown-shared/markdown-format';
 import {
 	collapseWhitespace,
 	escapeLegacyTableCell,
@@ -89,7 +89,7 @@ import {
 	joinBlocks,
 	normalizeInline,
 	renderCodeSpan
-} from '../legacy-markdown/profile/text-policy';
+} from '../markdown-shared/text-policy';
 
 /**
  * `true` exactly when `Mirror` and `Closed` are the identical union (same

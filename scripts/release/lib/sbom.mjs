@@ -26,7 +26,6 @@ export const ALLOWED_LICENSES = /** @type {const} */ ([
 const LICENSE_OVERRIDES = /** @type {const} */ ({
 	'@mixmark-io/domino': { license: 'BSD-2-Clause', reason: 'lockfile entry omits license; upstream package is BSD-2-Clause' },
 	entities: { license: 'BSD-2-Clause', reason: 'lockfile entry omits license; upstream package is BSD-2-Clause' },
-	turndown: { license: 'MIT', reason: 'lockfile entry omits license; upstream package is MIT' }
 });
 
 /**

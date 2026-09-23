@@ -14,7 +14,8 @@ To create a callout, add `[!info]` to the first line of a blockquote.
 > Here is the callout **body** content.
 ```
 
-> [!info] A callout title
+> **Info**
+>
 > Here is the callout **body** content.
 
 ### Foldable callouts
@@ -26,14 +27,16 @@ A minus sign collapses the callout.
 > Yes, the content is hidden when collapsed.
 ```
 
-> [!faq]- Is this foldable?
+> **Faq**
+>
 > Yes, the content is hidden when collapsed.
 
 ### Supported types
 
 Each type has a different color and icon.
 
-> [!note] Note
+> **Note**
+>
 > ```markdown
 > > [!note]
 > > Lorem ipsum dolor sit amet
@@ -41,7 +44,8 @@ Each type has a different color and icon.
 
 ---
 
-> [!abstract]- Abstract
+> **Abstract**
+>
 > ```markdown
 > > [!abstract]
 > > Lorem ipsum dolor sit amet
@@ -51,7 +55,8 @@ Aliases: `summary`, `tldr`
 
 ---
 
-> [!tip]- Tip
+> **Tip**
+>
 > ```markdown
 > > [!tip]
 > > Lorem ipsum dolor sit amet

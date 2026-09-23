@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { Defuddle } from '../../src/defuddle';
-import { createMarkdownContent } from '../../src/markdown';
+import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
+import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
 import { recoverCodeFamily } from '../../src/stages/recover/code';
 import { parseDocument } from '../helpers';
 
@@ -72,7 +73,12 @@ describe('RFC-4403 Story C code family switch', () => {
 			markdown: false,
 			url: 'https://example.test/code',
 		}).parse();
-		const markdown = createMarkdownContent(result.content, 'https://example.test/code');
+		const built = buildValidatedContentProfile(document, result.content);
+		expect(built.status).toBe('success');
+		if (built.status !== 'success') return;
+		const outcome = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, built.profile, 'commonmark');
+		expect(outcome.status).not.toBe('failure');
+		const markdown = outcome.status === 'failure' ? '' : outcome.output;
 		expect(markdown).toContain('```cpp');
 		expect(markdown).toContain('using Int = int;');
 	});

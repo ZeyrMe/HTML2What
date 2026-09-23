@@ -15,12 +15,34 @@
 
 If you are looking to buy a premium apartment, you may have noticed a problem: large brokerage websites are flooded with duplicate listings, "contact for price" listings, and inaccurate information. This page was built to solve that problem, [Premium Apartments](https://example.com/) only features projects that have been verified for sale price and legal status.
 
-| **Indicator** | **Q1/2026 Updated Data** |
-| --- | --- |
-| **Average price** | 80 - 175 million/sqm (Class A accounts for 81% of supply) |
-| **Key areas** | District 3 (58.2%), District 1, District 5 (26.2%) |
-| **Absorption rate Q3/2025** | 47% (2.8x vs same period 2023) |
-| **New supply Q1/2026** | ~1,200 units from 3 new projects |
+<table>
+  <thead>
+    <tr>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Indicator</td>
+      <td>Q1/2026 Updated Data</td>
+    </tr>
+    <tr>
+      <td>Average price</td>
+      <td>80 - 175 million/sqm (Class A accounts for 81% of supply)</td>
+    </tr>
+    <tr>
+      <td>Key areas</td>
+      <td>District 3 (58.2%), District 1, District 5 (26.2%)</td>
+    </tr>
+    <tr>
+      <td>Absorption rate Q3/2025</td>
+      <td>47% (2.8x vs same period 2023)</td>
+    </tr>
+    <tr>
+      <td>New supply Q1/2026</td>
+      <td>~1,200 units from 3 new projects</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Premium Apartment Projects Currently For Sale
 

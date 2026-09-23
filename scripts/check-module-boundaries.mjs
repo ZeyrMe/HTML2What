@@ -7,9 +7,7 @@
 //
 //   - modules inside exporters/ itself (e.g. `./contracts`,
 //     `../exporters/contracts`), and
-//   - explicitly allowlisted external dependencies: `markdown` (the wrapped
-//     legacy renderer used by the markdown adapter, runtime) and the
-//     `profile/*` data model referenced type-only by the P5 contract
+//   - the `profile/*` data model referenced type-only by the P5 contract
 //     and validation boundary (`import type` / `export type { ... } from`
 //     only — any runtime reference, including `import 'mod'`, `require()`
 //     or dynamic `import()`, is rejected).
@@ -38,10 +36,10 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const exporterDirectoryName = 'exporters';
 
 // Non-exporter modules an exporter may reference at runtime, as
-// extension-stripped paths relative to the source root. `markdown` is the
-// wrapped renderer the legacy markdown adapter (Story B) is allowed to call
-// into.
-const runtimeAllowedModules = new Set(['markdown']);
+// extension-stripped paths relative to the source root. RFC-6101 Story C
+// deleted the legacy markdown renderer, so this set is empty: exporters
+// depend on nothing outside `exporters/` at runtime.
+const runtimeAllowedModules = new Set();
 
 // Modules an exporter may reference type-only: the DOM-free profile data
 // model the P5 contract (RFC-5101 Story A) names — the node-kind closed

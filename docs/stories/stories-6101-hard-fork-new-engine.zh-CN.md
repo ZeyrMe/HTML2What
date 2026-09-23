@@ -30,13 +30,15 @@
 
 ## Story C：删除旧 exporter 与 Markdown 兼容基线
 
-状态：`planned`
+状态：`implemented`
 
 交付：删除 legacy Markdown flavor、旧 Turndown bridge、209 baseline/report/allowlist 和旧 response mutation；保留新 Profile exporter registry。
 
 测试：新 exporter golden、capability/degradation、sanitizer、invalid Profile rejection 和 Node/JSDOM 输出回归。
 
 完成条件：没有测试或生产代码要求旧 Markdown 字节一致；新 golden 覆盖每个支持格式和显式 loss policy。
+
+独立验收（2026-09-23）：删除 `legacy-markdown`/Turndown/209 baseline、report、allowlist 及 response mutation；保留并收窄五种新 Profile exporter。`npm test` 与 `npm run test:jsdom` 各 162 个测试文件 / 1294 个用例通过；`npm run typecheck`、`npm run build`、类型/行为/DOM/module-boundary/innerHTML 门禁、release pipeline/drill、metadata/pack smoke 全部通过。golden 迁移后的 release gate 已重新生成并验证确定性。
 
 ## Story D：删除旧 source/runtime、版本 gate 和迁移材料
 

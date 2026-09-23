@@ -1,25 +1,17 @@
-import type {
-	ExporterOptions,
-	NormalizedHtml,
-	ValidatedDocumentProfile
-} from '../../src/exporters/contracts';
+import type { ExporterOptions, ValidatedDocumentProfile } from '../../src/exporters/contracts';
 import type { DocumentProfile } from '../../src/profile/document';
-import { createNormalizedHtml } from '../../src/exporters/contracts';
-
-const normalized: NormalizedHtml = createNormalizedHtml('<article></article>');
-void normalized;
-
-// @ts-expect-error Plain strings must not satisfy the normalized HTML brand.
-const invalid: NormalizedHtml = '<article></article>';
-void invalid;
 
 declare const validated: ValidatedDocumentProfile;
 
 const validOptions: ExporterOptions = {
 	common: { failurePolicy: 'fail' },
-	formats: { markdown: { flavor: 'legacy-markdown' } }
+	formats: { plain: { includeLinkUrls: true } }
 };
 void validOptions;
+
+// @ts-expect-error The legacy markdown format namespace was removed (RFC-6101 Story C).
+const legacyMarkdownFormat: ExporterOptions = { formats: { markdown: {} } };
+void legacyMarkdownFormat;
 
 declare const unvalidatedProfile: DocumentProfile;
 

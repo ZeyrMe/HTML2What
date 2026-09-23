@@ -9,16 +9,20 @@
 
 Here is some content before the admonitions.
 
-> [!info] Note
+> **Info**
+>
 > This is an informational note about the topic.
 
-> [!warning] Warning
+> **Warning**
+>
 > Be careful when modifying these settings.
 
-> [!danger] Danger
+> **Danger**
+>
 > This action cannot be undone.
 
-> [!tip] Helpful tip
+> **Tip**
+>
 > Use this shortcut to save time.
 
 Here is some content after the admonitions.

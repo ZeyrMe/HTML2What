@@ -15,23 +15,23 @@ The body of placeholder prose establishes the article as the main content so the
 
 We assume that the group computes its joint estimate by averaging the individual estimates:
 
-$$
+<div class="math-display">
 z = \frac{1}{n} \sum_{i = 1}^{n} x_{i}
-$$
+</div>
 
 For a given group size, the standard deviation of the joint estimate is
 
-$$
+<div class="math-display">
 \sigma_{group} = \frac{\sigma}{\sqrt{n}}
-$$
+</div>
 
 and the precision of the joint estimate is
 
-$$
+<div class="math-display">
 p_{group} = \frac{1}{\sigma_{group}^{2}}
-$$
+</div>
 
-Each estimate is drawn from a Gaussian distribution $N \left(s , \sigma_{i}^{2}\right)$ with a fixed mean.
+Each estimate is drawn from a Gaussian distribution <span class="math-inline">N \left(s , \sigma_{i}^{2}\right)</span> with a fixed mean.
 
 ## Unrendered formula
 

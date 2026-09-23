@@ -90,7 +90,7 @@ describe('RFC-5204 Story C HTML and Plain Text exporters', () => {
 		expect(plain.output.endsWith('\n')).toBe(true);
 
 		expect(BUILT_IN_EXPORTER_REGISTRY.formats).toEqual([
-			'commonmark', 'gfm', 'html', 'markdown', 'obsidian', 'plain'
+			'commonmark', 'gfm', 'html', 'obsidian', 'plain'
 		]);
 		for (const format of BUILT_IN_EXPORTER_REGISTRY.formats) {
 			const result = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, profile, format);

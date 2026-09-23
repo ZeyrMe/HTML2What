@@ -75,14 +75,13 @@ function buildReport() {
 			adapters: [
 				{ name: 'linkedom', version: adapterVersion('linkedom'), status: 'used by CLI; optional consumer-side adapter' },
 				{ name: 'jsdom', version: adapterVersion('jsdom'), status: 'second CI test environment' },
-				{ name: 'temml', version: adapterVersion('temml'), status: 'optional math rendering dependency' },
-				{ name: 'turndown', version: adapterVersion('turndown'), status: 'optional legacy markdown exporter dependency' }
+				{ name: 'temml', version: adapterVersion('temml'), status: 'optional math rendering dependency' }
 			],
 			abi: 'engine consumes a standard DOM Document; no linkedom/JSDOM concrete types in contracts'
 		},
 		exporter: {
 			entrypoints: Object.keys(pkg.exports ?? {}).sort(),
-			markdownLegacy: 'frozen per RFC-5103 (markdown compatibility freeze)',
+			markdownLegacy: 'removed per RFC-6101 Story C (hard-fork exporter contract)',
 			matrix: 'CommonMark, GFM, Obsidian, HTML, Plain Text exporters are shipped; capability coverage remains independently gated'
 		},
 		profile: {

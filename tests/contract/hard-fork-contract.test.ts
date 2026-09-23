@@ -21,7 +21,7 @@ import {
 	isHardForkProfileSchemaVersion,
 	looksLikeLegacyInput,
 } from '../../src/hard-fork';
-import { EXPORT_FORMATS } from '../../src/exporters/contracts';
+import { EXPORT_FORMATS, isExportFormat } from '../../src/exporters/contracts';
 import { PROFILE_SCHEMA_VERSION } from '../../src/profile/document';
 
 const html =
@@ -185,7 +185,10 @@ describe('RFC-6101 Story A: closed sets', () => {
 			'plain',
 		]);
 		expect(HARD_FORK_EXPORT_FORMATS).not.toContain('markdown');
-		expect(EXPORT_FORMATS).toContain('markdown'); // legacy set, untouched until Story C
+		// RFC-6101 Story C: the legacy `markdown` flavor family is deleted from
+		// the exporter format set too.
+		expect(EXPORT_FORMATS).not.toContain('markdown');
+		expect(isExportFormat('markdown')).toBe(false);
 		expect(isHardForkExportFormat('markdown')).toBe(false);
 		expect(isHardForkExportFormat('commonmark')).toBe(true);
 	});

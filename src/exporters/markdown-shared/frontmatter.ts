@@ -25,7 +25,7 @@
  * - Pure function: no module state, no side effects.
  */
 
-import type { DocumentProfile, MetadataClaim, MetadataClaimKey } from '../../../profile/document';
+import type { DocumentProfile, MetadataClaim, MetadataClaimKey } from '../../profile/document';
 
 /**
  * Fixed key emission order. Mirrors the legacy `buildFrontmatter` order for

@@ -16,6 +16,7 @@ def fibonacci_generator(n):
         yield a
         a, b = b, a + b
 
+
 for num in fibonacci_generator(10):
     print(num)
 ```

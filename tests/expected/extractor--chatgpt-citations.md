@@ -21,13 +21,13 @@ For a bedroom air purifier, the most important thing is not the brand name—it'
 
 #### 1\. CADR (Clean Air Delivery Rate) — the most important specification
 
-CADR measures how much filtered air the purifier delivers. A higher CADR means faster removal of particles such as dust, pollen, and smoke. The U.S. EPA recommends choosing a purifier with a CADR large enough for the room where it will be used. For example, a 200 sq ft (≈19 m²) room should have a minimum CADR around 130 cfm (≈220 m³/h). [^1]
+CADR measures how much filtered air the purifier delivers. A higher CADR means faster removal of particles such as dust, pollen, and smoke. The U.S. EPA recommends choosing a purifier with a CADR large enough for the room where it will be used. For example, a 200 sq ft (≈19 m²) room should have a minimum CADR around 130 cfm (≈220 m³/h). [fn1]
 
-**Rule of thumb:** Buy slightly larger than you need. A bigger purifier can run on a lower, quieter fan speed while still cleaning the room effectively. Community discussions and AHAM guidance commonly suggest a CADR of at least two-thirds of the room area (assuming standard ceiling height). [^1]
+**Rule of thumb:** Buy slightly larger than you need. A bigger purifier can run on a lower, quieter fan speed while still cleaning the room effectively. Community discussions and AHAM guidance commonly suggest a CADR of at least two-thirds of the room area (assuming standard ceiling height). [fn1]
 
 #### 2\. A true HEPA filter
 
-For most bedrooms, a HEPA filter is the best choice. A true HEPA filter can capture at least 99.97% of particles 0.3 microns in size, including dust, pollen, mold spores, and many airborne allergens. [^2]
+For most bedrooms, a HEPA filter is the best choice. A true HEPA filter can capture at least 99.97% of particles 0.3 microns in size, including dust, pollen, mold spores, and many airborne allergens. [fn2]
 
 If your main concern is:
 
@@ -36,7 +36,7 @@ If your main concern is:
 - Dust
 - Pollen
 
-then HEPA filtration should be at the top of your checklist. [^2]
+then HEPA filtration should be at the top of your checklist. [fn2]
 
 #### 3\. Activated carbon if odors matter
 
@@ -46,11 +46,11 @@ HEPA filters are excellent for particles, but they do not remove most gases or o
 - Pet odors
 - VOCs from paints, furniture, or cleaning products
 
-look for a purifier that includes an activated carbon filter in addition to HEPA filtration. The EPA notes that gas removal requires specialized media such as activated carbon. [^1]
+look for a purifier that includes an activated carbon filter in addition to HEPA filtration. The EPA notes that gas removal requires specialized media such as activated carbon. [fn1]
 
 #### 4\. Noise level in sleep mode
 
-Many purifiers achieve their advertised CADR only at maximum fan speed, which can be too loud for sleeping. Check the noise rating (dB) and read reviews about overnight use. A purifier that is quiet at the speed you'll actually use is often preferable to a louder unit with a slightly higher CADR. [^3]
+Many purifiers achieve their advertised CADR only at maximum fan speed, which can be too loud for sleeping. Check the noise rating (dB) and read reviews about overnight use. A purifier that is quiet at the speed you'll actually use is often preferable to a louder unit with a slightly higher CADR. [fn3]
 
 For a bedroom, many people find:
 
@@ -66,7 +66,7 @@ Every purifier requires ongoing maintenance. The EPA emphasizes that filters mus
 - Replacement frequency
 - Availability in your country
 
-A purifier with cheap upfront pricing can become expensive if replacement filters cost a lot. [^1]
+A purifier with cheap upfront pricing can become expensive if replacement filters cost a lot. [fn1]
 
 ---
 
@@ -78,7 +78,7 @@ A purifier with cheap upfront pricing can become expensive if replacement filter
 - Scheduling
 - Smart-home integration
 
-These can improve convenience but usually have much less impact on air cleaning performance than CADR, HEPA filtration, and proper sizing. [^4]
+These can improve convenience but usually have much less impact on air cleaning performance than CADR, HEPA filtration, and proper sizing. [fn4]
 
 ---
 
@@ -90,7 +90,7 @@ Some purifiers advertise:
 - Ozone generation
 - "Plasma" technologies
 
-These may not provide meaningful benefits over a well-designed HEPA purifier, and ozone can irritate the lungs. Many indoor-air experts recommend prioritizing mechanical filtration (HEPA + carbon) first. [^2]
+These may not provide meaningful benefits over a well-designed HEPA purifier, and ozone can irritate the lungs. Many indoor-air experts recommend prioritizing mechanical filtration (HEPA + carbon) first. [fn2]
 
 ---
 
@@ -107,13 +107,48 @@ A good bedroom air purifier should ideally have:
 
 ### Example products worth considering
 
-| Attribute | Coway Airmega 100 ilmanpuhdistin  €169.00•POWER.fi + others | Philips PureProtect Quiet 2200 Series  €279.00•Clas Ohlson FI + others | IKEA STARKVIND Air purifier  €149.00•IKEA |
-| --- | --- | --- | --- |
-| Bedroom-focused | Yes | Yes | Yes |
-| HEPA-style particle filtration | Yes | Yes | Yes |
-| Quiet operation emphasis | Good | Strong | Moderate |
-| Smart features | Limited | More extensive | Available on some versions |
-| Budget level | Mid-range | Mid-to-premium | Budget-to-mid |
+<table>
+  <thead>
+    <tr>
+      <th>Attribute</th>
+      <th>Coway Airmega 100 ilmanpuhdistin €169.00•POWER.fi + others</th>
+      <th>Philips PureProtect Quiet 2200 Series €279.00•Clas Ohlson FI + others</th>
+      <th>IKEA STARKVIND Air purifier €149.00•IKEA</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Bedroom-focused</td>
+      <td>Yes</td>
+      <td>Yes</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>HEPA-style particle filtration</td>
+      <td>Yes</td>
+      <td>Yes</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Quiet operation emphasis</td>
+      <td>Good</td>
+      <td>Strong</td>
+      <td>Moderate</td>
+    </tr>
+    <tr>
+      <td>Smart features</td>
+      <td>Limited</td>
+      <td>More extensive</td>
+      <td>Available on some versions</td>
+    </tr>
+    <tr>
+      <td>Budget level</td>
+      <td>Mid-range</td>
+      <td>Mid-to-premium</td>
+      <td>Budget-to-mid</td>
+    </tr>
+  </tbody>
+</table>
 
 If you tell me:
 
@@ -122,11 +157,3 @@ If you tell me:
 3. and your budget,
 
 I can narrow it down to the most suitable models for your specific room.
-
-[^1]: [epa.gov](https://www.epa.gov/indoor-air-quality-iaq/guide-air-cleaners-home?utm_source=chatgpt.com)
-
-[^2]: [epa.gov](https://www.epa.gov/indoor-air-quality-iaq/what-hepa-filter?utm_source=chatgpt.com)
-
-[^3]: [wired.com](https://www.wired.com/story/youre-probably-using-your-air-purifier-wrong?utm_source=chatgpt.com)
-
-[^4]: [techradar.com](https://www.techradar.com/home/air-quality/how-to-choose-an-air-purifier-for-hay-fever?utm_source=chatgpt.com)

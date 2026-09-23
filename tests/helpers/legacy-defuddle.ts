@@ -10,7 +10,8 @@
 
 import { Defuddle as DefuddleClass } from '../../src/defuddle';
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
-import { renderMarkdownThroughProfile } from '../../src/stages/normalize/markdown-export-bridge';
+import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
+import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
 import type { DefuddleOptions, DefuddleResponse } from '../../src/types';
 
 export async function Defuddle(
@@ -39,13 +40,25 @@ export async function Defuddle(
 
 	const effectiveOptions = options ?? {};
 	if (effectiveOptions.markdown || effectiveOptions.separateMarkdown) {
-		const markdown = renderMarkdownThroughProfile(doc, result.content, {
+		// RFC-6101 Story C: the legacy flavor/bridge is deleted; the test
+		// helper renders markdown through the hard-fork exporter registry
+		// (commonmark, the CLI target) from the validated Profile.
+		const built = buildValidatedContentProfile(doc, result.content, {
 			title: result.title,
 			description: result.description,
 			author: result.author,
 			published: result.published,
 			site: result.site
 		});
+		let markdown = '';
+		if (built.status === 'success') {
+			const outcome = runRegisteredExporter(
+				BUILT_IN_EXPORTER_REGISTRY,
+				built.profile,
+				'commonmark'
+			);
+			if (outcome.status !== 'failure') markdown = outcome.output;
+		}
 		if (effectiveOptions.markdown) {
 			result.content = markdown;
 		} else {

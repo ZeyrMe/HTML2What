@@ -11,10 +11,11 @@
  * model RFC-5101 requires.
  *
  * Module constraints (same boundary as `./contracts`):
- * - DOM-free: runtime imports are limited to `./contracts` and the
- *   RFC-5102 exporter inside `./legacy-markdown/` (itself DOM-free and
- *   module-boundary-gated); `profile/*` stays type-only, so the
- *   module-boundary gate accepts this file unchanged.
+ * - DOM-free: runtime imports are limited to `./contracts` and the built-in
+ *   Profile renderers under `./commonmark`, `./gfm`, `./obsidian`,
+ *   `./html` and `./plain-text` (all DOM-free and module-boundary-gated);
+ *   `profile/*` stays type-only, so the module-boundary gate accepts this
+ *   file unchanged.
  * - No module-level mutable state: the built-in registry is created once
  *   via `createExporterRegistry` and deeply frozen; lookups return frozen
  *   results and never mutate anything.
@@ -22,19 +23,11 @@
  *   `RangeError`; unknown lookups return a frozen `unknown-format` result
  *   instead of guessing.
  *
- * Honest renderer status: as of RFC-5102 Story C the `markdown` entry is
- * backed by the executable `LegacyProfileMarkdownExporter` — the DOM-free
- * Profile visitor over the legacy markdown flavor. It consumes a
- * `ValidatedDocumentProfile` only; the P2 `NormalizedHtml` legacy adapter
- * is deliberately NOT wired here (it consumes a different, unvalidated
- * input contract and would let raw HTML bypass the Profile boundary).
- *
- * RFC-5202/5203/5204 Story C wiring: the built-in table now registers all
- * six built-in format families — the `markdown` format (whose
- * `formats.markdown.flavor` option routes between the legacy, CommonMark,
- * GFM and Obsidian renderers via {@link MarkdownFlavorDispatcher}) plus
- * the dedicated `commonmark`, `gfm`, `obsidian`, `html` and `plain`
- * formats with their own exporters. All renderers consume a
+ * RFC-6101 Story C: the legacy `markdown` flavor family (the RFC-5102/5103
+ * compatibility target, its `MarkdownFlavorDispatcher` and the legacy
+ * renderer behind it) is deleted. The registry serves exactly the five
+ * hard-fork formats — `commonmark`, `gfm`, `obsidian`, `html`, `plain` —
+ * each backed by its own Profile renderer consuming a
  * `ValidatedDocumentProfile` only.
  */
 
@@ -56,7 +49,6 @@ import type {
 } from "./contracts";
 import type { ProfileNodeKind } from "../profile/nodes";
 import type { ValidatedDocumentProfile } from "../profile/validation/exporter";
-import { LegacyProfileMarkdownExporter } from "./legacy-markdown/profile/exporter";
 import { CommonMarkProfileExporter } from "./commonmark/exporter";
 import { GfmProfileExporter } from "./gfm/exporter";
 import { ObsidianMarkdownProfileExporter } from "./obsidian/exporter";
@@ -75,9 +67,9 @@ export interface RegisteredExporterCapability {
 }
 
 /**
- * One registered format entry. `renderer` is `null` while the format has no
- * executable Profile renderer yet (RFC-5102 for `markdown`); it is never a
- * partial or fake implementation.
+ * One registered format entry. `renderer` is the executable Profile exporter
+ * for the format; every built-in entry registers one (no partial or fake
+ * implementations).
  */
 export interface RegisteredExporter {
 	readonly format: ExportFormat;
@@ -250,69 +242,13 @@ export function createExporterRegistry(
 }
 
 /**
- * The `markdown` format's flavor dispatcher (RFC-5202/5203 Story C wiring).
- *
- * The `markdown` format keeps its P5.1 meaning — the legacy dialect — but
- * its `formats.markdown.flavor` option can now select any of the four
- * registered markdown renderers. The dispatcher canonicalizes the options
- * once, reads the flavor, and delegates to the matching exporter with the
- * dedicated format id that exporter serves. Stateless; holds no mutable
- * state so concurrent export calls cannot interfere.
- */
-class MarkdownFlavorDispatcher implements ProfileExporter {
-	private readonly legacy: ProfileExporter =
-		new LegacyProfileMarkdownExporter();
-	private readonly commonmark: ProfileExporter =
-		new CommonMarkProfileExporter();
-	private readonly gfm: ProfileExporter = new GfmProfileExporter();
-	private readonly obsidian: ProfileExporter =
-		new ObsidianMarkdownProfileExporter();
-
-	export(
-		profile: ValidatedDocumentProfile,
-		format: ExportFormat,
-		options?: ExporterOptions,
-	): ExportOutcome {
-		const canonicalOptions = createExporterOptions(options);
-		const flavor =
-			canonicalOptions.formats?.markdown?.flavor ?? "legacy-markdown";
-		const delegate: ProfileExporter =
-			flavor === "legacy-markdown"
-				? this.legacy
-				: flavor === "commonmark"
-					? this.commonmark
-					: flavor === "gfm"
-						? this.gfm
-						: this.obsidian;
-		return delegate.export(
-			profile,
-			flavor === "legacy-markdown" ? "markdown" : flavor,
-			canonicalOptions,
-		);
-	}
-}
-
-/**
- * The built-in registry (RFC-5101 Story C; widened by the RFC-5202/5203/5204
- * Story C wiring). Static and deeply frozen.
- *
- * `markdown` is registered with its media type, no per-kind capability
- * declaration yet (the RFC-5201 matrix owns that) and the executable
- * {@link MarkdownFlavorDispatcher} (legacy flavor by default). The
- * dedicated `commonmark`/`gfm`/`obsidian` formats are wired to their own
- * exporters, `html`/`plain` to the RFC-5204 exporters. None of them is
- * backed by the P2 `NormalizedHtml` legacy exporter: that exporter consumes
- * a different input contract and wiring it here would let unvalidated HTML
- * bypass the Profile boundary.
+ * The built-in registry (RFC-5101 Story C; widened by RFC-5202/5203/5204
+ * Story C; narrowed to the hard-fork format set by RFC-6101 Story C).
+ * Static and deeply frozen. Every entry is backed by its own executable
+ * Profile exporter consuming a `ValidatedDocumentProfile` only.
  */
 export const BUILT_IN_EXPORTER_REGISTRY: ExporterRegistry =
 	createExporterRegistry([
-		{
-			format: "markdown",
-			mediaType: "text/markdown",
-			capabilities: [],
-			renderer: new MarkdownFlavorDispatcher(),
-		},
 		{
 			format: "commonmark",
 			mediaType: "text/markdown",

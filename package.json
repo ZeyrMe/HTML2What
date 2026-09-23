@@ -73,8 +73,6 @@
 		"release:check": "node scripts/release/check-metadata.mjs --write && node scripts/release/check-pack.mjs",
 		"release:pipeline": "node scripts/release/pipeline.mjs",
 		"release:drill": "node scripts/release/release-drill.mjs --write",
-		"compatibility:manifest": "node scripts/compatibility/baseline-manifest.mjs",
-		"compatibility:report": "node scripts/compatibility/baseline-manifest.mjs --write docs/generated/release/markdown-current-manifest.json && node scripts/compatibility/compatibility-report.mjs --baseline docs/generated/release/markdown-baseline-manifest.json --current docs/generated/release/markdown-current-manifest.json",
 		"test:update-hardfork-goldens": "UPDATE_HARD_FORK_GOLDENS=1 TZ=UTC vitest run tests/contract/hard-fork-golden.test.ts"
 	},
 	"keywords": [
@@ -106,13 +104,11 @@
 	},
 	"optionalDependencies": {
 		"linkedom": "^0.18.12",
-		"temml": "^0.13.3",
-		"turndown": "^7.2.0"
+		"temml": "^0.13.3"
 	},
 	"devDependencies": {
 		"@types/jsdom": "^21.1.6",
 		"@types/node": "^24.13.5",
-		"@types/turndown": "^5.0.5",
 		"concurrently": "^8.2.2",
 		"jsdom": "^24.0.0",
 		"terser-webpack-plugin": "^5.3.14",

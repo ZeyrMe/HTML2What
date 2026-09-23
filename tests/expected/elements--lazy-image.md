@@ -36,6 +36,7 @@ Node.js provides a way to collect data about CPU with two command lines.
 ```
 node --prof app.js
 ```
+
 ![](https://miro.medium.com/max/60/1*e7gjTlzi55udTXbbPeEs2A.png?q=20)
 
 Output of — prof

@@ -1,6 +1,7 @@
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 import { Defuddle } from '../../src/defuddle';
-import { toMarkdown } from '../../src/markdown';
+import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
+import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
 import { countWords } from '../../src/utils';
 import { buildFrontmatter } from '../../src/frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA, DEFAULT_UA, FETCH_TIMEOUT } from '../../src/fetch';
@@ -20,11 +21,30 @@ async function defuddleHtmlAsync(html: string, targetUrl: string, language?: str
 	return createDefuddle(html, targetUrl, { language }).parseAsync();
 }
 
+/**
+ * RFC-6101 Story C: the worker's markdown target is the hard-fork `gfm`
+ * exporter routed through the validated-Profile boundary. The legacy
+ * Turndown renderer and the old `toMarkdown` response mutation are deleted;
+ * this helper is pure — the response object is never mutated.
+ */
+export function htmlFragmentToMarkdown(html: string, url: string): string {
+	const doc = parseLinkedomHTML('<!DOCTYPE html><html><body></body></html>', url);
+	const built = buildValidatedContentProfile(doc, html);
+	if (built.status !== 'success') return '';
+	const outcome = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, built.profile, 'gfm', {
+		common: { baseUrl: url }
+	});
+	return outcome.status === 'failure' ? '' : outcome.output;
+}
+
+function contentMarkdown(result: DefuddleResponse, targetUrl: string): string {
+	return htmlFragmentToMarkdown(result.content, targetUrl);
+}
+
 export function parseHtml(html: string, url: string): DefuddleResponse & { contentHtml?: string } {
 	const result = defuddleHtml(html, url);
 	const contentHtml = result.content;
-	toMarkdown(result, { markdown: true }, url);
-	return { ...result, contentHtml };
+	return { ...result, content: contentMarkdown(result, url), contentHtml };
 }
 
 function isYouTubeUrl(url: string): boolean {
@@ -158,13 +178,11 @@ export async function convertToMarkdown(targetUrl: string, language?: string): P
 	// YouTube: bypass page fetch — use oEmbed + InnerTube API to avoid 429 rate-limiting
 	if (isYouTubeUrl(targetUrl)) {
 		const result = await fetchYouTubeContent(targetUrl, language);
-		toMarkdown(result, { markdown: true }, targetUrl);
-		return result;
+		return { ...result, content: contentMarkdown(result, targetUrl) };
 	}
 	if (isRedditUrl(targetUrl)) {
 		const result = await fetchRedditContent(targetUrl, language);
-		toMarkdown(result, { markdown: true }, targetUrl);
-		return result;
+		return { ...result, content: contentMarkdown(result, targetUrl) };
 	}
 
 	const initialUA = getInitialUA(targetUrl);
@@ -183,23 +201,19 @@ export async function convertToMarkdown(targetUrl: string, language?: string): P
 			const rawMarkdown = extractRawMarkdown(botHtml);
 			if (rawMarkdown) {
 				const botResult = await defuddleHtmlAsync(botHtml, targetUrl, language);
-				botResult.content = cleanMarkdownContent(rawMarkdown);
-				botResult.wordCount = countWords(botResult.content);
-				return botResult;
+				const raw = cleanMarkdownContent(rawMarkdown);
+				return { ...botResult, content: raw, wordCount: countWords(raw) };
 			}
 			const botResult = await defuddleHtmlAsync(botHtml, targetUrl, language);
 			if (botResult.wordCount > 0) {
-				toMarkdown(botResult, { markdown: true }, targetUrl);
-				return botResult;
+				return { ...botResult, content: contentMarkdown(botResult, targetUrl) };
 			}
 		} catch (e) {
 			// Bot UA may be blocked — fall through to original result
 		}
 	}
 
-	toMarkdown(result, { markdown: true }, targetUrl);
-
-	return result;
+	return { ...result, content: contentMarkdown(result, targetUrl) };
 }
 
 export function formatResponse(result: DefuddleResponse, sourceUrl: string): string {

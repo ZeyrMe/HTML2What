@@ -7,12 +7,8 @@
 }
 ```
 
-The first observation is notable.[^1]
+The first observation is notable.[fn1]
 
-The second finding contradicts it.[^2]
+The second finding contradicts it.[fn2]
 
 Both deserve further study.
-
-[^1]: First note with supporting detail.
-
-[^2]: Second note with additional context.

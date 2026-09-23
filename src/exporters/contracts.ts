@@ -11,14 +11,11 @@
  * - DOM-free: no runtime imports at all (no Document/URL/rules/stages/find/
  *   filter/source dependencies), no host globals, no concrete linkedom/JSDOM
  *   classes. It can be imported in any environment without a DOM.
- * - P2 transition input is `NormalizedHtml` — a branded HTML string that only
- *   this module can mint. P5 migrates the formal input to a validated
- *   `DocumentProfile` brand (see below).
  * - No global or module-level mutable state; every factory returns freshly
  *   frozen objects, so concurrent export calls cannot share or leak state.
  *
- * RFC-5101 Story A (P5) — formal profile-based contract, appended below the
- * P2 surface (which stays intact for the legacy markdown transition):
+ * RFC-5101 Story A (P5) / RFC-6101 Story C — the profile-based contract is
+ * the only exporter boundary:
  * - The formal input is a `ValidatedDocumentProfile` brand. The brand is
  *   fully opaque to this module: its key is declared module-privately in
  *   the RFC-5101 Story B validation boundary (`profile/validation/exporter`)
@@ -51,108 +48,18 @@ import type { ProfileNodeKind } from "../profile/nodes";
 import type { BehaviorFallbackStrategy } from "../profile/behaviors/types";
 import type { ValidatedDocumentProfile } from "../profile/validation/exporter";
 
-declare const normalizedHtmlBrand: unique symbol;
-
-/**
- * HTML that has already crossed the normalization boundary (P2 transition
- * input). The brand can only be attached via `createNormalizedHtml`, so plain
- * strings — let alone `Document` or `Element` values — cannot sneak in.
- */
-export type NormalizedHtml = string & { readonly [normalizedHtmlBrand]: true };
-
-/**
- * Brand `html` as normalized input for an exporter. Pure: the primitive
- * string is returned as-is (not wrapped, not frozen), only its compile-time
- * type changes.
- */
-export function createNormalizedHtml(html: string): NormalizedHtml {
-	return html as NormalizedHtml;
-}
-
-/** Markdown flavors an exporter may emit. P2 ships only the legacy flavor. */
-export type ExportFlavor = "legacy-markdown";
-
-/**
- * Expression-policy options for one export call. This describes *how* to
- * render, never *what* content to pick: page-matching rules must not travel
- * through here.
- */
-export interface ExportOptions {
-	/** Output flavor. Defaults to `'legacy-markdown'`. */
-	readonly flavor?: ExportFlavor;
-	/** Prepend YAML frontmatter from computed metadata. Defaults to `false`. */
-	readonly includeFrontmatter?: boolean;
-}
-
-/** Default option values. Frozen; never mutate or derive state from it. */
-export const DEFAULT_EXPORT_OPTIONS: Readonly<ExportOptions> = Object.freeze({
-	flavor: "legacy-markdown",
-	includeFrontmatter: false,
-});
-
-/**
- * One exporter diagnostic: a stable machine-readable code plus the number of
- * occurrences (e.g. unknown elements that took the defined fallback).
- */
-export interface ExporterDiagnostic {
-	readonly code: string;
-	readonly count: number;
-}
-
-/** The outcome of one export call. Frozen by `createExporterResult`. */
-export interface ExporterResult {
-	/** Rendered output in the format named by `mediaType`. */
-	readonly output: string;
-	/** Media type of `output`, e.g. `'text/markdown'`. */
-	readonly mediaType: string;
-	/** Frozen, possibly empty diagnostic list. */
-	readonly diagnostics: readonly ExporterDiagnostic[];
-}
-
-/** Input accepted by `createExporterResult`; `diagnostics` may be omitted. */
-export interface ExporterResultInput {
-	readonly output: string;
-	readonly mediaType: string;
-	readonly diagnostics?: readonly ExporterDiagnostic[];
-}
-
-/**
- * The exporter port. Implementations receive normalized input plus options
- * only — no `Document`, URL, rules, or find/filter results — and return a
- * frozen `ExporterResult`.
- */
-export interface Exporter<I, O> {
-	export(input: I, options?: ExportOptions): O;
-}
-
-/**
- * Create a frozen `ExporterResult`. Diagnostics default to an empty frozen
- * array; provided diagnostics are copied entry by entry, then frozen, so the
- * caller's arrays and objects are never aliased or mutated.
- */
-export function createExporterResult(
-	result: ExporterResultInput,
-): ExporterResult {
-	const diagnostics: readonly ExporterDiagnostic[] = result.diagnostics
-		? result.diagnostics.map((diagnostic) =>
-				Object.freeze({ ...diagnostic }),
-			)
-		: [];
-	return Object.freeze({
-		output: result.output,
-		mediaType: result.mediaType,
-		diagnostics: Object.freeze(diagnostics),
-	});
-}
-
+// RFC-6101 Story C: the P2 legacy transition surface (`NormalizedHtml`,
+// `ExportOptions`/`ExportFlavor`, `ExporterResult`/`createExporterResult`)
+// existed only for the legacy Turndown markdown adapter and was deleted
+// together with it. The P5 profile-based contract below is the only
+// exporter boundary.
 // ---------------------------------------------------------------------------
 // RFC-5101 Story A (P5) — formal profile-based exporter contract.
 //
 // This section is the successor boundary: a validated `DocumentProfile` brand
 // in, a closed-set format and closed-set options, and a discriminated
 // success/lossy/failure outcome carrying output/mediaType, catalog
-// diagnostics with profile paths, and a capability summary. The P2 section
-// above stays untouched for the legacy markdown transition.
+// diagnostics with profile paths, and a capability summary.
 // ---------------------------------------------------------------------------
 
 /**
@@ -173,16 +80,15 @@ export type { ValidatedDocumentProfile };
  * Closed set of registered built-in export formats. The value selects the
  * exporter (the RFC-5101 Story C registry wires this set to the static
  * built-in table); it is never code — no remote or host-supplied
- * implementations. RFC-5202/5203/5204 Story C widened the set from the
- * P5.1 `markdown`-only set to the six built-in format families the
- * RFC-5201 capability matrix covers.
+ * implementations. RFC-5202/5203/5204 Story C registered the built-in
+ * format families of the RFC-5201 capability matrix. RFC-6101 Story C
+ * removed the legacy `markdown` flavor family from the closed set.
  */
 export type ExportFormat =
-	"markdown" | "commonmark" | "gfm" | "obsidian" | "html" | "plain";
+	"commonmark" | "gfm" | "obsidian" | "html" | "plain";
 
 /** Stable enumeration of {@link ExportFormat} values (deterministic order). */
 export const EXPORT_FORMATS: readonly ExportFormat[] = Object.freeze([
-	"markdown",
 	"commonmark",
 	"gfm",
 	"obsidian",
@@ -251,26 +157,8 @@ export interface CommonExportOptions {
 	readonly failurePolicy?: ExportFailurePolicy;
 }
 
-/**
- * Closed set of markdown dialects selectable for the `markdown` format.
- * P5.1 froze the legacy renderer as the only dialect; RFC-5202/5203 Story C
- * widened the set with the CommonMark, GFM and Obsidian flavors so the
- * `markdown` format can route between the four registered markdown
- * renderers (the dedicated `commonmark`/`gfm`/`obsidian` formats always
- * render their own dialect regardless of this option).
- */
-export type MarkdownFlavor =
-	"legacy-markdown" | "commonmark" | "gfm" | "obsidian";
-
-/** Dialect options for the `markdown` format. Closed set. */
-export interface MarkdownFormatOptions {
-	/** Markdown dialect to render. Default `'legacy-markdown'`. */
-	readonly flavor?: MarkdownFlavor;
-}
-
 /** Per-format options, keyed by closed-set format name. */
 export interface ExportFormatOptions {
-	readonly markdown?: MarkdownFormatOptions;
 	readonly plain?: PlainFormatOptions;
 	readonly html?: HtmlFormatOptions;
 }
@@ -329,12 +217,6 @@ export const DEFAULT_COMMON_EXPORT_OPTIONS: Readonly<CommonExportOptions> =
 		failurePolicy: "lossy",
 	});
 
-/** Frozen defaults for {@link MarkdownFormatOptions}. */
-export const DEFAULT_MARKDOWN_FORMAT_OPTIONS: Readonly<MarkdownFormatOptions> =
-	Object.freeze({
-		flavor: "legacy-markdown",
-	});
-
 /** Frozen defaults for {@link PlainFormatOptions}. */
 export const DEFAULT_PLAIN_FORMAT_OPTIONS: Readonly<PlainFormatOptions> =
 	Object.freeze({
@@ -353,7 +235,6 @@ export const DEFAULT_EXPORTER_OPTIONS: Readonly<ExporterOptions> =
 	Object.freeze({
 		common: DEFAULT_COMMON_EXPORT_OPTIONS,
 		formats: Object.freeze({
-			markdown: DEFAULT_MARKDOWN_FORMAT_OPTIONS,
 			plain: DEFAULT_PLAIN_FORMAT_OPTIONS,
 			html: DEFAULT_HTML_FORMAT_OPTIONS,
 		}),
@@ -372,7 +253,6 @@ export function createExporterOptions(
 	options?: ExporterOptions,
 ): ExporterOptions {
 	const common = options?.common;
-	const markdown = options?.formats?.markdown;
 	const plain = options?.formats?.plain;
 	const html = options?.formats?.html;
 	return Object.freeze({
@@ -390,12 +270,6 @@ export function createExporterOptions(
 				"lossy",
 		}),
 		formats: Object.freeze({
-			markdown: Object.freeze({
-				flavor:
-					markdown?.flavor ??
-					DEFAULT_MARKDOWN_FORMAT_OPTIONS.flavor ??
-					"legacy-markdown",
-			}),
 			plain: Object.freeze({
 				includeLinkUrls: plain?.includeLinkUrls ?? false,
 			}),

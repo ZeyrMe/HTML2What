@@ -1,5 +1,5 @@
 import { parseHTML } from 'linkedom';
-import { createMarkdownContent } from '../../src/markdown';
+import { htmlFragmentToMarkdown } from './convert';
 import { getDocsPage } from './docs';
 import { getPricingPage } from './pricing';
 import { getTermsPage } from './terms';
@@ -21,7 +21,7 @@ export function pageToMarkdown(html: string, url: string): string {
 	// Standalone documentation needs that title in the Markdown itself.
 	const heading = article.querySelector('.docs-title h1');
 	if (!heading) throw new Error('Documentation page is missing its title');
-	const title = createMarkdownContent(`<p>${heading.innerHTML}</p>`, url);
+	const title = htmlFragmentToMarkdown(`<p>${heading.innerHTML}</p>`, url);
 	heading.remove();
 	const codeBlocks: [string, string][] = [];
 	for (const block of article.querySelectorAll('[data-code-block]')) {
@@ -46,7 +46,7 @@ export function pageToMarkdown(html: string, url: string): string {
 		if (href) link.setAttribute('href', new URL(href, url).href);
 	}
 	const content = [...article.querySelectorAll(':scope > .docs-title, :scope > .markdown-doc, :scope > .docs-updated')].map(node => node.outerHTML).join('\n');
-	let markdown = createMarkdownContent(content, url);
+	let markdown = htmlFragmentToMarkdown(content, url);
 	for (const [marker, code] of codeBlocks) markdown = markdown.replace(marker, () => code);
 	return `# ${title}\n\n${markdown.trim()}\n`;
 }

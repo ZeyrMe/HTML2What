@@ -28,7 +28,7 @@ function validatedProfile() {
 
 function registryEntry(overrides: Record<string, unknown> = {}): RegisteredExporterInput {
 	return {
-		format: 'markdown',
+		format: 'commonmark',
 		mediaType: 'text/markdown',
 		capabilities: [],
 		renderer: null,
@@ -37,11 +37,13 @@ function registryEntry(overrides: Record<string, unknown> = {}): RegisteredExpor
 }
 
 describe('RFC-5101 Story C built-in exporter registry', () => {
-	test('enumerates a frozen built-in registry with the Story C markdown renderer', () => {
+	test('enumerates a frozen hard-fork registry without the legacy markdown format', () => {
 		const registry = BUILT_IN_EXPORTER_REGISTRY;
-		const lookup = registry.lookup('markdown');
+		const lookup = registry.lookup('commonmark');
 
-		expect(registry.formats).toEqual(['commonmark', 'gfm', 'html', 'markdown', 'obsidian', 'plain']);
+		// RFC-6101 Story C: the legacy `markdown` flavor family is deleted.
+		expect(registry.formats).toEqual(['commonmark', 'gfm', 'html', 'obsidian', 'plain']);
+		expect(registry.lookup('markdown').status).toBe('unknown-format');
 		expect(Object.isFrozen(registry)).toBe(true);
 		expect(Object.isFrozen(registry.formats)).toBe(true);
 		expect(lookup.status).toBe('found');
@@ -52,7 +54,7 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 		expect(Object.isFrozen(lookup.exporter)).toBe(true);
 		expect(Object.isFrozen(lookup.exporter.capabilities)).toBe(true);
 
-		const result = runRegisteredExporter(registry, validatedProfile(), 'markdown');
+		const result = runRegisteredExporter(registry, validatedProfile(), 'commonmark');
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
 		expect(result.output).toBe('');
@@ -67,7 +69,7 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 		expect(first).toEqual({
 			status: 'unknown-format',
 			format: 'rtf',
-			registeredFormats: ['commonmark', 'gfm', 'html', 'markdown', 'obsidian', 'plain']
+			registeredFormats: ['commonmark', 'gfm', 'html', 'obsidian', 'plain']
 		});
 		expect(first).toEqual(second);
 		expect(Object.isFrozen(first)).toBe(true);
@@ -90,7 +92,7 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 		]);
 		capabilities.reverse();
 
-		const lookup = registry.lookup('markdown');
+		const lookup = registry.lookup('commonmark');
 		expect(lookup.status).toBe('found');
 		if (lookup.status !== 'found') return;
 		expect(lookup.exporter.capabilities).toEqual([
@@ -129,7 +131,7 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 		const registry: ExporterRegistry = createExporterRegistry([registryEntry({ renderer })]);
 		const profile = validatedProfile();
 		const options = { common: { includeFrontmatter: true } };
-		const lookup = registry.lookup('markdown');
+		const lookup = registry.lookup('commonmark');
 		expect(lookup.status).toBe('found');
 		if (lookup.status !== 'found' || lookup.exporter.renderer === null) return;
 		expect(lookup.exporter.renderer).not.toBe(renderer);
@@ -137,7 +139,7 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 		expect(Object.isFrozen(renderer)).toBe(false);
 		renderer.export = vi.fn(() => createExportSuccess({ output: 'tampered', mediaType: 'text/markdown' }));
 
-		const result = runRegisteredExporter(registry, profile, 'markdown', options);
+		const result = runRegisteredExporter(registry, profile, 'commonmark', options);
 
 		expect(result).toEqual({
 			status: 'success',
@@ -147,6 +149,6 @@ describe('RFC-5101 Story C built-in exporter registry', () => {
 			capabilities: { entries: [] }
 		});
 		expect(exportSpy).toHaveBeenCalledOnce();
-		expect(exportSpy).toHaveBeenCalledWith(profile, 'markdown', options);
+		expect(exportSpy).toHaveBeenCalledWith(profile, 'commonmark', options);
 	});
 });

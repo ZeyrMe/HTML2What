@@ -9,6 +9,6 @@
 
 ## Authors
 
-Rafael Rafailov<sup>2</sup>, Archit Sharma<sup>1</sup>, Eric Mitchell<sup>1</sup>
+Rafael Rafailov%%DEFSUP-TOKEN-0-TOKEN%%, Archit Sharma%%DEFSUP-TOKEN-1-TOKEN%%, Eric Mitchell%%DEFSUP-TOKEN-2-TOKEN%%
 
 This is the actual article content that follows the author section. The paper presents a novel approach to reinforcement learning from human feedback.

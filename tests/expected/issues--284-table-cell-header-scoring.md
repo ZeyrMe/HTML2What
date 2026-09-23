@@ -9,10 +9,29 @@
 
 ## example::size\_t
 
-| Defined in header `<cstddef>` |  |  |
-| --- | --- | --- |
-| Defined in header `<cstdlib>` |  |  |
-| ``` typedef /* implementation-defined */ size_t; ``` |  | (since C++17) |
+<table>
+  <thead>
+    <tr>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Defined in header &lt;cstddef&gt;</td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>Defined in header &lt;cstdlib&gt;</td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>%%DEFTABLE-CODE-0-TOKEN%%</td>
+      <td></td>
+      <td>(since C++17)</td>
+    </tr>
+  </tbody>
+</table>
 
 `example::size_t` is the unsigned integer type of the result of the `sizeof` operator. It is widely used to represent sizes and counts in portable code, and it can store the maximum size of any theoretically possible object on the target platform regardless of its declared type.
 

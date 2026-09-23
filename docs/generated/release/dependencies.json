@@ -2,15 +2,8 @@
 	"name": "defuddle",
 	"version": "0.19.4",
 	"license": "MIT",
-	"dependencyCount": 21,
+	"dependencyCount": 19,
 	"dependencies": [
-		{
-			"name": "@mixmark-io/domino",
-			"version": "2.2.0",
-			"license": "BSD-2-Clause",
-			"licenseSource": "curated-override",
-			"allowed": true
-		},
 		{
 			"name": "@xmldom/xmldom",
 			"version": "0.9.12",
@@ -135,13 +128,6 @@
 			"version": "0.13.3",
 			"license": "MIT",
 			"licenseSource": "package-lock",
-			"allowed": true
-		},
-		{
-			"name": "turndown",
-			"version": "7.2.0",
-			"license": "MIT",
-			"licenseSource": "curated-override",
 			"allowed": true
 		},
 		{

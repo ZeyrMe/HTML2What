@@ -19,7 +19,7 @@
  * - {@link validateExporterOptions} fail-closed validates the closed
  *   `ExporterOptions` schema (unknown keys at every level, unknown format
  *   namespace entries, `baseUrl` string, `includeFrontmatter` boolean,
- *   `failurePolicy` lossy|fail, markdown flavor legacy-markdown). Fields
+ *   `failurePolicy` lossy|fail). Fields
  *   whose own key is present but whose value is `undefined` are rejected —
  *   nothing is silently defaulted, dropped, or coerced. Success returns the
  *   deep-frozen canonical options produced by the Story A factory. The
@@ -58,8 +58,6 @@ import type {
 	ExporterOptions,
 	HtmlExportMode,
 	HtmlFormatOptions,
-	MarkdownFormatOptions,
-	MarkdownFlavor,
 	PlainFormatOptions,
 } from "../../exporters/contracts";
 import { createExporterOptions } from "../../exporters/contracts";
@@ -109,7 +107,6 @@ void COMMON_OPTION_KEYS_MATCH_CLOSED_SET;
 
 /** Runtime mirror of the `formats` namespace keys (closed format set). */
 const FORMAT_NAMESPACE_KEYS = Object.freeze([
-	"markdown",
 	"plain",
 	"html",
 ] as const);
@@ -121,15 +118,6 @@ const FORMAT_NAMESPACE_KEYS_MATCH_CLOSED_SET: ClosedSetIdentity<
 > = true;
 void FORMAT_NAMESPACE_KEYS_MATCH_CLOSED_SET;
 
-/** Runtime mirror of the `markdown` format option keys. */
-const MARKDOWN_OPTION_KEYS = Object.freeze(["flavor"] as const);
-
-/** Fails to compile unless the mirror matches the type exactly. */
-const MARKDOWN_OPTION_KEYS_MATCH_CLOSED_SET: ClosedSetIdentity<
-	(typeof MARKDOWN_OPTION_KEYS)[number],
-	OptionKeys<MarkdownFormatOptions>
-> = true;
-void MARKDOWN_OPTION_KEYS_MATCH_CLOSED_SET;
 
 /** Runtime mirror of the `plain` format option keys. */
 const PLAIN_OPTION_KEYS = Object.freeze(["includeLinkUrls"] as const);
@@ -171,21 +159,6 @@ const FAILURE_POLICIES_MATCH_CLOSED_SET: ClosedSetIdentity<
 > = true;
 void FAILURE_POLICIES_MATCH_CLOSED_SET;
 
-/** Runtime mirror of the {@link MarkdownFlavor} closed set. */
-const MARKDOWN_FLAVORS = Object.freeze([
-	"legacy-markdown",
-	"commonmark",
-	"gfm",
-	"obsidian",
-] as const);
-
-/** Fails to compile unless the mirror matches the type exactly. */
-const MARKDOWN_FLAVORS_MATCH_CLOSED_SET: ClosedSetIdentity<
-	(typeof MARKDOWN_FLAVORS)[number],
-	MarkdownFlavor
-> = true;
-void MARKDOWN_FLAVORS_MATCH_CLOSED_SET;
-
 // ---------------------------------------------------------------------------
 // The validated-profile brand (Story B mint).
 // ---------------------------------------------------------------------------
@@ -225,7 +198,6 @@ export type ExporterBoundaryIssueCode =
 	| "options-unexpected-property"
 	| "options-common-not-an-object"
 	| "options-formats-not-an-object"
-	| "options-markdown-not-an-object"
 	| "options-plain-not-an-object"
 	| "options-plain-include-link-urls-not-boolean"
 	| "options-html-not-an-object"
@@ -233,8 +205,7 @@ export type ExporterBoundaryIssueCode =
 	| "options-html-include-metadata-not-boolean"
 	| "options-base-url-invalid"
 	| "options-include-frontmatter-not-boolean"
-	| "options-failure-policy-unknown"
-	| "options-markdown-flavor-unknown";
+	| "options-failure-policy-unknown";
 
 /** One frozen exporter-boundary validation issue. */
 export interface ExporterValidationIssue {
@@ -384,15 +355,6 @@ function isHtmlExportModeValue(value: unknown): value is HtmlExportMode {
 	return false;
 }
 
-/** Fail-closed guard for the {@link MarkdownFlavor} closed set. */
-function isMarkdownFlavorValue(value: unknown): value is MarkdownFlavor {
-	if (typeof value !== "string") return false;
-	for (const flavor of MARKDOWN_FLAVORS) {
-		if (flavor === value) return true;
-	}
-	return false;
-}
-
 /**
  * Deep-copy one plain JSON-shaped value and freeze every level of the copy.
  *
@@ -471,11 +433,11 @@ function checkClosedOptionKeys(
  * options object. Semantics:
  *
  * - Unknown keys at every level fail (`options-unexpected-property`).
- * - Namespace fields (`common`, `formats`, `formats.markdown`) whose own key
+ * - Namespace fields (`common`, `formats`) whose own key
  *   exists but whose value is not a plain object fail — an explicit
  *   `undefined` is never silently treated as "omitted".
- * - Leaf fields (`baseUrl`, `includeFrontmatter`, `failurePolicy`,
- *   `flavor`) whose own key exists must carry a closed-set, correctly typed
+ * - Leaf fields (`baseUrl`, `includeFrontmatter`, `failurePolicy`) whose
+ *   own key exists must carry a closed-set, correctly typed
  *   value; `undefined` values fail the type check instead of defaulting.
  */
 function validateOptionsSchema(
@@ -573,40 +535,6 @@ function validateOptionsSchema(
 				"format options namespace",
 				issues,
 			);
-			if (hasOwnKey(formatsRecord, "markdown")) {
-				const markdownRecord = asRecord(
-					propertyOf(formatsRecord, "markdown"),
-				);
-				if (markdownRecord === undefined) {
-					issues.push(
-						makeIssue(
-							"options-markdown-not-an-object",
-							"/formats/markdown",
-							"markdown format options must be a plain object",
-						),
-					);
-				} else {
-					checkClosedOptionKeys(
-						markdownRecord,
-						MARKDOWN_OPTION_KEYS,
-						"/formats/markdown",
-						"markdown format options",
-						issues,
-					);
-					if (hasOwnKey(markdownRecord, "flavor")) {
-						const flavor = propertyOf(markdownRecord, "flavor");
-						if (!isMarkdownFlavorValue(flavor)) {
-							issues.push(
-								makeIssue(
-									"options-markdown-flavor-unknown",
-									"/formats/markdown/flavor",
-									"flavor must be 'legacy-markdown', 'commonmark', 'gfm' or 'obsidian'",
-								),
-							);
-						}
-					}
-				}
-			}
 			if (hasOwnKey(formatsRecord, "plain")) {
 				const plainRecord = asRecord(
 					propertyOf(formatsRecord, "plain"),

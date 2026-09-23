@@ -23,7 +23,7 @@ describe('RFC-5301 public API runtime contract', () => {
 		expect(Object.isFrozen(result.profile.content)).toBe(true);
 
 		const output: ExportDocumentResult = exportDocument(result.profile, {
-			format: 'markdown'
+			format: 'commonmark'
 		});
 		expect(output.status).toBe('success');
 		if (output.status !== 'success') return;
@@ -92,7 +92,7 @@ describe('RFC-5301 public API runtime contract', () => {
 	});
 
 	test('returns structured validation failures without calling an exporter', () => {
-		const invalid = exportDocument({ profile: { content: 'not-a-profile' } }, { format: 'markdown' });
+		const invalid = exportDocument({ profile: { content: 'not-a-profile' } }, { format: 'commonmark' });
 
 		expect(invalid.status).toBe('failure');
 		if (invalid.status !== 'failure') return;
@@ -129,7 +129,7 @@ describe('RFC-5301 public API runtime contract', () => {
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
 		const invalidOptions = exportDocument(result.profile, {
-			format: 'markdown',
+			format: 'commonmark',
 			options: undefined
 		} as never);
 		expect(invalidOptions.status).toBe('failure');

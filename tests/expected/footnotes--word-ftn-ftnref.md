@@ -7,10 +7,6 @@
 }
 ```
 
-The initiative is aligned with the Action Plan [^1], a community-led alternative to traditional publishing.
+The initiative is aligned with the Action Plan [fn1], a community-led alternative to traditional publishing.
 
-The consortium includes members from multiple countries [^2].
-
-[^1]: [https://example.org/action-plan/](https://example.org/action-plan/)
-
-[^2]: Country A, Country B, Country C.
+The consortium includes members from multiple countries [fn2].

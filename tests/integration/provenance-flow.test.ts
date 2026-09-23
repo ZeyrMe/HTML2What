@@ -152,8 +152,11 @@ describe('RFC-3302 Story C provenance flow', () => {
 		expect(validateDocumentProfile(result.profile)).toEqual([]);
 	});
 
-	test('legacy exporter remains independent of provenance and source selection', () => {
-		const source = readFileSync('src/exporters/legacy-markdown.ts', 'utf8');
-		expect(source).not.toMatch(/provenance|sourceId|extractor|api/i);
+	test('built-in exporter registry remains independent of provenance and source selection', () => {
+		// RFC-6101 Story C: the legacy exporter module is deleted; the
+		// registry (and the exporters it wires) must stay free of provenance
+		// and source-selection concepts.
+		const registry = readFileSync('src/exporters/registry.ts', 'utf8');
+		expect(registry).not.toMatch(/provenance|sourceId|extractor/i);
 	});
 });

@@ -25,4 +25,4 @@ An X.com embed:
 
 A Vimeo video should stay as iframe:
 
-<iframe src="https://player.vimeo.com/video/45725193?h=a290f71a57" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen=""></iframe>
+%%DEFVIMEO-IFRAME-0-TOKEN%%

@@ -12,7 +12,7 @@
 		"version": "0.19.4",
 		"frozenCommit": "d4c4bad0dc96ca31b2383328e38061cc1490db47"
 	},
-	"productionDependencyCount": 21,
+	"productionDependencyCount": 19,
 	"warnings": [],
 	"checks": [
 		{
@@ -38,7 +38,7 @@
 		{
 			"id": "production-dependency-licenses",
 			"status": "pass",
-			"detail": "21 production dependencies, all licenses present and allowed"
+			"detail": "19 production dependencies, all licenses present and allowed"
 		},
 		{
 			"id": "sbom-shape",

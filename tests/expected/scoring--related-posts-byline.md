@@ -24,7 +24,7 @@ Modern web applications face increasing demands for speed and reliability. As tr
 The engineering team needed a solution that would allow independent deployment of services while maintaining consistency across the platform. This required rethinking the entire deployment pipeline.
 
 > "Before the migration, deploying a single change required coordinating across multiple teams and scheduling a maintenance window. Now each team can deploy independently without impacting others."
-> 
+>
 > — Jane Smith, VP of Engineering, Acme Corp
 
 ## The solution

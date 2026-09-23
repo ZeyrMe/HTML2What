@@ -13,31 +13,96 @@
 
 **File handling**
 
-| Ctrl+S | Save current file |
-| --- | --- |
-| Ctrl+O | Offer to write file ("Save as") |
-| Ctrl+R | Insert a file into current one |
-| Ctrl+X | Close buffer, exit from the editor |
+<table>
+  <thead>
+    <tr>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ctrl+S</td>
+      <td>Save current file</td>
+    </tr>
+    <tr>
+      <td>Ctrl+O</td>
+      <td>Offer to write file ("Save as")</td>
+    </tr>
+    <tr>
+      <td>Ctrl+R</td>
+      <td>Insert a file into current one</td>
+    </tr>
+    <tr>
+      <td>Ctrl+X</td>
+      <td>Close buffer, exit from the editor</td>
+    </tr>
+  </tbody>
+</table>
 
-  
-**Editing**
+%%DEFLAYOUT-BREAK-0-TOKEN%% **Editing**
 
-| Ctrl+K | Cut current line into cutbuffer |
-| --- | --- |
-| Alt+6 | Copy current line into cutbuffer |
-| Ctrl+U | Paste contents of cutbuffer |
+<table>
+  <thead>
+    <tr>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ctrl+K</td>
+      <td>Cut current line into cutbuffer</td>
+    </tr>
+    <tr>
+      <td>Alt+6</td>
+      <td>Copy current line into cutbuffer</td>
+    </tr>
+    <tr>
+      <td>Ctrl+U</td>
+      <td>Paste contents of cutbuffer</td>
+    </tr>
+  </tbody>
+</table>
 
 **Moving around**
 
-| Ctrl+A | To start of line |
-| --- | --- |
-| Ctrl+E | To end of line |
-| Ctrl+P | One line up |
-| Ctrl+N | One line down |
+<table>
+  <thead>
+    <tr>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ctrl+A</td>
+      <td>To start of line</td>
+    </tr>
+    <tr>
+      <td>Ctrl+E</td>
+      <td>To end of line</td>
+    </tr>
+    <tr>
+      <td>Ctrl+P</td>
+      <td>One line up</td>
+    </tr>
+    <tr>
+      <td>Ctrl+N</td>
+      <td>One line down</td>
+    </tr>
+  </tbody>
+</table>
 
-  
-**Information**
+%%DEFLAYOUT-BREAK-1-TOKEN%% **Information**
 
-| Ctrl+C | Report cursor position |
-| --- | --- |
-| Alt+D | Report line/word/character count |
+<table>
+  <thead>
+    <tr>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ctrl+C</td>
+      <td>Report cursor position</td>
+    </tr>
+    <tr>
+      <td>Alt+D</td>
+      <td>Report line/word/character count</td>
+    </tr>
+  </tbody>
+</table>

@@ -29,11 +29,6 @@
 				"name": "temml",
 				"version": "^0.13.3",
 				"status": "optional math rendering dependency"
-			},
-			{
-				"name": "turndown",
-				"version": "^7.2.0",
-				"status": "optional legacy markdown exporter dependency"
 			}
 		],
 		"abi": "engine consumes a standard DOM Document; no linkedom/JSDOM concrete types in contracts"
@@ -42,12 +37,11 @@
 		"entrypoints": [
 			".",
 			"./browser",
-			"./compat",
 			"./compatibility",
-			"./full",
+			"./hardfork",
 			"./node"
 		],
-		"markdownLegacy": "frozen per RFC-5103 (markdown compatibility freeze)",
+		"markdownLegacy": "removed per RFC-6101 Story C (hard-fork exporter contract)",
 		"matrix": "CommonMark, GFM, Obsidian, HTML, Plain Text exporters are shipped; capability coverage remains independently gated"
 	},
 	"profile": {

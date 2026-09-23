@@ -19,11 +19,36 @@ For example, I buy wool socks from a brand called [Darn Tough](https://darntough
 
 How many times do you wear a pair of socks before holes appear? It may sound silly, but if you amortize the price of each pair of socks over their expected number of uses, a good pair of socks is a worthwhile investment.
 
-| Quality | Price | Uses | Cost per use |
-| --- | --- | --- | --- |
-| Poor | $5 | 10 | $0.50 |
-| Good | $10 | 50 | $0.20 |
-| Best | $20 | 200 | $0.10 |
+<table>
+  <thead>
+    <tr>
+      <th>Quality</th>
+      <th>Price</th>
+      <th>Uses</th>
+      <th>Cost per use</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Poor</td>
+      <td>$5</td>
+      <td>10</td>
+      <td>$0.50</td>
+    </tr>
+    <tr>
+      <td>Good</td>
+      <td>$10</td>
+      <td>50</td>
+      <td>$0.20</td>
+    </tr>
+    <tr>
+      <td>Best</td>
+      <td>$20</td>
+      <td>200</td>
+      <td>$0.10</td>
+    </tr>
+  </tbody>
+</table>
 
 Durable socks save you money. Durable socks save you the hassle of throwing out old socks and buying new ones. Your time has value.
 

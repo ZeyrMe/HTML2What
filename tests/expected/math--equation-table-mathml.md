@@ -9,14 +9,16 @@
 
 This article describes three mathematical expressions. Each equation includes its structured representation or its original source.
 
-$$
+<div class="math-display">
 x
-$$
-$$
+</div>
+
+<div class="math-display">
 y
-$$
-$$
+</div>
+
+<div class="math-display">
 z
-$$
+</div>
 
 The expressions appear in order, with each equation occurring once. Structured MathML should remain available, while annotation-only equations retain a visible fallback.

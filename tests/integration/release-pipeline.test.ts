@@ -135,7 +135,7 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 				adapters: readonly { name: string; version: string | null }[];
 				abi: string;
 			};
-			exporter: { entrypoints: readonly string[] };
+			exporter: { entrypoints: readonly string[]; markdownLegacy: string };
 			profile: { schemaVersion: string | null };
 			ruleAbi: { status: string };
 		};
@@ -148,9 +148,11 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 		expect(report.dom.abi).toContain('standard DOM Document');
 		expect(report.dom.adapters).toEqual(expect.arrayContaining([
 			expect.objectContaining({ name: 'linkedom', version: packageJson.optionalDependencies.linkedom }),
-			expect.objectContaining({ name: 'temml', version: packageJson.optionalDependencies.temml }),
-			expect.objectContaining({ name: 'turndown', version: packageJson.optionalDependencies.turndown }),
+			expect.objectContaining({ name: 'temml', version: packageJson.optionalDependencies.temml })
 		]));
+		// RFC-6101 Story C: the legacy markdown renderer dependency is gone.
+		expect(report.dom.adapters.map(adapter => adapter.name)).not.toContain('turndown');
+		expect(report.exporter.markdownLegacy).toContain('removed per RFC-6101');
 		expect(report.exporter.entrypoints).toEqual(['.', './browser', './compatibility', './hardfork', './node']);
 		expect(report.profile.schemaVersion).toBe('1.0');
 		expect(report.ruleAbi.status).toContain('runtime package loading gate remains pending');

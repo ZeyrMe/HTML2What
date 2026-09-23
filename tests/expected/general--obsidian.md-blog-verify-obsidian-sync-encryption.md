@@ -34,6 +34,7 @@ First, get the salt used to derive your encryption key by following these steps:
 1. Make sure that Obsidian Sync is turned on.
 2. Open Developer Tools in the Obsidian app using the hotkey Cmd+Opt+I on macOS or Ctrl+Shift+I on Windows.
 3. Go to the Console and run the following code, by copy/pasting it and pressing the Return key:
+
 ```javascript
 let data = await (await fetch('https://api.obsidian.md/vault/list', {method:'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({token: JSON.parse(localStorage.getItem('obsidian-account')).token})})).json();
 let vaults = [].concat(data.shared, data.vaults);
@@ -56,6 +57,7 @@ Next, find an example of a sync event and decrypt it. Here we will use the Netwo
 3. In the WebSocket data stream, go to the Message tab. There you will see binary messages of uploads and downloads. If you aren’t seeing them, you can easily trigger one by modifying any synced note in your vault.
 4. Right click on one of them and choose `Copy message > Copy as Base64`.
 5. Using the following code, enter your password, your salt, and base64 binary data, and change the encryption version if necessary. Then, run the decryption routine in the Console (alternatively you can run it in a NodeJS prompt or script).
+
 ```javascript
 // Use the standard crypto package from NodeJS
 let crypto = require('crypto');

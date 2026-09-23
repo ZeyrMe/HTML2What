@@ -9,16 +9,20 @@
 
 Here is some content before the alerts.
 
-> [!info] Important
+> **Info**
+>
 > This is an informational alert.
 
-> [!warning] Warning
+> **Warning**
+>
 > This is a warning without a title.
 
-> [!danger] Danger
+> **Danger**
+>
 > Something went wrong.
 
-> [!success] Success
+> **Success**
+>
 > Operation completed successfully.
 
 Here is some content after the alerts.

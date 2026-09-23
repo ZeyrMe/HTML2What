@@ -1,65 +1,27 @@
 import { describe, expect, test } from 'vitest';
 import {
-	DEFAULT_EXPORT_OPTIONS,
 	DEFAULT_EXPORTER_OPTIONS,
 	DEFAULT_COMMON_EXPORT_OPTIONS,
-	DEFAULT_MARKDOWN_FORMAT_OPTIONS,
 	DEFAULT_PLAIN_FORMAT_OPTIONS,
 	createExporterCapabilitySummary,
 	createExporterOptions,
 	createExportFailure,
 	createExportLossy,
 	createExportSuccess,
-	createExporterResult,
-	createNormalizedHtml,
 	type ExportOutcome,
 	isExportFormat,
-	isExportMediaType,
-	type ExporterResult,
-	type NormalizedHtml
+	isExportMediaType
 } from '../../src/exporters/contracts';
 import * as exporterContracts from '../../src/exporters/contracts';
 
-describe('RFC-2301 Story A exporter contracts', () => {
-	test('brands normalized HTML without requiring a Document', () => {
-		const normalized: NormalizedHtml = createNormalizedHtml('<article>ready</article>');
-
-		expect(normalized).toBe('<article>ready</article>');
-		// Primitive branded strings are immutable by JavaScript semantics.
-		expect(Object.isFrozen(normalized)).toBe(true);
-	});
-
-	test('provides legacy markdown defaults and immutable exporter results', () => {
-		expect(DEFAULT_EXPORT_OPTIONS).toEqual({
-		flavor: 'legacy-markdown',
-		includeFrontmatter: false
-		});
-		expect(Object.isFrozen(DEFAULT_EXPORT_OPTIONS)).toBe(true);
-
-		const result: ExporterResult = createExporterResult({
-			output: '# ready',
-			mediaType: 'text/markdown',
-			diagnostics: [{ code: 'UNKNOWN_ELEMENT', count: 1 }]
-		});
-
-		expect(result).toEqual({
-			output: '# ready',
-			mediaType: 'text/markdown',
-			diagnostics: [{ code: 'UNKNOWN_ELEMENT', count: 1 }]
-		});
-		expect(Object.isFrozen(result)).toBe(true);
-		expect(Object.isFrozen(result.diagnostics)).toBe(true);
-	});
-
-	test('allows empty diagnostics while preserving the result schema', () => {
-		const result = createExporterResult({
-			output: '',
-			mediaType: 'text/markdown'
-		});
-
-		expect(result.output).toBe('');
-		expect(result.mediaType).toBe('text/markdown');
-		expect(result.diagnostics).toEqual([]);
+describe('RFC-6101 Story C exporter contracts', () => {
+	test('the legacy P2 transition surface is gone from the contract module', () => {
+		// The NormalizedHtml/ExportOptions/ExporterResult port existed only for
+		// the legacy Turndown markdown adapter and was deleted with it.
+		expect(exporterContracts).not.toHaveProperty('createNormalizedHtml');
+		expect(exporterContracts).not.toHaveProperty('createExporterResult');
+		expect(exporterContracts).not.toHaveProperty('DEFAULT_EXPORT_OPTIONS');
+		expect(exporterContracts).not.toHaveProperty('DEFAULT_MARKDOWN_FORMAT_OPTIONS');
 	});
 });
 
@@ -72,15 +34,14 @@ describe('RFC-5101 Story A profile exporter contract', () => {
 	test('normalizes options with defaults, copies inputs, and deeply freezes output', () => {
 		const input = {
 			common: { baseUrl: 'https://example.test/docs/', includeFrontmatter: true as const },
-			formats: { markdown: {} }
+			formats: { plain: { includeLinkUrls: true } }
 		};
 		const options = createExporterOptions(input);
 
 		expect(options).toEqual({
 			common: { baseUrl: 'https://example.test/docs/', includeFrontmatter: true, failurePolicy: 'lossy' },
 			formats: {
-				markdown: { flavor: 'legacy-markdown' },
-				plain: { includeLinkUrls: false },
+				plain: { includeLinkUrls: true },
 				html: { mode: 'fragment', includeMetadata: false }
 			}
 		});
@@ -88,19 +49,18 @@ describe('RFC-5101 Story A profile exporter contract', () => {
 		expect(Object.isFrozen(options)).toBe(true);
 		expect(Object.isFrozen(options.common)).toBe(true);
 		expect(Object.isFrozen(options.formats)).toBe(true);
-		expect(Object.isFrozen(options.formats?.markdown)).toBe(true);
 		expect(Object.isFrozen(options.formats?.plain)).toBe(true);
 		expect(DEFAULT_PLAIN_FORMAT_OPTIONS.includeLinkUrls).toBe(false);
 		expect(Object.isFrozen(DEFAULT_EXPORTER_OPTIONS)).toBe(true);
 		expect(Object.isFrozen(DEFAULT_EXPORTER_OPTIONS.common)).toBe(true);
 		expect(Object.isFrozen(DEFAULT_EXPORTER_OPTIONS.formats)).toBe(true);
 		expect(DEFAULT_COMMON_EXPORT_OPTIONS.failurePolicy).toBe('lossy');
-		expect(DEFAULT_MARKDOWN_FORMAT_OPTIONS.flavor).toBe('legacy-markdown');
 		expect(DEFAULT_PLAIN_FORMAT_OPTIONS.includeLinkUrls).toBe(false);
 	});
 
 	test('guards the closed format and media type sets', () => {
-		expect(isExportFormat('markdown')).toBe(true);
+		// RFC-6101 Story C: the legacy `markdown` flavor family is not a format.
+		expect(isExportFormat('markdown')).toBe(false);
 		expect(isExportFormat('commonmark')).toBe(true);
 		expect(isExportFormat('gfm')).toBe(true);
 		expect(isExportFormat('obsidian')).toBe(true);

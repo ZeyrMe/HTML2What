@@ -2,7 +2,8 @@
 
 import { Command } from 'commander';
 import { Defuddle } from './defuddle';
-import { renderMarkdownThroughProfile } from './stages/normalize/markdown-export-bridge';
+import { buildValidatedContentProfile } from './stages/normalize/build-content';
+import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from './exporters/registry';
 import { writeFile, readFile } from 'fs/promises';
 import { resolve } from 'path';
 import { parseLinkedomHTML } from './utils/linkedom-compat';
@@ -48,24 +49,35 @@ export async function readStdin(input: NodeJS.ReadStream = process.stdin): Promi
 	});
 }
 
+/**
+ * RFC-6101 Story C: the CLI markdown target is the hard-fork `commonmark`
+ * exporter routed through the validated-Profile boundary. The legacy flavor,
+ * its Turndown bridge and the old `DefuddleResponse` markdown mutation are
+ * deleted; the response object is never mutated here.
+ */
+function renderContentMarkdown(
+	doc: Document,
+	contentHtml: string,
+	metadata: { title?: string; description?: string; author?: string; published?: string; site?: string }
+): string {
+	const built = buildValidatedContentProfile(doc, contentHtml, metadata);
+	if (built.status !== 'success') return '';
+	const outcome = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, built.profile, 'commonmark');
+	return outcome.status === 'failure' ? '' : outcome.output;
+}
+
 export async function parseSource(source: string | undefined, options: ParseOptions, input: NodeJS.ReadStream = process.stdin): Promise<ParseResult> {
-	// The public Node entry no longer projects the legacy markdown response
-	// fields; the CLI applies the same legacy translation locally until Story C.
+	let contentMarkdown: string | undefined;
 	async function parseDoc(doc: Document): Promise<ReturnType<Defuddle['parseAsync']>> {
 		const result = await new Defuddle(doc, { ...defuddleOpts, url }).parseAsync();
 		if (defuddleOpts.markdown || defuddleOpts.separateMarkdown) {
-			const markdown = renderMarkdownThroughProfile(doc, result.content, {
+			contentMarkdown = renderContentMarkdown(doc, result.content, {
 				title: result.title,
 				description: result.description,
 				author: result.author,
 				published: result.published,
 				site: result.site
 			});
-			if (defuddleOpts.markdown) {
-				result.content = markdown;
-			} else {
-				result.contentMarkdown = markdown;
-			}
 		}
 		return result;
 	}
@@ -149,8 +161,11 @@ export async function parseSource(source: string | undefined, options: ParseOpti
 			throw new Error(`Property "${property}" not found in response`);
 		}
 	} else if (options.json) {
+		const markdownBody = options.markdown && contentMarkdown !== undefined && contentMarkdown !== ''
+			? contentMarkdown
+			: undefined;
 		output = JSON.stringify({
-			content: result.content,
+			content: markdownBody !== undefined ? markdownBody : result.content,
 			title: result.title,
 			description: result.description,
 			domain: result.domain,
@@ -164,9 +179,11 @@ export async function parseSource(source: string | undefined, options: ParseOpti
 			site: result.site,
 			schemaOrgData: result.schemaOrgData,
 			wordCount: result.wordCount,
-			...(result.contentMarkdown ? { contentMarkdown: result.contentMarkdown } : {}),
+			...(contentMarkdown !== undefined && contentMarkdown !== '' ? { contentMarkdown } : {}),
 			...(result.variables ? { variables: result.variables } : {}),
 		}, null, 2);
+	} else if (options.markdown && contentMarkdown !== undefined && contentMarkdown !== '') {
+		output = options.frontmatter ? buildFrontmatter(result, url) + contentMarkdown : contentMarkdown;
 	} else {
 		output = options.frontmatter ? buildFrontmatter(result, url) + result.content : result.content;
 	}

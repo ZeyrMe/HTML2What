@@ -11,18 +11,64 @@
 
 Here is a comparison of popular programming languages:
 
-| Language | Year | Typing | Primary Use |
-| --- | --- | --- | --- |
-| Python | 1991 | Dynamic | General purpose, data science |
-| Rust | 2015 | Static | Systems programming |
-| TypeScript | 2012 | Static | Web development |
-| Go | 2009 | Static | Cloud infrastructure |
+<table>
+  <thead>
+    <tr>
+      <th>Language</th>
+      <th>Year</th>
+      <th>Typing</th>
+      <th>Primary Use</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Python</td>
+      <td>1991</td>
+      <td>Dynamic</td>
+      <td>General purpose, data science</td>
+    </tr>
+    <tr>
+      <td>Rust</td>
+      <td>2015</td>
+      <td>Static</td>
+      <td>Systems programming</td>
+    </tr>
+    <tr>
+      <td>TypeScript</td>
+      <td>2012</td>
+      <td>Static</td>
+      <td>Web development</td>
+    </tr>
+    <tr>
+      <td>Go</td>
+      <td>2009</td>
+      <td>Static</td>
+      <td>Cloud infrastructure</td>
+    </tr>
+  </tbody>
+</table>
 
 Each language has its strengths and trade-offs.
 
 ## Without thead
 
-| Name | Score |
-| --- | --- |
-| Alice | 95 |
-| Bob | 87 |
+<table>
+  <thead>
+    <tr>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Name</td>
+      <td>Score</td>
+    </tr>
+    <tr>
+      <td>Alice</td>
+      <td>95</td>
+    </tr>
+    <tr>
+      <td>Bob</td>
+      <td>87</td>
+    </tr>
+  </tbody>
+</table>

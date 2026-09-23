@@ -77,7 +77,6 @@ describe('RFC-5101 Story B exporter validation', () => {
 		expect(result.options).toEqual({
 			common: { includeFrontmatter: false, failurePolicy: 'lossy' },
 			formats: {
-				markdown: { flavor: 'legacy-markdown' },
 				plain: { includeLinkUrls: false },
 				html: { mode: 'fragment', includeMetadata: false }
 			}
@@ -86,14 +85,14 @@ describe('RFC-5101 Story B exporter validation', () => {
 		expect(Object.isFrozen(result.options)).toBe(true);
 		expect(Object.isFrozen(result.options.common)).toBe(true);
 		expect(Object.isFrozen(result.options.formats)).toBe(true);
-		expect(Object.isFrozen(result.options.formats?.markdown)).toBe(true);
+		expect(Object.isFrozen(result.options.formats?.plain)).toBe(true);
 	});
 
 	test('rejects unknown option keys and invalid closed-set values without normalization', () => {
 		const result = validateExporterOptions({
 			unknown: true,
 			common: { baseUrl: 42, includeFrontmatter: 'yes', failurePolicy: 'repair', extra: true },
-			formats: { rtf: {}, markdown: { flavor: 'turndown', extra: true } }
+			formats: { rtf: {}, markdown: { extra: true } }
 		});
 
 		expect(result.status).toBe('failure');
@@ -103,9 +102,8 @@ describe('RFC-5101 Story B exporter validation', () => {
 			'options-base-url-invalid:/common/baseUrl',
 			'options-include-frontmatter-not-boolean:/common/includeFrontmatter',
 			'options-failure-policy-unknown:/common/failurePolicy',
-			'options-unexpected-property:/formats/rtf',
-			'options-unexpected-property:/formats/markdown/extra',
-			'options-markdown-flavor-unknown:/formats/markdown/flavor'
+			'options-unexpected-property:/formats/markdown',
+			'options-unexpected-property:/formats/rtf'
 		]);
 		expect('options' in result).toBe(false);
 	});
@@ -115,7 +113,7 @@ describe('RFC-5101 Story B exporter validation', () => {
 			{ common: undefined },
 			{ formats: { markdown: undefined } },
 			{ common: { includeFrontmatter: undefined } },
-			{ formats: { markdown: { flavor: undefined } } }
+			{ formats: { plain: { includeLinkUrls: undefined } } }
 		]) {
 			expect(validateExporterOptions(input).status).toBe('failure');
 		}

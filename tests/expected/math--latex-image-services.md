@@ -7,10 +7,10 @@
 }
 ```
 
-Inline fraction: $\frac{a}{b}$.
+Inline fraction: <span class="math-inline">\frac{a}{b}</span>.
 
-Sum notation: $\sum_{i=1}^{n}a_i$.
+Sum notation: <span class="math-inline">\sum_{i=1}^{n}a_i</span>.
 
-Greek letters: $\alpha+\beta$.
+Greek letters: <span class="math-inline">\alpha+\beta</span>.
 
-Path-based service: $\frac{m}{v}$.
+Path-based service: <span class="math-inline">\frac{m}{v}</span>.
