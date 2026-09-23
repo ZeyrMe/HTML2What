@@ -38,3 +38,21 @@ describe('fetchPage charset handling', () => {
 		await expect(fetchPage('https://example.com', DEFAULT_UA)).resolves.toContain('hello');
 	});
 });
+
+describe('fetchPage hostile charset labels (RFC-4103 response parsing)', () => {
+	test('unsupported content-type charset label falls back to UTF-8 instead of throwing', async () => {
+		mockFetch('text/html; charset=x-bogus-charset');
+		await expect(fetchPage('https://example.com', DEFAULT_UA)).resolves.toContain('hello');
+	});
+
+	test('unsupported <meta charset> label falls back to UTF-8 instead of throwing', async () => {
+		const html = '<html><head><meta charset="xz-not-a-charset"></head><body>meta hello</body></html>';
+		const buffer = new TextEncoder().encode(html).buffer;
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+			ok: true,
+			headers: { get: (h: string) => h === 'content-type' ? 'text/html' : null },
+			arrayBuffer: () => Promise.resolve(buffer),
+		}));
+		await expect(fetchPage('https://example.com', DEFAULT_UA)).resolves.toContain('meta hello');
+	});
+});

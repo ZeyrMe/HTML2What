@@ -308,7 +308,15 @@ function decodeHtml(buffer: ArrayBuffer, contentType: string): string {
 	if (charset === 'windows-1252' || charset === 'iso-8859-1' || charset === 'latin1') {
 		return decodeWindows1252(buffer);
 	}
-	return new TextDecoder(charset).decode(buffer);
+	// The charset label comes from untrusted response data (Content-Type header
+	// or in-page <meta charset>). Unsupported labels make TextDecoder throw a
+	// RangeError; fall back to UTF-8 instead of crashing the fetch path
+	// (RFC-4103 response-parsing must not fail on hostile metadata).
+	try {
+		return new TextDecoder(charset).decode(buffer);
+	} catch {
+		return new TextDecoder('utf-8').decode(buffer);
+	}
 }
 
 /**
