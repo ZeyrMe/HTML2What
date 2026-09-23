@@ -5,6 +5,7 @@ import {
 	MAX_QUALITY_BEHAVIORS,
 	MAX_QUALITY_FAILURE_GROUPS,
 	NO_HANDLER_ID,
+	NO_RULE_ID,
 	OVERFLOW_BEHAVIOR,
 	serializeRecoveryQualitySummary,
 	type RecoveryQualityItem
@@ -152,7 +153,33 @@ describe('RFC-3303 Story B recovery quality aggregation', () => {
 		]);
 		expectDeeplyFrozen(summary);
 		expect(serializeRecoveryQualitySummary(summary)).toBe(
-		'{"kind":"quality-summary","itemTotal":1,"behaviors":[{"behavior":"math","exact":0,"reconstructed":0,"failed":1,"absence":0,"total":1,"stages":[{"stage":"recover","exact":0,"reconstructed":0,"failed":1,"absence":0,"total":1}],"handlers":[{"handlerId":"(no-handler)","exact":0,"reconstructed":0,"failed":1,"absence":0,"total":1}]}],"keyFailures":[{"behavior":"math","stage":"recover","handlerId":"(no-handler)","diagnosticCode":"NORMALIZE_MATH_CONVERSION_FAILED","count":1}],"overflowFailureGroups":0,"behaviorOverflowed":false}'
+		'{"kind":"quality-summary","itemTotal":1,"behaviors":[{"behavior":"math","exact":0,"reconstructed":0,"failed":1,"absence":0,"total":1,"stages":[{"stage":"recover","exact":0,"reconstructed":0,"failed":1,"absence":0,"total":1}],"handlers":[{"handlerId":"(no-handler)","exact":0,"reconstructed":0,"failed":1,"absence":0,"total":1}],"rules":[{"ruleId":"(no-rule)","exact":0,"reconstructed":0,"failed":1,"absence":0,"total":1}]}],"keyFailures":[{"behavior":"math","stage":"recover","handlerId":"(no-handler)","diagnosticCode":"NORMALIZE_MATH_CONVERSION_FAILED","count":1}],"overflowFailureGroups":0,"behaviorOverflowed":false}'
 	);
+	});
+
+	test('aggregates a rule breakdown per behavior (PRD P3.3: by stage, handler, rule, and status)', () => {
+		const source = [
+			item({ behavior: 'math', stage: 'recover', status: 'exact', ruleId: 'math/katex-display' }),
+			item({ behavior: 'math', stage: 'recover', status: 'reconstructed', ruleId: 'math/katex-inline' }),
+			item({ behavior: 'math', stage: 'recover', status: 'failed', ruleId: 'math/katex-display', diagnosticCode: 'NORMALIZE_MATH_CONVERSION_FAILED' }),
+			item({ behavior: 'math', stage: 'recover', status: 'exact' })
+		];
+		const summary = aggregateRecoveryQuality(source);
+
+		const math = summary.behaviors.find(behavior => behavior.behavior === 'math');
+		expect(math?.rules.map(rule => rule.ruleId)).toEqual([NO_RULE_ID, 'math/katex-display', 'math/katex-inline']);
+		expect(math?.rules.find(rule => rule.ruleId === 'math/katex-display')).toMatchObject({ exact: 1, failed: 1, total: 2 });
+		expect(math?.rules.find(rule => rule.ruleId === NO_RULE_ID)).toMatchObject({ exact: 1, total: 1 });
+		expect(math?.rules.every(rule => Object.isFrozen(rule))).toBe(true);
+
+		// Recomputable: same items in any order produce the identical summary.
+		const reordered = aggregateRecoveryQuality([...source].reverse());
+		expect(serializeRecoveryQualitySummary(reordered)).toBe(serializeRecoveryQualitySummary(summary));
+
+		// The rule dimension is validated like handlerId: bounded identifier, closed field set.
+		expect(createRecoveryQualityItem({ kind: 'quality-item', behavior: 'math', stage: 'recover', status: 'exact', ruleId: '' }).ok).toBe(false);
+		expect(createRecoveryQualityItem({ kind: 'quality-item', behavior: 'math', stage: 'recover', status: 'exact', ruleId: 7 }).ok).toBe(false);
+		const long = createRecoveryQualityItem({ kind: 'quality-item', behavior: 'math', stage: 'recover', status: 'exact', ruleId: 'r'.repeat(500) });
+		expect(long.ok && long.value.ruleId).toBe('r'.repeat(128));
 	});
 });

@@ -484,6 +484,8 @@ export interface RecoveryQualityItem {
 	readonly status: RecoveryOutcomeStatus;
 	/** Handler that performed the attempt; omitted when stage is handler-free. */
 	readonly handlerId?: string;
+	/** Rule that produced the attempt; omitted when no rule was involved. */
+	readonly ruleId?: string;
 	/** Required iff `status === 'failed'`: the catalog code explaining it. */
 	readonly diagnosticCode?: DiagnosticCode;
 }
@@ -517,6 +519,7 @@ const QUALITY_ITEM_FIELDS = new Set<string>([
 	'stage',
 	'status',
 	'handlerId',
+	'ruleId',
 	'diagnosticCode'
 ]);
 
@@ -538,6 +541,9 @@ const STAGE_RANK = new Map<string, number>(
 
 /** Handler bucket used when a quality item carries no `handlerId`. */
 export const NO_HANDLER_ID = '(no-handler)';
+
+/** Rule bucket used when a quality item carries no `ruleId`. */
+export const NO_RULE_ID = '(no-rule)';
 
 /**
  * Upper bound on distinct behavior groups; excess behaviors are merged into
@@ -575,11 +581,17 @@ export interface BehaviorHandlerCounts extends RecoveryStatusCounts {
 	readonly handlerId: string;
 }
 
-/** Per-behavior aggregation: counts, then stage and handler breakdowns. */
+/** Status counts for one rule of one behavior, sorted by `ruleId`. */
+export interface BehaviorRuleCounts extends RecoveryStatusCounts {
+	readonly ruleId: string;
+}
+
+/** Per-behavior aggregation: counts, then stage, handler, and rule breakdowns. */
 export interface BehaviorAggregation extends RecoveryStatusCounts {
 	readonly behavior: string;
 	readonly stages: readonly BehaviorStageCounts[];
 	readonly handlers: readonly BehaviorHandlerCounts[];
+	readonly rules: readonly BehaviorRuleCounts[];
 }
 
 /**
@@ -673,6 +685,14 @@ export function createRecoveryQualityItem(input: unknown): RecoveryQualityItemRe
 			handlerId = handler.value;
 		}
 
+		const rawRule = input['ruleId'];
+		let ruleId: string | undefined;
+		if (rawRule !== undefined) {
+			const rule = cleanIdentifier(rawRule, 'ruleId');
+			if (!rule.ok) return rule;
+			ruleId = rule.value;
+		}
+
 		const rawCode = input['diagnosticCode'];
 		let diagnosticCode: DiagnosticCode | undefined;
 		if (status === 'failed') {
@@ -695,6 +715,7 @@ export function createRecoveryQualityItem(input: unknown): RecoveryQualityItemRe
 				stage: stage as DiagnosticStage,
 				status: status as RecoveryOutcomeStatus,
 				...(handlerId !== undefined ? { handlerId } : {}),
+				...(ruleId !== undefined ? { ruleId } : {}),
 				...(diagnosticCode !== undefined ? { diagnosticCode } : {})
 			}) as RecoveryQualityItem
 		};
@@ -742,8 +763,10 @@ function compareStrings(a: string, b: string): number {
  * Output shape:
  * - `behaviors`: one group per behavior, sorted by behavior (reserved
  *   `{OVERFLOW_BEHAVIOR}` last), each with status counts plus a
- *   stage breakdown (canonical stage order) and a handler breakdown
- *   (sorted by `handlerId`, `{NO_HANDLER_ID}` for handler-free items);
+ *   stage breakdown (canonical stage order), a handler breakdown
+ *   (sorted by `handlerId`, `{NO_HANDLER_ID}` for handler-free items),
+ *   and a rule breakdown (sorted by `ruleId`, `{NO_RULE_ID}` for
+ *   rule-free items);
  * - `keyFailures`: every distinct failed (behavior, stage, handler,
  *   diagnostic code) combination with its count, sorted by behavior, then
  *   stage rank, then handler, then code — so a critical math failure is
@@ -760,6 +783,7 @@ export function aggregateRecoveryQuality(
 	const behaviorCounts = new Map<string, MutableCounts>();
 	const behaviorStages = new Map<string, Map<DiagnosticStage, MutableCounts>>();
 	const behaviorHandlers = new Map<string, Map<string, MutableCounts>>();
+	const behaviorRules = new Map<string, Map<string, MutableCounts>>();
 	const failureGroups = new Map<string, MutableCounts & {
 		behavior: string;
 		stage: DiagnosticStage;
@@ -773,6 +797,7 @@ export function aggregateRecoveryQuality(
 		if (!item.ok) continue;
 		const { behavior, stage, status } = item.value;
 		const handlerId = item.value.handlerId ?? NO_HANDLER_ID;
+		const ruleId = item.value.ruleId ?? NO_RULE_ID;
 
 		itemTotal += 1;
 
@@ -806,6 +831,18 @@ export function aggregateRecoveryQuality(
 			handlers.set(handlerId, handlerCounts);
 		}
 		addStatus(handlerCounts, status);
+
+		let rules = behaviorRules.get(behavior);
+		if (rules === undefined) {
+			rules = new Map();
+			behaviorRules.set(behavior, rules);
+		}
+		let ruleCounts = rules.get(ruleId);
+		if (ruleCounts === undefined) {
+			ruleCounts = emptyCounts();
+			rules.set(ruleId, ruleCounts);
+		}
+		addStatus(ruleCounts, status);
 
 		if (status === 'failed' && item.value.diagnosticCode !== undefined) {
 			const diagnosticCode = item.value.diagnosticCode;
@@ -859,12 +896,21 @@ export function aggregateRecoveryQuality(
 				([handlerId, handlerCounts]): BehaviorHandlerCounts =>
 					Object.freeze({ handlerId, ...freezeCounts(handlerCounts) })
 			);
+		const rules = Array.from(
+			(behaviorRules.get(behavior) ?? new Map<string, MutableCounts>()).entries()
+		)
+			.sort((a, b) => compareStrings(a[0], b[0]))
+			.map(
+				([ruleId, ruleCounts]): BehaviorRuleCounts =>
+					Object.freeze({ ruleId, ...freezeCounts(ruleCounts) })
+			);
 		behaviorGroups.push(
 			Object.freeze({
 				behavior,
 				...freezeCounts(counts),
 				stages: Object.freeze(stages),
-				handlers: Object.freeze(handlers)
+				handlers: Object.freeze(handlers),
+				rules: Object.freeze(rules)
 			})
 		);
 	}
@@ -888,7 +934,8 @@ export function aggregateRecoveryQuality(
 				behavior: OVERFLOW_BEHAVIOR,
 				...freezeCounts(merged),
 				stages: Object.freeze([]),
-				handlers: Object.freeze([])
+				handlers: Object.freeze([]),
+				rules: Object.freeze([])
 			})
 		);
 	}
@@ -929,8 +976,8 @@ export function aggregateRecoveryQuality(
  * Serialize one summary deterministically. Field order is fixed (`kind`,
  * `itemTotal`, `behaviors`, `keyFailures`, `overflowFailureGroups`,
  * `behaviorOverflowed`); within groups: `behavior` + counts (`exact`,
- * `reconstructed`, `failed`, `absence`, `total`) then `stages`/`handlers`
- * (`stage`/`handlerId` first, then the same count fields); within failure
+ * `reconstructed`, `failed`, `absence`, `total`) then `stages`/`handlers`/
+ * `rules` (`stage`/`handlerId`/`ruleId` first, then the same count fields); within failure
  * groups: `behavior`, `stage`, `handlerId`, `diagnosticCode`, `count`.
  * Safe for golden tests.
  */
@@ -960,6 +1007,14 @@ export function serializeRecoveryQualitySummary(summary: RecoveryQualitySummary)
 				failed: handler.failed,
 				absence: handler.absence,
 				total: handler.total
+			})),
+			rules: behavior.rules.map((rule) => ({
+				ruleId: rule.ruleId,
+				exact: rule.exact,
+				reconstructed: rule.reconstructed,
+				failed: rule.failed,
+				absence: rule.absence,
+				total: rule.total
 			}))
 		})),
 		keyFailures: summary.keyFailures.map((failure) => ({
