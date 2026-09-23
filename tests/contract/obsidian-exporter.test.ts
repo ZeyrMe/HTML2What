@@ -54,6 +54,30 @@ describe('RFC-5203 Story C Obsidian exporter', () => {
 		expect(result.diagnostics).toEqual([]);
 	});
 
+	test('escapes image alt text and title so hostile values cannot break the image syntax', () => {
+		const content = createDocumentNode(nodeId(), [
+			createParagraphNode(nodeId(), [
+				createImageNode(
+					nodeId(),
+					'https://example.test/image.png',
+					'a]b [nested',
+					'say "hi"'
+				)
+			])
+		]);
+		const result = new ObsidianMarkdownProfileExporter().exportWithFlavorOptions(
+			validatedProfile(content),
+			{}
+		);
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		// `]` must be escaped, otherwise `![a]b](src)` is unparsable and the
+		// image is silently lost; the quoted title must escape `"`.
+		expect(result.output).toContain(
+				'![a\\]b \\[nested](https://example.test/image.png "say \\"hi\\"")'
+		);
+	});
+
 	test('rejects unsafe mapped targets without dropping readable content', () => {
 		const content = createDocumentNode(nodeId(), [
 			createParagraphNode(nodeId(), [

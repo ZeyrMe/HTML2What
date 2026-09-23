@@ -625,8 +625,14 @@ class ObsidianSemanticRenderer {
 						this.diagnostics.push({ ...diagnostic });
 					}
 				}
-				return `![${node.alt ?? ''}](${formatLegacyLinkDestination(src)}${this.renderImageTitle(
-					node.title
+				// Alt is an inline label slot: `]`/`[`/emphasis markers in the raw
+				// value would break the image syntax (`![a]b](src)` loses the
+				// image), so it passes through the same inline text policy as text
+				// nodes. Titles reuse the shared (already `"`-escaped) legacy title
+				// formatter — the same policy the link branch above uses.
+				const alt = escapeLegacyText(collapseWhitespace(node.alt ?? ''));
+				return `![${alt}](${formatLegacyLinkDestination(src)}${formatLegacyLinkTitle(
+					node.title ?? null
 				)})`;
 			}
 			case 'break':
@@ -689,14 +695,6 @@ class ObsidianSemanticRenderer {
 		}
 		const destination = formatLegacyLinkDestination(node.href);
 		return `[${label}](${destination}${title})`;
-	}
-
-	/**
-	 * Image titles follow the shared image policy: the title is emitted raw
-	 * after a space inside the parens, `![alt](src "title")`.
-	 */
-	private renderImageTitle(title: string | undefined): string {
-		return title === undefined || title.length === 0 ? '' : ` "${title}"`;
 	}
 
 	// -- Degradation-node loose children --------------------------------------
