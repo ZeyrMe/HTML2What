@@ -207,7 +207,7 @@ export class ExtractionSession {
 	runAttempt(overrideOptions: Partial<DefuddleOptions> = {}): DefuddleResponse {
 		const result = this.runAttemptInternal(overrideOptions, true);
 		if (isCanonicalStageExport(result)) {
-			return projectCanonicalStageToLegacy(result, this.getLegacyProjectionContext());
+			return this.projectCanonicalStage(result);
 		}
 		return result;
 	}
@@ -218,6 +218,11 @@ export class ExtractionSession {
 		return isCanonicalStageExport(result)
 			? result
 			: projectLegacyResponseToCanonicalStage(result);
+	}
+
+	/** Project one canonical attempt only at the retained legacy facade boundary. */
+	projectCanonicalStage(stage: CanonicalStageExport): DefuddleResponse {
+		return projectCanonicalStageToLegacy(stage, this.getLegacyProjectionContext());
 	}
 
 	private runAttemptInternal(
@@ -466,6 +471,13 @@ export class ExtractionSession {
 	 * The original working document is restored afterwards.
 	 */
 	applySchemaOrgFallback(schemaText: string, incumbent: DefuddleResponse): DefuddleResponse {
+		return this.projectCanonicalStage(
+			this.applySchemaOrgFallbackCanonical(schemaText, projectLegacyResponseToCanonicalStage(incumbent)),
+		);
+	}
+
+	/** Apply the schema fallback without reconstructing a legacy response. */
+	applySchemaOrgFallbackCanonical(schemaText: string, incumbent: CanonicalStageExport): CanonicalStageExport {
 		// Re-extract from a sanitized clone so dangerous elements and URI
 		// attributes (e.g. data:text/html in an img src) in the matched
 		// element are stripped before the retry search, without corrupting
@@ -483,14 +495,17 @@ export class ExtractionSession {
 				// content root so it benefits from the same cleanup as normal extraction.
 				const selector = this.getElementSelector(bestMatch);
 				this._log('Schema.org suggests a better content element, retrying with selector:', selector);
-				return this.runAttempt({ contentSelector: selector });
+				return this.runAttemptCanonical({ contentSelector: selector });
 			} else {
 				this._log('Using schema.org text as content (DOM element not found)');
 				const safeSchemaHtml = this._sanitizeExtractorHtml(schemaText);
 				return {
 					...incumbent,
-					content: safeSchemaHtml,
-					wordCount: this.countHtmlWords(safeSchemaHtml)
+					contentHtml: safeSchemaHtml,
+					observability: {
+						...incumbent.observability,
+						wordCount: this.countHtmlWords(safeSchemaHtml),
+					},
 				};
 			}
 		} finally {

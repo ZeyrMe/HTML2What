@@ -20,7 +20,7 @@
  * imports stage/handler/extractor/markdown implementations.
  */
 
-import type { DefuddleResponse, DefuddleOptions } from '../types';
+import type { DefuddleOptions } from '../types';
 import {
 	runAsyncExtractor,
 	runPreferredAsyncExtractor
@@ -77,17 +77,22 @@ function throwIfAborted(signal: AbortSignal | undefined, boundary: string): void
 	}
 }
 
-function attemptFactsOf(response: ExtractionResult): CanonicalAttemptFacts {
+interface CanonicalAttempt {
+	readonly stage: CanonicalStageExport;
+	readonly schemaOrgData: unknown;
+}
+
+function attemptFactsOf(attempt: CanonicalAttempt): CanonicalAttemptFacts {
 	return {
-		contentHtml: response.content,
-		wordCount: response.wordCount,
-		schemaOrgData: response.schemaOrgData,
+		contentHtml: attempt.stage.contentHtml,
+		wordCount: attempt.stage.observability.wordCount,
+		schemaOrgData: attempt.schemaOrgData,
 		metadata: {
-			title: response.title,
-			description: response.description,
-			author: response.author,
-			published: response.published,
-			site: response.site,
+			title: attempt.stage.metadata.title,
+			description: attempt.stage.metadata.description,
+			author: attempt.stage.metadata.author,
+			published: attempt.stage.metadata.published,
+			site: attempt.stage.metadata.site,
 		},
 	};
 }
@@ -107,11 +112,11 @@ function outcomeOf(facts: CanonicalAttemptFacts): { wordCount: number; contentLe
  */
 function runAttemptPolicy(
 	session: ExtractionSession,
-	initial: DefuddleResponse,
+	initial: CanonicalAttempt,
 	attempts: AttemptSummary[],
 	throwIfAborted: (boundary: string) => void
-): DefuddleResponse {
-	let result: DefuddleResponse = initial;
+): CanonicalAttempt {
+	let result = initial;
 	// Word-count snapshot taken when the `hidden` rule was evaluated — the gate
 	// the legacy chain shared with the hidden-selector retry. The historical
 	// code checked `wordCount < 50` once for the pair, so the hidden-selector
@@ -139,15 +144,18 @@ function runAttemptPolicy(
 			const facts: AttemptFacts = { ...incumbentFacts(), schemaWordCount };
 			if (!shouldAttempt(rule, facts)) continue;
 			session._log('Schema.org suggests significantly more content, applying schema fallback');
-			const schemaIncumbentWordCount = result.wordCount;
+			const schemaIncumbentWordCount = result.stage.observability.wordCount;
 			throwIfAborted(`before attempt '${rule.id}'`);
-			result = session.applySchemaOrgFallback(schemaText, result);
+			result = {
+				stage: session.applySchemaOrgFallbackCanonical(schemaText, result.stage),
+				schemaOrgData: result.schemaOrgData,
+			};
 			attempts.push({
 				rule: rule.id,
 				override: rule.override as Readonly<Record<string, unknown>>,
 				accepted: true,
 				incumbentWordCount: schemaIncumbentWordCount,
-				attemptWordCount: result.wordCount
+				attemptWordCount: result.stage.observability.wordCount
 			});
 			continue;
 		}
@@ -175,14 +183,17 @@ function runAttemptPolicy(
 				...rule.override,
 				contentSelector: selector ?? undefined
 			};
-			const attempt = session.runAttempt(override);
-				const accepted = acceptAttempt(rule, outcomeOf(attemptFactsOf(attempt)), incumbentFacts());
+			const attempt: CanonicalAttempt = {
+				stage: session.runAttemptCanonical(override),
+				schemaOrgData: result.schemaOrgData,
+			};
+			const accepted = acceptAttempt(rule, outcomeOf(attemptFactsOf(attempt)), incumbentFacts());
 			attempts.push({
 				rule: rule.id,
 				override: override as Readonly<Record<string, unknown>>,
 				accepted,
-				incumbentWordCount: result.wordCount,
-				attemptWordCount: attempt.wordCount
+				incumbentWordCount: result.stage.observability.wordCount,
+				attemptWordCount: attempt.stage.observability.wordCount
 			});
 			if (accepted) {
 				session._log('Hidden-selector retry produced better focused content');
@@ -200,15 +211,18 @@ function runAttemptPolicy(
 		}
 
 		throwIfAborted(`before attempt '${rule.id}'`);
-		const attempt = session.runAttempt(rule.override);
+		const attempt: CanonicalAttempt = {
+			stage: session.runAttemptCanonical(rule.override),
+			schemaOrgData: result.schemaOrgData,
+		};
 		const acceptedFacts = incumbentFacts();
-			const accepted = acceptAttempt(rule, outcomeOf(attemptFactsOf(attempt)), acceptedFacts);
+		const accepted = acceptAttempt(rule, outcomeOf(attemptFactsOf(attempt)), acceptedFacts);
 		attempts.push({
 			rule: rule.id,
 			override: rule.override as Readonly<Record<string, unknown>>,
 			accepted,
 			incumbentWordCount: acceptedFacts.wordCount,
-			attemptWordCount: attempt.wordCount
+			attemptWordCount: attempt.stage.observability.wordCount
 		});
 		if (accepted) {
 			result = attempt;
@@ -216,87 +230,6 @@ function runAttemptPolicy(
 	}
 
 	return result;
-}
-
-/**
- * Legacy-to-canonical projection (RFC-6201 Story B, boundary-only).
- *
- * The in-flight P2 pipeline still assembles a legacy `DefuddleResponse`.
- * This is the single, explicitly marked place where that legacy shape is
- * translated into the canonical extraction contract returned by
- * `extractCanonicalAsync`. Canonical consumers (the hard-fork `read`, later
- * the five-stage orchestrator) never see `DefuddleResponse`, and the
- * canonical contract module does not import it. When the pipeline is
- * replaced by later RFC-6201 stories this projection is removed and the
- * new pipeline produces the canonical result directly.
- *
- * Field mapping (deliberately one-to-one with the legacy response):
- * - `content`            -> `contentHtml`
- * - `title/description/  -> `metadata` (all five keys, always present)
- *   author/published/site`
- * - `extractorType`      -> `extractorType` (only when non-empty)
- * - `variables`          -> `variables` (only when present)
- * - `debug.diagnostics`  -> `diagnostics` (projected to code/path/message
- *                           with the same path convention the hard-fork
- *                           `read` used; only when non-empty)
- * - `parseTime`          -> `timing.parseMs` (only when numeric)
- *
- * Fail-closed: a legacy result without a string content payload becomes
- * the `invalid-result` failure instead of leaking a malformed shape past
- * the boundary.
- */
-function projectLegacyExtractionToCanonical(
-	result: ExtractionResult,
-): CanonicalExtractionResult {
-	if (typeof result.content !== 'string') {
-		return Object.freeze({
-			status: 'failure',
-			code: 'invalid-result',
-			message: 'extraction result is missing its content payload',
-		});
-	}
-
-	// Project debug diagnostics into the canonical code/path/message shape,
-	// preserving the exact path convention the hard-fork `read` applied.
-	const diagnostics: CanonicalExtractionDiagnostic[] = [];
-	for (const record of result.debug?.diagnostics ?? []) {
-		diagnostics.push(
-			Object.freeze({
-				code: record.code,
-				path:
-					record.location?.kind === 'profile-path'
-						? record.location.value
-						: `/diagnostics/${record.stage}`,
-				message:
-					getDiagnosticDefinition(record.code)?.message ?? record.code,
-			}),
-		);
-	}
-
-	const success: CanonicalExtractionSuccess = {
-		status: 'success',
-		contentHtml: result.content,
-		metadata: Object.freeze({
-			title: result.title,
-			description: result.description,
-			author: result.author,
-			published: result.published,
-			site: result.site,
-		}),
-		...(typeof result.extractorType === 'string' && result.extractorType !== ''
-			? { extractorType: result.extractorType }
-			: {}),
-		...(result.variables !== undefined
-			? { variables: Object.freeze({ ...result.variables }) }
-			: {}),
-		...(diagnostics.length > 0
-			? { diagnostics: Object.freeze(diagnostics) }
-			: {}),
-		...(typeof result.parseTime === 'number'
-			? { timing: Object.freeze({ parseMs: result.parseTime }) }
-			: {}),
-	};
-	return Object.freeze(success);
 }
 
 /** Project a canonical stage payload without reconstructing DefuddleResponse. */
@@ -356,16 +289,21 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 	const checkAborted = (boundary: string): void => throwIfAborted(signal, boundary);
 	const session = new ExtractionSession(request.document, options);
 
-	const extract = (): ExtractionResult => {
-		// Cooperative cancellation: refuse to start before the ownership
-		// clone (begin()) or any attempt when the caller already aborted.
+	const extractCanonicalAttempt = (attempts: AttemptSummary[]): CanonicalAttempt => {
 		checkAborted('before synchronous extraction');
 		session.begin();
-
 		checkAborted(`before initial attempt`);
-		const initial = session.runAttempt();
+		const initial: CanonicalAttempt = {
+			stage: session.runAttemptCanonical(),
+			schemaOrgData: session.getSchemaOrgData(),
+		};
+		return runAttemptPolicy(session, initial, attempts, checkAborted);
+	};
+
+	const extract = (): ExtractionResult => {
 		const attempts: AttemptSummary[] = [];
-		const result = runAttemptPolicy(session, initial, attempts, checkAborted);
+		const canonical = extractCanonicalAttempt(attempts);
+		const result = session.projectCanonicalStage(canonical.stage);
 		return wantsAttemptSummaries(session.options)
 			? { ...result, attempts: [...attempts] }
 			: result;
@@ -408,9 +346,10 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 				if (preferredCanonical) return projectCanonicalStageToExtraction(preferredCanonical);
 			}
 
-			let result: ExtractionResult;
+			let result: CanonicalAttempt;
 			try {
-				result = await extractAsync();
+				const attempts: AttemptSummary[] = [];
+				result = extractCanonicalAttempt(attempts);
 			} catch (error) {
 				if (error instanceof OrchestratorAbortError) {
 					return Object.freeze({
@@ -421,11 +360,11 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 				}
 				throw error;
 			}
-			if (result.wordCount === 0 && session.options.useAsync !== false) {
+			if (result.stage.observability.wordCount === 0 && session.options.useAsync !== false) {
 				const fallbackCanonical = await session.tryAsyncSourceExtractorCanonical(runAsyncExtractor);
 				if (fallbackCanonical) return projectCanonicalStageToExtraction(fallbackCanonical);
 			}
-			return projectLegacyExtractionToCanonical(result);
+			return projectCanonicalStageToExtraction(result.stage);
 		},
 		fetchAsyncVariables: () => {
 			checkAborted('before fetching async variables');

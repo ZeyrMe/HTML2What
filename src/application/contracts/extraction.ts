@@ -50,10 +50,10 @@ export interface AttemptSummary {
  * DOM-free facts consumed by retry policy evaluation.
  *
  * This is deliberately narrower than the retained `ExtractionResult`: policy
- * decisions must not depend on legacy response assembly fields such as
- * `content`, `wordCount` or `schemaOrgData` being present on the response
- * object. The application boundary currently derives these facts from the
- * legacy attempt while the pipeline migration is in progress.
+ * decisions do not depend on legacy response assembly fields such as
+ * `content`, `wordCount` or `schemaOrgData` being present on a response
+ * object. The application boundary derives these facts from the canonical
+ * stage export and the session-owned schema source.
  */
 export interface CanonicalAttemptFacts {
 	readonly contentHtml: string;
