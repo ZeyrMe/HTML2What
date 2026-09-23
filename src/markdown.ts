@@ -3,7 +3,8 @@ import { isElement, isTextNode } from './utils';
 import { parseHTML, serializeHTML, isDirectTableChild } from './utils/dom';
 import {
 	formatLegacyLinkDestination as formatMarkdownLinkDestination,
-	formatLegacyLinkTitle as formatMarkdownLinkTitle
+	formatLegacyLinkTitle as formatMarkdownLinkTitle,
+	escapeLegacyTagOpeners
 } from './exporters/legacy-markdown/render/markdown-format';
 import type { DefuddleResponse, DefuddleOptions } from './types';
 
@@ -99,8 +100,7 @@ export function createMarkdownContent(content: string, url: string) {
 	// <https://x> have "@"/":" after the name and are left intact, as is "a < b". Real
 	// kept elements (video/iframe/svg/…) are DOM nodes, not text, so keep rules are safe.
 	const baseEscape = (turndownService.escape as (s: string) => string).bind(turndownService);
-	turndownService.escape = (s: string) =>
-		baseEscape(s).replace(/<(?=\/?[A-Za-z][A-Za-z0-9-]*(?:\s|\/?>))/g, '\\<');
+	turndownService.escape = (s: string) => escapeLegacyTagOpeners(baseEscape(s));
 
 	turndownService.addRule('table', {
 		filter: 'table',

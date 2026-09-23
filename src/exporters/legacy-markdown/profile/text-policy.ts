@@ -28,12 +28,16 @@
  *   before a hard break) before it becomes a line of markdown.
  *
  * Module constraints (RFC-5102 / RFC-2301 boundary):
- * - DOM-free and import-free: no module specifiers at all — no DOM, URL,
- *   parser, source, rules or registry dependencies and no host globals —
- *   so this module is portable to any environment.
+ * - DOM-free and host-global-free: the only module specifier is the sibling
+ *   pure render module `../render/markdown-format` (shared legacy-flavor
+ *   formatting rules, itself import-free) — no DOM, URL, parser, source,
+ *   rules or registry dependencies — so this module is portable to any
+ *   environment.
  * - Pure functions only: no module state, no side effects; the same input
  *   always produces the same output.
  */
+
+import { escapeLegacyTagOpeners } from '../render/markdown-format';
 
 /**
  * Whitespace policy: collapse every run of whitespace (spaces, tabs,
@@ -69,16 +73,17 @@ const LEGACY_TEXT_ESCAPES: readonly (readonly [RegExp, string])[] = Object.freez
 
 /**
  * Escape policy for plain text content in the legacy markdown flavor:
- * Turndown's default escape table, then the legacy `<` HTML-tag escape.
- * Only a `<` that opens an HTML tag (a name directly followed by
- * whitespace, `/` or `>`) is escaped, exactly like `createMarkdownContent`.
+ * Turndown's default escape table, then the legacy `<` HTML-tag escape
+ * (issue #285) via the single shared implementation in
+ * `../render/markdown-format`, so the Profile renderer and the legacy DOM
+ * renderer (`src/markdown.ts`) stay byte-identical.
  */
 export function escapeLegacyText(value: string): string {
 	let escaped = value;
 	for (const [pattern, replacement] of LEGACY_TEXT_ESCAPES) {
 		escaped = escaped.replace(pattern, replacement);
 	}
-	return escaped.replace(/<(?=\/?[A-Za-z][A-Za-z0-9-]*(?:\s|\/?>))/g, '\\<');
+	return escapeLegacyTagOpeners(escaped);
 }
 
 /**

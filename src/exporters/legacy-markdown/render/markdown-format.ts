@@ -19,6 +19,21 @@
  */
 
 /**
+ * Escape tag-like `<` openers for the legacy markdown flavor (issue #285).
+ *
+ * The single source of this rule, shared by the legacy DOM renderer
+ * (`src/markdown.ts`, via its Turndown escape override) and the Profile
+ * text policy (`legacy-markdown/profile/text-policy.ts`) so the two
+ * renderers cannot drift. Only a `<` that opens an HTML tag — a name
+ * directly followed by whitespace, `/` or `>` — is escaped, so email/URL
+ * autolinks like `<a@b.com>` or `<https://x>` (with `@`/`:` after the
+ * name) and comparisons like `a < b` stay intact.
+ */
+export function escapeLegacyTagOpeners(value: string): string {
+	return value.replace(/<(?=\/?[A-Za-z][A-Za-z0-9-]*(?:\s|\/?>))/g, '\\<');
+}
+
+/**
  * Format a link destination for the legacy markdown flavor.
  *
  * A destination without whitespace only has its parentheses escaped; one with
