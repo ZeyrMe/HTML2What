@@ -37,6 +37,10 @@ import {
 	SELECTOR_ROLES,
 	URL_MATCH_FIELDS
 } from '../schema/contracts';
+import { checkRulePackageCompatibility } from '../../compatibility/gate';
+import { CURRENT_COMPATIBILITY_MANIFEST } from '../../compatibility/manifest';
+import type { CompatibilityResult } from '../../compatibility/gate';
+import type { CompatibilityManifest } from '../../compatibility/manifest';
 import { createRuleDefinition } from '../schema/validate';
 import type {
 	DomMatch,
@@ -575,12 +579,35 @@ const COMPILE_UNIT_FIELDS: ReadonlySet<string> = new Set([
  * so a malformed unit yields a frozen error instead of an unsafe index.
  * Never throws.
  */
-export function buildUrlRuleIndexFromUnit(unit: unknown): UrlIndexBuildResult {
+export function buildUrlRuleIndexFromUnit(
+	unit: unknown,
+	compatibilityManifest: CompatibilityManifest = CURRENT_COMPATIBILITY_MANIFEST,
+): UrlIndexBuildResult {
 	const record = asRecord(unit);
 	if (record === undefined) return { ok: false, error: err('invalid-unit') };
 	for (const key of Object.keys(record)) {
 		if (!COMPILE_UNIT_FIELDS.has(key)) return { ok: false, error: err('undeclared-field', undefined, undefined, key) };
 		if (typeof record[key] === 'function') return { ok: false, error: err('function-value', undefined, undefined, key) };
+	}
+	let compatibility: CompatibilityResult;
+	try {
+		compatibility = checkRulePackageCompatibility(
+			{
+				handlerAbi: CURRENT_COMPATIBILITY_MANIFEST.handlerAbi,
+				ruleCompilerAbi: record['compilerAbi'],
+				ruleEngineAbi: record['engineAbi'],
+			},
+			compatibilityManifest,
+		);
+	} catch {
+		return { ok: false, error: err('invalid-unit', undefined, undefined, 'compatibilityManifest') };
+	}
+	if (compatibility.status !== 'compatible') {
+		const field =
+			compatibility.error.code === 'handler-abi-mismatch'
+				? 'handlerAbi'
+				: 'compilerAbi/engineAbi';
+		return { ok: false, error: err('abi-mismatch', undefined, undefined, field) };
 	}
 	const rawRules: unknown = record['rules'];
 	if (!Array.isArray(rawRules)) return { ok: false, error: err('invalid-unit', undefined, undefined, 'rules') };

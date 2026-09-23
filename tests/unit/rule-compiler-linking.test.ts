@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { linkRulePackage, createHandlerRegistryManifest } from '../../src/rules/compiler/link';
+import { CURRENT_COMPATIBILITY_MANIFEST } from '../../src/compatibility';
 import { parseSelector } from '../../src/rules/compiler/selector-parser';
 import { compareSemver, parseSemverVersion, satisfiesCaret } from '../../src/rules/compiler/semver';
 
@@ -116,6 +117,30 @@ describe('RFC-4302 Story B selector and handler linking', () => {
 			const result = linkRulePackage(packageWithRule(rule), registry);
 			expect(result.ok).toBe(false);
 			if (!result.ok) expect(result.error.reason).toBe(reason);
+		}
+	});
+
+	test('applies the compatibility gate to every rule-package ABI dimension', () => {
+		const packageInput = packageWithRule({
+			id: 'site.article',
+			match: { url: { hostnames: ['example.com'] } }
+		});
+		const cases = [
+			{ field: 'handlerAbi' as const, expected: 'handlerAbi' },
+			{ field: 'ruleCompilerAbi' as const, expected: 'compilerAbi/engineAbi' },
+			{ field: 'ruleEngineAbi' as const, expected: 'compilerAbi/engineAbi' }
+		];
+
+		for (const { field, expected } of cases) {
+			const manifest = {
+				...CURRENT_COMPATIBILITY_MANIFEST,
+				[field]: CURRENT_COMPATIBILITY_MANIFEST[field] + 1
+			};
+			const result = linkRulePackage(packageInput, registry, manifest);
+			expect(result).toEqual({
+				ok: false,
+				error: { reason: 'abi-mismatch', field: expected }
+			});
 		}
 	});
 

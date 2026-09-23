@@ -123,6 +123,7 @@ export type UrlIndexReason =
 	| 'invalid-excludes'
 	| 'function-value'
 	| 'duplicate-id'
+	| 'abi-mismatch'
 	| 'invalid-unit';
 
 /** One frozen index-build error. */
