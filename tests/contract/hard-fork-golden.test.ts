@@ -1,5 +1,5 @@
 /**
- * RFC-6101 Story A — hard-fork golden manifest.
+ * RFC-6201 Story A — hard-fork golden manifest.
  *
  * The new golden baseline: every closed-set export format × every golden
  * fixture is exported through the hard-fork `read` -> `exportDocument`
@@ -126,7 +126,7 @@ async function buildManifest(): Promise<GoldenManifest> {
 	return manifest;
 }
 
-describe('RFC-6101 Story A: hard-fork golden manifest', () => {
+describe('RFC-6201 Story A: hard-fork golden manifest', () => {
 	test('golden outputs match the manifest byte-for-byte', async () => {
 		const manifest = await buildManifest();
 		if (UPDATE) return; // just rewrote the baseline

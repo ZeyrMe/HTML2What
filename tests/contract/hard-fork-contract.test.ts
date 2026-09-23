@@ -1,5 +1,5 @@
 /**
- * RFC-6101 Story A — hard-fork public contract tests.
+ * RFC-6201 Story A — hard-fork public contract tests.
  *
  * Covers the frozen contract surface itself: the success/failure unions of
  * `read` / `exportDocument`, the explicit rejection of legacy inputs
@@ -28,7 +28,7 @@ const html =
 	'<!doctype html><html><head><title>Hard Fork</title></head><body><article><h1>Title</h1><p>Body <strong>text</strong>.</p></article></body></html>';
 const url = 'https://example.com/hard-fork';
 
-describe('RFC-6101 Story A: hard-fork read contract', () => {
+describe('RFC-6201 Story A: hard-fork read contract', () => {
 	test('reads HTML into a frozen validated Profile', async () => {
 		const result = await read(html, { url });
 		expect(result.status).toBe('success');
@@ -84,7 +84,7 @@ describe('RFC-6101 Story A: hard-fork read contract', () => {
 	});
 });
 
-describe('RFC-6101 Story A: hard-fork exportDocument contract', () => {
+describe('RFC-6201 Story A: hard-fork exportDocument contract', () => {
 	test('exports a hard-fork Profile into every closed-set format', async () => {
 		const readResult = await read(html, { url });
 		expect(readResult.status).toBe('success');
@@ -167,7 +167,7 @@ describe('RFC-6101 Story A: hard-fork exportDocument contract', () => {
 	});
 });
 
-describe('RFC-6101 Story A: closed sets', () => {
+describe('RFC-6201 Story A: closed sets', () => {
 	test('Profile schema version set is frozen to exactly the current schema', () => {
 		expect(HARD_FORK_PROFILE_SCHEMA_VERSIONS).toEqual([PROFILE_SCHEMA_VERSION]);
 		expect(Object.isFrozen(HARD_FORK_PROFILE_SCHEMA_VERSIONS)).toBe(true);
