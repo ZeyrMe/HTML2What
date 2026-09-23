@@ -1,6 +1,6 @@
 # RFC-3301：诊断代码与错误边界
 
-状态：`proposed`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-2203
+状态：`deferred`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-2203
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-3301-diagnostic-taxonomy.zh-CN.md)
 

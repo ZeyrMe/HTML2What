@@ -6,6 +6,8 @@
 
 硬分叉规划与全量状态审计见 [P6.1 硬分叉前全量规划审计](../planning-audit-2026-09-23-hard-fork.zh-CN.md)。历史 Story 的实现记录与正式接受状态分开维护。
 
+状态以规划审计为准：`deferred` 表示暂缓并等待新契约；`in-progress` 表示有局部实现但父级未闭合；`implemented` 表示专属验收完成；`superseded` 表示历史目标被替代；`planned` 表示尚未开始。Story pack 不重复维护独立总状态；未在单个 Story 文件顶部标注状态的 pack 直接继承审计矩阵，正文中的“已实现/已验收”只表示该 Story 的历史证据，不改变父 RFC 当前状态。
+
 ## Story 定义
 
 一个 Story 必须同时满足：

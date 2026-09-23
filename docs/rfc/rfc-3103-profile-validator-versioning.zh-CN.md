@@ -1,6 +1,6 @@
 # RFC-3103：Profile validator、错误路径与 schema 版本
 
-状态：`proposed`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-3102
+状态：`deferred`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-3102
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-3103-profile-validator-versioning.zh-CN.md)
 

@@ -1,6 +1,6 @@
 # RFC-4101：SourceDocument 中立表示
 
-状态：`proposed`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-3103
+状态：`deferred`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-3103
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4101-source-document-contract.zh-CN.md)
 

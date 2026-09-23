@@ -1,6 +1,6 @@
 # RFC-4301：声明式规则 schema 与规则包清单
 
-状态：`proposed`  | 父 PRD：[P4.3](../prd/p4-3-rule-compiler.zh-CN.md)  | 依赖：RFC-4201
+状态：`in-progress`  | 父 PRD：[P4.3](../prd/p4-3-rule-compiler.zh-CN.md)  | 依赖：RFC-4201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4301-rule-schema-packaging.zh-CN.md)
 

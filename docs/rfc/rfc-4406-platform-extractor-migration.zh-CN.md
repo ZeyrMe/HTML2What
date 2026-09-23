@@ -1,6 +1,6 @@
 # RFC-4406：站点 extractor 与平台 adapter 收敛
 
-状态：`implemented`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4402、RFC-4403、RFC-4404、RFC-4405
+状态：`in-progress`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4402、RFC-4403、RFC-4404、RFC-4405
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4406-platform-extractor-migration.zh-CN.md)
 

@@ -1,6 +1,6 @@
 # RFC-2102：不可变输入与 DOM clone
 
-状态：`proposed`  | 父 PRD：[P2.1](../prd/p2-1-context-clone.zh-CN.md)  | 依赖：RFC-2101
+状态：`deferred`  | 父 PRD：[P2.1](../prd/p2-1-context-clone.zh-CN.md)  | 依赖：RFC-2101
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2102-immutable-dom-clone.zh-CN.md)
 

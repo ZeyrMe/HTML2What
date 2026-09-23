@@ -1,6 +1,6 @@
 # RFC-2201：五阶段数据契约
 
-状态：`proposed`  | 父 PRD：[P2.2](../prd/p2-2-pipeline-orchestration.zh-CN.md)  | 依赖：RFC-2103
+状态：`deferred`  | 父 PRD：[P2.2](../prd/p2-2-pipeline-orchestration.zh-CN.md)  | 依赖：RFC-2103
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2201-stage-contracts.zh-CN.md)
 

@@ -1,6 +1,6 @@
 # RFC-2301：Exporter port 与依赖方向
 
-状态：`proposed`  | 父 PRD：[P2.3](../prd/p2-3-export-boundary.zh-CN.md)  | 依赖：RFC-2201
+状态：`deferred`  | 父 PRD：[P2.3](../prd/p2-3-export-boundary.zh-CN.md)  | 依赖：RFC-2201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2301-exporter-port.zh-CN.md)
 

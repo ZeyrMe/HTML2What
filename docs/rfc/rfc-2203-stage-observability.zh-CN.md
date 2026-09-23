@@ -1,6 +1,6 @@
 # RFC-2203：阶段错误、计时与 debug 事件
 
-状态：`proposed`  | 父 PRD：[P2.2](../prd/p2-2-pipeline-orchestration.zh-CN.md)  | 依赖：RFC-2202
+状态：`deferred`  | 父 PRD：[P2.2](../prd/p2-2-pipeline-orchestration.zh-CN.md)  | 依赖：RFC-2202
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2203-stage-observability.zh-CN.md)
 

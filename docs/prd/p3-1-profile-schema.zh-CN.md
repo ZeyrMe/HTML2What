@@ -1,6 +1,6 @@
 # P3.1 Document Profile schema 与 validator
 
-状态：`planned`  | 依赖：P2.2  | 类型：契约建设
+状态：`deferred`  | 依赖：P2.2  | 类型：新 Profile 契约重基线
 
 子 RFC：[RFC-3101](../rfc/rfc-3101-profile-node-algebra.zh-CN.md)、[RFC-3102](../rfc/rfc-3102-document-resources-references.zh-CN.md)、[RFC-3103](../rfc/rfc-3103-profile-validator-versioning.zh-CN.md)
 

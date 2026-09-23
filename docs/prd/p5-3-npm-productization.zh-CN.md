@@ -1,6 +1,6 @@
 # P5.3 NPM 引擎产品化
 
-状态：`in-progress`  | 依赖：P5.1、P5.2  | 类型：发布准备
+状态：`in-progress`  | 依赖：P5.1、P5.2  | 类型：新产品发布准备
 
 子 RFC：[RFC-5301](../rfc/rfc-5301-public-api-error-model.zh-CN.md)、[RFC-5302](../rfc/rfc-5302-package-layout-build-targets.zh-CN.md)、[RFC-5303](../rfc/rfc-5303-version-compatibility-policy.zh-CN.md)、[RFC-5304](../rfc/rfc-5304-release-governance.zh-CN.md)
 

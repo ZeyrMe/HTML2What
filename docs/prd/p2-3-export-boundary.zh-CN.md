@@ -1,6 +1,6 @@
 # P2.3 exporter 兼容边界
 
-状态：`planned`  | 依赖：P2.2  | 类型：机械重构
+状态：`deferred`  | 依赖：P2.2  | 类型：新 exporter 边界重基线
 
 子 RFC：[RFC-2301](../rfc/rfc-2301-exporter-port.zh-CN.md)、[RFC-2302](../rfc/rfc-2302-legacy-markdown-extraction.zh-CN.md)
 

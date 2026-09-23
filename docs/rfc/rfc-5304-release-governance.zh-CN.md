@@ -1,6 +1,6 @@
 # RFC-5304：发布门禁、许可证与供应链治理
 
-状态：`implemented`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5302、RFC-5303、RFC-5103、RFC-5202 至 RFC-5204
+状态：`in-progress`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 替代边界：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-5302、RFC-5303、RFC-5103、RFC-5202 至 RFC-5204
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5304-release-governance.zh-CN.md)
 
@@ -35,7 +35,7 @@ NPM 发布必须经过可复现构建、测试矩阵、包内容、许可证、�
 - 主线程独立验收：发布 metadata/pipeline/drill 专属测试、Node/JSDOM 全量 `166 files / 1368 tests`；`npm run build`、`npm run typecheck`、全部类型/行为/边界 lint、`release:metadata`、`release:pack`、`release:pipeline -- --dry-run`、`release:drill -- --write` 均通过。
 - `.github/workflows/release.yml` 只在 tag push 且 tag/version 匹配时进入发布；先执行 dry-run/execute pipeline 与 drill，再使用 `actions/attest@v4` 和 `npm publish --provenance`。本地脚本不执行 `npm publish`/`npm deprecate`。
 
-以上证据证明发布治理脚本、演练及其 RFC-5303 依赖均已完成独立验收，RFC-5304 标记为 `implemented`。P5.3 仍因 P5.1/P5.2 的前置 PRD 依赖链保持 `in-progress`。
+以上证据证明发布治理脚本、演练及其 RFC-5303 依赖曾完成独立验收，构成 RFC-5304 的历史实现证据。当前 RFC-5304 为 `in-progress`：P5.3 仍因 P5.1/P5.2 的前置 PRD 依赖链及 RFC-6101 的新发布边界需要重新验收，不能把本段历史证据解释为当前 RFC 已完成。
 
 ## 开放问题
 

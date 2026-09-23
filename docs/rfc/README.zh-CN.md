@@ -15,13 +15,16 @@ PRD 回答“要交付什么以及何时算完成”；RFC 回答“具体采用
 状态流转：
 
 ```text
-proposed -> accepted -> implemented -> superseded
+proposed -> accepted -> in-progress -> implemented -> superseded
+              \-> deferred
               \-> rejected
 ```
 
 - `proposed`：可讨论，不授权把草案描述成现状。
 - `accepted`：核心决策和验收方式已确认，可以实施。
+- `in-progress`：已有实现或专属测试证据，但依赖、父级验收或 RFC-6101 重基线尚未完成。
 - `implemented`：代码、测试、迁移和文档全部完成。
+- `deferred`：明确暂不执行，原因和后续触发条件记录在规划审计中。
 - `superseded/rejected`：必须链接替代 RFC 或记录拒绝原因。
 
 ## 拆分原则

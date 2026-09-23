@@ -4,12 +4,12 @@
 
 当前锚点：`constants.ts` selector 列表、`extractor-registry.ts` URL 匹配。目标边界：`src/rules/schema/`，纯数据且 DOM-free。
 
-当前进度（RFC 本体仍为 `proposed`，代码与测试已落地）：
+当前进度（RFC 当前为 `in-progress`；Story 代码与测试已落地，但生产接线和父级验收仍未闭合）：
 
 - Story A：已实现（`src/rules/schema/contracts.ts` + `tests/unit/rule-schema.test.ts`）。
 - Story B：已实现（`src/rules/schema/package-contracts.ts`、`package-validate.ts` + `tests/unit/rule-package-manifest.test.ts`）。
 - Story C：已实现（`src/rules/schema/parse.ts`、`canonical.ts`、`hash.ts` + `tests/unit/rule-parser.test.ts`）。
-- 规则包尚未接入生产编排（`src/rules/` 目前仅被自身测试与 `src/compatibility/gate.ts` 的 rule-package ABI 校验消费），故 RFC-4301 状态保持 `proposed`，与[收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)一致。
+- 规则包尚未接入生产编排（`src/rules/` 目前仅被自身测试与 `src/compatibility/gate.ts` 的 rule-package ABI 校验消费），故 RFC-4301 保持 `in-progress`，并等待 RFC-6101 重基线。
 
 ## Story A：定义 RuleDefinition schema
 
@@ -34,4 +34,3 @@
 测试：新增 `tests/unit/rule-parser.test.ts`，覆盖 hostile JSON、round-trip、相同语义同 hash 输入。
 
 验收：所有外部数据从 `unknown` 开始，无 `any`。
-

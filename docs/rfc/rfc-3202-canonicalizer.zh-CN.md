@@ -1,6 +1,6 @@
 # RFC-3202：DOM 到 Profile canonicalizer
 
-状态：`proposed`  | 父 PRD：[P3.2](../prd/p3-2-canonicalization.zh-CN.md)  | 依赖：RFC-3201、RFC-3103
+状态：`deferred`  | 父 PRD：[P3.2](../prd/p3-2-canonicalization.zh-CN.md)  | 依赖：RFC-3201、RFC-3103
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-3202-canonicalizer.zh-CN.md)
 

@@ -1,6 +1,6 @@
 # P4.2 handler registry 与执行生命周期
 
-状态：`planned`  | 依赖：P3.1、P3.3  | 类型：运行时基础设施
+状态：`deferred`  | 依赖：P3.1、P3.3  | 类型：新 handler ABI 重基线
 
 子 RFC：[RFC-4201](../rfc/rfc-4201-handler-abi.zh-CN.md)、[RFC-4202](../rfc/rfc-4202-handler-registry-validation.zh-CN.md)、[RFC-4203](../rfc/rfc-4203-handler-scheduling-idempotency.zh-CN.md)
 

@@ -1,6 +1,6 @@
 # RFC-4401：规则家族双轨迁移 harness
 
-状态：`proposed`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4103、RFC-4303
+状态：`in-progress`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4103、RFC-4303
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4401-family-migration-harness.zh-CN.md)
 

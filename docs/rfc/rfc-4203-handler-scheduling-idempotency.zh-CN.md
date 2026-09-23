@@ -1,6 +1,6 @@
 # RFC-4203：Handler 调度、防重入与失败隔离
 
-状态：`proposed`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-4202
+状态：`deferred`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-4202
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4203-handler-scheduling-idempotency.zh-CN.md)
 

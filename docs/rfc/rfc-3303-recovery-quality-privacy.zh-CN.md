@@ -1,6 +1,6 @@
 # RFC-3303：恢复质量、聚合与隐私预算
 
-状态：`proposed`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-3302
+状态：`deferred`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-3302
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-3303-recovery-quality-privacy.zh-CN.md)
 

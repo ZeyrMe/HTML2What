@@ -6,9 +6,9 @@
 
 ## 结论
 
-- P2.1-P4.4 的 PRD 仍是 `planned`，对应 RFC 仍以 `proposed` 为主；依赖链没有被本轮改写。
-- P5 的代码目前是可消费的产品化桥接层，不代表 P2-P4 目标架构已经完成。P5 的 `implemented` 标记仍需在前置 PRD 验收后重新确认。
-- 本轮已完成的是 RFC-5303/RFC-5301/RFC-5302 的生产契约修复：兼容门禁进入 Profile 验证、rule-package linker/runtime 与外部 loader 边界、compatibility 正式出口、公共 read 错误边界收窄、opt-in diagnostics，以及兼容报告的 current manifest 生成链。
+- 当前规划状态以[硬分叉前全量规划审计](planning-audit-2026-09-23-hard-fork.zh-CN.md)为准：P2.1-P2.3、P3.1-P3.3、P4.1-P4.2 为 `deferred`；P4.3、P4.4、P5.2、P5.3 为 `in-progress`；P6.1 为 `planned`；P2.4 与 P5.1 为 `superseded`。当前没有已 `accepted` 的 PRD。
+- RFC 状态同样已重新归类：23 项 `deferred`、17 项 `in-progress`、RFC-4405 一项 `implemented`、RFC-6101 一项 `proposed`，以及 RFC-2401/RFC-5102/RFC-5103 三项 `superseded`。局部代码或历史验收记录不再被解释为父级 PRD/RFC 已完成。
+- 本轮已完成的是 RFC-5303/RFC-5301/RFC-5302 的生产契约修复及其历史证据整理；这些能力仍属于硬分叉前的局部实现，最终公共边界、exporter、source contract 和删除范围以 RFC-6101 为准。
 
 ## 事实面
 
@@ -23,15 +23,15 @@
 
 ## 已验证改动
 
-1. `src/compatibility/` 成为 DOM-free 核心；`src/public/compatibility/` 只保留公共 re-export，`defuddle/compatibility` 纳入 exports/typesVersions。
+1. `src/compatibility/` 成为 DOM-free 核心；`src/public/compatibility/` 只保留公共 re-export，`defuddle/compatibility` 纳入 exports/typesVersions。该兼容出口属于历史实现，后续由 RFC-6101 Story B/D 删除或重定义。
 2. Profile validator 与 exporter validation 在品牌/导出边界前调用 compatibility gate；现有 schema issue code 保持稳定。
 3. `readDocument`、Node adapter、browser adapter 只捕获输入解析失败；Defuddle 内部 invariant/dependency 错误继续抛出。
 4. `compatibility:report` 先生成确定性的 current manifest；209 个 fixture 的 markdown/profile/diagnostics/fixture diff 均为 0。
-5. release smoke/drill 的入口矩阵覆盖 `./compatibility`，`compat`/`full` legacy 出口保留。
+5. release smoke/drill 的入口矩阵曾覆盖 `./compatibility`，`compat`/`full` legacy 出口仍保留在当前代码中，但已不再是硬分叉的目标公共 API。
 
-## 明确 pending / out-of-scope
+## 待重基线 / out-of-scope
 
-- `loadRulePackage()` 已接入 `src/public`、`src/node.ts` 和 `src/browser.ts`，固定执行 decode → compile → compatibility gate → link → URL index；loader 的 hostile input、ABI mismatch、unknown handler、selector 错误、依赖循环与 URL 查询均有单元/集成覆盖。
-- `ReadSuccess.diagnostics` 已支持 `options.diagnostics: true` 的 opt-in 投影；默认仍为空数组以保持兼容。
-- release tooling 的 npm pack/consumer 仍有重复实现，entrypoint matrix 已抽为共享模块；超大 legacy 函数和 dead-symbol 报告属于后续重构。
+- `loadRulePackage()` 已接入 `src/public`、`src/node.ts` 和 `src/browser.ts`，固定执行 decode → compile → compatibility gate → link → URL index；loader 的 hostile input、ABI mismatch、unknown handler、selector 错误、依赖循环与 URL 查询均有单元/集成覆盖。该链路仍需按 RFC-6101 重新定义 source/rule contract。
+- `ReadSuccess.diagnostics` 已支持 `options.diagnostics: true` 的 opt-in 投影；默认仍为空数组。默认行为的兼容性约束属于历史门禁，是否保留由 RFC-6101 Story A/C 决定。
+- release tooling 的 npm pack/consumer 仍有重复实现，entrypoint matrix 已抽为共享模块；超大 legacy 函数、dead-symbol 和旧迁移材料属于 RFC-6101 Story B/D 的删除范围。
 - 未执行任何分支、worktree 或临时目录清理；复核现场需保留到用户确认后再处理。

@@ -4,12 +4,12 @@
 
 当前锚点：运行时直接使用 selector/mapping。目标边界：`src/rules/compiler/`，DOM-free 构建工具。
 
-当前进度（RFC 本体仍为 `proposed`，代码与测试已落地）：
+当前进度（RFC 当前为 `in-progress`；Story 代码与测试已落地，但生产接线和父级验收仍未闭合）：
 
 - Story A：已实现（`src/rules/compiler/compile.ts`、`semver.ts` + `tests/unit/rule-compiler-canonical.test.ts`）。
 - Story B：已实现（`src/rules/compiler/link.ts`、`selector-parser.ts` + `tests/unit/rule-compiler-linking.test.ts`）；`src/compatibility/gate.ts` 的 `checkRulePackageCompatibility` 已在链接前校验 rule-package ABI。
 - Story C：已实现（`src/rules/compiler/conflicts.ts` + `tests/unit/rule-conflicts.test.ts`）。
-- 编译器尚未接入生产编排（`src/rules/compiler/` 目前仅被自身测试消费），故 RFC-4302 状态保持 `proposed`，与[收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)一致。
+- 编译器尚未接入生产编排（`src/rules/compiler/` 目前仅被自身测试消费），故 RFC-4302 保持 `in-progress`，并等待 RFC-6101 重基线。
 
 ## Story A：实现 canonical compile unit 与 hash
 
@@ -34,4 +34,3 @@
 测试：新增 `tests/unit/rule-conflicts.test.ts`，覆盖 fatal/warning/override、循环和稳定诊断顺序。
 
 验收：不使用“最后一条获胜”隐式规则。
-

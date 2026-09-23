@@ -1,6 +1,6 @@
 # P4.3 规则 schema、编译器与运行时索引
 
-状态：`planned`  | 依赖：P4.2  | 类型：规则基础设施
+状态：`in-progress`  | 依赖：P4.2  | 类型：规则基础设施
 
 子 RFC：[RFC-4301](../rfc/rfc-4301-rule-schema-packaging.zh-CN.md)、[RFC-4302](../rfc/rfc-4302-rule-compiler-validation.zh-CN.md)、[RFC-4303](../rfc/rfc-4303-runtime-rule-index.zh-CN.md)
 

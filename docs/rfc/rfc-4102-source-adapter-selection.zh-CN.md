@@ -1,6 +1,6 @@
 # RFC-4102：Source adapter 探测、选择与回退
 
-状态：`proposed`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-4101、RFC-2202
+状态：`deferred`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-4101、RFC-2202
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4102-source-adapter-selection.zh-CN.md)
 

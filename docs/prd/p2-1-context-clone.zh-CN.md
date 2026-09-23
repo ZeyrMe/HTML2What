@@ -1,6 +1,6 @@
 # P2.1 处理上下文与不可变输入副本
 
-状态：`planned`  | 依赖：P0  | 类型：机械重构
+状态：`deferred`  | 依赖：P0  | 类型：新契约重基线
 
 子 RFC：[RFC-2101](../rfc/rfc-2101-read-input-context.zh-CN.md)、[RFC-2102](../rfc/rfc-2102-immutable-dom-clone.zh-CN.md)、[RFC-2103](../rfc/rfc-2103-document-preparation.zh-CN.md)
 

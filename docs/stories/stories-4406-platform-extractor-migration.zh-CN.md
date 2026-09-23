@@ -66,9 +66,9 @@
 - extractor stage/options/security/attributes 相关回归与边界测试通过；linkedom 全量 130 文件、1131 用例通过，JSDOM 全量同为 130 文件、1131 用例通过。
 - `npm run build`、`npm run typecheck`、`lint:types`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`lint:behaviors`、`family:manifest:check` 和 release drill 全部通过。
 
-## 最终收口记录（RFC-4406 → implemented）
+## 历史收口记录（当时曾标记 RFC-4406 implemented）
 
-- 收口结论：Story A/B/C 三个 Story 的代码、测试与文档均已完成；本次收口未改生产代码，仅将 RFC 状态由 `proposed` 更新为 `implemented`，并补齐开放问题要求的迁移批次表。
+- 收口结论：Story A/B/C 三个 Story 的代码、测试与文档均已完成，这是历史实现证据。当前 RFC-4406 为 `in-progress`，因为 P4.4 及其 source/runtime 边界必须按 RFC-6101 重新裁定；本次历史收口不代表当前父 RFC 已完成。
 - 实现落点：
   - Story A — `src/extractors/migration-inventory.ts`（28 条冻结审阅记录，含 26 个 registry concrete extractor + `BaseExtractor`/`ConversationExtractor`），`tests/unit/extractor-migration-inventory.test.ts`。
   - Story B — `src/sources/platform-adapters.ts`（三批 descriptor、独立 `legacy|new` flag、scoped rollback、DOM fallback），`tests/integration/platform-source-adapters.test.ts`。

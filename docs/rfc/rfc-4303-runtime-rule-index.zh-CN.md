@@ -1,6 +1,6 @@
 # RFC-4303：运行时规则索引、特异性与解释
 
-状态：`proposed`  | 父 PRD：[P4.3](../prd/p4-3-rule-compiler.zh-CN.md)  | 依赖：RFC-4302、RFC-4203
+状态：`in-progress`  | 父 PRD：[P4.3](../prd/p4-3-rule-compiler.zh-CN.md)  | 依赖：RFC-4302、RFC-4203
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4303-runtime-rule-index.zh-CN.md)
 

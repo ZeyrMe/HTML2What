@@ -72,9 +72,9 @@
 - `tests/unit/exporter-registry.test.ts`：5 个用例覆盖内置静态注册、冻结与确定性 lookup、未知格式 failure、能力复制/排序/冻结、重复/非法条目 fail-closed，以及 Profile exporter 转发。
 - 独立验收命令：双 DOM 全量测试、`npm run typecheck`、类型/DOM/module-boundary/innerHTML/behavior 静态门禁、`npm run build` 与 `npm run release:drill`。
 
-## 最终收口记录（RFC-5101 implemented，2026-09-22）
+## 历史收口记录（当时曾标记 RFC-5101 implemented，2026-09-22）
 
-Story A/B/C 均已实现并自测通过，无真实生产缺口；RFC 状态由 `proposed` 更新为 `implemented`。
+Story A/B/C 均已实现并自测通过，这是 RFC-5101 的历史实现证据。当前 RFC-5101 为 `in-progress`，因为 P5.1 已被 superseded，且 exporter contract 必须按 RFC-6101 的新公共边界重新验收；本段不再代表当前父 RFC 已完成。
 
 代码边界：
 - Story A：`src/exporters/contracts.ts` — `ValidatedDocumentProfile` opaque brand（类型仅 re-export）、闭集 format/mediaType/options、success/lossy/failure 判别联合、带 Profile path 的 diagnostics、capability summary 与深冻结 factory（运行时闭集镜像 + `ClosedSetIdentity` 编译期钉扎）。

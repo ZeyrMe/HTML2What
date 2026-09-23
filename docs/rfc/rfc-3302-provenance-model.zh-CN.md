@@ -1,6 +1,6 @@
 # RFC-3302：文档与节点 provenance
 
-状态：`proposed`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-3102、RFC-3301
+状态：`deferred`  | 父 PRD：[P3.3](../prd/p3-3-diagnostics-provenance.zh-CN.md)  | 依赖：RFC-3102、RFC-3301
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-3302-provenance-model.zh-CN.md)
 

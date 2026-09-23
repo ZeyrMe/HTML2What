@@ -1,6 +1,6 @@
 # P4.1 统一 source document 契约
 
-状态：`planned`  | 依赖：P2.2、P3.1  | 类型：边界收敛
+状态：`deferred`  | 依赖：P2.2、P3.1  | 类型：新 SourceDocument 契约重基线
 
 子 RFC：[RFC-4101](../rfc/rfc-4101-source-document-contract.zh-CN.md)、[RFC-4102](../rfc/rfc-4102-source-adapter-selection.zh-CN.md)、[RFC-4103](../rfc/rfc-4103-source-security-test-harness.zh-CN.md)
 

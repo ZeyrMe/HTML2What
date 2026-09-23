@@ -1,6 +1,6 @@
 # P4.4 官方规则与 handler 家族迁移
 
-状态：`planned`  | 依赖：P4.1、P4.3  | 类型：行为迁移
+状态：`in-progress`  | 依赖：P4.1、P4.3  | 类型：行为迁移
 
 子 RFC：[RFC-4401](../rfc/rfc-4401-family-migration-harness.zh-CN.md)、[RFC-4402](../rfc/rfc-4402-math-family.zh-CN.md)、[RFC-4403](../rfc/rfc-4403-code-family.zh-CN.md)、[RFC-4404](../rfc/rfc-4404-media-family.zh-CN.md)、[RFC-4405](../rfc/rfc-4405-footnote-callout-family.zh-CN.md)、[RFC-4406](../rfc/rfc-4406-platform-extractor-migration.zh-CN.md)
 

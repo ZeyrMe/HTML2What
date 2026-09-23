@@ -1,6 +1,6 @@
 # RFC-3102：文档 metadata、resources 与跨节点引用
 
-状态：`proposed`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-3101
+状态：`deferred`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-3101
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-3102-document-resources-references.zh-CN.md)
 

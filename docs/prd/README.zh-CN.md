@@ -14,7 +14,7 @@ RFC 的最小执行单元与测试计划见 [Story 索引](../stories/README.zh-
 
 ## 如何阅读
 
-本目录只覆盖正式工程阶段。阶段 A（冻结和加固基线）是 P0 打扫卫生，不计入 PRD；它完成之前不应开始改变管线行为。每个 PRD 都有明确的前置依赖、非目标、交付物和验收标准。PRD 的状态使用：`planned`、`in-progress`、`accepted`、`deferred`。
+本目录只覆盖正式工程阶段。阶段 A（冻结和加固基线）是 P0 打扫卫生，不计入 PRD；它完成之前不应开始改变管线行为。每个 PRD 都有明确的前置依赖、非目标、交付物和验收标准。PRD 的状态使用：`planned`、`in-progress`、`accepted`、`deferred`、`superseded`。
 
 实现顺序不是按文件顺序自由选择，而是沿依赖链推进：
 

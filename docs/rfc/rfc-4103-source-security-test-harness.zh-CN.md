@@ -1,6 +1,6 @@
 # RFC-4103：Source 安全边界与离线测试 harness
 
-状态：`proposed`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-4102、RFC-3301
+状态：`deferred`  | 父 PRD：[P4.1](../prd/p4-1-source-contract.zh-CN.md)  | 依赖：RFC-4102、RFC-3301
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4103-source-security-test-harness.zh-CN.md)
 

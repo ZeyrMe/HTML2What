@@ -1,6 +1,6 @@
 # RFC-3101：Profile node 闭集与嵌套约束
 
-状态：`proposed`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-2201
+状态：`deferred`  | 父 PRD：[P3.1](../prd/p3-1-profile-schema.zh-CN.md)  | 依赖：RFC-2201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-3101-profile-node-algebra.zh-CN.md)
 

@@ -1,6 +1,6 @@
 # RFC-4201：Normalization handler ABI
 
-状态：`proposed`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-3202、RFC-3303
+状态：`deferred`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-3202、RFC-3303
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4201-handler-abi.zh-CN.md)
 

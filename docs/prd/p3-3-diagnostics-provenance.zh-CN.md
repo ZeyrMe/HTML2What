@@ -1,6 +1,6 @@
 # P3.3 诊断、来源与恢复状态
 
-状态：`planned`  | 依赖：P3.1  | 类型：契约建设
+状态：`deferred`  | 依赖：P3.1  | 类型：新诊断契约重基线
 
 子 RFC：[RFC-3301](../rfc/rfc-3301-diagnostic-taxonomy.zh-CN.md)、[RFC-3302](../rfc/rfc-3302-provenance-model.zh-CN.md)、[RFC-3303](../rfc/rfc-3303-recovery-quality-privacy.zh-CN.md)
 

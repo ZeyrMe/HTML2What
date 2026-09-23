@@ -1,6 +1,6 @@
 # P2.2 显式五阶段编排
 
-状态：`planned`  | 依赖：P2.1  | 类型：机械重构
+状态：`deferred`  | 依赖：P2.1  | 类型：新契约重基线
 
 子 RFC：[RFC-2201](../rfc/rfc-2201-stage-contracts.zh-CN.md)、[RFC-2202](../rfc/rfc-2202-orchestrator-state-machine.zh-CN.md)、[RFC-2203](../rfc/rfc-2203-stage-observability.zh-CN.md)
 

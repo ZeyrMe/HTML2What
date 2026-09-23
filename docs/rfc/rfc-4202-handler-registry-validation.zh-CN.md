@@ -1,6 +1,6 @@
 # RFC-4202：Handler registry、版本与依赖图
 
-状态：`proposed`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-4201
+状态：`deferred`  | 父 PRD：[P4.2](../prd/p4-2-handler-registry.zh-CN.md)  | 依赖：RFC-4201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4202-handler-registry-validation.zh-CN.md)
 

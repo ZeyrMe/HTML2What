@@ -1,6 +1,6 @@
 # RFC-2101：ReadInput 与 ProcessingContext
 
-状态：`proposed`  | 父 PRD：[P2.1](../prd/p2-1-context-clone.zh-CN.md)  | 依赖：P0
+状态：`deferred`  | 父 PRD：[P2.1](../prd/p2-1-context-clone.zh-CN.md)  | 依赖：P0
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2101-read-input-context.zh-CN.md)
 

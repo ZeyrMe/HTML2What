@@ -1,6 +1,6 @@
 # P3.2 规范化行为表与 defined fallback
 
-状态：`planned`  | 依赖：P3.1  | 类型：契约建设
+状态：`deferred`  | 依赖：P3.1  | 类型：新 Profile 契约重基线
 
 子 RFC：[RFC-3201](../rfc/rfc-3201-profile-behavior-registry.zh-CN.md)、[RFC-3202](../rfc/rfc-3202-canonicalizer.zh-CN.md)、[RFC-3203](../rfc/rfc-3203-defined-fallback-sanitization.zh-CN.md)
 

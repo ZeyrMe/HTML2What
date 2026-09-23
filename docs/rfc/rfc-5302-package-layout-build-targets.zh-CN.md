@@ -1,6 +1,6 @@
 # RFC-5302：NPM exports、类型与运行环境矩阵
 
-状态：`implemented`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5301
+状态：`in-progress`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 替代边界：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-5301
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5302-package-layout-build-targets.zh-CN.md)
 

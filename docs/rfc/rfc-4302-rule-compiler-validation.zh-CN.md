@@ -1,6 +1,6 @@
 # RFC-4302：规则编译、引用与冲突校验
 
-状态：`proposed`  | 父 PRD：[P4.3](../prd/p4-3-rule-compiler.zh-CN.md)  | 依赖：RFC-4301、RFC-4202
+状态：`in-progress`  | 父 PRD：[P4.3](../prd/p4-3-rule-compiler.zh-CN.md)  | 依赖：RFC-4301、RFC-4202
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4302-rule-compiler-validation.zh-CN.md)
 

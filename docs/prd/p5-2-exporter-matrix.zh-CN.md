@@ -1,6 +1,6 @@
 # P5.2 exporter 能力矩阵与更多格式
 
-状态：`in-progress`  | 依赖：P5.1  | 类型：产品能力扩展
+状态：`in-progress`  | 依赖：P5.1  | 类型：新 exporter 能力扩展
 
 子 RFC：[RFC-5201](../rfc/rfc-5201-exporter-capability-matrix.zh-CN.md)、[RFC-5202](../rfc/rfc-5202-commonmark-gfm-exporters.zh-CN.md)、[RFC-5203](../rfc/rfc-5203-obsidian-exporter.zh-CN.md)、[RFC-5204](../rfc/rfc-5204-html-plain-exporters.zh-CN.md)
 

@@ -1,6 +1,6 @@
 # RFC-2302：历史 Markdown 零差异迁移
 
-状态：`proposed`  | 父 PRD：[P2.3](../prd/p2-3-export-boundary.zh-CN.md)  | 依赖：RFC-2301、RFC-2203
+状态：`deferred`  | 父 PRD：[P2.3](../prd/p2-3-export-boundary.zh-CN.md)  | 依赖：RFC-2301、RFC-2203
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2302-legacy-markdown-extraction.zh-CN.md)
 
