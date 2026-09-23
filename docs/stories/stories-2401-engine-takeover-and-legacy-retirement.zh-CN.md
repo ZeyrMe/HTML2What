@@ -2,7 +2,7 @@
 
 父 RFC：[RFC-2401](../rfc/rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：`Defuddle.parse()` 的五段 retry 链、`parseInternal`、`runOrchestratedPipeline` compat adapter。目标边界：`src/application/` 持有 use case，`src/core/pipeline/` 持有唯一 orchestrator，`Defuddle` 只剩 facade。**顺序约束：Story C 不得在 Story B 的生产接管证据归档之前执行。**
+当前锚点：`Defuddle.parse()` 的五段 retry 链、`parseInternal`、`runOrchestratedPipeline` compat adapter。目标边界：`src/application/` 持有 use case，`src/core/pipeline/` 持有唯一 orchestrator，`Defuddle` 只剩 facade。**顺序约束：Story C 不得在 Story B 的生产接管证据归档之前执行。** Story A 的冻结矩阵见[独立事实矩阵](2401-story-a-retry-fact-matrix.zh-CN.md)。
 
 ## Story A：迁移准备——事实矩阵与契约冻结
 
