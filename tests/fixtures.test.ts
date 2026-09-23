@@ -2,7 +2,8 @@ import { describe, test, expect } from 'vitest';
 import { getString, isRecord } from '../src/utils/unknown';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { join, basename, extname } from 'path';
-import { Defuddle, DefuddleResponse } from '../src/node';
+import { Defuddle } from './helpers/legacy-defuddle';
+import type { DefuddleResponse } from '../src/types';
 import { getFixtures, parseDocument, normalizeHtmlAttributes, normalizeMarkdownHtml } from './helpers';
 
 /**

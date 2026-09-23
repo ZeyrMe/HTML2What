@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from '../src/node';
+import { Defuddle } from './helpers/legacy-defuddle';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
 import { isDangerousUrl } from '../src/utils/dom';
 

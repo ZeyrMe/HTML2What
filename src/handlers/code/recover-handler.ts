@@ -41,7 +41,7 @@
  *   duplicates code blocks.
  * - All DOM access goes through the injected RFC-4201 `DomAdapter`; no
  *   concrete DOM classes, no host globals, no exporter dependency.
- * - Not exported from `src/index.ts` / `src/index.full.ts`; engine-internal
+ * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`); engine-internal
  *   until Story C switches the code family.
  *
  * No `any`, no type-escape assertions, no metaprogramming.

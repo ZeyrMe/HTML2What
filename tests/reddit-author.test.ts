@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import Defuddle from '../src/index';
+import { Defuddle } from '../src/defuddle';
 import { parseDocument } from './helpers';
 
 const REDDIT_URL = 'https://www.reddit.com/r/test/comments/abc123/test_post/';

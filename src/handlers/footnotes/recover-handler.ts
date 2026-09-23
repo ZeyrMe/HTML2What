@@ -47,7 +47,7 @@
  *   `status: 'failed'` + `PIPELINE_RECOVER_FAILED` and keep the subtree
  *   protected; user-shaped input never throws.
  * - Engine-internal; not wired into the Defuddle orchestrator and not
- *   exported from `src/index.ts` (family switch is Story C).
+ *   exported from `src/node.ts` (the public entry) (family switch is Story C).
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */

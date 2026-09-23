@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import Defuddle from '../../src/index.full';
+import { Defuddle } from '../../src/defuddle';
 import { createMarkdownContent } from '../../src/markdown';
 import { recoverCodeFamily } from '../../src/stages/recover/code';
 import { parseDocument } from '../helpers';

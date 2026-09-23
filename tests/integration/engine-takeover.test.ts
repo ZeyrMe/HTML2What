@@ -9,7 +9,7 @@ vi.mock('../../src/core/pipeline/orchestrator', async (importOriginal) => {
 	};
 });
 
-import Defuddle from '../../src/index';
+import { Defuddle } from '../../src/defuddle';
 import { createApplicationExtraction } from '../../src/application/extract';
 import { ATTEMPT_POLICY_RULES } from '../../src/core/pipeline/attempt-policy';
 import { OrchestratorAbortError, runOrchestrator } from '../../src/core/pipeline/orchestrator';

@@ -97,7 +97,7 @@ const STEPS = [
 	{
 		id: 'build',
 		command: 'npm run build',
-		reason: 'Clean reproducible build of types, node target and UMD bundles.'
+		reason: 'Clean reproducible build of the node target and its declaration output.'
 	},
 	{
 		id: 'bundle-size',

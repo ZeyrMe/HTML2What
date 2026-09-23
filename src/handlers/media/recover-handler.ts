@@ -41,7 +41,7 @@
  *   `PIPELINE_RECOVER_FAILED` (recover stage) with a scoped `causeKind`;
  *   clean recoveries and kept fallbacks are audited through provenance
  *   and protection markers only.
- * - Not exported from `src/index.ts` / `src/index.full.ts`; engine-internal
+ * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`); engine-internal
  *   until Story C switches the media family.
  *
  * No `any`, no type-escape assertions, no metaprogramming.

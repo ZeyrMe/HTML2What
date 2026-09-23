@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from '../src/node';
+import { Defuddle } from './helpers/legacy-defuddle';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
 import { ConversationExtractor } from '../src/extractors/_conversation';
 import { C2WikiExtractor } from '../src/extractors/c2-wiki';

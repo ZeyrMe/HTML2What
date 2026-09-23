@@ -34,7 +34,7 @@
  *   subtree untouched; user-shaped input never throws.
  * - Every converted/kept callout element is returned as a `verbatim`
  *   protection marker so later filter steps cannot delete it.
- * - Engine-internal; not exported from `src/index.ts` (the family switch
+ * - Engine-internal; not exported from `src/node.ts` (the public entry) (the family switch
  *   lives in `src/stages/recover/callouts.ts`).
  *
  * No `any`, no type-escape assertions, no metaprogramming.

@@ -40,8 +40,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const REPORT_PATH = path.join('docs', 'generated', 'release', 'drill-report.json');
 
 /** Public entrypoints the consumer must verify after install.
- * Root/browser/node expose the RFC-5301 named API (`read`/`exportDocument`);
- * compat/full expose only the legacy UMD `default` export. The drill install
+ * Root/browser/node expose the hard-fork named API (`read`/`exportDocument`).
+ * The drill install
  * runs with `--omit=optional` (linkedom/turndown omitted), so node/browser
  * entrypoints are only imported and their named exports checked — parsing
  * paths that would touch the omitted optional dependencies are not exercised
@@ -173,7 +173,7 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 		// Resolve every public entrypoint from the consumer copy. The install
 		// omits optional dependencies, so every entrypoint is imported and its
 		// export shape checked: named `read`/`exportDocument` for root/browser/
-		// node, legacy `default` for compat/full.
+		// node/hardfork.
 		/** @type {Array<{id: string, status: string, detail?: string}>} */
 		const entrypointResults = [];
 		for (const entry of PUBLIC_ENTRYPOINTS) {

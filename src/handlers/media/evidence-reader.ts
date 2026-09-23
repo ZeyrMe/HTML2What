@@ -27,8 +27,8 @@
  *   `isDangerousUrl` with the inline-image exception); `javascript:`,
  *   `vbscript:`, `blob:`, `file:`, and non-image `data:` URLs are
  *   rejected and recorded in `rejected`, never surfaced as candidates.
- * - Runtime public API: nothing here is re-exported by `src/index.ts` /
- *   `src/index.full.ts`; the reader stays engine-internal until Story C
+ * - Runtime public API: nothing here is re-exported by `src/node.ts` (the public entry) /
+ *   the public entries (`src/node.ts` / `src/browser.ts`); the reader stays engine-internal until Story C
  *   flips the family.
  *
  * No `any`, no type-escape assertions, no metaprogramming.

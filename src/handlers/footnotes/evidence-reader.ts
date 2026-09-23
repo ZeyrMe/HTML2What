@@ -22,7 +22,7 @@
  * - `pre`/`code` subtrees are protected and never scanned.
  * - Fail-closed: non-element input and pathologically large subtrees
  *   return structured errors; user-shaped input never throws.
- * - Engine-internal: not re-exported by `src/index.ts`.
+ * - Engine-internal: not re-exported by `src/node.ts` (the public entry).
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */

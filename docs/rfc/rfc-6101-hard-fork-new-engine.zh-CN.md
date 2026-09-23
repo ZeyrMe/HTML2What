@@ -4,7 +4,7 @@
 
 Story 拆分：[A-D 与测试计划](../stories/stories-6101-hard-fork-new-engine.zh-CN.md)
 
-当前进度：Story A 已完成独立验收并冻结新契约与 golden；Story B-D 尚未实施。RFC 保持 `in-progress`，不得将 Story A 的完成扩大解释为旧公共入口、旧 exporter 或 legacy runtime 已删除。
+当前进度：Story A、B 已完成独立验收；Story C、D 尚未实施。RFC 保持 `in-progress`，不得将 Story B 的完成扩大解释为旧 exporter、legacy runtime、版本 gate 或迁移材料已删除。
 
 ## 决策摘要
 

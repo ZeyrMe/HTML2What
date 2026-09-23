@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 import { Command } from 'commander';
-import { Defuddle } from './node';
+import { Defuddle } from './defuddle';
+import { renderMarkdownThroughProfile } from './stages/normalize/markdown-export-bridge';
 import { writeFile, readFile } from 'fs/promises';
 import { resolve } from 'path';
 import { parseLinkedomHTML } from './utils/linkedom-compat';
@@ -48,6 +49,26 @@ export async function readStdin(input: NodeJS.ReadStream = process.stdin): Promi
 }
 
 export async function parseSource(source: string | undefined, options: ParseOptions, input: NodeJS.ReadStream = process.stdin): Promise<ParseResult> {
+	// The public Node entry no longer projects the legacy markdown response
+	// fields; the CLI applies the same legacy translation locally until Story C.
+	async function parseDoc(doc: Document): Promise<ReturnType<Defuddle['parseAsync']>> {
+		const result = await new Defuddle(doc, { ...defuddleOpts, url }).parseAsync();
+		if (defuddleOpts.markdown || defuddleOpts.separateMarkdown) {
+			const markdown = renderMarkdownThroughProfile(doc, result.content, {
+				title: result.title,
+				description: result.description,
+				author: result.author,
+				published: result.published,
+				site: result.site
+			});
+			if (defuddleOpts.markdown) {
+				result.content = markdown;
+			} else {
+				result.contentMarkdown = markdown;
+			}
+		}
+		return result;
+	}
 	// Handle --md alias
 	if (options.md) {
 		options.markdown = true;
@@ -81,7 +102,7 @@ export async function parseSource(source: string | undefined, options: ParseOpti
 	}
 
 	const doc = parseLinkedomHTML(html);
-	let result = await Defuddle(doc, url, defuddleOpts);
+	let result = await parseDoc(doc);
 
 	// If no content was extracted from a URL, retry with bot UA.
 	// Some sites (e.g. Obsidian Publish) serve pre-rendered content to bots.
@@ -94,13 +115,13 @@ export async function parseSource(source: string | undefined, options: ParseOpti
 			const rawMarkdown = extractRawMarkdown(botHtml);
 			if (rawMarkdown) {
 				const botDoc = parseLinkedomHTML(botHtml);
-				const botResult = await Defuddle(botDoc, url, defuddleOpts);
+				const botResult = await parseDoc(botDoc);
 				botResult.content = cleanMarkdownContent(rawMarkdown);
 				botResult.wordCount = countWords(botResult.content);
 				result = botResult;
 			} else {
 				const botDoc = parseLinkedomHTML(botHtml);
-				const botResult = await Defuddle(botDoc, url, defuddleOpts);
+				const botResult = await parseDoc(botDoc);
 				if (botResult.wordCount > 0) {
 					result = botResult;
 				}

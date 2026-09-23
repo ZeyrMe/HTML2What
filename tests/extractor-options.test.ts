@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
-import { Defuddle } from '../src/node';
+import { Defuddle } from './helpers/legacy-defuddle';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
 import { BaseExtractor, ExtractorOptions } from '../src/extractors/_base';
 import { RedditExtractor } from '../src/extractors/reddit';

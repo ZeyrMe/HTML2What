@@ -1,7 +1,7 @@
-import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { describe, expect, test } from 'vitest';
 
 const root = resolve(__dirname, '../..');
@@ -17,19 +17,55 @@ function runNode(source: string) {
 	});
 }
 
-describe('RFC-5302 Story A package exports', () => {
-	test('publishes only the documented root and adapter/compat entries', () => {
-		expect(Object.keys(packageJson.exports).sort()).toEqual(['.', './browser', './compat', './compatibility', './full', './hardfork', './node']);
+describe('RFC-6101 Story B package exports', () => {
+	test('publishes only the documented hard-fork and compatibility entries', () => {
+		expect(Object.keys(packageJson.exports).sort()).toEqual([
+			'.', './browser', './compatibility', './hardfork', './node'
+		]);
 	});
 
-	test('resolves named public API from root, browser, and node entries', () => {
+	test('resolves named hard-fork API from root, browser, node, and hardfork entries', () => {
 		const result = runNode(`
-			const root = await import('defuddle');
-			const browser = await import('defuddle/browser');
-			const node = await import('defuddle/node');
-			for (const [name, mod] of Object.entries({root, browser, node})) {
+			const entries = {
+				root: await import('defuddle'),
+				browser: await import('defuddle/browser'),
+				node: await import('defuddle/node'),
+				hardfork: await import('defuddle/hardfork')
+			};
+			for (const [name, mod] of Object.entries(entries)) {
 				if (typeof mod.read !== 'function' || typeof mod.exportDocument !== 'function') {
-					throw new Error(name + ' public exports missing');
+					throw new Error(name + ' hard-fork exports missing');
+				}
+			}
+		`);
+		expect(result.status, result.stderr).toBe(0);
+	});
+
+	test('public entries export no legacy identifiers', () => {
+		const result = runNode(`
+			const entries = {
+				root: await import('defuddle'),
+				browser: await import('defuddle/browser'),
+				node: await import('defuddle/node'),
+				hardfork: await import('defuddle/hardfork')
+			};
+			for (const [name, mod] of Object.entries(entries)) {
+				// CJS interop attaches a synthetic default (the namespace itself);
+				// it must never be a callable class and must carry no legacy keys.
+				if (typeof mod.default === 'function') throw new Error(name + ' still has a callable default export');
+				for (const legacy of ['Defuddle', 'DefuddleClass', 'DefuddleResponse', 'DefuddleOptions', 'DefuddleMetadata', 'createMarkdownContent', 'loadRulePackage']) {
+					if (mod[legacy] !== undefined || (mod.default && mod.default[legacy] !== undefined)) throw new Error(name + ' exports legacy identifier ' + legacy);
+				}
+			}
+		`);
+		expect(result.status, result.stderr).toBe(0);
+	});
+
+	test('rejects the removed compat and full entries at runtime', () => {
+		const result = runNode(`
+			for (const specifier of ['defuddle/compat', 'defuddle/full']) {
+				try { await import(specifier); process.exit(3); } catch (error) {
+					if (!String(error).includes('ERR_PACKAGE_PATH_NOT_EXPORTED')) process.exit(4);
 				}
 			}
 		`);
@@ -38,32 +74,18 @@ describe('RFC-5302 Story A package exports', () => {
 
 	test('resolves the declared CommonJS conditions for every public entry', () => {
 		const result = spawnSync(process.execPath, ['-e', `
-			for (const [name, mod] of Object.entries({
-				root: require('defuddle'),
-				browser: require('defuddle/browser'),
-				node: require('defuddle/node')
-			})) {
-				if (typeof mod.read !== 'function' || typeof mod.exportDocument !== 'function') throw new Error(name + ' CJS public exports missing');
+			for (const name of ['defuddle', 'defuddle/browser', 'defuddle/node', 'defuddle/hardfork']) {
+				const mod = require(name);
+				if (typeof mod.read !== 'function' || typeof mod.exportDocument !== 'function') throw new Error(name + ' CJS hard-fork exports missing');
 			}
-			for (const name of ['defuddle/compat', 'defuddle/full']) {
-				if (typeof require(name) !== 'function') throw new Error(name + ' CJS legacy export missing');
-			}
+			require('defuddle/compatibility');
 		`], { cwd: root, encoding: 'utf8' });
-		expect(result.status, result.stderr).toBe(0);
-	});
-
-	test('keeps legacy class behind compat and full entries', () => {
-		const result = runNode(`
-			const compat = await import('defuddle/compat');
-			const full = await import('defuddle/full');
-			if (typeof compat.default !== 'function' || typeof full.default !== 'function') process.exit(2);
-		`);
 		expect(result.status, result.stderr).toBe(0);
 	});
 
 	test('rejects undocumented internal paths at runtime', () => {
 		const result = runNode(`
-			for (const specifier of ['defuddle/src/defuddle', 'defuddle/src/public', 'defuddle/dist/defuddle.js']) {
+			for (const specifier of ['defuddle/src/defuddle', 'defuddle/src/public', 'defuddle/src/index', 'defuddle/dist/defuddle.js']) {
 				try { await import(specifier); process.exit(3); } catch (error) {
 					if (!String(error).includes('ERR_PACKAGE_PATH_NOT_EXPORTED')) process.exit(4);
 				}
@@ -73,9 +95,11 @@ describe('RFC-5302 Story A package exports', () => {
 	});
 
 	test('declares types for each documented entry', () => {
-		for (const relativePath of ['dist/node.d.ts', 'dist/browser.d.ts', 'dist/index.full.d.ts']) {
+		for (const relativePath of ['dist/node.d.ts', 'dist/browser.d.ts', 'dist/hardfork.d.ts', 'dist/compatibility.d.ts']) {
 			expect(existsSync(resolve(root, relativePath)), relativePath).toBe(true);
 		}
+		expect(existsSync(resolve(root, 'dist/index.d.ts')), 'compat declaration must be gone').toBe(false);
+		expect(existsSync(resolve(root, 'dist/index.full.d.ts')), 'full declaration must be gone').toBe(false);
 		const requireFromRoot = createRequire(resolve(root, 'package.json'));
 		expect(typeof requireFromRoot).toBe('function');
 	});

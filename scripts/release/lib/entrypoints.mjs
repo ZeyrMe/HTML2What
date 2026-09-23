@@ -9,8 +9,6 @@ export const PUBLIC_ENTRYPOINTS = Object.freeze([
 	{ id: './browser', check: 'named' },
 	{ id: './node', check: 'named' },
 	{ id: './compatibility', check: 'compatibility' },
-	{ id: './compat', check: 'legacy-default' },
-	{ id: './full', check: 'legacy-default' },
 	{ id: './hardfork', check: 'named' },
 ]);
 

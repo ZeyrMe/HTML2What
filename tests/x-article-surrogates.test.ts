@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from '../src/node';
+import { Defuddle } from './helpers/legacy-defuddle';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
 
 // 🔄 (U+1F504) split into high surrogate \uD83D and low surrogate \uDD04

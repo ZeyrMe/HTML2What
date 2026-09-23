@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseDocument } from '../helpers';
-import { Defuddle } from '../../src/node';
+import { Defuddle } from '../helpers/legacy-defuddle';
 import { createMarkdownContent } from '../../src/markdown';
 import { isRecord } from '../../src/utils/unknown';
 import {

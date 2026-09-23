@@ -4,14 +4,12 @@
 // consumer (offline, omit optional dependencies), and verifies every
 // documented package export entry — not absolute dist paths:
 //
-//   `defuddle`, `defuddle/browser`, `defuddle/node`
+//   `defuddle`, `defuddle/browser`, `defuddle/node`, `defuddle/hardfork`
 //     → named `read` and `exportDocument` exports must be present.
-//   `defuddle/compat`, `defuddle/full`
-//     → legacy default export (function/class) must be present.
 //
 // The install deliberately runs with `--omit=optional` (linkedom/turndown
-// absent). The public entries import lazily, so the named/legacy-default
-// checks above are valid in that scenario; a full read→export round-trip
+// absent). The public entries import lazily, so the named checks above are
+// valid in that scenario; a full read→export round-trip
 // needs the optional DOM adapter and is covered by the Story C package
 // smoke test instead. The bin (dist/cli.js) and the documented exports map
 // are also verified from the installed copy.

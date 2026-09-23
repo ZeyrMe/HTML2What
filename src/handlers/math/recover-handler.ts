@@ -24,7 +24,7 @@
  * - Idempotent: recovered elements carry `data-defuddle-math` and are
  *   skipped by `applies` on re-runs, so repeated execution never duplicates
  *   formulas.
- * - Not exported from `src/index.ts` / `src/index.full.ts`; engine-internal
+ * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`); engine-internal
  *   until Story C switches the math family.
  *
  * No `any`, no type-escape assertions, no metaprogramming.

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import Defuddle from '../../src/index';
-import { Defuddle as NodeDefuddle } from '../../src/node';
+import { Defuddle } from '../../src/defuddle';
+import { Defuddle as NodeDefuddle } from '../helpers/legacy-defuddle';
 import { DefuddleInputError } from '../../src/defuddle';
 import { parseDocument } from '../helpers';
 

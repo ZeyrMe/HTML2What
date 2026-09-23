@@ -3,7 +3,7 @@ import { readFileSync, rmSync, writeFileSync, mkdtempSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { Readable } from 'stream';
-import { Defuddle } from '../src/node';
+import { Defuddle } from './helpers/legacy-defuddle';
 import { parseSource, createProgram } from '../src/cli';
 import { parseDocument } from './helpers';
 

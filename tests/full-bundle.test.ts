@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import Defuddle from '../src/index.full';
+import { Defuddle } from './helpers/legacy-defuddle';
 import { parseDocument } from './helpers';
 
 const simpleHTML = `
@@ -17,10 +17,9 @@ const simpleHTML = `
 `;
 
 describe('Full bundle markdown conversion', () => {
-	test('markdown: true converts content to markdown', () => {
+	test('markdown: true converts content to markdown', async () => {
 		const doc = parseDocument(simpleHTML);
-		const defuddle = new Defuddle(doc, { markdown: true });
-		const result = defuddle.parse();
+		const result = await Defuddle(doc, undefined, { markdown: true });
 
 		// Content should be markdown (no HTML tags)
 		expect(result.content).not.toContain('<p>');
@@ -28,10 +27,9 @@ describe('Full bundle markdown conversion', () => {
 		expect(result.content).toContain('**test**');
 	});
 
-	test('separateMarkdown: true populates contentMarkdown while keeping content as HTML', () => {
+	test('separateMarkdown: true populates contentMarkdown while keeping content as HTML', async () => {
 		const doc = parseDocument(simpleHTML);
-		const defuddle = new Defuddle(doc, { separateMarkdown: true });
-		const result = defuddle.parse();
+		const result = await Defuddle(doc, undefined, { separateMarkdown: true });
 
 		// content should still be HTML
 		expect(result.content).toContain('<p>');
@@ -43,10 +41,9 @@ describe('Full bundle markdown conversion', () => {
 		expect(result.contentMarkdown).toContain('**test**');
 	});
 
-	test('without markdown options, no markdown conversion happens', () => {
+	test('without markdown options, no markdown conversion happens', async () => {
 		const doc = parseDocument(simpleHTML);
-		const defuddle = new Defuddle(doc);
-		const result = defuddle.parse();
+		const result = await Defuddle(doc);
 
 		// content should be HTML
 		expect(result.content).toContain('<p>');

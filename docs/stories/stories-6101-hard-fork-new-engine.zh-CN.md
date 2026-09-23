@@ -18,13 +18,15 @@
 
 ## Story B：删除旧公共入口与 response projection
 
-状态：`planned`
+状态：`implemented`
 
 交付：删除 `Defuddle` default class、`compat`/`full` exports、旧 response translation、旧 option aliases 和 default-class package smoke。
 
 测试：新 root/browser/node exports、类型消费、运行时入口、未知旧入口失败；公共 API 不再导出旧标识。
 
 完成条件：生产代码和 package metadata 中旧公共入口零匹配，application 直接返回新结果 union。
+
+独立验收（2026-09-23）：`tests/contract/hard-fork-public-entries.test.ts` 与更新后的 `tests/contract/package-exports.test.ts` 等 Story B 专项集合共 33 个用例通过；`npm run typecheck`、`npm run build`、构建目标/package smoke、release pipeline/drill、CLI/full-bundle 回归通过；全量 `npm test` 为 174 个测试文件 / 1419 个用例通过。已确认 root/browser/node/hardfork 仅暴露 hard-fork API，`compat`/`full` 入口和旧 default class/response projection 已从公共包面删除；exporter、legacy source runtime、compatibility gate、migration harness 留给 Story C/D。
 
 ## Story C：删除旧 exporter 与 Markdown 兼容基线
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import Defuddle from '../../src/index.full';
+import { Defuddle } from '../helpers/legacy-defuddle';
 import { recoverMathFamily } from '../../src/stages/recover/math';
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 import { parseDocument } from '../helpers';
@@ -34,17 +34,16 @@ function recoverFixture(name: string): { document: Document; processed: number }
 	return { document, processed: first.processedCount };
 }
 
-function parseWithDefuddle(name: string, markdown = false): string {
+async function parseWithDefuddle(name: string, markdown = false): Promise<string> {
 	const document = parseDocument(fixture(name));
-	const response = new Defuddle(document, {
+	const response = await Defuddle(document, 'https://example.test/math', {
 		contentSelector: 'article, main, body',
 		removeHiddenElements: false,
 		removeLowScoring: false,
 		removeContentPatterns: false,
 		removeSmallImages: false,
 		markdown,
-		url: 'https://example.test/math',
-	}).parse();
+	});
 	return response.content;
 }
 
@@ -94,19 +93,19 @@ describe('RFC-4402 Story C math family switch', () => {
 		expect(marker?.textContent).toContain('<annotation encoding="application/x-tex">x^2</annotation>');
 	});
 
-	test('wires recovery before hidden removal and exports only normalized math markers', () => {
-		const html = parseWithDefuddle('math--katex.html');
+	test('wires recovery before hidden removal and exports only normalized math markers', async () => {
+		const html = await parseWithDefuddle('math--katex.html');
 		expect(html).toContain('data-defuddle-math="recovered"');
 		expect(html).not.toMatch(/class="(?:[^" ]+ )?(?:katex|katex-mathml|katex-html)/i);
 		expect(html).not.toMatch(/<mjx-|class="[^"]*MathJax/i);
 
-		const markdown = parseWithDefuddle('math--katex.html', true);
+		const markdown = await parseWithDefuddle('math--katex.html', true);
 		expect(markdown).toMatch(/\$\$[\s\S]*\\frac/);
 		expect(markdown).not.toMatch(/katex-mathml|katex-html|MathJax_SVG|mjx-/i);
 	});
 
-	test('exports formula-only image paragraphs as display math', () => {
-		const markdown = parseWithDefuddle('math--small-equation-image.html', true);
+	test('exports formula-only image paragraphs as display math', async () => {
+		const markdown = await parseWithDefuddle('math--small-equation-image.html', true);
 		expect(markdown).toContain('$$\n\\operatorname{fn}(x,y) = \\exp(x) - \\log(y)\n$$');
 		expect(markdown).toContain('$$\n\\begin{align*} \\exp(z)');
 	});

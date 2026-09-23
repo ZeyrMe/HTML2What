@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import Defuddle from '../src/index';
+import { Defuddle } from '../src/defuddle';
 import { normalizeHtmlAttributes, parseDocument } from './helpers';
 
 /**

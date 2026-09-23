@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Defuddle } from '../src/node';
+import { Defuddle } from './helpers/legacy-defuddle';
 import { parseHTML, serializeHTML } from '../src/utils/dom';
 import { parseDocument, normalizeHtmlAttributes } from './helpers';
 

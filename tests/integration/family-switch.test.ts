@@ -140,7 +140,7 @@ describe('RFC-4401 Story C family switch and legacy deletion gate', () => {
 	});
 
 	test('migration flag vocabulary stays outside public runtime exports', () => {
-		const publicEntryPoints = ['src/index.ts', 'src/index.full.ts', 'src/node.ts'];
+		const publicEntryPoints = ['src/node.ts'];
 		for (const entryPoint of publicEntryPoints) {
 			const source = readFileSync(resolve(root, entryPoint), 'utf8');
 			expect(source).not.toMatch(/family-switch|FAMILY_SWITCH_MODES|resolveFamilySwitch|familyMigrationFlags/);

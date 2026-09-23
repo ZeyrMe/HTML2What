@@ -26,7 +26,7 @@ describe('RFC-5302 Story C package smoke', () => {
 		], consumer);
 		const script = [
 			"const { read, exportDocument } = await import('defuddle');",
-			"const result = await read('<article><h1>Smoke</h1><p>Body</p></article>', { url: 'https://example.test/smoke', useAsync: false });",
+			"const result = await read('<article><h1>Smoke</h1><p>Body</p></article>', { url: 'https://example.test/smoke' });",
 			"if (result.status !== 'success') throw new Error(result.error.code);",
 			"const output = exportDocument(result.profile, { format: 'gfm' });",
 			"if (output.status === 'failure' || !output.output.includes('Body')) throw new Error('export failed');",
@@ -44,6 +44,6 @@ describe('RFC-5302 Story C package smoke', () => {
 		expect(files).toContain('docs/attribution.md');
 		expect(files.some((entry) => /^(tests|fixtures|src|chrome|storage)(\/|$)/.test(entry))).toBe(false);
 		const packageJson = JSON.parse(readFileSync(join(consumer, 'node_modules', 'defuddle', 'package.json'), 'utf8')) as { exports: Record<string, unknown> };
-		expect(Object.keys(packageJson.exports).sort()).toEqual(['.', './browser', './compat', './compatibility', './full', './hardfork', './node']);
+		expect(Object.keys(packageJson.exports).sort()).toEqual(['.', './browser', './compatibility', './hardfork', './node']);
 	});
 });

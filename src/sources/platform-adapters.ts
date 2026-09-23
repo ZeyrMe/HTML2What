@@ -42,7 +42,7 @@
  *   needs a document that was already handed over.
  *
  * Internal API: this module is deliberately not re-exported from
- * `src/index.ts` / `src/index.full.ts`; the Defuddle main orchestration is
+ * the public entries (`src/node.ts` / `src/browser.ts`); the Defuddle main orchestration is
  * untouched until Story C wires it in.
  *
  * Module constraints (same family as `sources/selection/*`):

@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import { createMarkdownContent } from '../src/markdown';
-import { Defuddle } from '../src/node';
+import { Defuddle } from './helpers/legacy-defuddle';
 import { parseDocument } from './helpers';
 
 describe('Markdown conversion', () => {

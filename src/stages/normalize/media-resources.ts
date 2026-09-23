@@ -17,8 +17,8 @@
  * (behavior freeze: same groups, same winner selection, same adjacency
  * rules), it only moved layers.
  *
- * This module is engine-internal: it is not exported from `src/index.ts` /
- * `src/index.full.ts` and the registry is not part of the public API yet.
+ * This module is engine-internal: it is not exported from `src/node.ts` (the public entry) /
+ * the public entries (`src/node.ts` / `src/browser.ts`) and the registry is not part of the public API yet.
  */
 
 import { createResourceRegistry, type ResourceInput, type ResourceRegistry } from '../../profile/resources';

@@ -1,14 +1,13 @@
-// Fails CI if a browser bundle exceeds its gzip budget.
+// Fails CI if a shipped bundle exceeds its gzip budget.
 // Budgets have ~10% headroom over the current size; bump them deliberately
 // in the same PR that grows a bundle, so size regressions are never silent.
 import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 
 const BUDGETS_KB = {
-	'dist/index.js': 125,       // core UMD bundle; raised from 113 KB after committed capability-matrix/runtime
-	                           // JSON guards pushed actual size to ~121.2 KB gzip (release pipeline blocked);
-	                           // 125 KB keeps ~3% small headroom over current size
-	'dist/index.full.js': 241, // full bundle with math (defuddle/full)
+	'dist/node.js': 260,       // CommonJS node/root entry (hard-fork read + exportDocument)
+	'dist/browser.js': 260,    // CommonJS browser entry (parser-port read + exportDocument)
+	'dist/hardfork.js': 260,   // explicit hard-fork entry (same surface as root)
 };
 
 let failed = false;
