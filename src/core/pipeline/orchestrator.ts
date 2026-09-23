@@ -34,6 +34,13 @@
  *   attempt and every stage boundary; once aborted no further port runs and
  *   `OrchestratorAbortError` propagates.
  *
+ * RFC-2203: both policy fallback paths are observable. When a source fails
+ * and another source remains, and when a stage attempt fails while retry
+ * budget remains, the orchestrator publishes an isolated terminal
+ * `fallback` event (with a `recoverable` error snapshot) in addition to the
+ * attempt's `failure` event, so observers can see recovery decisions
+ * without inspecting thrown errors.
+ *
  * RFC-2203 Story B adds optional stage observation. When the caller supplies
  * an `observer`, every attempt reads its injected `MonotonicClock` before the
  * port runs, publishes a `start` event, and settles with one terminal
@@ -67,6 +74,7 @@ import {
 } from './stage-events';
 import {
 	mapThrownToPipelineFailure,
+	type FailureBoundary,
 	type PipelineFailure
 } from '../../diagnostics/error-mapper';
 import {
@@ -321,7 +329,7 @@ export async function runOrchestratorWithPolicy<I, E, V>(
 		input,
 		options.sources,
 		signal,
-		options.observer?.onFailure
+		instrumentation
 	);
 
 	const located = await executeStageWithPolicy(
@@ -384,39 +392,49 @@ export async function runOrchestratorWithPolicy<I, E, V>(
  * Without sources (or with an empty list) the passed `input` is used as-is.
  * Each source attempt is preceded by an abort check and receives the signal;
  * a throwing or rejecting source moves to the next one, keeping the last
- * error so it can propagate unchanged when every source fails.
+ * error so it can propagate unchanged when every source fails. Every source
+ * failure that moves to a next source publishes an isolated `fallback`
+ * event attributed to the `find` stage (the pipeline entry the source feeds)
+ * with the failed source's attempt id (RFC-2203).
  */
 async function resolvePipelineInput<I>(
 	input: I,
 	sources: readonly OrchestratorSource<I>[] | undefined,
 	signal: AbortSignal | undefined,
-	onFailure: ((failure: PipelineFailure) => void) | undefined
+	instrumentation: StageInstrumentation
 ): Promise<I> {
 	if (!sources || sources.length === 0) {
 		return input;
 	}
 	let lastError: unknown;
 	let lastSourceId: string | undefined;
-	for (const source of sources) {
+	for (let index = 0; index < sources.length; index += 1) {
+		const source = sources[index];
+		if (source === undefined) {
+			continue;
+		}
 		throwIfAborted(signal, `before source '${source.id}'`);
 		try {
 			return await Promise.resolve(source.run(signal));
 		} catch (error) {
 			lastError = error;
 			lastSourceId = source.id;
+			const next = sources[index + 1];
+			if (next !== undefined) {
+				instrumentation.fallback(
+					'find',
+					`source-${source.id}`,
+					error,
+					`source '${source.id}' failed; falling back to '${next.id}'`
+				);
+			}
 		}
 	}
-	if (onFailure !== undefined) {
-		try {
-			onFailure(
-				mapThrownToPipelineFailure(lastError, 'source', {
-					attemptId: lastSourceId === undefined ? undefined : `source-${lastSourceId}`
-				})
-			);
-		} catch {
-			// A failure observer is diagnostic-only and cannot change propagation.
-		}
-	}
+	instrumentation.reportFailure(
+		'source',
+		lastSourceId === undefined ? undefined : `source-${lastSourceId}`,
+		lastError
+	);
 	throw lastError;
 }
 
@@ -482,6 +500,14 @@ async function executeStageWithPolicy<S extends StageName, I, O>(
 			lastError = error;
 			state = completeStage(state, 'failed', describeError(error));
 			probe.fail(error);
+			if (attemptCount < maxAttempts) {
+				instrumentation.fallback(
+					stage,
+					attempt,
+					error,
+					`stage '${stage}' failed on attempt ${String(attemptCount)} of ${String(maxAttempts)}; retrying`
+				);
+			}
 		}
 	}
 	states.push(state);
@@ -605,6 +631,18 @@ interface StageInstrumentation {
 	 * attempt's `start` event, before the port is invoked.
 	 */
 	begin(stage: StageName, attemptId: string): StageAttemptProbe;
+	/**
+	 * Publish an isolated terminal `fallback` event (RFC-2203): the pipeline
+	 * recovered from `cause` by moving to a next source or a retry attempt.
+	 * The error snapshot is marked `recoverable` and, like every listener
+	 * call, never changes stage output or the propagated error.
+	 */
+	fallback(stage: StageName, attempt: string, cause: unknown, summary: string): void;
+	/**
+	 * Hand `cause` to the observer's `onFailure` hook as a mapped
+	 * `PipelineFailure` (RFC-3301 Story B). Isolated by contract.
+	 */
+	reportFailure(boundary: FailureBoundary, attempt: string | undefined, cause: unknown): void;
 }
 
 /** Fully inert probe: no clock read, no event, no timing written. */
@@ -615,7 +653,9 @@ const DISABLED_ATTEMPT_PROBE: StageAttemptProbe = {
 
 /** Fully inert instrumentation returned when no observer was supplied. */
 const DISABLED_INSTRUMENTATION: StageInstrumentation = {
-	begin: () => DISABLED_ATTEMPT_PROBE
+	begin: () => DISABLED_ATTEMPT_PROBE,
+	fallback: () => undefined,
+	reportFailure: () => undefined
 };
 
 /**
@@ -666,7 +706,7 @@ function createStageInstrumentation(
 			// any console side effect (RFC-2203 Story B).
 		}
 	};
-	const reportFailure = (stage: StageName, attempt: string, cause: unknown): void => {
+	const reportFailure = (boundary: FailureBoundary, attempt: string | undefined, cause: unknown): void => {
 		if (onFailure === undefined) {
 			return;
 		}
@@ -674,12 +714,24 @@ function createStageInstrumentation(
 			// RFC-3301 Story B error boundary: map the unknown catch value to a
 			// stable, immutable terminal failure. The original `cause` is retained
 			// on the failure and still rethrown by the stage execution above.
-			onFailure(mapThrownToPipelineFailure(cause, stage, { attemptId: attempt }));
+			onFailure(mapThrownToPipelineFailure(cause, boundary, { attemptId: attempt }));
 		} catch {
 			// Isolated by contract, same as `publish` above.
 		}
 	};
 	return {
+		fallback(stage, attempt, cause, summary) {
+			publish(
+				createStageEvent({
+					type: 'fallback',
+					stage,
+					attemptId: attempt,
+					summary,
+						error: mapStageError(cause, { recoverable: true })
+				})
+			);
+		},
+		reportFailure,
 		begin(stage, attempt) {
 			const startedAt = clock.now();
 			publish(createStageEvent({ type: 'start', stage, attemptId: attempt }));
