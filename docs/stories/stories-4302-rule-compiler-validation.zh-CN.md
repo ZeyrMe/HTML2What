@@ -4,6 +4,13 @@
 
 当前锚点：运行时直接使用 selector/mapping。目标边界：`src/rules/compiler/`，DOM-free 构建工具。
 
+当前进度（RFC 本体仍为 `proposed`，代码与测试已落地）：
+
+- Story A：已实现（`src/rules/compiler/compile.ts`、`semver.ts` + `tests/unit/rule-compiler-canonical.test.ts`）。
+- Story B：已实现（`src/rules/compiler/link.ts`、`selector-parser.ts` + `tests/unit/rule-compiler-linking.test.ts`）；`src/compatibility/gate.ts` 的 `checkRulePackageCompatibility` 已在链接前校验 rule-package ABI。
+- Story C：已实现（`src/rules/compiler/conflicts.ts` + `tests/unit/rule-conflicts.test.ts`）。
+- 编译器尚未接入生产编排（`src/rules/compiler/` 目前仅被自身测试消费），故 RFC-4302 状态保持 `proposed`，与[收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)一致。
+
 ## Story A：实现 canonical compile unit 与 hash
 
 交付：把 parsed package 规范化为排序稳定的 compile unit，记录 compiler/engine ABI 与内容 hash。

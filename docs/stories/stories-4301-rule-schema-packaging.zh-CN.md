@@ -4,6 +4,13 @@
 
 当前锚点：`constants.ts` selector 列表、`extractor-registry.ts` URL 匹配。目标边界：`src/rules/schema/`，纯数据且 DOM-free。
 
+当前进度（RFC 本体仍为 `proposed`，代码与测试已落地）：
+
+- Story A：已实现（`src/rules/schema/contracts.ts` + `tests/unit/rule-schema.test.ts`）。
+- Story B：已实现（`src/rules/schema/package-contracts.ts`、`package-validate.ts` + `tests/unit/rule-package-manifest.test.ts`）。
+- Story C：已实现（`src/rules/schema/parse.ts`、`canonical.ts`、`hash.ts` + `tests/unit/rule-parser.test.ts`）。
+- 规则包尚未接入生产编排（`src/rules/` 目前仅被自身测试与 `src/compatibility/gate.ts` 的 rule-package ABI 校验消费），故 RFC-4301 状态保持 `proposed`，与[收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)一致。
+
 ## Story A：定义 RuleDefinition schema
 
 交付：定义 stable ID、URL/DOM match、selectors、handler reference/params、priority/excludes；未知字段拒绝。
