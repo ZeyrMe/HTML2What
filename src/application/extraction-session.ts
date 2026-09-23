@@ -507,6 +507,54 @@ export class ExtractionSession {
 		return null;
 	}
 
+	/**
+	 * Canonical async extractor path used by the hard-fork boundary. This keeps
+	 * extractor HTML and metadata out of the legacy response assembly; the
+	 * retained `tryAsyncSourceExtractor` method remains for the legacy facade's
+	 * sync/async compatibility path until Story B is complete.
+	 */
+	async tryAsyncSourceExtractorCanonical(
+		runner: ExtractorRunner
+	): Promise<CanonicalStageExport | null> {
+		try {
+			const url = this.options.url || this.doc.URL;
+			const schemaOrgData = this.getSchemaOrgData();
+			const extractorOpts: SourceExtractorOptions = {
+				includeReplies: this.options.includeReplies ?? 'extractors',
+				language: this.options.language,
+				fetch: this.options.fetch,
+			};
+			const startTime = Date.now();
+			const execution = await runner(this.doc, url, schemaOrgData, extractorOpts);
+			if (!execution) return null;
+
+			const pageMetaTags = this._collectMetaTags();
+			const metadata = MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
+			const contentHtml = this._sanitizeExtractorHtml(execution.contentHtml);
+			const variables = this.getExtractorVariables(execution.variables);
+			return {
+				contentHtml,
+				metadata: {
+					title: execution.variables?.title || metadata.title,
+					description: execution.variables?.description || metadata.description,
+					author: execution.variables?.author || metadata.author,
+					published: execution.variables?.published || metadata.published,
+					site: execution.variables?.site || metadata.site,
+					language: execution.variables?.language || metadata.language,
+				},
+				extractorType: execution.extractorId,
+				...(variables ? { variables } : {}),
+				observability: {
+					wordCount: this.countHtmlWords(contentHtml),
+					parseMs: Math.round(Date.now() - startTime),
+				},
+			};
+		} catch (error) {
+			console.error('Defuddle', 'Error in canonical async extraction:', error);
+			return null;
+		}
+	}
+
 	// ---------------------------------------------------------------------------
 	// Host helpers for the five stage adapters (src/stages/ports.ts).
 	// Bodies are verbatim relocations of the historical Defuddle private

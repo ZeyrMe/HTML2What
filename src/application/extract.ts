@@ -43,7 +43,8 @@ import type {
 import type {
 	CanonicalExtractionDiagnostic,
 	CanonicalExtractionResult,
-	CanonicalExtractionSuccess
+	CanonicalExtractionSuccess,
+	CanonicalStageExport,
 } from './contracts/canonical-extraction';
 import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { ExtractionSession } from './extraction-session';
@@ -298,6 +299,41 @@ function projectLegacyExtractionToCanonical(
 	return Object.freeze(success);
 }
 
+/** Project a canonical stage payload without reconstructing DefuddleResponse. */
+function projectCanonicalStageToExtraction(
+	stage: CanonicalStageExport,
+): CanonicalExtractionResult {
+	const diagnostics: CanonicalExtractionDiagnostic[] = [];
+	for (const record of stage.observability.diagnostics ?? []) {
+		diagnostics.push(
+			Object.freeze({
+				code: record.code,
+				path:
+					record.location?.kind === 'profile-path'
+						? record.location.value
+						: `/diagnostics/${record.stage}`,
+				message: getDiagnosticDefinition(record.code)?.message ?? record.code,
+			}),
+		);
+	}
+	const success: CanonicalExtractionSuccess = {
+		status: 'success',
+		contentHtml: stage.contentHtml,
+		metadata: Object.freeze({
+			title: stage.metadata.title,
+			description: stage.metadata.description,
+			author: stage.metadata.author,
+			published: stage.metadata.published,
+			site: stage.metadata.site,
+		}),
+		...(stage.extractorType ? { extractorType: stage.extractorType } : {}),
+		...(stage.variables ? { variables: Object.freeze({ ...stage.variables }) } : {}),
+		...(diagnostics.length > 0 ? { diagnostics: Object.freeze(diagnostics) } : {}),
+		timing: Object.freeze({ parseMs: stage.observability.parseMs }),
+	};
+	return Object.freeze(success);
+}
+
 /** Whether attempt summaries should be attached to the result (migration period). */
 function wantsAttemptSummaries(options: DefuddleOptions): boolean {
 	return options.debug === true || options.profile === true;
@@ -365,6 +401,13 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			// (cooperative cancellation) becomes the union's `aborted` member;
 			// invariant/dependency errors still throw, matching the retained
 			// policy for unexpected engine contract violations.
+			if (session.options.useAsync !== false) {
+				const preferredCanonical = await session.tryAsyncSourceExtractorCanonical(
+					runPreferredAsyncExtractor,
+				);
+				if (preferredCanonical) return projectCanonicalStageToExtraction(preferredCanonical);
+			}
+
 			let result: ExtractionResult;
 			try {
 				result = await extractAsync();
@@ -377,6 +420,10 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 					});
 				}
 				throw error;
+			}
+			if (result.wordCount === 0 && session.options.useAsync !== false) {
+				const fallbackCanonical = await session.tryAsyncSourceExtractorCanonical(runAsyncExtractor);
+				if (fallbackCanonical) return projectCanonicalStageToExtraction(fallbackCanonical);
 			}
 			return projectLegacyExtractionToCanonical(result);
 		},
