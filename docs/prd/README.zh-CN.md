@@ -47,12 +47,12 @@ P0 基线加固
 - ✅ 固定 fork 来源、冻结提交、许可证和 `upstream` remote（`https://github.com/kepano/defuddle.git`）。
 - ✅ 禁止 fixture 缺失时自动生成 expected；更新必须使用 `npm run test:update-fixtures`。
 - ✅ 已为代表性 normal-DOM fixture 冻结过渡 HTML/Profile golden；最终闭集 Profile golden 仍随 P3 schema/validator 补齐。
-- ⏸️ 覆盖 `srcSet`、`noscript`、`removeImages` 的 live DOM 不变测试；作为 P2 输入所有权的一部分补齐。
+- ✅ 覆盖 `srcSet`、`noscript`、`removeImages` 的 live DOM 不变测试已落地：`tests/no-mutate-live-doc.test.ts` 中 "does not mutate srcSet, lazy attributes, noscript, or images across repeated parses" 用例以 `removeImages: true` 连续解析两次，断言 `srcset`、`data-src`、`noscript` 数量与整棵文档 HTML（属性排序归一化后）不变。该测试通过 `tests/helpers.ts` 的 `parseDocument` 默认在 linkedom 下运行，`DOM=jsdom` 时切到 JSDOM，同一用例覆盖两种 DOM 后端。
 - ✅ 代理测试改为纯本地代理选择逻辑，不发起网络请求。
 - ✅ 清理显式 `any` 和未检查索引，开启对应 TypeScript/lint 门禁。
 - ✅ 建立 DOM 实现无关与 DOM-free 模块的 import boundary 门禁。
 
-当前 P0 工程门禁退出条件已满足：Defuddle 行为可稳定重放，fixture 不会静默接受新输出，类型和边界检查可重复执行。中间 Profile golden 与 live-DOM 不变契约是尚未存在的后续架构能力，不能冒充已完成。
+当前 P0 工程门禁退出条件已满足：Defuddle 行为可稳定重放，fixture 不会静默接受新输出，类型和边界检查可重复执行。中间 Profile golden 仍是尚未存在的后续架构能力，不能冒充已完成；live DOM 不变测试目前覆盖的是上述具体场景，并非完整的 P2 输入所有权契约。
 
 ## 共同交付规则
 
