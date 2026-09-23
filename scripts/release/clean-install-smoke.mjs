@@ -22,18 +22,18 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { serializeStable } from './lib/sbom.mjs';
+import { PUBLIC_ENTRYPOINTS, PUBLIC_EXPORT_IDS } from './lib/entrypoints.mjs';
 
-const EXPECTED_EXPORTS = ['.', './browser', './compat', './compatibility', './full', './node'];
-
-/** @type {const} */
-const EXPORT_CHECKS = [
-	{ id: '.', mode: 'named', script: "typeof m.read === 'function' && typeof m.exportDocument === 'function'" },
-	{ id: './browser', mode: 'named', script: "typeof m.read === 'function' && typeof m.exportDocument === 'function'" },
-	{ id: './node', mode: 'named', script: "typeof m.read === 'function' && typeof m.exportDocument === 'function'" },
-	{ id: './compatibility', mode: 'compatibility', script: "typeof m.checkCompatibility === 'function' && typeof m.CURRENT_COMPATIBILITY_MANIFEST === 'object'" },
-	{ id: './compat', mode: 'legacy-default', script: "typeof m.default === 'function'" },
-	{ id: './full', mode: 'legacy-default', script: "typeof m.default === 'function'" }
-];
+const EXPORT_CHECKS = PUBLIC_ENTRYPOINTS.map((entry) => ({
+	...entry,
+	mode: entry.check,
+	script:
+		entry.check === 'named'
+			? "typeof m.read === 'function' && typeof m.exportDocument === 'function'"
+			: entry.check === 'compatibility'
+				? "typeof m.checkCompatibility === 'function' && typeof m.CURRENT_COMPATIBILITY_MANIFEST === 'object'"
+				: "typeof m.default === 'function'",
+}));
 
 function fail(message) {
 	process.stderr.write(`clean-install-smoke FAILED: ${message}\n`);
@@ -89,8 +89,8 @@ try {
 
 	// The documented exports map must match exactly (no undocumented entries).
 	const declaredExports = Object.keys(installedPkg.exports ?? {}).sort();
-	if (JSON.stringify(declaredExports) !== JSON.stringify(EXPECTED_EXPORTS)) {
-		fail(`installed exports map [${declaredExports.join(', ')}] != documented [${EXPECTED_EXPORTS.join(', ')}]`);
+	if (JSON.stringify(declaredExports) !== JSON.stringify(PUBLIC_EXPORT_IDS)) {
+		fail(`installed exports map [${declaredExports.join(', ')}] != documented [${PUBLIC_EXPORT_IDS.join(', ')}]`);
 	}
 
 	// The CLI bin must be present in the installed copy.

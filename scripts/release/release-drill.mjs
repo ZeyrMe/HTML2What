@@ -34,6 +34,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { serializeStable } from './lib/sbom.mjs';
+import { PUBLIC_ENTRYPOINTS, PUBLIC_EXPORT_IDS } from './lib/entrypoints.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORT_PATH = path.join('docs', 'generated', 'release', 'drill-report.json');
@@ -45,18 +46,6 @@ const REPORT_PATH = path.join('docs', 'generated', 'release', 'drill-report.json
  * entrypoints are only imported and their named exports checked — parsing
  * paths that would touch the omitted optional dependencies are not exercised
  * here (covered by the post-publish smoke, not the offline drill). */
-const ENTRYPOINTS = /** @type {const} */ ([
-	{ id: '.', check: 'named' },
-	{ id: './browser', check: 'named' },
-	{ id: './node', check: 'named' },
-	{ id: './compatibility', check: 'compatibility' },
-	{ id: './compat', check: 'legacy-default' },
-	{ id: './full', check: 'legacy-default' }
-]);
-
-/** Exact sorted set of export-map IDs the installed package must declare. */
-const EXPECTED_EXPORT_IDS = ['.', './browser', './compat', './compatibility', './full', './node'];
-
 // ---------------------------------------------------------------------------
 // Semver helpers (pure; no dependencies).
 // ---------------------------------------------------------------------------
@@ -187,7 +176,7 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 		// node, legacy `default` for compat/full.
 		/** @type {Array<{id: string, status: string, detail?: string}>} */
 		const entrypointResults = [];
-		for (const entry of ENTRYPOINTS) {
+		for (const entry of PUBLIC_ENTRYPOINTS) {
 			const spec = entry.id === '.' ? expectedName : `${expectedName}/${entry.id.slice(2)}`;
 			const assertion =
 				entry.check === 'named'
@@ -222,7 +211,7 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 				entrypoints: entrypointResults
 			};
 		}
-		const missingEntryIds = EXPECTED_EXPORT_IDS.filter(
+		const missingEntryIds = PUBLIC_EXPORT_IDS.filter(
 			(id) => !entrypointResults.some((r) => r.id === id)
 		);
 		if (missingEntryIds.length > 0) {
@@ -233,10 +222,10 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 		}
 
 		const declaredExports = Object.keys(installedPkg.exports ?? {}).sort();
-		if (JSON.stringify(declaredExports) !== JSON.stringify(EXPECTED_EXPORT_IDS)) {
+		if (JSON.stringify(declaredExports) !== JSON.stringify(PUBLIC_EXPORT_IDS)) {
 			return {
 				status: 'fail',
-					detail: `export map [${declaredExports.join(', ')}] !== expected [${EXPECTED_EXPORT_IDS.join(', ')}]`
+					detail: `export map [${declaredExports.join(', ')}] !== expected [${PUBLIC_EXPORT_IDS.join(', ')}]`
 			};
 		}
 		return {
