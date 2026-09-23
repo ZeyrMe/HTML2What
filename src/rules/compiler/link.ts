@@ -13,8 +13,8 @@
  *   manifest: dangling ids, non-SemVer or caret-incompatible versions, and
  *   params that violate the handler's published schema are rejected;
  * - the registry manifest itself is re-validated from `unknown` (unknown
- *   fields, functions, duplicate ids, dangling dependency ids are all
- *   rejected), because the linker trusts no types.
+ *   fields, functions, duplicate ids, dangling dependency ids, and
+ *   dependency cycles are all rejected, because the linker trusts no types.
  *
  * The linker never instantiates a handler, never imports handler code, never
  * touches the DOM, the network, or any host global. Results (and errors) are
@@ -106,6 +106,7 @@ function registryFail(
 		index?: number;
 		id?: string;
 		cause?: RegistryManifestError['cause'];
+		cycle?: readonly string[];
 	}
 ): { ok: false; error: RegistryManifestError } {
 	return {
@@ -115,7 +116,10 @@ function registryFail(
 			...(extra !== undefined && extra.field !== undefined ? { field: extra.field } : {}),
 			...(extra !== undefined && extra.index !== undefined ? { index: extra.index } : {}),
 			...(extra !== undefined && extra.id !== undefined ? { id: extra.id } : {}),
-			...(extra !== undefined && extra.cause !== undefined ? { cause: extra.cause } : {})
+			...(extra !== undefined && extra.cause !== undefined ? { cause: extra.cause } : {}),
+			...(extra !== undefined && extra.cycle !== undefined
+				? { cycle: Object.freeze([...extra.cycle]) }
+				: {})
 		})
 	};
 }
@@ -127,8 +131,9 @@ function registryFail(
 /**
  * Construct a frozen {@link HandlerRegistryManifest} from `unknown` input.
  * Rejects unknown fields, non-data values, malformed ids/versions/stages,
- * invalid params schemas, duplicate handler ids, and dependencies naming
- * handlers that are not published in the same manifest. Entries are sorted
+ * invalid params schemas, duplicate handler ids, dependencies naming
+ * handlers that are not published in the same manifest, and dependency
+ * cycles (reported with the normalized cycle path). Entries are sorted
  * by id in code-unit order. Never throws.
  */
 export function createHandlerRegistryManifest(input: unknown): RegistryManifestResult {
@@ -153,6 +158,89 @@ function validateDependencyList(
 		}
 	}
 	return { ok: true, value: Object.freeze([...value]) };
+}
+
+/**
+ * Detect a dependency cycle among manifest entries (RFC-4202). Returns the
+ * normalized cycle (rotated so its lexicographically smallest id comes
+ * first, closed by repeating the first id) or `undefined` when the graph is
+ * acyclic. Iterative DFS in input-entry order: deterministic, no recursion,
+ * never throws. Self-dependencies (`a` depends on `a`) are cycles too — they
+ * resolve to a known id, so only this check catches them.
+ */
+function findDependencyCycle(
+	entries: readonly HandlerManifestEntry[]
+): readonly string[] | undefined {
+	const dependenciesOf = new Map<string, readonly string[]>();
+	for (const entry of entries) {
+		dependenciesOf.set(entry.id, entry.dependencies ?? []);
+	}
+	// 0 = unvisited, 1 = on the current path, 2 = finished.
+	const state = new Map<string, number>();
+	for (const entry of entries) {
+		if (state.get(entry.id) !== undefined) {
+			continue;
+		}
+		// Stack of [id, next-dependency-index] frames.
+		const stack: Array<[string, number]> = [[entry.id, 0]];
+		state.set(entry.id, 1);
+		while (stack.length > 0) {
+			const frame = stack[stack.length - 1];
+			if (frame === undefined) {
+				break;
+			}
+			const id = frame[0];
+			const deps = dependenciesOf.get(id) ?? [];
+			if (frame[1] >= deps.length) {
+				state.set(id, 2);
+				stack.pop();
+				continue;
+			}
+			const dependency = deps[frame[1]];
+			frame[1] += 1;
+			if (dependency === undefined) {
+				continue;
+			}
+			const dependencyState = state.get(dependency);
+			if (dependencyState === 1) {
+				// Back edge: reconstruct the cycle from the stack frames.
+				const path: string[] = [];
+				for (let i = 0; i < stack.length; i++) {
+					const frameId = stack[i]?.[0];
+					if (frameId === undefined) {
+						break;
+					}
+					if (frameId === dependency) {
+						path.push(...stack.slice(i).map((item) => item[0]));
+						break;
+					}
+				}
+				if (path.length === 0) {
+					path.push(id);
+				}
+				const rotated = rotateToSmallest(path);
+				return Object.freeze([...rotated, rotated[0] ?? dependency]);
+			}
+			if (dependencyState === undefined) {
+				state.set(dependency, 1);
+				stack.push([dependency, 0]);
+			}
+		}
+	}
+	return undefined;
+}
+
+/** Rotate a cycle so its lexicographically smallest member comes first. */
+function rotateToSmallest(cycle: readonly string[]): string[] {
+	let smallest = 0;
+	for (let i = 1; i < cycle.length; i++) {
+		const current = cycle[i];
+		const best = cycle[smallest];
+		if (current !== undefined && best !== undefined && current < best) {
+			smallest = i;
+		}
+	}
+	return [...cycle.slice(smallest), ...cycle.slice(0, smallest)];
 }
 
 function createRegistryManifestUnchecked(input: unknown): RegistryManifestResult {
@@ -304,6 +392,15 @@ function createRegistryManifestUnchecked(input: unknown): RegistryManifestResult
 				});
 			}
 		}
+	}
+
+	// Dependency cycles are a registry build failure (RFC-4202): no
+	// topological order exists, so the manifest must be rejected with the
+	// normalized cycle path. Deterministic: entries are visited in input
+	// order and the cycle is rotated so its smallest id comes first.
+	const cycle = findDependencyCycle(entries);
+	if (cycle !== undefined) {
+		return registryFail('dependency-cycle', { id: cycle[0], cycle });
 	}
 
 	// Canonical order: id in code-unit order, independent of registration.

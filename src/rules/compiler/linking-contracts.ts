@@ -90,7 +90,8 @@ export type RegistryManifestReason =
 	| 'invalid-params-schema'
 	| 'not-a-string-list'
 	| 'duplicate-handler-id'
-	| 'unknown-handler-dependency';
+	| 'unknown-handler-dependency'
+	| 'dependency-cycle';
 
 /** One frozen registry-manifest error. */
 export interface RegistryManifestError {
@@ -99,6 +100,12 @@ export interface RegistryManifestError {
 	readonly index?: number;
 	readonly id?: string;
 	readonly cause?: HandlerValidationError;
+	/**
+	 * Normalized dependency cycle (RFC-4202): rotated so its
+	 * lexicographically smallest handler id comes first, closed with a
+	 * repeat of the first id. Present only for `dependency-cycle`.
+	 */
+	readonly cycle?: readonly string[];
 }
 
 /** Discriminated registry-manifest constructor result. */

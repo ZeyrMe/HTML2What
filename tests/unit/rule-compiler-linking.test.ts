@@ -176,4 +176,55 @@ describe('RFC-4302 Story B selector and handler linking', () => {
 		expect(satisfiesCaret(release, nextMajor)).toBe(false);
 		expect(parseSemverVersion('1.2.3+build')).toBeUndefined();
 	});
+
+	test('rejects dependency cycles with a normalized cycle path (RFC-4202)', () => {
+		const cyclic = {
+			handlers: [
+				{ id: 'site.recover', version: '1.0.0', stage: 'recover', dependencies: ['site.normalize'] },
+				{ id: 'site.normalize', version: '1.2.0', stage: 'normalize', dependencies: ['site.recover'] },
+			],
+		};
+		const result = createHandlerRegistryManifest(cyclic);
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.error.reason).toBe('dependency-cycle');
+		expect(result.error.cycle).toEqual(['site.normalize', 'site.recover', 'site.normalize']);
+		expect(Object.isFrozen(result.error.cycle)).toBe(true);
+
+		// Self-dependency resolves to a known id, so only the cycle check catches it.
+		const selfDep = {
+			handlers: [
+				{ id: 'site.recover', version: '1.0.0', stage: 'recover', dependencies: ['site.recover'] },
+			],
+		};
+		const selfResult = createHandlerRegistryManifest(selfDep);
+		expect(selfResult.ok).toBe(false);
+		if (selfResult.ok) return;
+		expect(selfResult.error.reason).toBe('dependency-cycle');
+		expect(selfResult.error.cycle).toEqual(['site.recover', 'site.recover']);
+
+		// Linking propagates the cycle as a registry rejection.
+		const linked = linkRulePackage(packageWithRule({
+			id: 'site.article',
+			match: { dom: { requiredSelectors: ['article'] } },
+		}), cyclic);
+		expect(linked.ok).toBe(false);
+		if (linked.ok) return;
+		expect(linked.error.reason).toBe('registry-rejected');
+		expect(linked.error.cause?.reason).toBe('dependency-cycle');
+	});
+
+	test('accepts acyclic dependency chains and diamonds (RFC-4202)', () => {
+		const chain = {
+			handlers: [
+				{ id: 'site.c', version: '1.0.0', dependencies: ['site.b', 'site.a'] },
+				{ id: 'site.b', version: '1.0.0', dependencies: ['site.a'] },
+				{ id: 'site.a', version: '1.0.0' },
+			],
+		};
+		const result = createHandlerRegistryManifest(chain);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.handlers.map((entry) => entry.id)).toEqual(['site.a', 'site.b', 'site.c']);
+	});
 });
