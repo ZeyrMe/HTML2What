@@ -1,6 +1,8 @@
 # RFC-5103 Stories：Markdown 兼容门禁
 
-父 RFC：[RFC-5103](../rfc/rfc-5103-markdown-compatibility-freeze.zh-CN.md)  | 顺序：A -> B -> C
+父 RFC：[RFC-5103](../rfc/rfc-5103-markdown-compatibility-freeze.zh-CN.md)  | 替代规划：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)  | 顺序：A -> B -> C
+
+状态：`superseded`。baseline/diff/allowlist 仅保留历史审计用途；硬分叉不再以旧 Markdown compatibility 作为验收目标。
 
 当前锚点：`tests/fixtures.test.ts` 会消费 expected；缺失 baseline 行为需收紧。目标边界：`tests/harness/compatibility/` 与 CI scripts。
 

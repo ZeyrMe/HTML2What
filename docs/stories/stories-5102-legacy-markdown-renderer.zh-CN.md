@@ -1,6 +1,8 @@
 # RFC-5102 Stories：Legacy Markdown Profile renderer
 
-父 RFC：[RFC-5102](../rfc/rfc-5102-legacy-markdown-renderer.zh-CN.md)  | 顺序：A -> B -> C
+父 RFC：[RFC-5102](../rfc/rfc-5102-legacy-markdown-renderer.zh-CN.md)  | 替代规划：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)  | 顺序：A -> B -> C
+
+状态：`superseded`。本 pack 的 renderer 和兼容 golden 是历史产品证据；新 exporter/golden 转移到 RFC-6101 Story A/C。
 
 当前锚点：P2 迁移后的 legacy renderer、`frontmatter.ts`。目标边界：`src/exporters/legacy-markdown/`，只读 Profile。
 

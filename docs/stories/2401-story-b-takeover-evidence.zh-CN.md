@@ -1,6 +1,8 @@
 # RFC-2401 Story B：生产接管验收证据
 
-状态：`accepted`  | 父 RFC：[RFC-2401](../rfc/rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md)  | 父 Story：[Stories-2401](stories-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
+状态：`superseded`  | 父 RFC：[RFC-2401](../rfc/rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md)  | 替代 RFC：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)  | 父 Story：[Stories-2401](stories-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
+
+本文件保留历史生产接管证据；硬分叉不会继续维护 `Defuddle` facade 或旧 response 兼容边界。
 
 ## 生产调用链
 

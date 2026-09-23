@@ -8,6 +8,8 @@
 RFC 的最小执行单元与测试计划见 [Story 索引](../stories/README.zh-CN.md)。
 当前代码与交付状态的收尾快照见 [架构与交付状态收尾审计](../architecture-closeout-2026-09-23.zh-CN.md)。
 
+硬分叉规划与全量状态审计见 [P6.1 硬分叉前全量规划审计](../planning-audit-2026-09-23-hard-fork.zh-CN.md)。`superseded` 表示历史目标被新产品边界替代，不表示历史证据丢失。
+
 所有 PRD 和 RFC 共同受 [工程硬约束](../engineering-constraints.zh-CN.md) 约束，包括禁用 `any`、严格索引检查、禁止 JavaScript 黑魔法和 DOM 实现无关性。
 
 ## 如何阅读
@@ -42,6 +44,12 @@ P0 基线加固
 | P5.1 | [兼容 Markdown exporter](p5-1-compatible-markdown.zh-CN.md) | P3.1、P4.4 | 与当前输出兼容的独立 exporter |
 | P5.2 | [exporter 能力矩阵与更多格式](p5-2-exporter-matrix.zh-CN.md) | P5.1 | CommonMark/GFM/Obsidian/HTML/Plain Text |
 | P5.3 | [NPM 引擎产品化](p5-3-npm-productization.zh-CN.md) | P5.1、P5.2 | `read`/`export` 公共 API、构建、类型、发布 |
+
+## P6：独立硬分叉
+
+| PRD | 目标 | 依赖 |
+| --- | --- | --- |
+| P6.1 | [独立新引擎硬分叉与兼容债务清理](p6-1-hard-fork-new-engine.zh-CN.md) | P2.4 历史接管结果、P3/P4/P5 可复用契约 |
 
 ## P0 前置门禁（不计 PRD）
 

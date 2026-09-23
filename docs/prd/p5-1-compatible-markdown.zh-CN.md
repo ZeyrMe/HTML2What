@@ -1,8 +1,10 @@
 # P5.1 兼容 Markdown exporter
 
-状态：`in-progress`  | 依赖：P3.1、P4.4  | 类型：产品边界
+状态：`superseded`  | 依赖：P3.1、P4.4  | 类型：历史产品边界
 
 子 RFC：[RFC-5101](../rfc/rfc-5101-exporter-contract.zh-CN.md)、[RFC-5102](../rfc/rfc-5102-legacy-markdown-renderer.zh-CN.md)、[RFC-5103](../rfc/rfc-5103-markdown-compatibility-freeze.zh-CN.md)
+
+替代规划：[P6.1 独立新引擎硬分叉](p6-1-hard-fork-new-engine.zh-CN.md)。RFC-5101 的 exporter contract 可作为新产品基础；legacy Markdown flavor、209 golden compatibility baseline 和旧兼容门禁不再是目标。
 
 ## 目标
 
@@ -37,3 +39,7 @@
 ## 状态说明（2026-09-23）
 
 兼容 Markdown exporter 的代码、测试和 RFC-5101/5102/5103 证据已具备；但 P3.1 与 P4.4 仍处于 `planned`，因此本 PRD 不能越过依赖链标记为 `accepted`。当前状态表示产品化桥接已落地，阶段验收仍需待前置 PRD 正式收口后重审。
+
+## 硬分叉变更（2026-09-23）
+
+本 PRD 的“兼容已有使用者和 fixture”目标已被 P6.1 废弃。历史实现和验收证据保留用于追溯；新 exporter、Profile 和 golden 由 RFC-6101 Story A/C 重新定义，不再补齐旧兼容目标。

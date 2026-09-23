@@ -1,12 +1,14 @@
 # RFC-5102：旧 Markdown 逻辑迁移到 Profile renderer
 
-状态：`implemented`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-5101、RFC-4406
+状态：`superseded`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 替代 RFC：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-5101、RFC-4406
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5102-legacy-markdown-renderer.zh-CN.md)
 
 ## 决策摘要
 
 把 P2 的 `LegacyMarkdownExporter` 从 normalized HTML 输入迁移为 Profile visitor，同时保留现有空白、转义、列表、链接和特殊结构输出。
+
+> 历史决策：该兼容 renderer 已完成，但 legacy flavor 不再属于最终硬分叉产品；新 renderer/golden 由 RFC-6101 重新定义。
 
 ## 提案
 

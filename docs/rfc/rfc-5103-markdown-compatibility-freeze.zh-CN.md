@@ -1,12 +1,14 @@
 # RFC-5103：Markdown 兼容门禁与例外流程
 
-状态：`implemented`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 依赖：RFC-5102
+状态：`superseded`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 替代 RFC：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-5102
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5103-markdown-compatibility-freeze.zh-CN.md)
 
 ## 决策摘要
 
 定义“兼容”的可验证含义：legacy flavor 对基线 corpus 默认字节级一致；任何差异必须分类、解释、单独批准并提供迁移说明。
+
+> 历史决策：本兼容冻结和 209 fixture baseline 仅作为旧产品证据保留；硬分叉产品改用 RFC-6101 Story A/C 的新 golden 和新 contract。
 
 ## 提案
 

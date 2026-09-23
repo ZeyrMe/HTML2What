@@ -2,6 +2,8 @@
 
 本记录是当前代码、运行态和 PRD/RFC/Story 状态的唯一收尾快照。它不把局部实现或测试通过扩大解释为阶段完成。
 
+> 规划边界已于 2026-09-23 改为独立硬分叉；本记录中的 legacy facade、compat/full 入口和兼容 Markdown 仅代表历史实现状态，最终产品规划以 [P6.1 硬分叉前全量规划审计](planning-audit-2026-09-23-hard-fork.zh-CN.md) 与 RFC-6101 为准。
+
 ## 结论
 
 - P2.1-P4.4 的 PRD 仍是 `planned`，对应 RFC 仍以 `proposed` 为主；依赖链没有被本轮改写。

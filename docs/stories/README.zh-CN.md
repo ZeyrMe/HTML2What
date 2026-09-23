@@ -1,8 +1,10 @@
 # HTML2What Story 索引
 
-> 状态：规划。44 个 RFC 已拆为 132 个 Story；每个 RFC 固定包含 A/B/C 三个可独立验证的最小执行单元。
+> 状态：规划。45 个 RFC 已拆为 136 个 Story；既有 RFC 固定包含 A/B/C 三个可独立验证的最小执行单元，RFC-6101 硬分叉额外拆为 A-D。
 >
 > Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；A/B/C 全部验收后才能进入 RFC 的实现验收。
+
+硬分叉规划与全量状态审计见 [P6.1 硬分叉前全量规划审计](../planning-audit-2026-09-23-hard-fork.zh-CN.md)。历史 Story 的实现记录与正式接受状态分开维护。
 
 ## Story 定义
 
@@ -122,6 +124,10 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - [RFC-5302 Stories](stories-5302-package-layout-build-targets.zh-CN.md)
 - [RFC-5303 Stories](stories-5303-version-compatibility-policy.zh-CN.md)
 - [RFC-5304 Stories](stories-5304-release-governance.zh-CN.md)
+
+### P6（1 pack / 4 Stories）
+
+- [RFC-6101 Stories](stories-6101-hard-fork-new-engine.zh-CN.md)
 
 ## 完成门禁
 

@@ -1,0 +1,68 @@
+# P6.1 独立新引擎硬分叉与兼容债务清理
+
+状态：`planned`  | 前置事实：P2.4 历史接管结果  | 契约依赖：P3.1、P3.2、P3.3、P4.1、P4.2、P4.3、P4.4、P5.2、P5.3  | 类型：产品边界重置 / 破坏性架构迁移
+
+子 RFC：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)
+
+## 背景
+
+项目确认采用独立硬分叉：当前没有需要保护的下游用户，也不承诺继续兼容上游 Defuddle 的公共 API、旧 Markdown 字节输出、旧 extractor runtime、旧 Profile 或旧 package 入口。P2.4 的“保留 legacy facade 并保持旧行为”只描述历史迁移阶段，不再是最终产品目标。
+
+本 PRD 不否定已有的提取算法、Profile、handler 和 exporter 设计；它废弃的是围绕历史消费者建立的兼容边界与迁移回滚材料。
+
+## 目标
+
+建立一个只面向新产品契约的运行时：
+
+- 公共入口只暴露新 `read` / `exportDocument` API，不再承诺 `Defuddle` default class、`compat` 或 `full` 入口。
+- Profile、source contract、exporter contract 使用新版本闭集；旧 Profile、旧 response、旧 ABI 不再被接受。
+- 新 exporter 以新的 golden 和能力矩阵为准，不再以 209 个 legacy Markdown golden 作为验收基线。
+- source 直接产出新 `SourceDocument`，删除 `legacy-extractor-runtime`、旧 platform adapter mode 和旧 extractor response 转换层。
+- 删除旧版本兼容 gate、family migration harness、legacy/new rollback flag 以及仅为迁移保留的投影和回退。
+- 生产路径中只保留新 orchestrator、new Profile、new source contract 和 new exporters。
+
+## 非目标
+
+- 不删除仍属于产品能力的正文定位、清理、安全、媒体、代码、数学、脚注和 callout 算法；它们必须迁移到新 contract。
+- 不删除 sanitizer、输入校验、DOM ownership、错误边界和确定性测试；这些是新产品的质量约束，不是历史兼容层。
+- 不忽略第三方许可证、归属和供应链义务；硬分叉只取消技术兼容承诺。
+- 不在本 PRD 中实现浏览器扩展、picker、popup、storage 或订阅服务。
+
+## 新产品边界
+
+### 公共 API
+
+新 API 以 `read(input, options)` 和 `exportDocument(profile, options)` 为唯一稳定入口。返回值使用新的结构化 success/lossy/failure union；旧 `DefuddleResponse` 不再是公共契约。
+
+### Profile
+
+新 Profile 使用新的 schema/version 闭集。旧 schema、缺失版本、旧引用形状和旧 handler ABI 均直接拒绝，不提供 backward-compatible coercion。
+
+### Exporter
+
+exporter 只接受新 `ValidatedDocumentProfile`。旧 `legacy-markdown` flavor、旧 `markdown` response mutation 和旧 Turndown 兼容路径删除；新 golden 由新 Profile 和 exporter contract 重新建立。
+
+### Source
+
+所有输入统一为新 `SourceDocument`。selector、HTML、同步内容和异步 API 可以继续作为能力来源，但必须通过新 source adapter 生成新 contract；不得再返回旧 `contentSelector`/`contentHtml` 结果让 application 层猜测。
+
+## 验收标准
+
+1. **新入口闭集**：root/browser/node 只暴露新 API；旧 `Defuddle`、`compat`、`full` 入口和 default class 不再出现在 exports map。
+2. **新契约闭集**：旧 response/Profile/ABI 输入 fail-closed；新 schema、source、exporter contract 有独立 contract tests。
+3. **旧输出基线退出**：legacy Markdown compatibility report、209 个旧 golden 和旧 flavor 分支不再作为生产验收依据；新 golden manifest 通过。
+4. **旧 runtime 退出**：生产 `src` 不再导入 legacy extractor runtime、旧 platform adapter mode 或 legacy response projection。
+5. **迁移材料退出**：RFC-4401 family harness、旧 rollback flag、legacy/new diff 和迁移期 projection gate 从仓库删除。
+6. **质量约束保留**：输入校验、DOM ownership、sanitizer/XSS、确定性、错误模型和新 API regression 全部通过。
+7. **文档闭环**：本 PRD、RFC-6101、Story A-D、旧兼容 PRD/RFC/Story 的 superseded 链接和全量规划审计报告一致。
+
+## 完成判定
+
+- `contract`：新 API、Profile、source、exporter 的闭集契约和拒绝旧输入的测试完成。
+- `runtime`：生产入口只连接新 contract 和新 orchestrator，旧兼容 runtime 零可达。
+- `retirement`：旧入口、旧输出、旧 adapter、旧版本 gate、迁移 harness 和 rollback material 删除完成。
+- `rebaseline`：新 golden、性能基线、发布入口和文档已重新验收。
+
+## 回滚策略
+
+本 PRD 不提供运行时回滚到旧 Defuddle。若新 contract 验收失败，停止发布并修复当前分叉；不得恢复已经删除的旧入口作为长期方案。必要的临时恢复只能通过 Git 历史进行开发诊断，不属于产品能力。

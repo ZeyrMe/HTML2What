@@ -1,12 +1,14 @@
 # RFC-2401 Stories：新引擎接管与 legacy Defuddle 编排器退役
 
-父 RFC：[RFC-2401](../rfc/rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md)  | 顺序：A -> B -> C
+父 RFC：[RFC-2401](../rfc/rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md)  | 替代规划：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)  | 顺序：A -> B -> C
+
+状态：`superseded`。A/B/C 的验收记录是历史兼容迁移证据；最终产品不再沿用本 pack 的旧 facade、旧输出和兼容回滚目标。
 
 当前锚点：`Defuddle.parse()` 的五段 retry 链、`parseInternal`、`runOrchestratedPipeline` compat adapter。目标边界：`src/application/` 持有 use case，`src/core/pipeline/` 持有唯一 orchestrator，`Defuddle` 只剩 facade。**顺序约束：Story C 不得在 Story B 的生产接管证据归档之前执行。** Story A 的冻结矩阵见[独立事实矩阵](2401-story-a-retry-fact-matrix.zh-CN.md)。
 
 ## Story A：迁移准备——事实矩阵与契约冻结
 
-验收状态：`accepted`。事实矩阵见[独立事实矩阵](2401-story-a-retry-fact-matrix.zh-CN.md)。
+历史验收状态：`accepted`。事实矩阵见[独立事实矩阵](2401-story-a-retry-fact-matrix.zh-CN.md)。
 
 交付：
 
@@ -22,7 +24,7 @@
 
 ## Story B：生产路径切换——facade 与唯一 orchestrator
 
-验收状态：`accepted`。接管调用链与独立回归证据见[Story B 接管验收证据](2401-story-b-takeover-evidence.zh-CN.md)。
+历史验收状态：`accepted`。接管调用链与独立回归证据见[Story B 接管验收证据](2401-story-b-takeover-evidence.zh-CN.md)。
 
 交付：
 
@@ -39,7 +41,7 @@
 
 ## Story C：legacy 编排器与迁移期门禁退役
 
-验收状态：`accepted`。
+历史验收状态：`accepted`。
 
 交付：
 

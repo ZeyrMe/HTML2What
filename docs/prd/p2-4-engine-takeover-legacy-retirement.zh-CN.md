@@ -1,8 +1,10 @@
 # P2.4 新引擎接管与 legacy Defuddle 编排器退役
 
-状态：`accepted`  | 依赖：P2.1、P2.2、P2.3、P3.1、P3.3、P4.1、P4.2  | 类型：架构迁移 / 兼容层退役
+状态：`superseded`  | 依赖：P2.1、P2.2、P2.3、P3.1、P3.3、P4.1、P4.2  | 类型：历史架构迁移 / 兼容层退役
 
 子 RFC：[RFC-2401](../rfc/rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
+
+替代规划：[P6.1 独立新引擎硬分叉](p6-1-hard-fork-new-engine.zh-CN.md)。本 PRD 的实现记录保留为历史迁移证据，但“保留 legacy facade、旧公共契约和兼容回滚”不再是最终产品目标。
 
 > 说明：上述依赖是契约前置——这些 PRD 的类型契约、orchestrator 状态机、exporter port 与 handler ABI 必须先稳定，P2.4 才有可切换的目标。契约前置不代表任何父 PRD 已 `accepted`；P2.4 的实施时间以依赖 RFC 的 `implemented` 状态为准。
 

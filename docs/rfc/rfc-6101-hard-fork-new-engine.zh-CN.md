@@ -1,0 +1,71 @@
+# RFC-6101：独立新引擎硬分叉与兼容层删除
+
+状态：`proposed`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 替代：P2.4 / RFC-2401 的兼容目标、P5.1 / RFC-5102 / RFC-5103 的 legacy Markdown 目标
+
+Story 拆分：[A-D 与测试计划](../stories/stories-6101-hard-fork-new-engine.zh-CN.md)
+
+## 决策摘要
+
+本项目采用硬分叉，不再为历史用户、上游 Defuddle 或旧包格式提供技术兼容。新引擎以新公共 API、new Profile、new SourceDocument 和 new exporter contract 为唯一运行时边界。旧入口和旧输出不是 fallback，而是删除对象。
+
+## 新运行时拓扑
+
+```text
+root/browser/node public adapters
+  -> read(input, options)
+  -> ProcessingContext + SourceDocument
+  -> unique five-stage orchestrator
+  -> ValidatedDocumentProfile
+  -> exportDocument(profile, options)
+```
+
+禁止出现：
+
+- `Defuddle` facade 重新翻译旧 response；
+- `compat` / `full` default class；
+- application 层消费 `contentSelector`/`contentHtml` 结果；
+- legacy extractor runtime 或 legacy/new mode；
+- exporter 接受旧 Profile 或通过兼容 coercion 修复输入；
+- 运行时 rollback 到 legacy path。
+
+## 契约决策
+
+### Public API
+
+`read` 负责字符串或标准 Document 到新 Profile 的读取；`exportDocument` 负责 Profile 到格式输出。错误使用稳定结构化 union，编程错误才抛出。旧 `DefuddleResponse`、default class 和 compat exports 不属于新 API。
+
+### Profile
+
+新 Profile 使用新的主版本和闭集节点/引用/资源模型。validator 在最外层拒绝旧 schema、旧 ABI、缺失版本和未知字段；不提供旧格式的字段映射或容错转换。
+
+### Exporter
+
+exporter 输入是 opaque `ValidatedDocumentProfile`，输出为 success/lossy/failure。格式由新 registry 决定；legacy Markdown flavor、旧 Turndown bridge、response mutation 和旧 compatibility report 删除。新 golden 只验证新 contract 的确定性和声明能力。
+
+### Source contract
+
+source adapter 只能返回新 `SourceDocument` 或结构化 failure。selector、HTML、sync-content、async-api 是 adapter 内部来源类型，不是 application response 类型。API 失败必须按新 source failure policy 处理，不能回退到旧 extractor pipeline。
+
+## 删除决策
+
+| 删除对象 | 原因 | 替代物 |
+| --- | --- | --- |
+| `Defuddle` / `compat` / `full` | 无用户兼容义务 | 新 public adapters |
+| `DefuddleResponse` projection | 旧结果形状不再是契约 | `ReadResult` / `ExportResult` |
+| legacy Markdown flavor 与 209 baseline | 旧输出不再是目标 | 新 exporter golden |
+| `legacy-extractor-runtime` 与旧 platform modes | 旧 extractor ABI/回退边界 | 新 `SourceDocument` adapters |
+| Profile/handler/rule backward gates | 不读取旧外部包 | 新 schema/ABI validator |
+| RFC-4401 harness、rollback flags、dual-run diff | 无长期双轨需求 | 新 contract/regression tests |
+
+## 保留决策
+
+sanitizer、DOM ownership、输入校验、结构化错误、确定性、性能和安全测试全部保留；它们约束新产品质量，不承担历史兼容职责。算法实现可以迁移，但必须通过新边界重新验收。
+
+## 验收与依赖
+
+- Story A 先冻结新 API、Profile、SourceDocument、exporter contract 和新 golden schema。
+- Story B 删除旧公共入口和 response projection。
+- Story C 删除旧 exporter、legacy Markdown baseline 和 compatibility report。
+- Story D 删除 legacy source runtime、版本兼容 gate、migration harness 和 rollback material，并完成全量文档审计。
+
+每个 Story 必须有专属测试；最终必须通过 typecheck、build、Node/JSDOM 回归、新 golden、sanitizer、no-mutate 和 package smoke。未完成的前置 PRD/RFC 不得被本 RFC 偷偷标记为完成。

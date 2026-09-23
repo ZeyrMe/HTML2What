@@ -1,10 +1,10 @@
 # RFC-2401：新引擎接管与 legacy Defuddle 编排器退役
 
-状态：`implemented`  | 父 PRD：[P2.4](../prd/p2-4-engine-takeover-legacy-retirement.zh-CN.md)  | 依赖：RFC-2201、RFC-2202、RFC-2203、RFC-2301、RFC-3103、RFC-3303、RFC-4102、RFC-4203
+状态：`superseded`  | 父 PRD：[P2.4](../prd/p2-4-engine-takeover-legacy-retirement.zh-CN.md)  | 替代 RFC：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-2201、RFC-2202、RFC-2203、RFC-2301、RFC-3103、RFC-3303、RFC-4102、RFC-4203
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
 
-当前执行证据：[Story A 事实矩阵](../stories/2401-story-a-retry-fact-matrix.zh-CN.md)、[Story B 接管验收](../stories/2401-story-b-takeover-evidence.zh-CN.md)、Story C 退役验收（见 Stories-2401 与独立测试）。RFC-2401 已完成实现。
+历史执行证据：[Story A 事实矩阵](../stories/2401-story-a-retry-fact-matrix.zh-CN.md)、[Story B 接管验收](../stories/2401-story-b-takeover-evidence.zh-CN.md)、Story C 退役验收。RFC-2401 的历史迁移实现已完成，但其兼容产品目标由 RFC-6101 supersede。
 
 ## 决策摘要
 

@@ -1,5 +1,7 @@
 # RFC-2401 Story A：legacy retry 事实矩阵（冻结）
 
+状态：`superseded`。本矩阵仅保留为历史迁移证据；硬分叉不再要求复现 legacy retry 语义。
+
 来源：`Defuddle.parse()`（`src/defuddle.ts`）逐行核对；策略数据见 `src/core/pipeline/attempt-policy.ts`（`ATTEMPT_POLICY_RULES`）。门禁分类清单已在 [RFC-2401 门禁分类](../rfc/rfc-2401-engine-takeover-and-legacy-retirement.zh-CN.md) 登记，此处不重复。
 
 | 规则 | 触发 | override | 接受条件 | 备注 |

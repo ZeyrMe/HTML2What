@@ -392,18 +392,28 @@ Git 操作要求：
 
 退出条件：引擎的管线不包含站点分支；新增组件家族只需在引擎内部增加 handler 和配套规则，不需要修改扩展。
 
-### 阶段 E / P5：拆分 exporter 并产品化
+### 阶段 E / P5：历史 exporter 产品化桥接（superseded）
 
-对应 [P5.1 兼容 Markdown exporter](prd/p5-1-compatible-markdown.zh-CN.md)、[P5.2 exporter 能力矩阵与更多格式](prd/p5-2-exporter-matrix.zh-CN.md)、[P5.3 NPM 引擎产品化](prd/p5-3-npm-productization.zh-CN.md)。
+对应 [P5.1 兼容 Markdown exporter](prd/p5-1-compatible-markdown.zh-CN.md)、[P5.2 exporter 能力矩阵与更多格式](prd/p5-2-exporter-matrix.zh-CN.md)、[P5.3 NPM 引擎产品化](prd/p5-3-npm-productization.zh-CN.md)。这些记录保留历史实现和验收证据；兼容已有用户、旧 Markdown 和 compat/full 入口的目标已由 P6.1 废弃。
 
 - 定义 exporter capability 和降级矩阵。
 - 先冻结现有 Markdown 行为为兼容 exporter。
 - 再实现 CommonMark、GFM、Obsidian、HTML 和 Plain Text。
 - 使用 CommonMark 规范语料验证解析兼容性，使用项目自有 Profile 用例验证映射正确性。
 
-退出条件：exporter 不访问网页规则；每种 Profile 行为都有目标格式结果或显式降级。
+退出条件：历史阶段的 exporter 不访问网页规则；其兼容验收不再作为独立新产品的完成条件。
 
-### 阶段 F：独立扩展、picker 和订阅（当前范围外）
+### 阶段 F / P6：独立新引擎硬分叉
+
+对应 [P6.1 独立新引擎硬分叉与兼容债务清理](prd/p6-1-hard-fork-new-engine.zh-CN.md) 和 [RFC-6101](rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)。
+
+- 只保留新 `read` / `exportDocument`、new Profile、SourceDocument 和 exporter contract。
+- 删除旧 `Defuddle`、compat/full、legacy Markdown、旧 extractor runtime、旧版本 gate、migration harness 和 rollback material。
+- 用新 golden 和新 contract tests 重新建立产品验收基线。
+
+退出条件：生产入口只连接新契约；旧兼容材料零可达；新 golden、质量门禁和发布入口完成独立验收。
+
+### 阶段 G：独立扩展、picker 和订阅（当前范围外）
 
 - 建立独立的 `html2what-extension` 项目，通过 NPM 引入完整引擎包。
 - 自动模式显示正文和标题定位结果。
