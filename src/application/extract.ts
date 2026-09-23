@@ -22,9 +22,9 @@
 
 import type { DefuddleResponse, DefuddleOptions } from '../types';
 import {
-	runAsyncLegacyExtractor,
-	runPreferredAsyncLegacyExtractor
-} from '../sources/legacy-extractor-runtime';
+	runAsyncExtractor,
+	runPreferredAsyncExtractor
+} from '../sources/extractor-runtime';
 import {
 	ATTEMPT_POLICY_RULES,
 	acceptAttempt,
@@ -229,7 +229,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			checkAborted('before async extraction');
 			if (session.options.useAsync !== false) {
 				const asyncResult = await session.tryAsyncSourceExtractor(
-					runPreferredAsyncLegacyExtractor
+					runPreferredAsyncExtractor
 				);
 				if (asyncResult) return asyncResult;
 			}
@@ -241,7 +241,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			}
 
 			return (await session.tryAsyncSourceExtractor(
-				runAsyncLegacyExtractor
+				runAsyncExtractor
 			)) ?? result;
 		},
 		fetchAsyncVariables: () => {

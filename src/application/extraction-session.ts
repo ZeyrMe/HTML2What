@@ -20,12 +20,12 @@
 import { MetadataExtractor } from '../metadata';
 import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from '../types';
 import {
-	runAsyncLegacyExtractor,
-	runPreferredAsyncLegacyExtractor,
-	runSyncLegacyExtractor,
-	type LegacyExtractorOptions,
-	type LegacyExtractorRunner
-} from '../sources/legacy-extractor-runtime';
+	runAsyncExtractor,
+	runPreferredAsyncExtractor,
+	runSyncExtractor,
+	type SourceExtractorOptions,
+	type ExtractorRunner
+} from '../sources/extractor-runtime';
 import {
 	MOBILE_WIDTH,
 	BLOCK_ELEMENTS_SELECTOR,
@@ -274,12 +274,12 @@ export class ExtractionSession {
 		try {
 			// Use site-specific extractor first, if there is one
 			const url = options.url || this.doc.URL;
-			const extractorOpts: LegacyExtractorOptions = {
-				includeReplies: options.includeReplies as LegacyExtractorOptions['includeReplies'],
+			const extractorOpts: SourceExtractorOptions = {
+				includeReplies: options.includeReplies as SourceExtractorOptions['includeReplies'],
 				language: options.language,
 				fetch: options.fetch,
 			};
-			const extractorRun = runSyncLegacyExtractor(this.doc, url, schemaOrgData, extractorOpts);
+			const extractorRun = runSyncExtractor(this.doc, url, schemaOrgData, extractorOpts);
 			if (extractorRun.kind === 'selector-adapt-error') {
 				// RFC-2201 Story C: a structurally invalid selector throws inside
 				// the source adaptation; historically the recursive pipeline attempt
@@ -463,8 +463,8 @@ export class ExtractionSession {
 		try {
 			const url = this.options.url || this.doc.URL;
 			const schemaOrgData = this.getSchemaOrgData();
-			const extractorOpts: LegacyExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
-			const execution = await runPreferredAsyncLegacyExtractor(this.doc, url, schemaOrgData, extractorOpts);
+			const extractorOpts: SourceExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
+			const execution = await runPreferredAsyncExtractor(this.doc, url, schemaOrgData, extractorOpts);
 
 			if (execution) {
 				return this.getExtractorVariables(execution.variables) || null;
@@ -477,12 +477,12 @@ export class ExtractionSession {
 	}
 
 	async tryAsyncSourceExtractor(
-		runner: LegacyExtractorRunner
+		runner: ExtractorRunner
 	): Promise<DefuddleResponse | null> {
 		try {
 			const url = this.options.url || this.doc.URL;
 			const schemaOrgData = this.getSchemaOrgData();
-			const extractorOpts: LegacyExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
+			const extractorOpts: SourceExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
 			const startTime = Date.now();
 			const execution = await runner(this.doc, url, schemaOrgData, extractorOpts);
 

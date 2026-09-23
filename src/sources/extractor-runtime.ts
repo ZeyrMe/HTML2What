@@ -13,27 +13,27 @@
  * the stable structural contracts and lookup functions declared here.
  *
  * What this adapter provides:
- * - `findLegacyExtractor` / `findAsyncLegacyExtractor` /
- *   `findPreferredAsyncLegacyExtractor`: the registry's sync, async, and
+ * - `findExtractor` / `findAsyncExtractor` /
+ *   `findPreferredAsyncExtractor`: the registry's sync, async, and
  *   preferred-async lookups. Each forwards its runner arguments
  *   (`document`, `url`, `schemaOrgData`, `options`) to the registry verbatim
  *   and returns the located instance behind the stable
- *   `LegacyExtractorHandle` structural interface — the core never sees the
+ *   `ExtractorHandle` structural interface — the core never sees the
  *   `BaseExtractor` class.
- * - `legacyExtractorId`: the stable extractor id derivation the core used to
+ * - `extractorId`: the stable extractor id derivation the core used to
  *   inline (`constructor.name` minus the `Extractor` suffix, lowercased).
- * - `LegacyExtractorOptions` / `LegacyExtractorResult`: the legacy option and
+ * - `SourceExtractorOptions` / `SourceExtractorResult`: the legacy option and
  *   result shapes, re-exported as the stable contracts the core programs
  *   against instead of importing `src/extractors/_base` or
  *   `src/types/extractors` extractor plumbing.
- * - `adaptLegacyExtractorSource` (RFC-2201 Story C): the legacy
+ * - `adaptExtractorSource` (RFC-2201 Story C): the legacy
  *   `contentSelector`/`contentHtml` compatibility conversion. The conversion
- *   itself lives in `src/extractors/legacy-source-adapter.ts` and is
+ *   itself lives in `src/extractors/source-adapter.ts` and is
  *   re-exported here so the core's source-adapter boundary stays inside
  *   `src/sources` — the core performs no registry lookup and no direct
  *   `./extractors/*` import.
- * - `runSyncLegacyExtractor` / `runAsyncLegacyExtractor` /
- *   `runPreferredAsyncLegacyExtractor`: frozen execution runners. They fold
+ * - `runSyncExtractor` / `runAsyncExtractor` /
+ *   `runPreferredAsyncExtractor`: frozen execution runners. They fold
  *   locate + `canExtract`/probe + `extract`/`extractAsync` (and, for the
  *   sync run, the `contentSelector`/`contentHtml` stage adaptation) into a
  *   single call that returns a frozen, discriminated execution. The core
@@ -45,7 +45,7 @@
  *   parameter is the standard structural interface, the same port the
  *   legacy registry already consumes.
  * - No `any`, no type-escape casts: `BaseExtractor` is structurally
- *   assignable to `LegacyExtractorHandle` at the return sites, so the
+ *   assignable to `ExtractorHandle` at the return sites, so the
  *   narrowing is total and checked by the compiler.
  * - Zero behavior change: the lookups are thin forwarders, and the runners
  *   preserve the historical core sequence (lookup → probe → extract →
@@ -58,27 +58,27 @@
 import { ExtractorRegistry } from '../extractor-registry';
 import type { BaseExtractor, ExtractorOptions } from '../extractors/_base';
 import type { ExtractorResult, ExtractorVariables } from '../types/extractors';
-import { adaptLegacyExtractorSource } from '../extractors/legacy-source-adapter';
-import type { LegacyExtractorStageInput } from '../extractors/legacy-source-adapter';
+import { adaptExtractorSource } from '../extractors/source-adapter';
+import type { ExtractorStageInput } from '../extractors/source-adapter';
 
 // ---------------------------------------------------------------------------
 // Stable legacy contracts (re-exported, never redefined)
 // ---------------------------------------------------------------------------
 
 /** Legacy runner options; the core programs against this, not `_base`. */
-export type LegacyExtractorOptions = ExtractorOptions;
+export type SourceExtractorOptions = ExtractorOptions;
 
 /** Legacy extractor result shape (content, contentHtml, selector, variables). */
-export type LegacyExtractorResult = ExtractorResult;
+export type SourceExtractorResult = ExtractorResult;
 
 /** Frozen content-source classification from the legacy source adapter. */
-export type { LegacyExtractorStageInput };
+export type { ExtractorStageInput };
 
 /**
  * Legacy `contentSelector`/`contentHtml` compatibility conversion
  * (RFC-2201 Story C), re-exported at the source-adapter boundary.
  */
-export { adaptLegacyExtractorSource };
+export { adaptExtractorSource };
 
 // ---------------------------------------------------------------------------
 // Stable handle
@@ -93,7 +93,7 @@ export { adaptLegacyExtractorSource };
  * cast. The core may only rely on these members; anything richer stays
  * inside the legacy runtime.
  */
-export interface LegacyExtractorHandle {
+export interface ExtractorHandle {
 	/** Synchronous extractability probe (registry sync lookup predicate). */
 	canExtract(): boolean;
 	/** Async extractability probe (registry async lookup predicate). */
@@ -101,9 +101,9 @@ export interface LegacyExtractorHandle {
 	/** Whether the async path is strictly preferred over sync. */
 	prefersAsync(): boolean;
 	/** Synchronous extraction. */
-	extract(): LegacyExtractorResult;
+	extract(): SourceExtractorResult;
 	/** Async extraction; defaults to the sync path in the base contract. */
-	extractAsync(): Promise<LegacyExtractorResult>;
+	extractAsync(): Promise<SourceExtractorResult>;
 	/** Class identity, exposed only as a name for the stable id derivation. */
 	readonly constructor: { readonly name: string };
 }
@@ -113,7 +113,7 @@ export interface LegacyExtractorHandle {
  * the historical inline `constructor.name.replace('Extractor',
  * '').toLowerCase()` the core used before this adapter existed.
  */
-export function legacyExtractorId(extractor: LegacyExtractorHandle): string {
+export function getExtractorId(extractor: ExtractorHandle): string {
 	return extractor.constructor.name.replace('Extractor', '').toLowerCase();
 }
 
@@ -128,12 +128,12 @@ export function legacyExtractorId(extractor: LegacyExtractorHandle): string {
  * registered extractor applies (the registry's own historical contract,
  * including its internal error logging).
  */
-export type LegacyExtractorFinder = (
+export type ExtractorFinder = (
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: LegacyExtractorOptions
-) => LegacyExtractorHandle | null;
+	options?: SourceExtractorOptions
+) => ExtractorHandle | null;
 
 /**
  * A legacy extractor execution runner: the lookup plus the extraction
@@ -141,12 +141,12 @@ export type LegacyExtractorFinder = (
  * (or `null` when no registered extractor applies). Runner arguments are
  * forwarded to the underlying registry lookup verbatim.
  */
-export type LegacyExtractorRunner = (
+export type ExtractorRunner = (
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: LegacyExtractorOptions
-) => Promise<LegacyAsyncExtractorExecution | null>;
+	options?: SourceExtractorOptions
+) => Promise<AsyncExtractorExecution | null>;
 
 /**
  * Frozen async execution of a legacy extractor.
@@ -158,7 +158,7 @@ export type LegacyExtractorRunner = (
  * union member) means no registered extractor applied, mirroring the
  * historical `finder(...)` null contract.
  */
-export interface LegacyAsyncExtractorExecution {
+export interface AsyncExtractorExecution {
 	readonly extractorId: string;
 	readonly contentHtml: string;
 	readonly variables: ExtractorVariables | undefined;
@@ -168,12 +168,12 @@ export interface LegacyAsyncExtractorExecution {
  * Sync registry lookup: first registered extractor whose `canExtract()`
  * passes. Arguments are forwarded to the legacy registry verbatim.
  */
-export function findLegacyExtractor(
+export function findExtractor(
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: LegacyExtractorOptions
-): LegacyExtractorHandle | null {
+	options?: SourceExtractorOptions
+): ExtractorHandle | null {
 	const found: BaseExtractor | null = ExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
 	return found;
 }
@@ -182,12 +182,12 @@ export function findLegacyExtractor(
  * Async registry lookup: first registered extractor whose
  * `canExtractAsync()` passes. Arguments are forwarded verbatim.
  */
-export function findAsyncLegacyExtractor(
+export function findAsyncExtractor(
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: LegacyExtractorOptions
-): LegacyExtractorHandle | null {
+	options?: SourceExtractorOptions
+): ExtractorHandle | null {
 	const found: BaseExtractor | null = ExtractorRegistry.findAsyncExtractor(document, url, schemaOrgData, options);
 	return found;
 }
@@ -197,12 +197,12 @@ export function findAsyncLegacyExtractor(
  * `canExtractAsync() && prefersAsync()` passes. Arguments are forwarded
  * verbatim.
  */
-export function findPreferredAsyncLegacyExtractor(
+export function findPreferredAsyncExtractor(
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: LegacyExtractorOptions
-): LegacyExtractorHandle | null {
+	options?: SourceExtractorOptions
+): ExtractorHandle | null {
 	const found: BaseExtractor | null = ExtractorRegistry.findPreferredAsyncExtractor(document, url, schemaOrgData, options);
 	return found;
 }
@@ -229,15 +229,15 @@ export function findPreferredAsyncLegacyExtractor(
  *   error, which the core rethrows into its own error handling.
  *
  * All successful runs are frozen: the wrapper is `Object.freeze`d and the
- * stage input is already frozen by `adaptLegacyExtractorSource`.
+ * stage input is already frozen by `adaptExtractorSource`.
  */
-export type LegacyExtractorSyncRun =
+export type ExtractorSyncRun =
 	| { readonly kind: 'none' }
 	| {
 			readonly kind: 'stage';
 			readonly extractorId: string;
 			readonly variables: ExtractorVariables | undefined;
-			readonly stage: LegacyExtractorStageInput;
+			readonly stage: ExtractorStageInput;
 	  }
 	| {
 			readonly kind: 'selector-adapt-error';
@@ -257,25 +257,25 @@ export type LegacyExtractorSyncRun =
  * captured and reported as `'selector-adapt-error'` so the caller can arm
  * the merge and rethrow, matching the byte-compatible legacy behavior.
  */
-export function runSyncLegacyExtractor(
+export function runSyncExtractor(
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: LegacyExtractorOptions
-): LegacyExtractorSyncRun {
+	options?: SourceExtractorOptions
+): ExtractorSyncRun {
 	const extractor = ExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
 	if (!extractor || !extractor.canExtract()) {
 		return Object.freeze({ kind: 'none' });
 	}
 
 	const result = extractor.extract();
-	const extractorId = legacyExtractorId(extractor);
+	const extractorId = getExtractorId(extractor);
 	const variables: ExtractorVariables | undefined =
 		result.variables === undefined ? undefined : Object.freeze({ ...result.variables });
 
-	let stage: LegacyExtractorStageInput;
+	let stage: ExtractorStageInput;
 	try {
-		stage = adaptLegacyExtractorSource(document, result);
+		stage = adaptExtractorSource(document, result);
 	} catch (error) {
 		return Object.freeze({ kind: 'selector-adapt-error', extractorId, variables, error });
 	}
@@ -284,19 +284,19 @@ export function runSyncLegacyExtractor(
 }
 
 /** Run one legacy async extractor through an injected lookup. */
-async function runLegacyExtractorWith(
-	finder: LegacyExtractorFinder,
+async function runExtractorWith(
+	finder: ExtractorFinder,
 	document: Document,
 	url: string,
 	schemaOrgData: unknown,
-	options: LegacyExtractorOptions | undefined
-): Promise<LegacyAsyncExtractorExecution | null> {
+	options: SourceExtractorOptions | undefined
+): Promise<AsyncExtractorExecution | null> {
 	const extractor = finder(document, url, schemaOrgData, options);
 	if (!extractor) return null;
 
 	const result = await extractor.extractAsync();
-	const execution: LegacyAsyncExtractorExecution = Object.freeze({
-		extractorId: legacyExtractorId(extractor),
+	const execution: AsyncExtractorExecution = Object.freeze({
+		extractorId: getExtractorId(extractor),
 		contentHtml: result.contentHtml,
 		variables: result.variables === undefined ? undefined : Object.freeze({ ...result.variables })
 	});
@@ -308,13 +308,13 @@ async function runLegacyExtractorWith(
  * `extractAsync()`, returning a frozen execution (or `null`). Arguments are
  * forwarded to the lookup verbatim.
  */
-export async function runAsyncLegacyExtractor(
+export async function runAsyncExtractor(
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: LegacyExtractorOptions
-): Promise<LegacyAsyncExtractorExecution | null> {
-	return runLegacyExtractorWith(findAsyncLegacyExtractor, document, url, schemaOrgData, options);
+	options?: SourceExtractorOptions
+): Promise<AsyncExtractorExecution | null> {
+	return runExtractorWith(findAsyncExtractor, document, url, schemaOrgData, options);
 }
 
 /**
@@ -322,11 +322,11 @@ export async function runAsyncLegacyExtractor(
  * strictly preferred and run `extractAsync()`, returning a frozen execution
  * (or `null`). Arguments are forwarded to the lookup verbatim.
  */
-export async function runPreferredAsyncLegacyExtractor(
+export async function runPreferredAsyncExtractor(
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: LegacyExtractorOptions
-): Promise<LegacyAsyncExtractorExecution | null> {
-	return runLegacyExtractorWith(findPreferredAsyncLegacyExtractor, document, url, schemaOrgData, options);
+	options?: SourceExtractorOptions
+): Promise<AsyncExtractorExecution | null> {
+	return runExtractorWith(findPreferredAsyncExtractor, document, url, schemaOrgData, options);
 }

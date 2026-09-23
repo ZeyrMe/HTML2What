@@ -1,8 +1,10 @@
 # RFC-5303：SemVer、Profile 与 handler ABI 兼容策略
 
-状态：`in-progress`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 替代边界：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-5301、RFC-4201
+状态：`superseded`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 替代 RFC：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-5301、RFC-4201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibility-policy.zh-CN.md)
+
+废弃说明：多维 SemVer/Profile/handler backward gate 不属于硬分叉产品；新 Profile/source/rule validators 只负责当前契约的结构和安全校验，不提供旧版本转换或运行时兼容门禁。
 
 ## 决策摘要
 

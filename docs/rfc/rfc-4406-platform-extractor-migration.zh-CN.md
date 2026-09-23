@@ -1,8 +1,10 @@
 # RFC-4406：站点 extractor 与平台 adapter 收敛
 
-状态：`in-progress`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4402、RFC-4403、RFC-4404、RFC-4405
+状态：`superseded`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 替代 RFC：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-4402、RFC-4403、RFC-4404、RFC-4405
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4406-platform-extractor-migration.zh-CN.md)
+
+废弃说明：原三批 legacy/new platform adapter、migration inventory 和 scoped rollback 已删除；保留的 extractor 算法只能通过新 SourceDocument contract 进入新管线。
 
 ## 决策摘要
 

@@ -2,6 +2,8 @@
 
 父 RFC：[RFC-4401](../rfc/rfc-4401-family-migration-harness.zh-CN.md)  | 顺序：A -> B -> C
 
+状态：`superseded`。RFC-6101 Story D 已删除本 pack 的 manifest、dual-run diff、switch gate 与 rollback material；以下内容仅保留历史实施证据。
+
 当前锚点：`tests/fixtures.test.ts` 主要比较最终 Markdown。目标边界：`tests/harness/` 只服务迁移，不进入 runtime bundle。
 
 当前进度（RFC 当前为 `in-progress`；迁移 harness 的局部 Story 已实现，但硬分叉不再把它视为最终产品门禁）：

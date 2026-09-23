@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Defuddle } from '../../src/defuddle';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
-import { adaptLegacyExtractorSource } from '../../src/extractors/legacy-source-adapter';
+import { adaptExtractorSource } from '../../src/extractors/source-adapter';
 import type { ExtractorResult } from '../../src/types/extractors';
 import { parseDocument } from '../helpers';
 
@@ -87,7 +87,7 @@ afterEach(() => {
 describe('RFC-2201 Story C legacy extractor source adapter', () => {
 	test('adapts a matching contentSelector into a selector stage input', () => {
 		const document = parseDocument('<html><body><article id="target">Selected</article></body></html>', URL_);
-		const input = adaptLegacyExtractorSource(document, {
+		const input = adaptExtractorSource(document, {
 			content: '',
 			contentHtml: '<article>Ignored HTML</article>',
 			contentSelector: '#target'
@@ -106,7 +106,7 @@ describe('RFC-2201 Story C legacy extractor source adapter', () => {
 	test('adapts contentHtml into a direct HTML stage input', () => {
 		const document = parseDocument('<html><body></body></html>', URL_);
 		const contentHtml = '<article><p>Extractor HTML</p></article>';
-		const input = adaptLegacyExtractorSource(document, {
+		const input = adaptExtractorSource(document, {
 			content: contentHtml,
 			contentHtml
 		});
@@ -123,7 +123,7 @@ describe('RFC-2201 Story C legacy extractor source adapter', () => {
 
 	test('records a recoverable fallback when contentSelector does not match', () => {
 		const document = parseDocument('<html><body><article>Automatic fallback</article></body></html>', URL_);
-		const input = adaptLegacyExtractorSource(document, {
+		const input = adaptExtractorSource(document, {
 			content: '',
 			contentHtml: '<article>Ignored HTML</article>',
 			contentSelector: '#missing'

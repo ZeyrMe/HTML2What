@@ -1,11 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 const root = resolve(__dirname, '../..');
 const pipelineScript = resolve(root, 'scripts/release/pipeline.mjs');
-const compatibilityScript = resolve(root, 'scripts/release/compatibility-report.mjs');
 
 interface PipelineStep {
 	id: string;
@@ -52,7 +50,6 @@ const expectedStepIds = [
 	'release-metadata',
 	'pack',
 	'clean-install-smoke',
-	'compatibility-report',
 ];
 
 describe('RFC-5304 Story B reproducible release pipeline', () => {
@@ -122,39 +119,4 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 		}
 	});
 
-	test('reports compatibility across toolchain, DOM, exporters, Profile, and rule ABI', () => {
-		const first = runNode(compatibilityScript);
-		const second = runNode(compatibilityScript);
-		expect(first.status).toBe(0);
-		expect(second.status).toBe(0);
-		expect(first.stdout).toBe(second.stdout);
-
-		const report = JSON.parse(first.stdout) as {
-			node: { pinnedReleaseMajor: number; supportedRange: string };
-			dom: {
-				adapters: readonly { name: string; version: string | null }[];
-				abi: string;
-			};
-			exporter: { entrypoints: readonly string[]; markdownLegacy: string };
-			profile: { schemaVersion: string | null };
-			ruleAbi: { status: string };
-		};
-		const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
-			optionalDependencies: Record<string, string>;
-		};
-
-		expect(report.node.pinnedReleaseMajor).toBeGreaterThan(0);
-		expect(report.node.supportedRange).toBe('>=20');
-		expect(report.dom.abi).toContain('standard DOM Document');
-		expect(report.dom.adapters).toEqual(expect.arrayContaining([
-			expect.objectContaining({ name: 'linkedom', version: packageJson.optionalDependencies.linkedom }),
-			expect.objectContaining({ name: 'temml', version: packageJson.optionalDependencies.temml })
-		]));
-		// RFC-6101 Story C: the legacy markdown renderer dependency is gone.
-		expect(report.dom.adapters.map(adapter => adapter.name)).not.toContain('turndown');
-		expect(report.exporter.markdownLegacy).toContain('removed per RFC-6101');
-		expect(report.exporter.entrypoints).toEqual(['.', './browser', './compatibility', './hardfork', './node']);
-		expect(report.profile.schemaVersion).toBe('1.0');
-		expect(report.ruleAbi.status).toContain('runtime package loading gate remains pending');
-	});
 });

@@ -119,11 +119,6 @@ const STEPS = [
 		command: 'node scripts/release/clean-install-smoke.mjs',
 		reason: 'Consume the packed tarball from a scratch directory: no repo files, entrypoints importable.'
 	},
-	{
-		id: 'compatibility-report',
-		command: 'node scripts/release/compatibility-report.mjs --write',
-		reason: 'Deterministic Node/DOM/exporter/Profile/rule ABI compatibility report + provenance artifact.'
-	}
 ];
 
 /**
@@ -248,7 +243,6 @@ function buildReport({ mode, ok, steps, goldenGate, toolchain, commit }) {
 			workflow: '.github/workflows/release.yml',
 			attestation: 'actions/attest on packed tarball in workflow',
 			artifacts: [
-				'docs/generated/release/compatibility-report.json',
 				'docs/generated/release/sbom.json',
 				'docs/generated/release/dependencies.json',
 				'docs/generated/release/metadata-report.json'

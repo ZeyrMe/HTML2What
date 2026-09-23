@@ -16,7 +16,7 @@
  *   returns a structured `selector` classification carrying the selector
  *   plus an extraction provenance entry; resolving the selector (hit or
  *   recoverable miss) stays with the pipeline that owns the document,
- *   exactly as `adaptLegacyExtractorSource` (RFC-2201) already does. Legacy
+ *   exactly as `adaptExtractorSource` (RFC-2201) already does. Legacy
  *   behavior is unchanged.
  *
  * Safety: parsing happens only through the injected port. Callers must
@@ -52,7 +52,7 @@ import {
 } from './contracts';
 
 /** Stable identifier of the legacy extractor source adapter. */
-export const LEGACY_EXTRACTOR_SOURCE_ADAPTER_ID = 'defuddle.extractor.legacy';
+export const EXTRACTOR_SOURCE_ADAPTER_ID = 'defuddle.extractor';
 
 /**
  * Injected safe parse port: parses an HTML string into a *fresh* working
@@ -85,7 +85,7 @@ const MAX_SELECTOR_PROVENANCE_LENGTH = 256;
  * - `parseHtml`: injected inert parse port (see `SafeHtmlParsePort`).
  * - `extractorId`: optional stable extractor name for provenance.
  */
-export interface LegacyExtractorSourceInput {
+export interface ExtractorSourceInput {
 	readonly extracted: unknown;
 	/** Caller-owned working document required when `contentSelector` wins. */
 	readonly document?: unknown;
@@ -104,7 +104,7 @@ export interface LegacyExtractorSourceInput {
  *   in the caller's document, so no document is adopted here — the
  *   selector plus provenance are returned for the owning pipeline.
  */
-export type LegacyExtractorSourceResult =
+export type ExtractorSourceResult =
 	| {
 			readonly ok: true;
 			readonly mode: 'html';
@@ -138,11 +138,11 @@ export type LegacyExtractorSourceResult =
  * content, so non-empty output records `'unknown'`; empty output records
  * `'partial'` with the checkable reason `'incomplete-data'`.
  */
-export function createLegacyExtractorSourceDocument(
+export function createExtractorSourceDocument(
 	input: unknown
-): LegacyExtractorSourceResult {
+): ExtractorSourceResult {
 	try {
-		return createLegacyExtractorSourceUnchecked(input);
+		return createExtractorSourceUnchecked(input);
 	} catch {
 		return failure(
 			'wrong-type',
@@ -151,9 +151,9 @@ export function createLegacyExtractorSourceDocument(
 	}
 }
 
-function createLegacyExtractorSourceUnchecked(
+function createExtractorSourceUnchecked(
 	input: unknown
-): LegacyExtractorSourceResult {
+): ExtractorSourceResult {
 	if (!isRecord(input)) {
 		return failure('not-an-object', 'legacy extractor source adapter input must be an object');
 	}
@@ -267,7 +267,7 @@ function createLegacyExtractorSourceUnchecked(
 			);
 		}
 		const handover = buildExtractionProvenance({
-			adapterId: LEGACY_EXTRACTOR_SOURCE_ADAPTER_ID,
+			adapterId: EXTRACTOR_SOURCE_ADAPTER_ID,
 			extractorId,
 			effectiveUrl,
 			urlSource: rawUrlSource,
@@ -282,7 +282,7 @@ function createLegacyExtractorSourceUnchecked(
 			kind: 'extractor',
 			effectiveUrl,
 			urlSource: rawUrlSource,
-			adapterId: LEGACY_EXTRACTOR_SOURCE_ADAPTER_ID,
+			adapterId: EXTRACTOR_SOURCE_ADAPTER_ID,
 			completeness: 'unknown',
 			missingReasons: [],
 			provenance: [...inheritedProvenance, handover.value]
@@ -328,7 +328,7 @@ function createLegacyExtractorSourceUnchecked(
 	stripActiveContent(parsed);
 
 	const handover = buildExtractionProvenance({
-		adapterId: LEGACY_EXTRACTOR_SOURCE_ADAPTER_ID,
+		adapterId: EXTRACTOR_SOURCE_ADAPTER_ID,
 		extractorId,
 		effectiveUrl,
 		urlSource: rawUrlSource,
@@ -346,7 +346,7 @@ function createLegacyExtractorSourceUnchecked(
 		kind: 'extractor',
 		effectiveUrl,
 		urlSource: rawUrlSource,
-		adapterId: LEGACY_EXTRACTOR_SOURCE_ADAPTER_ID,
+		adapterId: EXTRACTOR_SOURCE_ADAPTER_ID,
 		completeness: hasContent ? 'unknown' : 'partial',
 		missingReasons: hasContent ? [] : ['incomplete-data'],
 		provenance: [...inheritedProvenance, handover.value]

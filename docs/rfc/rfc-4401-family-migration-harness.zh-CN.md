@@ -1,8 +1,10 @@
 # RFC-4401：规则家族双轨迁移 harness
 
-状态：`in-progress`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 依赖：RFC-4103、RFC-4303
+状态：`superseded`  | 父 PRD：[P4.4](../prd/p4-4-rule-handler-migration.zh-CN.md)  | 替代 RFC：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-4103、RFC-4303
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-4401-family-migration-harness.zh-CN.md)
+
+废弃说明：old/new 双跑、family switch 和 runtime rollback 只属于历史迁移期；RFC-6101 Story D 已删除 harness、diff、manifest 和 rollback material。永久契约与安全测试迁移到 RFC-6101 的新 golden/contract tests。
 
 ## 决策摘要
 

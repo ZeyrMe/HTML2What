@@ -61,9 +61,6 @@ import type {
 	PlainFormatOptions,
 } from "../../exporters/contracts";
 import { createExporterOptions } from "../../exporters/contracts";
-import { checkProfileCompatibility } from "../../compatibility/gate";
-import { CURRENT_COMPATIBILITY_MANIFEST } from "../../compatibility/manifest";
-import type { CompatibilityResult } from "../../compatibility/gate";
 
 // ---------------------------------------------------------------------------
 // Closed-set mirrors, pinned to the contracts option types by compile-time
@@ -291,34 +288,6 @@ function hasOwnKey(record: Record<string, unknown>, key: string): boolean {
 function propertyOf(record: Record<string, unknown>, key: string): unknown {
 	return hasOwnKey(record, key) ? record[key] : undefined;
 }
-
-// ---------------------------------------------------------------------------
-// RFC-5303 compatibility gate wiring (pre-validation, fail-closed).
-// ---------------------------------------------------------------------------
-
-/**
- * Map an incompatible RFC-5303 gate result onto the RFC-3103 issue codes this
- * boundary already emits, so the gate adds coverage (notably minors older
- * than the manifest's `minCompatibleMinor`) without introducing new codes or
- * changing any existing message. `undefined` when the gate is compatible.
- */
-function profileCompatibilityIssue(
-	gate: CompatibilityResult,
-): ExporterValidationIssue | undefined {
-	if (gate.status === "compatible") return undefined;
-	const code: ProfileValidationIssueCode =
-		gate.error.code === "profile-major-unsupported"
-			? "unsupported-schema-major"
-			: gate.error.code === "profile-minor-unsupported"
-				? "unsupported-schema-minor"
-				: "invalid-schema-version";
-	return Object.freeze({
-		code,
-		path: "/schemaVersion",
-		message: gate.error.message,
-	});
-}
-
 
 /** Narrow `unknown` to a plain object record (never throws). */
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -665,21 +634,10 @@ export function validateExporterProfile(
 	for (const entry of profileIssues) {
 		issues.push(entry);
 	}
-	// RFC-5303: fail-closed compatibility gate against the current manifest.
-	// Runs before the brand is minted; its result is only surfaced when the
-	// RFC-3103 validator did not already reject the schemaVersion (preserving
-	// every existing issue code and message), which adds rejection for Profile
-	// minors older than the manifest's minCompatibleMinor.
-	if (hasOwnKey(record, "schemaVersion")) {
-		const gate = checkProfileCompatibility(input, CURRENT_COMPATIBILITY_MANIFEST);
-		const gateIssue = profileCompatibilityIssue(gate);
-		if (
-			gateIssue !== undefined &&
-			!issues.some((entry) => entry.path === "/schemaVersion")
-		) {
-			issues.push(gateIssue);
-		}
-	}
+	// RFC-6101 Story D: the RFC-5303 compatibility gate was deleted. The
+	// export boundary relies on the RFC-3103 validator's strict schema-version
+	// check (only the engine's current Profile schema version is supported)
+	// plus the explicit presence requirement below.
 	if (!hasOwnKey(record, "schemaVersion")) {
 		issues.push(
 			makeIssue(

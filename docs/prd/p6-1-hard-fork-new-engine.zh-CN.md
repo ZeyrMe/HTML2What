@@ -1,6 +1,6 @@
 # P6.1 独立新引擎硬分叉与兼容债务清理
 
-状态：`in-progress`  | 前置事实：P2.4 历史接管结果  | 契约依赖：P3.1、P3.2、P3.3、P4.1、P4.2、P4.3、P4.4、P5.2、P5.3  | 类型：产品边界重置 / 破坏性架构迁移
+状态：`implemented`  | 前置事实：P2.4 历史接管结果  | 契约依赖：P3.1、P3.2、P3.3、P4.1、P4.2、P4.3、P4.4、P5.2、P5.3  | 类型：产品边界重置 / 破坏性架构迁移
 
 子 RFC：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)
 
@@ -62,6 +62,8 @@ exporter 只接受新 `ValidatedDocumentProfile`。旧 `legacy-markdown` flavor�
 - `runtime`：生产入口只连接新 contract 和新 orchestrator，旧兼容 runtime 零可达。
 - `retirement`：旧入口、旧输出、旧 adapter、旧版本 gate、迁移 harness 和 rollback material 删除完成。
 - `rebaseline`：新 golden、性能基线、发布入口和文档已重新验收。
+
+验收结论（2026-09-24）：RFC-6101 Story A-D 全部完成，Node/JSDOM 全量回归、类型/行为/边界门禁、build、package smoke、release check/drill 均通过。P6.1 不再保留运行时兼容模式或历史用户迁移承诺。
 
 ## 回滚策略
 

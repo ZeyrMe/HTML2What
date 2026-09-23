@@ -16,13 +16,13 @@
 
 ## Story B：建立可复现 release pipeline（`implemented`）
 
-交付：锁定 Node/npm，按顺序运行 type/lint/security/双 DOM/fixture/bundle/pack/smoke，并生成 compatibility report/provenance。
+交付：锁定 Node/npm，按顺序运行 type/lint/security/双 DOM/fixture/bundle/pack/smoke，并生成 provenance；旧 compatibility report 不再属于发布步骤。
 
 测试：新增 `tests/integration/release-pipeline.test.ts`，用 dry-run 验证步骤、失败短路、未解释 diff 阻止发布。
 
 验收：禁止开发机裸 `npm publish` 作为正式流程。
 
-实现说明：`pipeline.mjs` 固定 13 步并在失败后短路；`.nvmrc` 锁定 Node major，golden explanation gate 阻止未解释变更，clean-install smoke 和 compatibility report 产出可审计证据。workflow 仅在 tag push 中发布。
+实现说明：`pipeline.mjs` 固定步骤并在失败后短路；`.nvmrc` 锁定 Node major，golden explanation gate 阻止未解释变更，clean-install smoke 产出可审计证据。workflow 仅在 tag push 中发布。
 
 ## Story C：演练发布、回滚与安全修复（`implemented`）
 

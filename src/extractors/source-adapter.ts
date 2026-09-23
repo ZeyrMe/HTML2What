@@ -40,7 +40,7 @@ import type { ExtractorResult } from '../types/extractors';
  * - `html`      — no selector was provided; the extractor's HTML is the
  *   content source and takes the direct extractor response path.
  */
-export type LegacyExtractorStageInput =
+export type ExtractorStageInput =
 	| {
 			readonly kind: 'selector';
 			readonly contentSelector: string;
@@ -72,10 +72,10 @@ function freezeDiagnostic(code: string, message: string, recoverable?: boolean):
  * decision. Both the returned input and its `diagnostics` array are frozen,
  * as are the diagnostic objects themselves.
  */
-export function adaptLegacyExtractorSource(
+export function adaptExtractorSource(
 	document: Document,
 	extracted: ExtractorResult
-): LegacyExtractorStageInput {
+): ExtractorStageInput {
 	const contentSelector = extracted.contentSelector;
 
 	if (contentSelector) {

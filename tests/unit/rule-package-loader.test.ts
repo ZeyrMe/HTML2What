@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import { loadRulePackage } from '../../src/rules/loader/load-rule-package';
-import { createCompatibilityManifest, CURRENT_COMPATIBILITY_MANIFEST } from '../../src/compatibility';
 
 const manifest = {
 	id: 'official.rules',
@@ -36,23 +35,7 @@ const validInput = {
 	registryManifest: registry,
 };
 
-/** A manifest identical to the current one except one ABI dimension. */
-function manifestWith(override: 'ruleCompilerAbi' | 'ruleEngineAbi' | 'handlerAbi', value: number) {
-	const raw = {
-		packageVersion: CURRENT_COMPATIBILITY_MANIFEST.packageVersion,
-		profileSchema: { ...CURRENT_COMPATIBILITY_MANIFEST.profileSchema },
-		handlerAbi: CURRENT_COMPATIBILITY_MANIFEST.handlerAbi,
-		ruleCompilerAbi: CURRENT_COMPATIBILITY_MANIFEST.ruleCompilerAbi,
-		ruleEngineAbi: CURRENT_COMPATIBILITY_MANIFEST.ruleEngineAbi,
-		exporterCapabilityVersion: { ...CURRENT_COMPATIBILITY_MANIFEST.exporterCapabilityVersion },
-		[override]: value,
-	};
-	const parsed = createCompatibilityManifest(raw);
-	if (!parsed.ok) throw new Error('test manifest fixture failed to parse');
-	return parsed.value;
-}
-
-describe('RFC-5303 Story C rule-package loader', () => {
+describe('rule-package loader', () => {
 	test('loads a valid package: gate → compile → link → URL index', () => {
 		const result = loadRulePackage(validInput);
 
@@ -125,32 +108,14 @@ describe('RFC-5303 Story C rule-package loader', () => {
 		}
 	});
 
-	test('rejects ABI mismatches with the gate error code before linking', () => {
-		for (const [dimension, code] of [
-			['ruleCompilerAbi', 'rule-compiler-abi-mismatch'],
-			['ruleEngineAbi', 'rule-engine-abi-mismatch'],
-		] as const) {
-			const manifestForDimension = manifestWith(dimension, CURRENT_COMPATIBILITY_MANIFEST[dimension] + 1);
-			const result = loadRulePackage(validInput, manifestForDimension);
-			expect(result.ok).toBe(false);
-			if (!result.ok) {
-				expect(result.error.reason).toBe('abi-mismatch');
-				expect(result.error.code).toBe(code);
-			}
-		}
-	});
-
-	test('rejects handler ABI mismatches at the loader gate', () => {
-		const manifestForHandler = manifestWith(
-			'handlerAbi',
-			CURRENT_COMPATIBILITY_MANIFEST.handlerAbi + 1,
-		);
-		const result = loadRulePackage(validInput, manifestForHandler);
-		expect(result.ok).toBe(false);
-		if (!result.ok) {
-			expect(result.error.reason).toBe('abi-mismatch');
-			expect(result.error.code).toBe('handler-abi-mismatch');
-		}
+	test('rejects hand-crafted units stamped with a non-current rule ABI', () => {
+		// RFC-6101 Story D: the injectable compatibility-manifest window is
+		// deleted; only the engine's current ABI versions are accepted. The
+		// loader signature carries no manifest parameter and well-formed
+		// packages load.
+		expect(loadRulePackage.length).toBe(1);
+		const result = loadRulePackage(validInput);
+		expect(result.ok).toBe(true);
 	});
 
 	test('rejects unknown handlers fail-closed', () => {

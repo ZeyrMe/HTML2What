@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { createDomSourceDocument } from '../../src/sources/dom-adapter';
 import {
-	createLegacyExtractorSourceDocument,
-	LEGACY_EXTRACTOR_SOURCE_ADAPTER_ID
-} from '../../src/sources/legacy-extractor-adapter';
+	createExtractorSourceDocument,
+	EXTRACTOR_SOURCE_ADAPTER_ID
+} from '../../src/sources/extractor-adapter';
 import { parseDocument } from '../helpers';
 
 function parseHtml(html: string): unknown {
@@ -13,7 +13,7 @@ function parseHtml(html: string): unknown {
 
 describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source adapter (%s)', () => {
 	test('parses HTML into an owned SourceDocument and strips active content', () => {
-		const result = createLegacyExtractorSourceDocument({
+		const result = createExtractorSourceDocument({
 			extracted: {
 				content: 'ignored legacy field',
 				contentHtml: '<article><img src="safe" onerror="alert(1)"><script>alert(2)</script><p>safe</p></article>'
@@ -29,7 +29,7 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source a
 			kind: 'extractor',
 			effectiveUrl: 'https://example.test/article',
 			urlSource: 'explicit',
-			adapterId: LEGACY_EXTRACTOR_SOURCE_ADAPTER_ID
+			adapterId: EXTRACTOR_SOURCE_ADAPTER_ID
 		});
 		expect(result.value.completeness).toBe('unknown');
 		const document = result.value.document as Document;
@@ -40,7 +40,7 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source a
 	});
 
 	test('represents empty extractor HTML as partial source data with a reason', () => {
-		const result = createLegacyExtractorSourceDocument({
+		const result = createExtractorSourceDocument({
 			extracted: { content: '', contentHtml: '' },
 			effectiveUrl: 'https://example.test/empty',
 			urlSource: 'document',
@@ -59,7 +59,7 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source a
 	test('maps selector output to the same SourceDocument contract and does not parse ignored HTML', () => {
 		const document = parseDocument('<!doctype html><html><body><article id="target">content</article></body></html>', 'https://example.test/page');
 		let parseCalls = 0;
-		const result = createLegacyExtractorSourceDocument({
+		const result = createExtractorSourceDocument({
 			document,
 			extracted: {
 				content: '',
@@ -84,7 +84,7 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source a
 	});
 
 	test('preserves selector precedence and rejects a missing selector document', () => {
-		const result = createLegacyExtractorSourceDocument({
+		const result = createExtractorSourceDocument({
 			extracted: { contentHtml: '<p>ignored</p>', contentSelector: '#target' },
 			effectiveUrl: 'https://example.test/page',
 			urlSource: 'explicit',
@@ -101,7 +101,7 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source a
 			urlSource: 'document'
 		});
 		expect(owned.ok).toBe(true);
-		const result = createLegacyExtractorSourceDocument({
+		const result = createExtractorSourceDocument({
 			document,
 			extracted: { contentHtml: '', contentSelector: '#target' },
 			effectiveUrl: 'https://example.test/page',
@@ -120,11 +120,11 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source a
 			{ extracted: { contentHtml: '<p>x</p>' }, effectiveUrl: 'https://example.test', urlSource: 'explicit', parseHtml, markdown: '# nope' }
 		];
 		for (const input of malformed) {
-			expect(() => createLegacyExtractorSourceDocument(input)).not.toThrow();
-			expect(createLegacyExtractorSourceDocument(input).ok).toBe(false);
+			expect(() => createExtractorSourceDocument(input)).not.toThrow();
+			expect(createExtractorSourceDocument(input).ok).toBe(false);
 		}
 
-		const failedParse = createLegacyExtractorSourceDocument({
+		const failedParse = createExtractorSourceDocument({
 			extracted: { contentHtml: '<p>x</p>' },
 			effectiveUrl: 'https://example.test',
 			urlSource: 'explicit',
@@ -136,7 +136,7 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source a
 	});
 
 	test('does not import Markdown/exporter/network or concrete DOM implementations', () => {
-		const source = readFileSync(new URL('../../src/sources/legacy-extractor-adapter.ts', import.meta.url), 'utf8');
+		const source = readFileSync(new URL('../../src/sources/extractor-adapter.ts', import.meta.url), 'utf8');
 		expect(source).not.toMatch(/from\s+['"][^'"]*markdown/);
 		expect(source).not.toMatch(/from\s+['"][^'"]*export/);
 		expect(source).not.toMatch(/from\s+['"](?:linkedom|jsdom)['"]/);

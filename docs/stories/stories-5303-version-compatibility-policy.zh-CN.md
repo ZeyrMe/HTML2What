@@ -2,6 +2,8 @@
 
 父 RFC：[RFC-5303](../rfc/rfc-5303-version-compatibility-policy.zh-CN.md)  | 顺序：A -> B -> C
 
+状态：`superseded`。旧 package/Profile/handler/rule compatibility manifest 与 gate 已删除；当前只保留新契约 validator 的结构、安全和 ABI 约束。
+
 当前锚点：`src/public/compatibility/` 已冻结 package、Profile、handler、rule ABI 与 exporter capability 的纯版本契约；不进入 DOM 或 runtime 编排。
 
 ## Story A：定义多维 compatibility manifest（`implemented`）

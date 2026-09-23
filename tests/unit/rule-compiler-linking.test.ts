@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import { linkRulePackage, createHandlerRegistryManifest } from '../../src/rules/compiler/link';
-import { CURRENT_COMPATIBILITY_MANIFEST } from '../../src/compatibility';
 import { parseSelector } from '../../src/rules/compiler/selector-parser';
 import { compareSemver, parseSemverVersion, satisfiesCaret } from '../../src/rules/compiler/semver';
 
@@ -120,28 +119,18 @@ describe('RFC-4302 Story B selector and handler linking', () => {
 		}
 	});
 
-	test('applies the compatibility gate to every rule-package ABI dimension', () => {
+	test('accepts packages compiled for the current rule ABI only', () => {
 		const packageInput = packageWithRule({
 			id: 'site.article',
 			match: { url: { hostnames: ['example.com'] } }
 		});
-		const cases = [
-			{ field: 'handlerAbi' as const, expected: 'handlerAbi' },
-			{ field: 'ruleCompilerAbi' as const, expected: 'compilerAbi/engineAbi' },
-			{ field: 'ruleEngineAbi' as const, expected: 'compilerAbi/engineAbi' }
-		];
-
-		for (const { field, expected } of cases) {
-			const manifest = {
-				...CURRENT_COMPATIBILITY_MANIFEST,
-				[field]: CURRENT_COMPATIBILITY_MANIFEST[field] + 1
-			};
-			const result = linkRulePackage(packageInput, registry, manifest);
-			expect(result).toEqual({
-				ok: false,
-				error: { reason: 'abi-mismatch', field: expected }
-			});
-		}
+		// RFC-6101 Story D: the injectable compatibility-manifest window is
+		// deleted; the linker has no manifest parameter and the compiler
+		// stamps the engine's current ABI versions, so a well-formed package
+		// links and no other ABI can be requested.
+		const result = linkRulePackage(packageInput, registry);
+		expect(result.ok).toBe(true);
+		expect(linkRulePackage.length).toBe(2);
 	});
 
 	test('validates and canonically orders the handler registry manifest', () => {

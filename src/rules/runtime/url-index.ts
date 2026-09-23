@@ -37,10 +37,7 @@ import {
 	SELECTOR_ROLES,
 	URL_MATCH_FIELDS
 } from '../schema/contracts';
-import { checkRulePackageCompatibility } from '../../compatibility/gate';
-import { CURRENT_COMPATIBILITY_MANIFEST } from '../../compatibility/manifest';
-import type { CompatibilityResult } from '../../compatibility/gate';
-import type { CompatibilityManifest } from '../../compatibility/manifest';
+import { COMPILER_ABI_VERSION, ENGINE_ABI_VERSION } from '../compiler/contracts';
 import { createRuleDefinition } from '../schema/validate';
 import type {
 	DomMatch,
@@ -581,7 +578,6 @@ const COMPILE_UNIT_FIELDS: ReadonlySet<string> = new Set([
  */
 export function buildUrlRuleIndexFromUnit(
 	unit: unknown,
-	compatibilityManifest: CompatibilityManifest = CURRENT_COMPATIBILITY_MANIFEST,
 ): UrlIndexBuildResult {
 	const record = asRecord(unit);
 	if (record === undefined) return { ok: false, error: err('invalid-unit') };
@@ -589,25 +585,16 @@ export function buildUrlRuleIndexFromUnit(
 		if (!COMPILE_UNIT_FIELDS.has(key)) return { ok: false, error: err('undeclared-field', undefined, undefined, key) };
 		if (typeof record[key] === 'function') return { ok: false, error: err('function-value', undefined, undefined, key) };
 	}
-	let compatibility: CompatibilityResult;
-	try {
-		compatibility = checkRulePackageCompatibility(
-			{
-				handlerAbi: CURRENT_COMPATIBILITY_MANIFEST.handlerAbi,
-				ruleCompilerAbi: record['compilerAbi'],
-				ruleEngineAbi: record['engineAbi'],
-			},
-			compatibilityManifest,
-		);
-	} catch {
-		return { ok: false, error: err('invalid-unit', undefined, undefined, 'compatibilityManifest') };
-	}
-	if (compatibility.status !== 'compatible') {
-		const field =
-			compatibility.error.code === 'handler-abi-mismatch'
-				? 'handlerAbi'
-				: 'compilerAbi/engineAbi';
-		return { ok: false, error: err('abi-mismatch', undefined, undefined, field) };
+	// RFC-6101 Story D: the injectable compatibility-manifest window was
+	// deleted. Only the engine's current rule ABI versions are accepted;
+	// a unit stamped for any other ABI fails closed before indexing.
+	const compilerAbi: unknown = record['compilerAbi'];
+	const engineAbi: unknown = record['engineAbi'];
+	if (
+		compilerAbi !== COMPILER_ABI_VERSION ||
+		engineAbi !== ENGINE_ABI_VERSION
+	) {
+		return { ok: false, error: err('abi-mismatch', undefined, undefined, 'compilerAbi/engineAbi') };
 	}
 	const rawRules: unknown = record['rules'];
 	if (!Array.isArray(rawRules)) return { ok: false, error: err('invalid-unit', undefined, undefined, 'rules') };

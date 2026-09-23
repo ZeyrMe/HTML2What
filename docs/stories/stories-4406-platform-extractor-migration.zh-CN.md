@@ -2,6 +2,8 @@
 
 父 RFC：[RFC-4406](../rfc/rfc-4406-platform-extractor-migration.zh-CN.md)  | 顺序：A -> B -> C
 
+状态：`superseded`。旧 migration inventory、platform adapter modes 和 runtime boundary 已由 RFC-6101 Story D 删除；现存 extractor 能力必须按新 SourceDocument contract 重新验收。
+
 当前锚点：`extractor-registry.ts`、28 个 `extractors/*`、`BaseExtractor`、`tryAsyncExtractor/buildExtractorResponse`。目标边界：`src/sources/adapters/`、`src/rules/official/`、复用 handlers。
 
 ## Story A：建立 28 个 extractor 迁移清单

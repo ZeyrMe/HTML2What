@@ -42,11 +42,13 @@
 
 ## Story D：删除旧 source/runtime、版本 gate 和迁移材料
 
-状态：`planned`
+状态：`implemented`
 
 交付：删除 `legacy-extractor-runtime`、旧 platform adapter modes、旧 Profile/handler/rule compatibility gates、RFC-4401 harness、rollback flags、dual-run diff 和旧 projection gate。
 
 测试：新 SourceDocument adapter、API failure policy、handler/schema rejection、security/no-mutate、完整 package/release smoke；静态搜索确认旧 runtime 零可达。
+
+独立验收（2026-09-24）：删除 `src/sources/legacy-extractor-runtime.ts`、旧 platform adapter/migration inventory、RFC-4401 harness、family switch/diff/manifest scripts、旧 compatibility report 与其 release step；生产路径改用中性 `extractor-runtime`/`extractor-adapter`，package/release exports 仅保留 `.`、`./browser`、`./node`、`./hardfork`。`npm run typecheck`、`npm run build`、`npm test` 与 `npm run test:jsdom` 均为 149 个测试文件 / 1217 个用例通过；`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`release:check`、离线 release drill 全部通过。静态搜索确认生产代码和测试不再引用旧 runtime、迁移 harness、rollback mode 或 compatibility gate。
 
 完成条件：生产只剩新 source/orchestrator/profile/exporter 链；所有旧兼容材料有删除记录，P2/P3/P4/P5 规划状态完成审计。
 

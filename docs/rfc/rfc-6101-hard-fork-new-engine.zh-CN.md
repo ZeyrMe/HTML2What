@@ -1,10 +1,10 @@
 # RFC-6101：独立新引擎硬分叉与兼容层删除
 
-状态：`in-progress`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 替代：P2.4 / RFC-2401 的兼容目标、P5.1 / RFC-5102 / RFC-5103 的 legacy Markdown 目标
+状态：`implemented`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 替代：P2.4 / RFC-2401 的兼容目标、P5.1 / RFC-5102 / RFC-5103 的 legacy Markdown 目标
 
 Story 拆分：[A-D 与测试计划](../stories/stories-6101-hard-fork-new-engine.zh-CN.md)
 
-当前进度：Story A、B、C 已完成独立验收；Story D 尚未实施。RFC 保持 `in-progress`，不得将 Story C 的完成扩大解释为 legacy runtime、版本 gate 或迁移材料已删除。
+当前进度：Story A、B、C、D 均已完成独立验收。最终巡视确认旧公共入口、旧输出兼容层、legacy source/runtime、版本兼容 gate、迁移 harness、rollback mode 和旧 release compatibility report 均已从生产可达路径删除。
 
 ## 决策摘要
 
@@ -68,6 +68,6 @@ sanitizer、DOM ownership、输入校验、结构化错误、确定性、性能�
 - Story A 先冻结新 API、Profile、SourceDocument、exporter contract 和新 golden schema。
 - Story B 删除旧公共入口和 response projection。
 - Story C 删除旧 exporter、legacy Markdown baseline 和 compatibility report。
-- Story D 删除 legacy source runtime、版本兼容 gate、migration harness 和 rollback material，并完成全量文档审计。
+- Story D 删除 legacy source runtime、版本兼容 gate、migration harness 和 rollback material，并完成全量文档审计；RFC-6101 由此完成，后续只接受新契约缺陷修复，不恢复历史兼容目标。
 
 每个 Story 必须有专属测试；最终必须通过 typecheck、build、Node/JSDOM 回归、新 golden、sanitizer、no-mutate 和 package smoke。未完成的前置 PRD/RFC 不得被本 RFC 偷偷标记为完成。

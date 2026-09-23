@@ -35,11 +35,7 @@
 
 import { validateHandlerParams, validateHandlerParamsSchema } from '../../handlers/validation';
 import type { HandlerStage } from '../../handlers/contracts';
-import { checkRulePackageCompatibility } from '../../compatibility/gate';
-import {
-	CURRENT_COMPATIBILITY_MANIFEST
-} from '../../compatibility/manifest';
-import type { CompatibilityManifest } from '../../compatibility/manifest';
+import { COMPILER_ABI_VERSION, ENGINE_ABI_VERSION } from './contracts';
 import { compileRulePackage } from './compile';
 import { parseSelector } from './selector-parser';
 import type { ParsedSelectorList } from './selector-parser';
@@ -536,20 +532,19 @@ function linkHandlerReference(
  * {@link createHandlerRegistryManifest} accepts. Linking parses every
  * declared selector with the structured parser, resolves every handler
  * reference against the manifest (existence, caret version compatibility,
- * params schema), checks all rule-package ABI dimensions against the
- * compatibility manifest, and emits a deeply frozen {@link LinkedCompileUnit}.
- * The optional compatibility manifest is injectable for hosts that pin a
- * manifest explicitly; production callers use the current engine manifest.
+ * params schema), checks the compiled unit's rule ABI stamps against the
+ * engine's current ABI versions (RFC-6101 Story D: the injectable
+ * compatibility-manifest window was deleted; only the current ABI is
+ * accepted), and emits a deeply frozen {@link LinkedCompileUnit}.
  * Never throws; never instantiates a handler or a DOM node; never performs
  * dynamic imports or network access.
  */
 export function linkRulePackage(
 	packageInput: unknown,
 	registryManifest: unknown,
-	compatibilityManifest: CompatibilityManifest = CURRENT_COMPATIBILITY_MANIFEST
 ): LinkResult {
 	try {
-		return linkRulePackageUnchecked(packageInput, registryManifest, compatibilityManifest);
+		return linkRulePackageUnchecked(packageInput, registryManifest);
 	} catch {
 		// Unreachable for data inputs; the linker boundary stays total.
 		return linkFail('package-rejected');
@@ -559,7 +554,6 @@ export function linkRulePackage(
 function linkRulePackageUnchecked(
 	packageInput: unknown,
 	registryManifest: unknown,
-	compatibilityManifest: CompatibilityManifest
 ): LinkResult {
 	// Stage A compile: canonical, sorted, hashed unit (re-validated).
 	const unitResult = compileRulePackage(packageInput);
@@ -568,23 +562,15 @@ function linkRulePackageUnchecked(
 	}
 	const unit = unitResult.value;
 
-	// Compatibility is checked before the compiled unit can be accepted by the
-	// linker. The handler ABI is the ABI of this engine's published registry;
-	// compiler and engine ABIs come from the untrusted compiled unit.
-	const compatibility = checkRulePackageCompatibility(
-		{
-			handlerAbi: CURRENT_COMPATIBILITY_MANIFEST.handlerAbi,
-			ruleCompilerAbi: unit.compilerAbi,
-			ruleEngineAbi: unit.engineAbi
-		},
-		compatibilityManifest
-	);
-	if (compatibility.status !== 'compatible') {
-		const field =
-			compatibility.error.code === 'handler-abi-mismatch'
-				? 'handlerAbi'
-				: 'compilerAbi/engineAbi';
-		return linkFail('abi-mismatch', { field });
+	// The compiled unit's ABI stamps must equal the engine's current rule
+	// ABI versions before the linker accepts it (the compiler already
+	// enforces the same stamps; this is the defense-in-depth re-check for
+	// units that reach the linker through other paths).
+	if (
+		unit.compilerAbi !== COMPILER_ABI_VERSION ||
+		unit.engineAbi !== ENGINE_ABI_VERSION
+	) {
+		return linkFail('abi-mismatch', { field: 'compilerAbi/engineAbi' });
 	}
 
 	// Registry manifest: re-validated from unknown, sorted by id.

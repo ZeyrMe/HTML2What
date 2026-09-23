@@ -178,12 +178,7 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 		const entrypointResults = [];
 		for (const entry of PUBLIC_ENTRYPOINTS) {
 			const spec = entry.id === '.' ? expectedName : `${expectedName}/${entry.id.slice(2)}`;
-			const assertion =
-				entry.check === 'named'
-					? "if (typeof m.read !== 'function' || typeof m.exportDocument !== 'function') process.exit(4);"
-					: entry.check === 'compatibility'
-						? "if (typeof m.checkCompatibility !== 'function' || typeof m.CURRENT_COMPATIBILITY_MANIFEST !== 'object') process.exit(4);"
-						: "if (typeof m.default !== 'function' && typeof m.default !== 'object') process.exit(4);";
+			const assertion = "if (typeof m.read !== 'function' || typeof m.exportDocument !== 'function') process.exit(4);";
 			const check = spawnSync(
 				process.execPath,
 				[

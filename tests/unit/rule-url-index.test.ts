@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { parseUrlQuery } from '../../src/rules/runtime/parse-url';
 import { buildUrlRuleIndex, buildUrlRuleIndexFromUnit } from '../../src/rules/runtime/url-index';
 import { compileRulePackage } from '../../src/rules/compiler/compile';
-import { CURRENT_COMPATIBILITY_MANIFEST } from '../../src/compatibility';
 
 function rule(id: string, match: Record<string, unknown>, overrides: Record<string, unknown> = {}): Record<string, unknown> {
 	return { id, match, ...overrides };
@@ -107,7 +106,7 @@ describe('RFC-4303 Story A URL candidate index', () => {
 		expect(result.value.query({ host: 'example.com', path: '/' })[0]?.hash).toMatch(/^sha256-[0-9a-f]{64}$/);
 	});
 
-	test('rejects compiled units outside the compatibility ABI window before indexing', () => {
+	test('rejects compiled units stamped with a non-current rule ABI before indexing', () => {
 		const compiled = compileRulePackage({
 			manifest: {
 				id: 'official.rules',
@@ -120,10 +119,11 @@ describe('RFC-4303 Story A URL candidate index', () => {
 		});
 		expect(compiled.ok).toBe(true);
 		if (!compiled.ok) return;
-		const result = buildUrlRuleIndexFromUnit(compiled.value, {
-			...CURRENT_COMPATIBILITY_MANIFEST,
-			ruleCompilerAbi: CURRENT_COMPATIBILITY_MANIFEST.ruleCompilerAbi + 1,
-		});
+		const unit = {
+			...compiled.value,
+			compilerAbi: compiled.value.compilerAbi + 1,
+		};
+		const result = buildUrlRuleIndexFromUnit(unit);
 		expect(result).toEqual({ ok: false, error: { reason: 'abi-mismatch', field: 'compilerAbi/engineAbi' } });
 	});
 });

@@ -18,9 +18,9 @@ function runNode(source: string) {
 }
 
 describe('RFC-6101 Story B package exports', () => {
-	test('publishes only the documented hard-fork and compatibility entries', () => {
+	test('publishes only the documented hard-fork entries', () => {
 		expect(Object.keys(packageJson.exports).sort()).toEqual([
-			'.', './browser', './compatibility', './hardfork', './node'
+			'.', './browser', './hardfork', './node'
 		]);
 	});
 
@@ -78,7 +78,6 @@ describe('RFC-6101 Story B package exports', () => {
 				const mod = require(name);
 				if (typeof mod.read !== 'function' || typeof mod.exportDocument !== 'function') throw new Error(name + ' CJS hard-fork exports missing');
 			}
-			require('defuddle/compatibility');
 		`], { cwd: root, encoding: 'utf8' });
 		expect(result.status, result.stderr).toBe(0);
 	});
@@ -95,7 +94,7 @@ describe('RFC-6101 Story B package exports', () => {
 	});
 
 	test('declares types for each documented entry', () => {
-		for (const relativePath of ['dist/node.d.ts', 'dist/browser.d.ts', 'dist/hardfork.d.ts', 'dist/compatibility.d.ts']) {
+		for (const relativePath of ['dist/node.d.ts', 'dist/browser.d.ts', 'dist/hardfork.d.ts']) {
 			expect(existsSync(resolve(root, relativePath)), relativePath).toBe(true);
 		}
 		expect(existsSync(resolve(root, 'dist/index.d.ts')), 'compat declaration must be gone').toBe(false);

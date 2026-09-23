@@ -12,7 +12,6 @@
  *   never echo unvalidated external values.
  */
 
-import type { CompatibilityErrorCode } from '../../compatibility/gate';
 import type { CompileError } from '../compiler/contracts';
 import type {
 	LinkError,
@@ -31,7 +30,7 @@ export type RulePackageLoadReason =
 	| 'registry-json-invalid'
 	/** The rule package failed canonical compilation (malformed envelope/rules). */
 	| 'compile-rejected'
-	/** The compiled unit's ABI failed the compatibility gate. */
+	/** The compiled unit's ABI stamps do not match the engine's current rule ABI versions. */
 	| 'abi-mismatch'
 	/** Linking against the registry manifest failed (unknown handler, params, selector, registry, dependency cycle). */
 	| 'link-rejected'
@@ -41,8 +40,6 @@ export type RulePackageLoadReason =
 /** One frozen loader error. `cause` carries the internal structured error from the failing stage. */
 export interface RulePackageLoadError {
 	readonly reason: RulePackageLoadReason;
-	/** Compatibility-gate error code; present only for `abi-mismatch`. */
-	readonly code?: CompatibilityErrorCode;
 	/** Field path or stage-local detail when known. */
 	readonly field?: string;
 	readonly cause?: CompileError | LinkError | UrlIndexError;
@@ -52,9 +49,8 @@ export interface RulePackageLoadError {
  * Loader input: external rule-package data plus the published handler
  * registry manifest. `rulePackage` and `registryManifest` each accept a JSON
  * string (file contents) or an already-decoded object; the loader decodes
- * and re-validates both from `unknown`. The optional compatibility manifest
- * is injectable for hosts that pin one explicitly; production callers use
- * the current engine manifest.
+ * and re-validates both from `unknown`. ABI stamps are checked against the
+ * engine's current rule ABI versions (no injectable compatibility window).
  */
 export interface RulePackageLoaderInput {
 	readonly rulePackage: unknown;

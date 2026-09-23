@@ -10,14 +10,13 @@
  * 2. `compileRulePackage()` — canonical, sorted, hashed compile unit
  *    (unknown fields, non-data values, malformed rules/manifests are
  *    rejected as frozen error data);
- * 3. the RFC-5303 compatibility gate (`checkCompatibility`) on the compiled
- *    unit's ABI triple — any handler/compiler/engine ABI mismatch is
- *    rejected with the gate's stable error code *before* linking;
+ * 3. ABI stamps of the compiled unit — any compiler/engine ABI value other
+ *    than the engine's current versions is rejected before acceptance;
  * 4. `linkRulePackage()` — selector parsing + static handler resolution
  *    (unknown handlers, incompatible versions, bad params, invalid
  *    selectors, registry dependency cycles all fail closed);
  * 5. `buildUrlRuleIndexFromUnit()` — the URL candidate index over the same
- *    gate-checked compile unit.
+ *    ABI-checked compile unit.
  *
  * The gate runs on the compiled unit's ABI triple because that is the
  * contract `checkRulePackageCompatibility` checks; a source envelope
@@ -28,20 +27,12 @@
  *
  * Module constraints:
  * - Pure and DOM-free; imports only the pure rules schema/compiler/runtime
- *   modules and the compatibility gate. No network, no dynamic imports, no
+ *   modules. No network, no dynamic imports, no
  *   host globals, no handler instantiation, no metaprogramming.
  * - No `any`, no type-escape assertions, no non-null assertions.
  * - Total: never throws; every result is frozen plain data.
  */
 
-import {
-	checkCompatibility,
-	type CompatibilityErrorCode,
-} from '../../compatibility/gate';
-import {
-	CURRENT_COMPATIBILITY_MANIFEST,
-	type CompatibilityManifest,
-} from '../../compatibility/manifest';
 import { compileRulePackage } from '../compiler/compile';
 import type { CompileError } from '../compiler/contracts';
 import { linkRulePackage } from '../compiler/link';
@@ -65,7 +56,6 @@ import type {
 function loadFail(
 	reason: RulePackageLoadReason,
 	extra?: {
-		code?: CompatibilityErrorCode;
 		field?: string;
 		cause?: CompileError | LinkError | UrlIndexError;
 	},
@@ -74,7 +64,6 @@ function loadFail(
 		ok: false,
 		error: Object.freeze({
 			reason,
-			...(extra !== undefined && extra.code !== undefined ? { code: extra.code } : {}),
 			...(extra !== undefined && extra.field !== undefined ? { field: extra.field } : {}),
 			...(extra !== undefined && extra.cause !== undefined ? { cause: extra.cause } : {}),
 		}),
@@ -122,10 +111,9 @@ function decodeJson(
  */
 export function loadRulePackage(
 	input: unknown,
-	compatibilityManifest: CompatibilityManifest = CURRENT_COMPATIBILITY_MANIFEST,
 ): LoadRulePackageResult {
 	try {
-		return loadRulePackageUnchecked(input, compatibilityManifest);
+		return loadRulePackageUnchecked(input);
 	} catch {
 		// Unreachable for data inputs (all stages are total); the loader
 		// boundary stays fail-closed instead of leaking exceptions.
@@ -135,7 +123,6 @@ export function loadRulePackage(
 
 function loadRulePackageUnchecked(
 	input: unknown,
-	compatibilityManifest: CompatibilityManifest,
 ): LoadRulePackageResult {
 	// Loader input envelope: closed field set, hostile input rejected here.
 	const record = asRecord(input);
@@ -166,38 +153,21 @@ function loadRulePackageUnchecked(
 	}
 	const unit = unitResult.value;
 
-	// Stage 3 — compatibility gate on the compiled ABI triple, before any
-	// linking or indexing can accept the unit.
-	const gate = checkCompatibility(
-		{
-		kind: 'rule-package',
-		value: {
-				// Handler implementations are supplied by this engine's published
-				// registry, so compare their ABI against the requested target manifest
-				// instead of echoing the target value into the gate.
-				handlerAbi: CURRENT_COMPATIBILITY_MANIFEST.handlerAbi,
-				ruleCompilerAbi: unit.compilerAbi,
-				ruleEngineAbi: unit.engineAbi,
-			},
-		},
-		compatibilityManifest,
-	);
-	if (gate.status !== 'compatible') {
-		return loadFail('abi-mismatch', { code: gate.error.code });
-	}
+	// Stage 3 — ABI stamps of the compiled unit are enforced by the compiler,
+	// linker, and index builder against the engine's current rule ABI
+	// versions (RFC-6101 Story D deleted the compatibility-manifest window).
 
 	// Stage 4 — static linking against the published registry manifest.
 	const linkResult = linkRulePackage(
 		decodedPackage.value,
 		decodedRegistry.value,
-		compatibilityManifest,
 	);
 	if (!linkResult.ok) {
 		return loadFail('link-rejected', { cause: linkResult.error });
 	}
 
-	// Stage 5 — URL candidate index over the same gate-checked unit.
-	const indexResult = buildUrlRuleIndexFromUnit(unit, compatibilityManifest);
+	// Stage 5 — URL candidate index over the same ABI-checked unit.
+	const indexResult = buildUrlRuleIndexFromUnit(unit);
 	if (!indexResult.ok) {
 		return loadFail('index-rejected', { cause: indexResult.error });
 	}

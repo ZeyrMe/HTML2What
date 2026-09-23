@@ -15,9 +15,6 @@
 			],
 			"node": [
 				"dist/node.d.ts"
-			],
-			"compatibility": [
-				"dist/compatibility.d.ts"
 			]
 		}
 	},
@@ -31,11 +28,6 @@
 			"types": "./dist/browser.d.ts",
 			"import": "./dist/browser.js",
 			"require": "./dist/browser.js"
-		},
-		"./compatibility": {
-			"types": "./dist/compatibility.d.ts",
-			"import": "./dist/compatibility.js",
-			"require": "./dist/compatibility.js"
 		},
 		"./hardfork": {
 			"types": "./dist/hardfork.d.ts",
@@ -65,7 +57,6 @@
 		"lint:boundaries": "node scripts/check-dom-boundaries.mjs",
 		"lint:module-boundaries": "node scripts/check-module-boundaries.mjs",
 		"lint:innerhtml": "node scripts/check-no-innerhtml.mjs",
-		"family:manifest:check": "node scripts/check-family-fixture-manifest.mjs",
 		"size": "node scripts/check-bundle-size.mjs",
 		"playground": "node playground/server.js",
 		"release:metadata": "node scripts/release/check-metadata.mjs --write",
