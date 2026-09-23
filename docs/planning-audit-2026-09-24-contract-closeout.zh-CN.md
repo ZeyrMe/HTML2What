@@ -56,9 +56,9 @@
 
 ```text
 npm run typecheck
-npm test  # 154 个测试文件 / 1235 个测试
+npm test  # 155 个测试文件 / 1236 个测试
 npm run release:check
 npm run release:drill
 ```
 
-Story A 的新增专属 contract tests 与 hard-fork golden 已通过，Story B 的 canonical extraction/policy facts/async extractor 子步骤和 Story C 的 stage export 边界子步骤也已通过专属测试；这些结果证明公共四大 contract 已冻结、hard-fork read 已开始脱离 response 消费、retry policy 已开始脱离 response 字段、async/stage export 已开始脱离 response 类型，不证明 RFC-6201 的内部迁移已经完成。
+Story A 的新增专属 contract tests 与 hard-fork golden 已通过，Story B 的 canonical extraction/policy facts/async extractor/sync attempt 子步骤和 Story C 的 stage export 边界子步骤也已通过专属测试；这些结果证明公共四大 contract 已冻结、hard-fork read 已开始脱离 response 消费、retry policy 已开始脱离 response 字段、async/stage export 和同步 attempt canonical 边界已开始脱离 response 类型，不证明 RFC-6201 的内部迁移已经完成。

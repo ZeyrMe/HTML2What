@@ -19,8 +19,12 @@
 
 import { MetadataExtractor } from '../metadata';
 import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from '../types';
-import type { CanonicalStageExport } from './contracts/canonical-extraction';
-import { projectCanonicalStageToLegacy } from './canonical-projection';
+import { isCanonicalStageExport, type CanonicalStageExport } from './contracts/canonical-extraction';
+import {
+	projectCanonicalStageToLegacy,
+	projectLegacyResponseToCanonicalStage,
+	type LegacyProjectionContext,
+} from './canonical-projection';
 import {
 	runAsyncExtractor,
 	runPreferredAsyncExtractor,
@@ -201,6 +205,25 @@ export class ExtractionSession {
 	 * No retry decisions are made here.
 	 */
 	runAttempt(overrideOptions: Partial<DefuddleOptions> = {}): DefuddleResponse {
+		const result = this.runAttemptInternal(overrideOptions, true);
+		if (isCanonicalStageExport(result)) {
+			return projectCanonicalStageToLegacy(result, this.getLegacyProjectionContext());
+		}
+		return result;
+	}
+
+	/** Run one attempt with a canonical stage result at the orchestrator boundary. */
+	runAttemptCanonical(overrideOptions: Partial<DefuddleOptions> = {}): CanonicalStageExport {
+		const result = this.runAttemptInternal(overrideOptions, false);
+		return isCanonicalStageExport(result)
+			? result
+			: projectLegacyResponseToCanonicalStage(result);
+	}
+
+	private runAttemptInternal(
+		overrideOptions: Partial<DefuddleOptions>,
+		projectLegacy: boolean,
+	): DefuddleResponse | CanonicalStageExport {
 		const startTime = Date.now();
 		const profile: Record<string, number> = {};
 		const doProfile = this.options.profile ?? false;
@@ -398,7 +421,9 @@ export class ExtractionSession {
 				mediaResourceBridge
 			};
 			const orchestrated = runOrchestrator(input, createStagePorts(this, input));
-			return projectCanonicalStageToLegacy(orchestrated.output.payload.value, input);
+			return projectLegacy
+				? projectCanonicalStageToLegacy(orchestrated.output.payload.value, input)
+				: orchestrated.output.payload.value;
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
 			const errorContent = this._serializeFallbackBody();
@@ -412,6 +437,25 @@ export class ExtractionSession {
 			};
 			return extractorStage ? this.withExtractorStageMetadata(errorResult, extractorStage) : errorResult;
 		}
+	}
+
+	private getLegacyProjectionContext(): LegacyProjectionContext {
+		const url = this.options.url || this.doc.URL || '';
+		const metadata: DefuddleMetadata = this._metadata ?? {
+			title: '',
+			description: '',
+			domain: url ? new URL(url).hostname : '',
+			favicon: '',
+			image: '',
+			language: '',
+			parseTime: 0,
+			published: '',
+			author: '',
+			site: '',
+			schemaOrgData: null,
+			wordCount: 0,
+		};
+		return { metadata, pageMetaTags: this._metaTags ?? [] };
 	}
 
 	/**
