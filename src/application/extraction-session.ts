@@ -19,8 +19,8 @@
 
 import { MetadataExtractor } from '../metadata';
 import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from '../types';
-import type { DebugRemoval, DebugInfo } from '../types';
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
+import { projectCanonicalStageToLegacy } from './canonical-projection';
 import {
 	runAsyncExtractor,
 	runPreferredAsyncExtractor,
@@ -398,7 +398,7 @@ export class ExtractionSession {
 				mediaResourceBridge
 			};
 			const orchestrated = runOrchestrator(input, createStagePorts(this, input));
-			return this.projectCanonicalStageToLegacy(orchestrated.output.payload.value, input);
+			return projectCanonicalStageToLegacy(orchestrated.output.payload.value, input);
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
 			const errorContent = this._serializeFallbackBody();
@@ -1176,40 +1176,6 @@ export class ExtractionSession {
 		return input.extractorStage
 			? this.withExtractorStageCanonical(result, input.extractorStage)
 			: result;
-	}
-
-	/** Convert one canonical stage export back to the retained legacy facade shape. */
-	private projectCanonicalStageToLegacy(
-		canonical: CanonicalStageExport,
-		input: PipelineAttemptInput,
-	): DefuddleResponse {
-		const output: DefuddleResponse = {
-			content: canonical.contentHtml,
-			...input.metadata,
-			title: canonical.metadata.title,
-			description: canonical.metadata.description,
-			author: canonical.metadata.author,
-			published: canonical.metadata.published,
-			site: canonical.metadata.site,
-			language: canonical.metadata.language ?? input.metadata.language,
-			wordCount: canonical.observability.wordCount,
-			parseTime: canonical.observability.parseMs,
-			metaTags: input.pageMetaTags,
-			...(canonical.extractorType !== undefined ? { extractorType: canonical.extractorType } : {}),
-			...(canonical.variables !== undefined ? { variables: { ...canonical.variables } } : {}),
-		};
-		const observation = canonical.observability;
-		if (observation.contentSelector !== undefined || observation.removals !== undefined || observation.diagnostics !== undefined) {
-			const removals: DebugRemoval[] = (observation.removals ?? []).map((removal) => ({ ...removal }));
-			const debug: DebugInfo = {
-				contentSelector: observation.contentSelector ?? '',
-				removals,
-				...(observation.diagnostics !== undefined ? { diagnostics: observation.diagnostics } : {}),
-			};
-			output.debug = debug;
-		}
-		if (observation.profile !== undefined) output.profile = { ...observation.profile };
-		return output;
 	}
 
 	/** Merge extractor-owned metadata into a canonical stage payload. */
