@@ -24,7 +24,7 @@
 
 实现说明：`classifier.ts` 使用显式变更表覆盖 optional field、exporter、Profile 删除/重解释、默认输出、handler params 与 ABI 变化；未知 future kind 统一按 major fail-closed。
 
-## Story C：实现加载前兼容检查与迁移说明（`implemented`）
+## Story C：实现加载前兼容检查与迁移说明（`in-progress`）
 
 交付：读取 serialized Profile/rule package 时先判断兼容，拒绝不支持 major；生成 migration guide 模板。
 
@@ -32,6 +32,6 @@
 
 验收：不兼容数据不会进入 validator/runtime 后才随机失败。
 
-实现说明：`gate.ts` 在加载前拒绝不支持的 Profile major/minor、handler/compiler/engine ABI mismatch、malformed JSON 与 unknown input kind；`migration-guide.ts` 生成 major 升级迁移模板。运行时 hostile input（`null`、数字、数组和缺少 kind 的对象）统一返回 `input-kind-unsupported`，不抛异常。
+实现说明：`gate.ts` 已在 Profile validator 入口拒绝不支持的 Profile major/minor、malformed JSON 与 unknown input kind，并生成 major 升级迁移模板；`linkRulePackage()` 与 `buildUrlRuleIndexFromUnit()` 已在接受编译单元前统一调用 rule-package gate，覆盖 handler/compiler/engine ABI。仓库仍没有外部 rule-package loader 或生产编排调用者，故 Story C 的 loader 接线保持进行中。运行时 hostile input（`null`、数字、数组和缺少 kind 的对象）统一返回 `input-kind-unsupported`，不抛异常。
 
-独立验收：RFC-5303 专属测试 `3 files / 11 tests`、Node/JSDOM 全量 `158 files / 1315 tests`、build、typecheck、全部类型/行为/边界 lint 及离线 release drill 均通过。
+独立验收（已完成部分）：RFC-5303 manifest/classifier/Profile gate 与 linker/runtime 聚焦测试、Node/JSDOM 全量 `161 files / 1333 tests`、build、typecheck、全部类型/行为/边界 lint 及离线 release drill 均通过。外部 rule-package loader 的生产集成测试待 Story C 收口后补齐。

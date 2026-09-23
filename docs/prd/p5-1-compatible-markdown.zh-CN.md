@@ -1,6 +1,6 @@
 # P5.1 兼容 Markdown exporter
 
-状态：`implemented`  | 依赖：P3.1、P4.4  | 类型：产品边界
+状态：`in-progress`  | 依赖：P3.1、P4.4  | 类型：产品边界
 
 子 RFC：[RFC-5101](../rfc/rfc-5101-exporter-contract.zh-CN.md)、[RFC-5102](../rfc/rfc-5102-legacy-markdown-renderer.zh-CN.md)、[RFC-5103](../rfc/rfc-5103-markdown-compatibility-freeze.zh-CN.md)
 
@@ -33,3 +33,7 @@
 - RFC-5101、RFC-5102、RFC-5103 均已实现并完成独立验收。
 - 209 个 Markdown fixture golden 零 diff；compatibility baseline/report 已纳入 fail-closed 门禁。
 - exporter 可脱离 DOM 在 Node 中运行，Profile validator 拒绝的输入不会被 exporter 接受，失败与降级诊断保持结构化输出。
+
+## 状态说明（2026-09-23）
+
+兼容 Markdown exporter 的代码、测试和 RFC-5101/5102/5103 证据已具备；但 P3.1 与 P4.4 仍处于 `planned`，因此本 PRD 不能越过依赖链标记为 `accepted`。当前状态表示产品化桥接已落地，阶段验收仍需待前置 PRD 正式收口后重审。

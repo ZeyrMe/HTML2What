@@ -1,6 +1,6 @@
 # RFC-5304：发布门禁、许可证与供应链治理
 
-状态：`implemented`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5302、RFC-5303、RFC-5103、RFC-5202 至 RFC-5204
+状态：`accepted`  | 父 PRD：[P5.3](../prd/p5-3-npm-productization.zh-CN.md)  | 依赖：RFC-5302、RFC-5303、RFC-5103、RFC-5202 至 RFC-5204
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5304-release-governance.zh-CN.md)
 
@@ -32,9 +32,11 @@ NPM 发布必须经过可复现构建、测试矩阵、包内容、许可证、�
 - Story A 已由 `docs/attribution.md`、`scripts/release/check-metadata.mjs`、`scripts/release/check-pack.mjs` 和 `scripts/release/lib/{attribution,sbom}.mjs` 实现；缺失/非法 attribution、MIT license、lockfile 不同步、生产依赖许可证问题、SBOM 绝对路径和 tarball 内部目录均 fail-closed。
 - Story B 已由 `scripts/release/pipeline.mjs`、`clean-install-smoke.mjs`、`compatibility-report.mjs` 和 `.github/workflows/release.yml` 实现。13 步固定顺序包含 toolchain、type/lint、安全边界、Node/JSDOM、fixture/golden、build/size、metadata、pack、clean install 与 compatibility report；失败短路，golden diff 在 dry-run 也阻断，pipeline 本身不 publish。
 - Story C 已由 `scripts/release/release-drill.mjs` 与 `docs/release-runbook.md` 实现：离线 tarball sha512 复核、consumer exports 安装检查、严格低于候选版本的 rollback gate、篡改在安装前拒绝，以及 deprecate/rollback/emergency patch 责任边界。
-- 主线程独立验收：`tests/unit/release-metadata.test.ts`、`tests/integration/release-pipeline.test.ts`、`tests/integration/release-drill.test.ts` 共 `3 files / 13 tests`；Node/JSDOM 全量均为 `158 files / 1315 tests`；`npm run build`、`npm run typecheck`、全部类型/行为/边界 lint、`release:metadata`、`release:pack`、`release:pipeline -- --dry-run`、`release:drill -- --write` 均通过。
+- 主线程独立验收：发布 metadata/pipeline/drill 专属测试、Node/JSDOM 全量 `161 files / 1333 tests`；`npm run build`、`npm run typecheck`、全部类型/行为/边界 lint、`release:metadata`、`release:pack`、`release:pipeline -- --dry-run`、`release:drill -- --write` 均通过。
 - `.github/workflows/release.yml` 只在 tag push 且 tag/version 匹配时进入发布；先执行 dry-run/execute pipeline 与 drill，再使用 `actions/attest@v4` 和 `npm publish --provenance`。本地脚本不执行 `npm publish`/`npm deprecate`。
+
+以上证据证明发布治理脚本和演练本身可用；由于其依赖的 RFC-5303 仍在等待 rule-package runtime gate，RFC-5304 当前保持 `accepted`，待依赖收口后再重新执行本 RFC 的完整验收并标记 `implemented`。
 
 ## 开放问题
 
-- 首版发布组织、包名和签名基础设施应在真正发布前单独确认。
+- 首版发布组织、包名和签名基础设施明确延期到真正发布前的独立发布 RFC；当前 RFC 只约束可复现门禁和不发布本身的演练。

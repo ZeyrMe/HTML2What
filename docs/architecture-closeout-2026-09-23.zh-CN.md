@@ -6,7 +6,7 @@
 
 - P2.1-P4.4 的 PRD 仍是 `planned`，对应 RFC 仍以 `proposed` 为主；依赖链没有被本轮改写。
 - P5 的代码目前是可消费的产品化桥接层，不代表 P2-P4 目标架构已经完成。P5 的 `implemented` 标记仍需在前置 PRD 验收后重新确认。
-- 本轮已完成的是 RFC-5303/RFC-5301/RFC-5302 的生产契约修复：兼容门禁进入 Profile 验证路径、compatibility 正式出口、公共 read 错误边界收窄，以及兼容报告的 current manifest 生成链。
+- 本轮已完成的是 RFC-5303/RFC-5301/RFC-5302 的生产契约修复：兼容门禁进入 Profile 验证与 linker 边界、compatibility 正式出口、公共 read 错误边界收窄、opt-in diagnostics，以及兼容报告的 current manifest 生成链。
 
 ## 事实面
 
@@ -29,7 +29,7 @@
 
 ## 明确 pending / out-of-scope
 
-- 规则 parser/compiler/runtime 尚未拥有真实外部 rule-package ABI 加载路径；当前 ABI 常量和 compiler 输出已纳入报告，但 runtime gate 仍 pending。
-- `ReadSuccess.diagnostics` 仍是空数组投影；需要后续 Story 决定 opt-in diagnostics 或降级公共承诺。
-- release tooling 的 npm pack/consumer/entrypoint 重复实现、超大 legacy 函数和 dead-symbol 报告属于后续重构，不在本轮契约修复中扩大范围。
+- `linkRulePackage()` 与 `buildUrlRuleIndexFromUnit()` 已在接受编译单元前统一调用 rule-package compatibility gate，并覆盖 handler/compiler/engine ABI；仓库仍没有外部 rule-package loader 或生产编排调用者，Story C 的 loader 接线仍 pending。
+- `ReadSuccess.diagnostics` 已支持 `options.diagnostics: true` 的 opt-in 投影；默认仍为空数组以保持兼容。
+- release tooling 的 npm pack/consumer 仍有重复实现，entrypoint matrix 已抽为共享模块；超大 legacy 函数和 dead-symbol 报告属于后续重构。
 - 未执行任何分支、worktree 或临时目录清理；复核现场需保留到用户确认后再处理。
