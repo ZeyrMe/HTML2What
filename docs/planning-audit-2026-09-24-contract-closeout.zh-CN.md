@@ -16,7 +16,7 @@
 | Profile / exporter | `story-a-verified` | RFC-6201 Story A 已完成闭集契约、fail-closed 输入和 golden 验收；内部 legacy 管线仍待 Story B-D 迁移 |
 | Source contract | `pending` | source adapter 能力存在，主 read 管线仍经由 legacy session 语义组装 |
 | Orchestrator | `in-progress` | export port 已输出 `CanonicalStageExport`，但 find/recover/filter/normalize 仍包装 legacy DOM 算法，session 仍保留 legacy projection |
-| Legacy retirement | `pending` | `DefuddleResponse`、ExtractionSession 的兼容职责和旧 retry 语义仍可达 |
+| Legacy retirement | `pending` | `DefuddleResponse`、ExtractionSession 的兼容职责和 retry 执行器仍可达；policy 事实输入已先收口为 canonical facts |
 | 文档 | `changed-and-verified` | 活跃索引、README、CLAUDE 和状态快照已按本文件对齐 |
 | 规则 | `verified-current` | 工程硬约束仍以 `docs/engineering-constraints.zh-CN.md` 为准 |
 | 记忆 | `not-applicable` | 没有获准写入的长期 Agent memory |
@@ -56,9 +56,9 @@
 
 ```text
 npm run typecheck
-npm test  # 152 个测试文件 / 1232 个测试
+npm test  # 152 个测试文件 / 1234 个测试
 npm run release:check
 npm run release:drill
 ```
 
-Story A 的新增专属 contract tests 与 hard-fork golden 已通过，Story B 的 canonical extraction 子步骤和 Story C 的 stage export 边界子步骤也已通过专属测试；这些结果证明公共四大 contract 已冻结、hard-fork read 已开始脱离 response 消费、stage export 已开始脱离 response 类型，不证明 RFC-6201 的内部迁移已经完成。
+Story A 的新增专属 contract tests 与 hard-fork golden 已通过，Story B 的 canonical extraction/policy facts 子步骤和 Story C 的 stage export 边界子步骤也已通过专属测试；这些结果证明公共四大 contract 已冻结、hard-fork read 已开始脱离 response 消费、retry policy 已开始脱离 response 字段、stage export 已开始脱离 response 类型，不证明 RFC-6201 的内部迁移已经完成。

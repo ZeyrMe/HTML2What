@@ -22,9 +22,9 @@
 
 验收：source/session contract、no-mutate、cancellation、diagnostics、attempt policy 和旧 response 零生产引用。
 
-当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；stage export 已改为输出独立的 `CanonicalStageExport`，但 `ExtractionSession` 仍在出口处把它投影为 `DefuddleResponse`。legacy-to-canonical projection 目前仍是明确的单点过渡实现，retry 和 legacy facade 尚未退役。
+当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；stage export 已改为输出独立的 `CanonicalStageExport`，retry policy 的事实输入已收口为 `CanonicalAttemptFacts`，但 `ExtractionSession` 仍在出口处把 stage 结果投影为 `DefuddleResponse`。legacy-to-canonical projection 目前仍是明确的单点过渡实现，retry 执行器和 legacy facade 尚未退役。
 
-当前证据：`src/application/contracts/canonical-extraction.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`；canonical 定向、stage export/debug/golden 定向 18/18，关键回归通过，全量回归 152 个测试文件 / 1232 个测试，typecheck 和 release checks 通过。该证据不代表 Story B 已完成。
+当前证据：`src/application/contracts/canonical-extraction.ts`、`src/application/contracts/extraction.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`、`tests/contract/rfc-6201-attempt-facts.test.ts`；canonical/policy/stage export 定向 16/16，关键回归通过，全量回归 152 个测试文件 / 1234 个测试，typecheck 和 release checks 通过。该证据不代表 Story B 已完成。
 
 ## Story C：五阶段新 contract 接线
 

@@ -12,6 +12,7 @@
  */
 
 import type { DefuddleOptions, DefuddleResponse } from '../../types';
+import type { CanonicalExtractionMetadata } from './canonical-extraction';
 
 /**
  * A read-only extraction request. `document` is the caller's source document;
@@ -43,6 +44,46 @@ export interface AttemptSummary {
 	readonly incumbentWordCount: number;
 	/** Word count produced by the attempt. */
 	readonly attemptWordCount: number;
+}
+
+/**
+ * DOM-free facts consumed by retry policy evaluation.
+ *
+ * This is deliberately narrower than the retained `ExtractionResult`: policy
+ * decisions must not depend on legacy response assembly fields such as
+ * `content`, `wordCount` or `schemaOrgData` being present on the response
+ * object. The application boundary currently derives these facts from the
+ * legacy attempt while the pipeline migration is in progress.
+ */
+export interface CanonicalAttemptFacts {
+	readonly contentHtml: string;
+	readonly wordCount: number;
+	readonly schemaOrgData: unknown;
+	readonly metadata: CanonicalExtractionMetadata;
+}
+
+const CANONICAL_ATTEMPT_FACT_FIELDS = new Set([
+	'contentHtml',
+	'wordCount',
+	'schemaOrgData',
+	'metadata',
+]);
+
+/** Runtime guard for the closed retry-policy fact boundary. */
+export function isCanonicalAttemptFacts(value: unknown): value is CanonicalAttemptFacts {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+	const candidate = value as Record<string, unknown>;
+	if (Object.keys(candidate).some((key) => !CANONICAL_ATTEMPT_FACT_FIELDS.has(key))) return false;
+	if (typeof candidate.contentHtml !== 'string') return false;
+	if (typeof candidate.wordCount !== 'number' || !Number.isFinite(candidate.wordCount)) return false;
+	const metadata = candidate.metadata;
+	if (typeof metadata !== 'object' || metadata === null || Array.isArray(metadata)) return false;
+	const metadataRecord = metadata as Record<string, unknown>;
+	if (Object.keys(metadataRecord).some((key) => !new Set([
+		'title', 'description', 'author', 'published', 'site',
+	]).has(key))) return false;
+	return ['title', 'description', 'author', 'published', 'site']
+		.every((key) => typeof metadataRecord[key] === 'string');
 }
 
 /**

@@ -36,6 +36,7 @@ import {
 import { OrchestratorAbortError } from '../core/pipeline/orchestrator';
 import type {
 	AttemptSummary,
+	CanonicalAttemptFacts,
 	ExtractionRequest,
 	ExtractionResult
 } from './contracts/extraction';
@@ -75,8 +76,23 @@ function throwIfAborted(signal: AbortSignal | undefined, boundary: string): void
 	}
 }
 
-function outcomeOf(response: DefuddleResponse): { wordCount: number; contentLength: number } {
-	return { wordCount: response.wordCount, contentLength: response.content.length };
+function attemptFactsOf(response: ExtractionResult): CanonicalAttemptFacts {
+	return {
+		contentHtml: response.content,
+		wordCount: response.wordCount,
+		schemaOrgData: response.schemaOrgData,
+		metadata: {
+			title: response.title,
+			description: response.description,
+			author: response.author,
+			published: response.published,
+			site: response.site,
+		},
+	};
+}
+
+function outcomeOf(facts: CanonicalAttemptFacts): { wordCount: number; contentLength: number } {
+	return { wordCount: facts.wordCount, contentLength: facts.contentHtml.length };
 }
 
 /**
@@ -104,17 +120,20 @@ function runAttemptPolicy(
 	let hiddenGateWordCount: number | null = null;
 
 	for (const rule of ATTEMPT_POLICY_RULES) {
-		const incumbentFacts = (): AttemptFacts => ({
-			wordCount: result.wordCount,
-			contentLength: result.content.length,
+		const incumbentFacts = (): AttemptFacts => {
+			const facts = attemptFactsOf(result);
+			return {
+			wordCount: facts.wordCount,
+			contentLength: facts.contentHtml.length,
 			schemaWordCount: null,
 			hiddenSelector: null
-		});
+			};
+		};
 
 		if (rule.id === 'schema-org') {
 			// Schema.org special fallback: trigger on schema text word count,
 			// accept unconditionally (element-match retry or sanitized schema text).
-			const schemaText = session._getSchemaText(result.schemaOrgData);
+			const schemaText = session._getSchemaText(attemptFactsOf(result).schemaOrgData);
 			const schemaWordCount = schemaText ? session.countHtmlWords(schemaText) : null;
 			const facts: AttemptFacts = { ...incumbentFacts(), schemaWordCount };
 			if (!shouldAttempt(rule, facts)) continue;
@@ -156,7 +175,7 @@ function runAttemptPolicy(
 				contentSelector: selector ?? undefined
 			};
 			const attempt = session.runAttempt(override);
-			const accepted = acceptAttempt(rule, outcomeOf(attempt), incumbentFacts());
+				const accepted = acceptAttempt(rule, outcomeOf(attemptFactsOf(attempt)), incumbentFacts());
 			attempts.push({
 				rule: rule.id,
 				override: override as Readonly<Record<string, unknown>>,
@@ -182,7 +201,7 @@ function runAttemptPolicy(
 		throwIfAborted(`before attempt '${rule.id}'`);
 		const attempt = session.runAttempt(rule.override);
 		const acceptedFacts = incumbentFacts();
-		const accepted = acceptAttempt(rule, outcomeOf(attempt), acceptedFacts);
+			const accepted = acceptAttempt(rule, outcomeOf(attemptFactsOf(attempt)), acceptedFacts);
 		attempts.push({
 			rule: rule.id,
 			override: rule.override as Readonly<Record<string, unknown>>,
