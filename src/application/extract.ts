@@ -39,6 +39,12 @@ import type {
 	ExtractionRequest,
 	ExtractionResult
 } from './contracts/extraction';
+import type {
+	CanonicalExtractionDiagnostic,
+	CanonicalExtractionResult,
+	CanonicalExtractionSuccess
+} from './contracts/canonical-extraction';
+import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { ExtractionSession } from './extraction-session';
 
 /**
@@ -50,6 +56,12 @@ export interface ApplicationExtraction {
 	extract(): ExtractionResult;
 	/** Async extraction: preferred async extractors, sync extraction, async fallback. */
 	extractAsync(): Promise<ExtractionResult>;
+	/**
+	 * Async extraction expressed in the canonical contract (RFC-6201
+	 * Story B). Returns the canonical success/failure union; the legacy
+	 * `DefuddleResponse` type never crosses this boundary.
+	 */
+	extractCanonicalAsync(): Promise<CanonicalExtractionResult>;
 	/** Fetch only async variables (e.g. transcript) without re-parsing. */
 	fetchAsyncVariables(): Promise<{ [key: string]: string } | null>;
 	/** Effective page URL resolved by the processing context. */
@@ -186,6 +198,87 @@ function runAttemptPolicy(
 	return result;
 }
 
+/**
+ * Legacy-to-canonical projection (RFC-6201 Story B, boundary-only).
+ *
+ * The in-flight P2 pipeline still assembles a legacy `DefuddleResponse`.
+ * This is the single, explicitly marked place where that legacy shape is
+ * translated into the canonical extraction contract returned by
+ * `extractCanonicalAsync`. Canonical consumers (the hard-fork `read`, later
+ * the five-stage orchestrator) never see `DefuddleResponse`, and the
+ * canonical contract module does not import it. When the pipeline is
+ * replaced by later RFC-6201 stories this projection is removed and the
+ * new pipeline produces the canonical result directly.
+ *
+ * Field mapping (deliberately one-to-one with the legacy response):
+ * - `content`            -> `contentHtml`
+ * - `title/description/  -> `metadata` (all five keys, always present)
+ *   author/published/site`
+ * - `extractorType`      -> `extractorType` (only when non-empty)
+ * - `variables`          -> `variables` (only when present)
+ * - `debug.diagnostics`  -> `diagnostics` (projected to code/path/message
+ *                           with the same path convention the hard-fork
+ *                           `read` used; only when non-empty)
+ * - `parseTime`          -> `timing.parseMs` (only when numeric)
+ *
+ * Fail-closed: a legacy result without a string content payload becomes
+ * the `invalid-result` failure instead of leaking a malformed shape past
+ * the boundary.
+ */
+function projectLegacyExtractionToCanonical(
+	result: ExtractionResult,
+): CanonicalExtractionResult {
+	if (typeof result.content !== 'string') {
+		return Object.freeze({
+			status: 'failure',
+			code: 'invalid-result',
+			message: 'extraction result is missing its content payload',
+		});
+	}
+
+	// Project debug diagnostics into the canonical code/path/message shape,
+	// preserving the exact path convention the hard-fork `read` applied.
+	const diagnostics: CanonicalExtractionDiagnostic[] = [];
+	for (const record of result.debug?.diagnostics ?? []) {
+		diagnostics.push(
+			Object.freeze({
+				code: record.code,
+				path:
+					record.location?.kind === 'profile-path'
+						? record.location.value
+						: `/diagnostics/${record.stage}`,
+				message:
+					getDiagnosticDefinition(record.code)?.message ?? record.code,
+			}),
+		);
+	}
+
+	const success: CanonicalExtractionSuccess = {
+		status: 'success',
+		contentHtml: result.content,
+		metadata: Object.freeze({
+			title: result.title,
+			description: result.description,
+			author: result.author,
+			published: result.published,
+			site: result.site,
+		}),
+		...(typeof result.extractorType === 'string' && result.extractorType !== ''
+			? { extractorType: result.extractorType }
+			: {}),
+		...(result.variables !== undefined
+			? { variables: Object.freeze({ ...result.variables }) }
+			: {}),
+		...(diagnostics.length > 0
+			? { diagnostics: Object.freeze(diagnostics) }
+			: {}),
+		...(typeof result.parseTime === 'number'
+			? { timing: Object.freeze({ parseMs: result.parseTime }) }
+			: {}),
+	};
+	return Object.freeze(success);
+}
+
 /** Whether attempt summaries should be attached to the result (migration period). */
 function wantsAttemptSummaries(options: DefuddleOptions): boolean {
 	return options.debug === true || options.profile === true;
@@ -223,26 +316,50 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			: result;
 	};
 
+	const extractAsync = async (): Promise<ExtractionResult> => {
+		checkAborted('before async extraction');
+		if (session.options.useAsync !== false) {
+			const asyncResult = await session.tryAsyncSourceExtractor(
+				runPreferredAsyncExtractor
+			);
+			if (asyncResult) return asyncResult;
+		}
+
+		const result = extract();
+
+		if (result.wordCount > 0 || session.options.useAsync === false) {
+			return result;
+		}
+
+		return (await session.tryAsyncSourceExtractor(
+			runAsyncExtractor
+		)) ?? result;
+	};
+
 	return {
 		extract,
-		extractAsync: async () => {
-			checkAborted('before async extraction');
-			if (session.options.useAsync !== false) {
-				const asyncResult = await session.tryAsyncSourceExtractor(
-					runPreferredAsyncExtractor
-				);
-				if (asyncResult) return asyncResult;
+		extractAsync,
+		extractCanonicalAsync: async (): Promise<CanonicalExtractionResult> => {
+			// RFC-6201 Story B (restricted sub-step): the canonical boundary.
+			// The in-flight P2 extraction is reused internally, and the single
+			// legacy-to-canonical projection happens exactly once here. Abort
+			// (cooperative cancellation) becomes the union's `aborted` member;
+			// invariant/dependency errors still throw, matching the retained
+			// policy for unexpected engine contract violations.
+			let result: ExtractionResult;
+			try {
+				result = await extractAsync();
+			} catch (error) {
+				if (error instanceof OrchestratorAbortError) {
+					return Object.freeze({
+						status: 'failure',
+						code: 'aborted',
+						message: 'extraction was aborted before completion',
+					});
+				}
+				throw error;
 			}
-
-			const result = extract();
-
-			if (result.wordCount > 0 || session.options.useAsync === false) {
-				return result;
-			}
-
-			return (await session.tryAsyncSourceExtractor(
-				runAsyncExtractor
-			)) ?? result;
+			return projectLegacyExtractionToCanonical(result);
 		},
 		fetchAsyncVariables: () => {
 			checkAborted('before fetching async variables');

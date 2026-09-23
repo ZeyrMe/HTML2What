@@ -25,7 +25,6 @@
 import { createApplicationExtraction } from '../application/extract';
 import { buildValidatedContentProfile } from '../stages/normalize/build-content';
 import { createDomSourceDocument } from '../sources/dom-adapter';
-import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { isValidAbsoluteUrl, type UrlSource } from '../core/input/contracts';
 import { createHardForkError, looksLikeLegacyInput } from './errors';
 import type {
@@ -201,13 +200,17 @@ export async function readDocument(
 		);
 	}
 
-	// --- Extraction (internal algorithm reuse; no response escapes) -------
+	// --- Extraction (canonical boundary; no legacy response escapes) -------
 	// Extraction and profile validation are engine contracts: unexpected
 	// invariant/dependency errors intentionally propagate to the caller.
 	// The application extraction use case is invoked directly; the legacy
 	// `Defuddle` facade is not part of the hard-fork dependency graph. The
 	// use case clones the adopted document, so SourceDocument ownership and
 	// exclusive-adoption semantics are unaffected.
+	//
+	// RFC-6201 Story B: extraction is consumed through the canonical
+	// boundary (`extractCanonicalAsync`). The legacy `DefuddleResponse` is
+	// projected once inside that method and never reaches this module.
 	const extraction = createApplicationExtraction({
 		document: doc,
 		url: effectiveUrl,
@@ -216,13 +219,29 @@ export async function readDocument(
 			debug: optionsRecord?.diagnostics === true,
 		},
 	});
-	const response = await extraction.extractAsync();
-	const built = buildValidatedContentProfile(doc, response.content, {
-		title: response.title,
-		description: response.description,
-		author: response.author,
-		published: response.published,
-		site: response.site,
+	const canonical = await extraction.extractCanonicalAsync();
+	if (canonical.status === 'failure') {
+		// The canonical boundary maps cooperative cancellation to the
+		// failure union (defensive `invalid-result` included); invariant
+		// and dependency errors still throw from the extraction above.
+		return failure(
+			'READ_FAILED',
+			canonical.message,
+			[
+				{
+					code: 'canonical-extraction-failed',
+					path: '/content',
+					message: canonical.message,
+				},
+			],
+		);
+	}
+	const built = buildValidatedContentProfile(doc, canonical.contentHtml, {
+		title: canonical.metadata.title,
+		description: canonical.metadata.description,
+		author: canonical.metadata.author,
+		published: canonical.metadata.published,
+		site: canonical.metadata.site,
 	});
 	if (built.status === 'failure') {
 		return failure(
@@ -235,17 +254,8 @@ export async function readDocument(
 	const diagnostics =
 		optionsRecord?.diagnostics === true
 			? Object.freeze(
-					(response.debug?.diagnostics ?? []).map((diagnostic) =>
-						Object.freeze({
-							code: diagnostic.code,
-							path:
-								diagnostic.location?.kind === 'profile-path'
-									? diagnostic.location.value
-									: `/diagnostics/${diagnostic.stage}`,
-							message:
-								getDiagnosticDefinition(diagnostic.code)?.message ??
-								diagnostic.code,
-						}),
+					(canonical.diagnostics ?? []).map((diagnostic) =>
+						Object.freeze({ ...diagnostic }),
 					),
 				)
 			: Object.freeze([]);
