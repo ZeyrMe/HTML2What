@@ -65,6 +65,7 @@ import { removeByContentPattern, removeEyebrowLabel } from '../removals/content-
 import { removeMetadataBlock } from '../removals/metadata-block';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
 import { ContentScorer } from '../removals/scoring';
+import { countHtmlWords } from '../utils';
 
 /**
  * Extractor metadata pending merge into a result produced on the
@@ -146,7 +147,6 @@ export interface StageHost {
 	): void;
 	_removeCoverImage(body: Element, metadataImage: string): string | undefined;
 	_stripUnsafeElements(body: HTMLElement | null): boolean;
-	countHtmlWords(content: string): number;
 	_serializeFallbackBody(): string;
 	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport;
 	withExtractorStageCanonical(result: CanonicalStageExport, stage: ExtractorMetadataMerge): CanonicalStageExport;
@@ -494,7 +494,7 @@ export function createStagePorts(
 					site: input.metadata.site,
 				},
 				observability: {
-					wordCount: host.countHtmlWords(content),
+					wordCount: countHtmlWords(content),
 					parseMs: Math.round(endTime - input.startTime),
 					...(host.debug ? {
 						contentSelector: debugSelector,

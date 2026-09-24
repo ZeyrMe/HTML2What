@@ -420,7 +420,7 @@ export class ExtractionSession {
 					site: metadata.site,
 					language: metadata.language,
 				},
-				this.countHtmlWords(errorContent),
+				countHtmlWords(errorContent),
 				Math.round(endTime - startTime),
 			);
 			return extractorStage
@@ -464,7 +464,7 @@ export class ExtractionSession {
 					contentHtml: safeSchemaHtml,
 					observability: {
 						...incumbent.observability,
-						wordCount: this.countHtmlWords(safeSchemaHtml),
+						wordCount: countHtmlWords(safeSchemaHtml),
 					},
 				};
 			}
@@ -512,7 +512,7 @@ export class ExtractionSession {
 				extractorType: execution.extractorId,
 				...(variables ? { variables } : {}),
 				observability: {
-					wordCount: this.countHtmlWords(contentHtml),
+					wordCount: countHtmlWords(contentHtml),
 					parseMs: Math.round(Date.now() - startTime),
 				},
 			};
@@ -807,7 +807,7 @@ export class ExtractionSession {
 				language: input.metadata.language,
 			},
 			observability: {
-				wordCount: this.countHtmlWords(fallbackContent),
+				wordCount: countHtmlWords(fallbackContent),
 				parseMs: Math.round(Date.now() - input.startTime),
 			},
 		};
@@ -833,10 +833,6 @@ export class ExtractionSession {
 			extractorType: stage.extractorType,
 			...(variables ? { variables } : {}),
 		};
-	}
-
-	countHtmlWords(content: string): number {
-		return countHtmlWords(content);
 	}
 
 	_log(...args: unknown[]): void {
@@ -970,7 +966,7 @@ export class ExtractionSession {
 			extractorType: extractorId,
 			...(customVariables ? { variables: customVariables } : {}),
 			observability: {
-				wordCount: this.countHtmlWords(sanitizedContentHtml),
+				wordCount: countHtmlWords(sanitizedContentHtml),
 				parseMs: Math.round(Date.now() - startTime),
 			},
 		};

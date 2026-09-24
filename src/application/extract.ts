@@ -48,6 +48,7 @@ import type {
 } from './contracts/canonical-extraction';
 import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { getSchemaText } from '../stages/find/schema';
+import { countHtmlWords } from '../utils';
 import { ExtractionSession } from './extraction-session';
 
 /**
@@ -134,7 +135,7 @@ function runAttemptPolicy(
 			// Schema.org special fallback: trigger on schema text word count,
 			// accept unconditionally (element-match retry or sanitized schema text).
 			const schemaText = getSchemaText(attemptFactsOf(result).schemaOrgData);
-			const schemaWordCount = schemaText ? session.countHtmlWords(schemaText) : null;
+			const schemaWordCount = schemaText ? countHtmlWords(schemaText) : null;
 			const facts: AttemptFacts = { ...incumbentFacts(), schemaWordCount };
 			if (!shouldAttempt(rule, facts)) continue;
 			session._log('Schema.org suggests significantly more content, applying schema fallback');

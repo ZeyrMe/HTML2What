@@ -1,0 +1,197 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test } from 'vitest';
+import type { StageHost } from '../../src/stages/ports';
+import { countHtmlWords } from '../../src/utils';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const utilsPath = `${repoRoot}/src/utils.ts`;
+const portsPath = `${repoRoot}/src/stages/ports.ts`;
+const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
+const extractPath = `${repoRoot}/src/application/extract.ts`;
+
+/**
+ * RFC-6201 countHtmlWords forwarding migration contract.
+ *
+ * `countHtmlWords` is a shared DOM-free utility in src/utils.ts. The
+ * `StageHost.countHtmlWords` capability and the `ExtractionSession`
+ * forwarding method are deleted: session, extract attempt policy, and
+ * stage ports all call the utility directly. These tests lock the
+ * fail-closed contract: utility counting behavior, zero host forwarding,
+ * and an unchanged StageHost capability surface (no other capability was
+ * removed or added).
+ */
+
+// Compile-time lock (fail-closed): the countHtmlWords capability key no
+// longer exists on StageHost. If the key reappears, this annotation stops
+// compiling because `true` is not assignable to `never`.
+type CountHtmlWordsAbsent = 'countHtmlWords' extends keyof StageHost ? never : true;
+const _countHtmlWordsAbsent: CountHtmlWordsAbsent = true;
+void _countHtmlWordsAbsent;
+
+// Compile-time lock: the StageHost surface is exactly the historical
+// capability set minus countHtmlWords. Any missing, renamed, or added
+// member breaks this annotation.
+type StageHostKeySet = keyof StageHost;
+type ExpectedStageHostKeys =
+	| 'debug'
+	| 'doc'
+	| 'sourceDoc'
+	| 'context'
+	| 'options'
+	| '_log'
+	| 'normalizeContent'
+	| '_removeCoverImage'
+	| '_stripUnsafeElements'
+	| '_serializeFallbackBody'
+	| 'buildBodyFallbackCanonical'
+	| 'withExtractorStageCanonical';
+type StageHostSurfaceUnchanged = [StageHostKeySet] extends [ExpectedStageHostKeys]
+	? [ExpectedStageHostKeys] extends [StageHostKeySet]
+		? true
+		: never
+	: never;
+const _stageHostSurfaceUnchanged: StageHostSurfaceUnchanged = true;
+void _stageHostSurfaceUnchanged;
+
+function scanProductionSources(dir: string): string[] {
+	const out: string[] = [];
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = `${dir}/${entry.name}`;
+		if (entry.isDirectory()) out.push(...scanProductionSources(full));
+		else if (/\.(ts|tsx|js|mjs|cjs)$/.test(entry.name)) out.push(full);
+	}
+	return out;
+}
+
+describe('countHtmlWords utility — representative counting behavior', () => {
+	test('empty input and tags-only input count zero', () => {
+		expect(countHtmlWords('')).toBe(0);
+		expect(countHtmlWords('   \n\t  ')).toBe(0);
+		expect(countHtmlWords('<b></b> <i></i><span></span>')).toBe(0);
+	});
+
+	test('plain text and HTML text are counted by whitespace words', () => {
+		expect(countHtmlWords('hello world')).toBe(2);
+		expect(countHtmlWords('hello   world')).toBe(2);
+		expect(countHtmlWords('<p>Hello world</p>')).toBe(2);
+		expect(countHtmlWords('<div><span>a</span> b</div>')).toBe(2);
+		expect(countHtmlWords("don't stop")).toBe(2);
+	});
+
+	test('tags and HTML comments are stripped before counting', () => {
+		expect(countHtmlWords('<p>a<!-- b c -->d</p>')).toBe(2);
+		expect(countHtmlWords('<ul><li>one</li><li>two</li></ul>')).toBe(2);
+	});
+
+	test('named entities decode or fall back to whitespace', () => {
+		// Known entities decode to visible text and are counted.
+		expect(countHtmlWords('<p>A &amp; B &lt;C&gt; &quot;D&quot;</p>')).toBe(5);
+		// nbsp separates words; unknown entities become whitespace.
+		expect(countHtmlWords('<p>a&nbsp;b</p>')).toBe(2);
+		expect(countHtmlWords('<p>X &trade; Y</p>')).toBe(2);
+		// Numeric character references: decimal refs are dropped as whitespace,
+		// hex refs are not decoded and stay attached to adjacent text.
+		expect(countHtmlWords('<p>A &#65; B</p>')).toBe(2);
+		expect(countHtmlWords('<p>a&#65;b</p>')).toBe(2);
+		expect(countHtmlWords('<p>a&#x41;b</p>')).toBe(1);
+	});
+
+	test('whitespace is collapsed by the word counter', () => {
+		expect(countHtmlWords('a\n\n  b\tc')).toBe(3);
+	});
+
+	test('CJK characters are counted individually, mixed with Latin words', () => {
+		expect(countHtmlWords('中文测试')).toBe(4);
+		expect(countHtmlWords('<p>你好 world 测试</p>')).toBe(5);
+		expect(countHtmlWords('abc中def')).toBe(3);
+	});
+
+	test('utility is stable across repeated calls (pure function)', () => {
+		const sample = '<p>hello 世界 &amp; more</p>';
+		const first = countHtmlWords(sample);
+		expect(countHtmlWords(sample)).toBe(first);
+	});
+});
+
+describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => {
+	test('utility remains exported from src/utils and is a function', () => {
+		expect(typeof countHtmlWords).toBe('function');
+		const utilsSource = readFileSync(utilsPath, 'utf8');
+		expect(utilsSource).toContain('export function countHtmlWords(content: string): number');
+	});
+
+	test('session no longer defines or calls the countHtmlWords forwarding method', () => {
+		const source = readFileSync(sessionPath, 'utf8');
+		expect(source).not.toMatch(/this\.countHtmlWords\b/);
+		expect(source).not.toMatch(/countHtmlWords\(content: string\): number/);
+		// The session imports and calls the shared utility directly.
+		expect(source).toMatch(/import\s*{[^}]*\bcountHtmlWords\b[^}]*}\s*from\s*'\.\.\/utils'/);
+		expect(source).toMatch(/\bcountHtmlWords\(/);
+	});
+
+	test('extract attempt policy calls the utility, not the session capability', () => {
+		const source = readFileSync(extractPath, 'utf8');
+		expect(source).not.toMatch(/session\.countHtmlWords\b/);
+		expect(source).toMatch(/import\s*{\s*countHtmlWords\s*}\s*from\s*'\.\.\/utils'/);
+		expect(source).toContain('countHtmlWords(schemaText)');
+	});
+
+	test('stage ports call the utility, not a host capability', () => {
+		const source = readFileSync(portsPath, 'utf8');
+		expect(source).not.toMatch(/host\.countHtmlWords\b/);
+		expect(source).toMatch(/import\s*{\s*countHtmlWords\s*}\s*from\s*'\.\.\/utils'/);
+		expect(source).toContain('wordCount: countHtmlWords(content)');
+	});
+
+	test('StageHost interface no longer declares countHtmlWords', () => {
+		const source = readFileSync(portsPath, 'utf8');
+		const interfaceSource =
+			source.match(/export interface StageHost \{[\s\S]*?\n\}/)?.[0] ?? '';
+		expect(interfaceSource.length).toBeGreaterThan(0);
+		expect(interfaceSource).not.toContain('countHtmlWords');
+	});
+
+	test('no production source references any countHtmlWords host/session forwarding', () => {
+		const files = scanProductionSources(`${repoRoot}/src`);
+		expect(files.length).toBeGreaterThan(0);
+		const offenders: string[] = [];
+		for (const file of files) {
+			const text = readFileSync(file, 'utf8');
+			if (
+				/this\.countHtmlWords\b/.test(text) ||
+				/host\.countHtmlWords\b/.test(text) ||
+				/session\.countHtmlWords\b/.test(text)
+			) {
+				offenders.push(file);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	test('StageHost keeps every other capability (no collateral removal)', () => {
+		// The compile-time surface lock above asserts the exact key set;
+		// this runtime check additionally locks each remaining capability
+		// by name in the interface source.
+		const source = readFileSync(portsPath, 'utf8');
+		const interfaceSource =
+			source.match(/export interface StageHost \{[\s\S]*?\n\}/)?.[0] ?? '';
+		const expectedMembers = [
+			'debug',
+			'doc',
+			'sourceDoc',
+			'context',
+			'options',
+			'_log(',
+			'normalizeContent(',
+			'_removeCoverImage(',
+			'_stripUnsafeElements(',
+			'_serializeFallbackBody(',
+			'buildBodyFallbackCanonical(',
+			'withExtractorStageCanonical(',
+		];
+		for (const member of expectedMembers) {
+			expect(interfaceSource, `StageHost member ${member}`).toContain(member);
+		}
+	});
+});
