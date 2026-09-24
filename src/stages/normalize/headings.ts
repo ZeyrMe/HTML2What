@@ -1,5 +1,5 @@
 import { ALLOWED_ATTRIBUTES } from "../../constants";
-import { normalizeText } from "../../utils";
+import { isElement, isTextNode, logDebug, normalizeText } from "../../utils";
 import { transferContent } from "../../utils/dom";
 
 /**
@@ -81,6 +81,69 @@ function isHeadingNavElement(node: Element): boolean {
 		return true;
 	}
 	return false;
+}
+
+/**
+ * RFC-6201 Story C — normalize-stage trailing-heading cleanup.
+ *
+ * `removeTrailingHeadings` migrated verbatim from `src/standardize.ts`
+ * (normalize-stage boundary migration); behavior, the bottom-to-top pass,
+ * and the `removeTrailingHeadings` step ordering in standardizeContent
+ * are unchanged. The debug flag is now an explicit parameter instead of
+ * the legacy module-level `_debug`. The algorithm body is unchanged by
+ * the move; replacing it is left for later RFC-6201 work.
+ */
+export function removeTrailingHeadings(element: Element, debug: boolean = false): void {
+	let removedCount = 0;
+
+	const hasContentAfter = (el: Element): boolean => {
+		// Check if there's any meaningful content after this element
+		let nextContent = '';
+		let sibling = el.nextSibling;
+
+		// First check direct siblings
+		while (sibling) {
+			if (isTextNode(sibling)) { // TEXT_NODE
+				nextContent += sibling.textContent || '';
+			} else if (isElement(sibling)) { // ELEMENT_NODE
+				// If we find an element sibling, check its content
+				nextContent += sibling.textContent || '';
+			}
+			sibling = sibling.nextSibling;
+		}
+
+		// If we found meaningful content at this level, return true
+		if (nextContent.trim()) {
+			return true;
+		}
+
+		// If no content found at this level and we have a parent,
+		// check for content after the parent
+		const parent = el.parentElement;
+		if (parent && parent !== element) {
+			return hasContentAfter(parent);
+		}
+
+		return false;
+	};
+
+	// Process all headings from bottom to top
+	const headings = Array.from(element.querySelectorAll('h1, h2, h3, h4, h5, h6'))
+		.reverse();
+
+	for (const heading of headings) {
+		if (!hasContentAfter(heading)) {
+			heading.remove();
+			removedCount++;
+		} else {
+			// Stop processing once we find a heading with content after it
+			break;
+		}
+	}
+
+	if (removedCount > 0) {
+		logDebug(debug, 'Removed trailing headings:', removedCount);
+	}
 }
 
 export const headingRules = [

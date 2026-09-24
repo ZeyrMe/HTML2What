@@ -14,7 +14,7 @@ import {
 	TW_ARBITRARY_RE
 } from './constants';
 
-import { headingRules, removePermalinkAnchors, standardizeHeadingTitles } from './stages/normalize/headings';
+import { headingRules, removePermalinkAnchors, removeTrailingHeadings, standardizeHeadingTitles } from './stages/normalize/headings';
 import { imageRules } from './stages/normalize/images';
 import { blockRules, type StandardizationRule } from './stages/normalize/blocks';
 import { removeHtmlComments, removeOrphanedDividers } from './stages/normalize/cleanup';
@@ -124,7 +124,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 
 		step('removeObsoleteElements', () => element.querySelectorAll('object, embed, applet').forEach(el => el.remove()));
 		step('removeEmptyElements', () => removeEmptyElements(element));
-		step('removeTrailingHeadings', () => removeTrailingHeadings(element));
+		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
 		step('removeOrphanedDividers[1]', () => removeOrphanedDividers(element));
 		step('flattenWrapperElements[2]', () => flattenWrapperElements(element, doc));
 		step('removeOrphanedDividers[2]', () => removeOrphanedDividers(element));
@@ -132,7 +132,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 		step('removeEmptyLines', () => removeEmptyLines(element, doc));
 	} else {
 		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
-		step('removeTrailingHeadings', () => removeTrailingHeadings(element));
+		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
 		step('stripExtraBrElements', () => stripExtraBrElements(element));
 		logDebug(_debug, 'Debug mode: Skipping div flattening to preserve structure');
 	}
@@ -145,60 +145,8 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 
 // RFC-6201 Story C: `standardizeSpaces` now lives in
 // ./stages/normalize/whitespace (normalize-stage boundary migration);
-// the algorithm body is unchanged by the move.
-
-function removeTrailingHeadings(element: Element): void {
-	let removedCount = 0;
-
-	const hasContentAfter = (el: Element): boolean => {
-		// Check if there's any meaningful content after this element
-		let nextContent = '';
-		let sibling = el.nextSibling;
-
-		// First check direct siblings
-		while (sibling) {
-			if (isTextNode(sibling)) { // TEXT_NODE
-				nextContent += sibling.textContent || '';
-			} else if (isElement(sibling)) { // ELEMENT_NODE
-				// If we find an element sibling, check its content
-				nextContent += (sibling as Element).textContent || '';
-			}
-			sibling = sibling.nextSibling;
-		}
-
-		// If we found meaningful content at this level, return true
-		if (nextContent.trim()) {
-			return true;
-		}
-
-		// If no content found at this level and we have a parent,
-		// check for content after the parent
-		const parent = el.parentElement;
-		if (parent && parent !== element) {
-			return hasContentAfter(parent);
-		}
-
-		return false;
-	};
-
-	// Process all headings from bottom to top
-	const headings = Array.from(element.querySelectorAll('h1, h2, h3, h4, h5, h6'))
-		.reverse();
-
-	for (const heading of headings) {
-		if (!hasContentAfter(heading)) {
-			heading.remove();
-			removedCount++;
-		} else {
-			// Stop processing once we find a heading with content after it
-			break;
-		}
-	}
-
-	if (removedCount > 0) {
-		logDebug(_debug, 'Removed trailing headings:', removedCount);
-	}
-}
+// the algorithm body is unchanged by the move. Likewise `removeTrailingHeadings`
+// now lives in ./stages/normalize/headings (debug passed explicitly).
 
 // Keep the extractor's own class tokens and drop the page's. Returns the new
 // attribute value, or '' when nothing survives.
