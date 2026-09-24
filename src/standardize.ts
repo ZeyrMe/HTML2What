@@ -18,6 +18,7 @@ import { headingRules, removePermalinkAnchors, standardizeHeadingTitles } from '
 import { imageRules } from './stages/normalize/images';
 import { blockRules, type StandardizationRule } from './stages/normalize/blocks';
 import { removeHtmlComments, removeOrphanedDividers } from './stages/normalize/cleanup';
+import { standardizeSpaces } from './stages/normalize/whitespace';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
@@ -142,35 +143,9 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 // handler (`src/stages/recover/code.ts`); its `codeLooksBlockLevel` guard
 // reads the same inline-style evidence.
 
-function standardizeSpaces(element: Element): void {
-	const processNode = (node: Node) => {
-		// Skip pre, code, and SVG elements
-		if (isElement(node)) {
-			const tag = (node as Element).tagName.toLowerCase();
-			if (tag === 'pre' || tag === 'code' || isSVGElement(node as Element)) {
-				return;
-			}
-		}
-
-		// Process text nodes
-		if (isTextNode(node)) {
-			const text = node.textContent || '';
-			// Replace &nbsp; with regular spaces, preserving them between words
-			const newText = text.replace(/\xA0/g, ' ');
-			
-			if (newText !== text) {
-				node.textContent = newText;
-			}
-		}
-
-		// Process children recursively
-		if (node.hasChildNodes()) {
-			Array.from(node.childNodes).forEach(processNode);
-		}
-	};
-
-	processNode(element);
-}
+// RFC-6201 Story C: `standardizeSpaces` now lives in
+// ./stages/normalize/whitespace (normalize-stage boundary migration);
+// the algorithm body is unchanged by the move.
 
 function removeTrailingHeadings(element: Element): void {
 	let removedCount = 0;
