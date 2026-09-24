@@ -1,5 +1,4 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
 import { getArray, getRecord, getString, isRecord } from '../utils/unknown';
@@ -12,12 +11,22 @@ interface ThreadsPost {
 	element: Element;
 }
 
-export class ThreadsExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document and the runner
+ * options. It is not a subclass of the legacy base (`src/extractors/_base.ts`),
+ * a base clone, or a compatibility adapter.
+ */
+export class ThreadsExtractor {
+	private document: Document;
+	private options: SourceExtractorOptions;
 	private pagelets: Element[] = [];
 	private regionContainer: Element | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.options = options || {};
 
 		const all = Array.from(document.querySelectorAll('[data-pagelet^="threads_post_page_"]'));
 		this.pagelets = all.filter(p => p.querySelector('a[href^="/@"], time[datetime]'));
@@ -92,6 +101,23 @@ export class ThreadsExtractor extends BaseExtractor {
 				...(published && { published }),
 			}
 		};
+	}
+
+	/** Title for the post, falling back to the author form. */
+	private postTitle(author: string, site: string): string {
+		return `Post by ${author} on ${site}`;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 
 	/**

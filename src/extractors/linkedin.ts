@@ -1,13 +1,22 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
 
-export class LinkedInExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document and the runner
+ * options. It is not a subclass of the legacy base (`src/extractors/_base.ts`),
+ * a base clone, or a compatibility adapter.
+ */
+export class LinkedInExtractor {
+	private document: Document;
+	private options: SourceExtractorOptions;
 	private postArticle: Element | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.options = options || {};
 		this.postArticle = document.querySelector('[role="article"].feed-shared-update-v2');
 	}
 
@@ -36,6 +45,23 @@ export class LinkedInExtractor extends BaseExtractor {
 				description,
 			}
 		};
+	}
+
+	/** Title for the post, falling back to the author form. */
+	private postTitle(author: string, site: string): string {
+		return `Post by ${author} on ${site}`;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 
 	private getPostContent(): string {

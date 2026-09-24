@@ -1,14 +1,23 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
 
-export class BlueskyExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document and the runner
+ * options. It is not a subclass of the legacy base (`src/extractors/_base.ts`),
+ * a base clone, or a compatibility adapter.
+ */
+export class BlueskyExtractor {
+	private document: Document;
+	private options: SourceExtractorOptions;
 	private threadScreen: Element | null;
 	private postItems: Element[] = [];
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.options = options || {};
 		this.threadScreen = document.querySelector('[data-testid="postThreadScreen"]');
 		if (this.threadScreen) {
 			this.postItems = Array.from(
@@ -70,6 +79,23 @@ export class BlueskyExtractor extends BaseExtractor {
 				...(published && { published }),
 			}
 		};
+	}
+
+	/** Title for the post, falling back to the author form. */
+	private postTitle(author: string, site: string): string {
+		return `Post by ${author} on ${site}`;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 
 	private extractComments(replyItems: Element[]): string {
