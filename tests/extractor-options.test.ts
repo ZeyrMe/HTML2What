@@ -1,16 +1,12 @@
 import { describe, test, expect, vi } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
+import { ExtractorRegistry } from '../src/extractor-registry';
 import { BaseExtractor, ExtractorOptions } from '../src/extractors/_base';
 import { RedditExtractor } from '../src/extractors/reddit';
 import { TwitterExtractor } from '../src/extractors/twitter';
 import { XArticleExtractor } from '../src/extractors/x-article';
 import { HackerNewsExtractor } from '../src/extractors/hackernews';
 import { GitHubExtractor } from '../src/extractors/github';
-import { ChatGPTExtractor } from '../src/extractors/chatgpt';
-import { ClaudeExtractor } from '../src/extractors/claude';
-import { GeminiExtractor } from '../src/extractors/gemini';
-import { GrokExtractor } from '../src/extractors/grok';
 
 // Regression tests for #347: several extractors declared a narrower constructor
 // than ExtractorRegistry calls, so `schemaOrgData` and `options` were dropped on
@@ -33,11 +29,19 @@ const EXTRACTORS: [string, ExtractorConstructor][] = [
 	['x-article', XArticleExtractor],
 	['hackernews', HackerNewsExtractor],
 	['github', GitHubExtractor],
-	['chatgpt', ChatGPTExtractor],
-	['claude', ClaudeExtractor],
-	['gemini', GeminiExtractor],
-	['grok', GrokExtractor],
 ];
+
+const CONVERSATION_EXTRACTORS = [
+	['chatgpt', () => import('../src/extractors/chatgpt').then(module => module.ChatGPTExtractor)],
+	['claude', () => import('../src/extractors/claude').then(module => module.ClaudeExtractor)],
+	['gemini', () => import('../src/extractors/gemini').then(module => module.GeminiExtractor)],
+	['grok', () => import('../src/extractors/grok').then(module => module.GrokExtractor)],
+] as const;
+
+// Prime the registry before dynamically importing conversation extractors. The
+// conversation base uses the source runtime, which in turn loads the registry;
+// priming this shared module avoids evaluating that legacy cycle twice.
+void ExtractorRegistry;
 
 const REDDIT_URL = 'https://www.reddit.com/r/PKMS/comments/1uqti0c/x/';
 
@@ -66,23 +70,33 @@ describe('extractor constructors forward schemaOrgData and options', () => {
 		expect(instance.extractorOptions).toEqual(options);
 		expect(instance.schemaData).toBe(schemaOrgData);
 	});
+
+	test.each(CONVERSATION_EXTRACTORS)('%s', async (_name, loadExtractor) => {
+		const Extractor = await loadExtractor();
+		const document = parseLinkedomHTML('<html><body></body></html>');
+		const schemaOrgData = { '@type': 'Article' };
+		const options: ExtractorOptions = { includeReplies: false, language: 'fr' };
+
+		const instance = new Extractor(document, 'https://example.com/', schemaOrgData, options);
+
+		expect(instance.extractorOptions).toEqual(options);
+		expect(instance.schemaData).toBe(schemaOrgData);
+	});
 });
 
 describe('includeReplies', () => {
 	test('comments are included by default', async () => {
 		const document = parseLinkedomHTML(OLD_REDDIT_HTML);
-		const result = await Defuddle(document, REDDIT_URL, {});
+		const result = new RedditExtractor(document, REDDIT_URL).extract();
 
-		expect(result.extractorType).toBe('reddit');
-		expect(result.content).toContain('MARKER_COMMENT_TEXT');
+		expect(result.contentHtml).toContain('MARKER_COMMENT_TEXT');
 	});
 
 	test('includeReplies: false drops comments', async () => {
 		const document = parseLinkedomHTML(OLD_REDDIT_HTML);
-		const result = await Defuddle(document, REDDIT_URL, { includeReplies: false });
+		const result = new RedditExtractor(document, REDDIT_URL, undefined, { includeReplies: false }).extract();
 
-		expect(result.extractorType).toBe('reddit');
-		expect(result.content).not.toContain('MARKER_COMMENT_TEXT');
+		expect(result.contentHtml).not.toContain('MARKER_COMMENT_TEXT');
 	});
 });
 

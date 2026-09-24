@@ -1,6 +1,6 @@
 import { describe, test, expect, vi } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
+import { TwitterExtractor } from '../src/extractors/twitter';
 
 /**
  * TwitterExtractor resilience tests.
@@ -55,7 +55,7 @@ async function parse(body: string) {
 	const doc = parseLinkedomHTML(page(body), url);
 	const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
-		const result = await Defuddle(doc, url, { markdown: false, fetch: offlineFetch });
+		const result = new TwitterExtractor(doc, url, undefined, { fetch: offlineFetch }).extract();
 		return { result, errors: errorSpy.mock.calls.flat().map(String) };
 	} finally {
 		errorSpy.mockRestore();
@@ -73,13 +73,13 @@ describe('TwitterExtractor markup resilience', () => {
 			</div>`);
 
 		expect(errors.some(e => e.includes('Node is not defined'))).toBe(false);
-		expect(result.content).toContain('twitter post');
-		expect(result.author).toBe('@examplename');
+		expect(result.contentHtml).toContain('twitter post');
+		expect(result.variables?.author).toBe('@examplename');
 
 		// Main tweet and self-reply are post content; the other person is a reply.
-		expect(result.content).toContain('Durable formats outlast the apps that read them.');
-		expect(result.content).toContain('A follow-up in the same thread.');
-		expect(result.content).toContain('A reply from someone else.');
+		expect(result.contentHtml).toContain('Durable formats outlast the apps that read them.');
+		expect(result.contentHtml).toContain('A follow-up in the same thread.');
+		expect(result.contentHtml).toContain('A reply from someone else.');
 	});
 
 	test('legacy markup: trailing "Discover more" section is excluded', async () => {
@@ -91,19 +91,19 @@ describe('TwitterExtractor markup resilience', () => {
 				</div>
 			</div>`);
 
-		expect(result.content).toContain('twitter post');
-		expect(result.content).toContain('Durable formats outlast the apps that read them.');
-		expect(result.content).toContain('A reply from someone else.');
-		expect(result.content).not.toContain('Promoted content past the boundary.');
+		expect(result.contentHtml).toContain('twitter post');
+		expect(result.contentHtml).toContain('Durable formats outlast the apps that read them.');
+		expect(result.contentHtml).toContain('A reply from someone else.');
+		expect(result.contentHtml).not.toContain('Promoted content past the boundary.');
 	});
 
 	test('no boundary section at all: every tweet is kept', async () => {
 		const { result } = await parse(`
 			<div aria-label="Timeline: Conversation">${MAIN}${SELF_REPLY}${REPLY}</div>`);
 
-		expect(result.content).toContain('Durable formats outlast the apps that read them.');
-		expect(result.content).toContain('A follow-up in the same thread.');
-		expect(result.content).toContain('A reply from someone else.');
+		expect(result.contentHtml).toContain('Durable formats outlast the apps that read them.');
+		expect(result.contentHtml).toContain('A follow-up in the same thread.');
+		expect(result.contentHtml).toContain('A reply from someone else.');
 	});
 
 	test('handle survives a reordered name block', async () => {
@@ -125,11 +125,11 @@ describe('TwitterExtractor markup resilience', () => {
 		const { result } = await parse(`
 			<div aria-label="Timeline: Conversation">${MAIN}${reordered}${REPLY}</div>`);
 
-		expect(result.author).toBe('@examplename');
+		expect(result.variables?.author).toBe('@examplename');
 		// Must land in post content, not in the comments block: with `links[1]`
 		// the handle read as "Example Name", the self-reply looked like a
 		// stranger's reply, and the thread was demoted into the comments.
-		const body = String(result.content);
+		const body = String(result.contentHtml);
 		expect(body.indexOf('Second post in the thread.')).toBeLessThan(body.indexOf('twitter comments'));
 	});
 
@@ -157,21 +157,21 @@ describe('TwitterExtractor markup resilience', () => {
 
 		const doc = parseLinkedomHTML(page(`
 			<div aria-label="Timeline: Conversation">${MAIN}${SELF_REPLY}${REPLY}</div>`), url);
-		const result = await Defuddle(doc, url, { markdown: false, fetch: singleTweetFetch });
+		const result = new TwitterExtractor(doc, url, undefined, { fetch: singleTweetFetch }).extract();
 
 		// The self-reply (thread) and the stranger's reply only exist in the DOM
 		// path — the async single-tweet result has neither.
-		expect(result.content).toContain('A follow-up in the same thread.');
-		expect(result.content).toContain('A reply from someone else.');
-		expect(result.content).toContain('twitter comments');
+		expect(result.contentHtml).toContain('A follow-up in the same thread.');
+		expect(result.contentHtml).toContain('A reply from someone else.');
+		expect(result.contentHtml).toContain('twitter comments');
 	});
 
 	test('falls back to a single tweet when there is no timeline', async () => {
 		const { result } = await parse(`
 			<div>${tweet('examplename', 'Example Name', 'A single tweet with no surrounding timeline.', '1001')}</div>`);
 
-		expect(result.content).toContain('twitter post');
-		expect(result.content).toContain('A single tweet with no surrounding timeline.');
-		expect(result.author).toBe('@examplename');
+		expect(result.contentHtml).toContain('twitter post');
+		expect(result.contentHtml).toContain('A single tweet with no surrounding timeline.');
+		expect(result.variables?.author).toBe('@examplename');
 	});
 });

@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
+import { XOembedExtractor } from '../src/extractors/x-oembed';
 
 /**
  * Tests for FxTwitter facet index adjustment in XOembedExtractor.
@@ -99,16 +99,16 @@ describe('XOembedExtractor — FxTwitter surrogate-pair index adjustment', () =>
 			TWEET_WITH_EMOJI.tweet.url,
 		);
 
-		const result = await Defuddle(doc, TWEET_WITH_EMOJI.tweet.url, {
+		const result = await new XOembedExtractor(doc, TWEET_WITH_EMOJI.tweet.url, undefined, {
 			fetch: mockFetchForTweet(TWEET_WITH_EMOJI),
-		});
+		}).extractAsync();
 
 		// The content HTML must NOT contain the broken pattern
 		// "relea<a ...>se:" (link splitting the word "release")
-		expect(result.content).not.toMatch(/relea<a /);
+		expect(result.contentHtml).not.toMatch(/relea<a /);
 
 		// The link must wrap the COMPLETE URL text
-		expect(result.content).toMatch(
+		expect(result.contentHtml).toMatch(
 			/<a href="https:\/\/t\.co\/VkjTYkoy7V">https:\/\/t\.co\/VkjTYkoy7V<\/a>/,
 		);
 	});
@@ -119,30 +119,30 @@ describe('XOembedExtractor — FxTwitter surrogate-pair index adjustment', () =>
 			TWEET_NO_EMOJI.tweet.url,
 		);
 
-		const result = await Defuddle(doc, TWEET_NO_EMOJI.tweet.url, {
+		const result = await new XOembedExtractor(doc, TWEET_NO_EMOJI.tweet.url, undefined, {
 			fetch: mockFetchForTweet(TWEET_NO_EMOJI),
-		});
+		}).extractAsync();
 
-		expect(result.content).toMatch(
+		expect(result.contentHtml).toMatch(
 			/<a href="https:\/\/example\.com\/page">https:\/\/example\.com\/page<\/a>/,
 		);
 	});
 
-	test('markdown output is clean when tweet has emoji before URL', async () => {
+	test('extractor output is clean when tweet has emoji before URL', async () => {
 		const doc = parseLinkedomHTML(
 			'<!DOCTYPE html><html><head><title>Test</title></head><body></body></html>',
 			TWEET_WITH_EMOJI.tweet.url,
 		);
 
-		const result = await Defuddle(doc, TWEET_WITH_EMOJI.tweet.url, {
+		const result = await new XOembedExtractor(doc, TWEET_WITH_EMOJI.tweet.url, undefined, {
 			fetch: mockFetchForTweet(TWEET_WITH_EMOJI),
-			separateMarkdown: true,
-		});
+		}).extractAsync();
 
-		// After fix, Turndown should produce valid markdown
-		expect(result.contentMarkdown).not.toContain('relea[');
-		expect(result.contentMarkdown).toContain(
-			'[https://t.co/VkjTYkoy7V](https://t.co/VkjTYkoy7V)',
+		// The extractor contract stops at sanitized HTML; format-specific output
+		// belongs to the canonical Profile exporter contract.
+		expect(result.contentHtml).not.toContain('relea[');
+		expect(result.contentHtml).toContain(
+			'<a href="https://t.co/VkjTYkoy7V">https://t.co/VkjTYkoy7V</a>',
 		);
 	});
 });
