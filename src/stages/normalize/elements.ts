@@ -81,26 +81,9 @@ export function standardizeElements(
 		});
 	});
 
-	// RFC-4402 Story C: arXiv LaTeXML equation tables collapse to their
-	// recovered math payloads. The engine-specific evidence reading is owned by
-	// the `math.recover` handler (it already rebuilt each <math> into a
-	// data-defuddle-math marker); what remains here is the structural collapse
-	// of the equation-group table wrapper.
-	const equationTables = Array.from(element.querySelectorAll('table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'));
-	equationTables.forEach(table => {
-		if (!table.parentNode) return;
-		const markers = Array.from(table.querySelectorAll('[data-defuddle-math="recovered"]'));
-		if (markers.length === 0) return;
-		const fragment = doc.createDocumentFragment();
-		for (const marker of markers) {
-			// Equation-group tables are display equations by construction; the
-			// reader could not see that from the inner <math> alone.
-			marker.setAttribute('data-defuddle-math-display', 'block');
-			fragment.appendChild(marker);
-		}
-		table.replaceWith(fragment);
-		processedCount++;
-	});
+	// RFC-6201: the arXiv LaTeXML equation-table collapse moved to the
+	// recover stage (src/stages/recover/math.ts, `recoverMathFamily`);
+	// normalize must not re-own it.
 
 	// arXiv LaTeXML: Remove hidden ltx_note_outer spans (CSS display:none on arxiv.org)
 	// These contain duplicated footnote marks and "footnotemark:" text

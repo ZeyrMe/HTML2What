@@ -35,8 +35,16 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		const elementsSource = readFileSync(elementsPath, 'utf8');
 		expect(elementsSource).toContain('export function standardizeElements');
 		expect(elementsSource).toContain('const ELEMENT_STANDARDIZATION_RULES');
-		expect(elementsSource).toContain("'table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'");
 		expect(elementsSource).toContain("'lite-youtube'");
+
+		// RFC-6201 batch: the LaTeXML equation-table collapse moved to the
+		// recover stage (src/stages/recover/math.ts); normalize must not
+		// re-own it.
+		expect(elementsSource).not.toContain('ltx_equationgroup');
+		const recoverMathSource = readFileSync(join(srcRoot, 'stages/recover/math.ts'), 'utf8');
+		expect(recoverMathSource).toContain(
+			"'table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'"
+		);
 	});
 
 	test('fail-closed: no compatibility alias remains in the pipeline', () => {
@@ -85,20 +93,10 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		expect(typeof standardizeElements).toBe('function');
 	});
 
-	test('behavior: LaTeXML equation table collapses to recovered math markers as display blocks', () => {
-		const document = parseDocument(
-			'<div id="root"><table class="ltx_equation"><tr><td>' +
-				'<span data-defuddle-math="recovered">E=mc^2</span></td></tr></table></div>'
-		);
-		const root = document.getElementById('root')!;
-		standardizeElements(root, document);
-		expect(root.querySelector('table')).toBeNull();
-		const marker = root.querySelector('[data-defuddle-math="recovered"]');
-		expect(marker).not.toBeNull();
-		expect(marker!.getAttribute('data-defuddle-math-display')).toBe('block');
-	});
-
-	test('behavior: equation table without recovered markers is preserved', () => {
+	// RFC-6201 batch: the equation-table collapse moved to the recover stage
+	// (src/stages/recover/math.ts); behavior coverage lives in
+	// tests/contract/math-family-switch.test.ts.
+	test('behavior: equation tables without recovered markers are no longer touched by the normalize stage', () => {
 		const document = parseDocument(
 			'<div id="root"><table class="ltx_equation"><tr><td><p>x</p></td><td><p>y</p></td></tr></table></div>'
 		);

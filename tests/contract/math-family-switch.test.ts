@@ -71,6 +71,36 @@ describe('RFC-4402 Story C math family switch', () => {
 		}
 	});
 
+	test('collapses LaTeXML equation tables with recovered markers into display-block markers', () => {
+		const document = parseDocument(
+			'<div id="root"><table class="ltx_equation"><tr><td>' +
+				'<span data-defuddle-math="recovered">E=mc^2</span></td></tr></table></div>'
+		);
+		const root = document.getElementById('root')!;
+		const stats = recoverMathFamily(root, document);
+		expect(stats.processedCount).toBeGreaterThan(0);
+		expect(root.querySelector('table')).toBeNull();
+		const marker = root.querySelector('[data-defuddle-math="recovered"]');
+		expect(marker).not.toBeNull();
+		expect(marker!.getAttribute('data-defuddle-math-display')).toBe('block');
+
+		// Idempotent: a second pass reports zero and mutates nothing.
+		const before = root.innerHTML;
+		const second = recoverMathFamily(root, document);
+		expect(second.processedCount).toBe(0);
+		expect(root.innerHTML).toBe(before);
+	});
+
+	test('keeps LaTeXML equation tables without recovered markers', () => {
+		const document = parseDocument(
+			'<div id="root"><table class="ltx_equation"><tr><td><p>x</p></td><td><p>y</p></td></tr></table></div>'
+		);
+		const root = document.getElementById('root')!;
+		const stats = recoverMathFamily(root, document);
+		expect(stats.processedCount).toBe(0);
+		expect(root.querySelector('table.ltx_equation')).not.toBeNull();
+	});
+
 	test('deduplicates engine DOM and preserves a single semantic payload', () => {
 		const { document } = recoverFixture('math--katex.html');
 		expect(document.querySelectorAll('.katex, .katex-mathml, .katex-html').length).toBe(0);
@@ -80,6 +110,19 @@ describe('RFC-4402 Story C math family switch', () => {
 		const { document: mathJax } = recoverFixture('math--mathjax.html');
 		expect(mathJax.querySelectorAll('mjx-container, mjx-assistive-mml, .MathJax').length).toBe(0);
 		expect(mathJax.querySelectorAll('[data-defuddle-math="recovered"]').length).toBeGreaterThan(0);
+	});
+
+	test('collapses nested ltx_equationgroup equation tables to their recovered markers', () => {
+		const { document, processed } = recoverFixture('math--equation-table-mathml.html');
+		expect(processed).toBeGreaterThan(0);
+		// Every ltx_equation / ltx_equationgroup wrapper is gone; the markers
+		// remain, marked as display-block equations.
+		expect(document.querySelectorAll('table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup').length).toBe(0);
+		const markers = document.querySelectorAll('[data-defuddle-math="recovered"]');
+		expect(markers.length).toBeGreaterThan(0);
+		for (const marker of Array.from(markers)) {
+			expect(marker.getAttribute('data-defuddle-math-display')).toBe('block');
+		}
 	});
 
 	test('keeps image formulas as fallback when source recovery is unavailable', () => {

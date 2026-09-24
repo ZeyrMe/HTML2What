@@ -6,7 +6,8 @@
  * DOM `Document` interface — no concrete linkedom/JSDOM import, no host
  * globals, no exporter dependency. This replaces the legacy math branches
  * that used to live in `standardizeElements` (`mathRules`, the LaTeX image
- * conversion and the LaTeXML equation-table rewrite).
+ * conversion and the LaTeXML equation-table rewrite, the latter migrated
+ * here as the RFC-6201 equation-table collapse step).
  *
  * Ordering contract (mirrors the handler's documented requirement): math
  * recovery runs in the `recover` stage, *before* hidden-element removal, so
@@ -81,5 +82,46 @@ export function recoverMathFamily(root: Element, doc: Document): MathRecoverySta
 		if (result.changed) processedCount++;
 	}
 
+	// RFC-6201: arXiv LaTeXML equation tables collapse to their recovered math
+	// payloads (migrated from `standardizeElements`). The engine-specific
+	// evidence reading is owned by the `math.recover` handler above (it rebuilt
+	// each <math> into a data-defuddle-math marker); what remains is the
+	// structural collapse of the equation-group table wrapper.
+	processedCount += collapseLatexmlEquationTables(root, doc);
+
 	return { processedCount };
+}
+
+/**
+ * Collapse `table.ltx_equation` / `table.ltx_eqn_table` /
+ * `table.ltx_equationgroup` wrappers to their recovered math markers.
+ *
+ * A table is collapsed only when it contains at least one
+ * `[data-defuddle-math="recovered"]` marker; marker-less tables are left in
+ * place. Each extracted marker is marked `data-defuddle-math-display="block"`
+ * (equation-group tables are display equations by construction; the reader
+ * could not see that from the inner `<math>` alone) and the table is replaced
+ * by a fragment holding just the markers.
+ *
+ * Idempotent: after a collapse the table (and everything but the markers) is
+ * gone, so a second pass finds nothing to do.
+ */
+function collapseLatexmlEquationTables(root: Element, doc: Document): number {
+	let collapsed = 0;
+	const equationTables = Array.from(
+		root.querySelectorAll(
+			'table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'
+		)
+	);
+	for (const table of equationTables) {
+		if (!table.parentNode) continue;
+		const markers = Array.from(table.querySelectorAll('[data-defuddle-math="recovered"]'));
+		if (markers.length === 0) continue;
+		const fragment = doc.createDocumentFragment();
+		for (const marker of markers) fragment.appendChild(marker);
+		for (const marker of markers) marker.setAttribute('data-defuddle-math-display', 'block');
+		table.replaceWith(fragment);
+		collapsed++;
+	}
+	return collapsed;
 }
