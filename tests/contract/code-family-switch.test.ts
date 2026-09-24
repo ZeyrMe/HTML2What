@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { Defuddle } from '../helpers/legacy-facade';
-import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
-import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
+import { read } from '../../src/hard-fork/node';
+import { exportDocument } from '../../src/hard-fork/export';
 import { recoverCodeFamily } from '../../src/stages/recover/code';
 import { parseDocument } from '../helpers';
 
@@ -62,24 +61,19 @@ describe('RFC-4403 Story C code family switch', () => {
 		expect(existsSync(`${ROOT}/src/elements/code.ts`)).toBe(false);
 	});
 
-	test('preserves exporter fence behavior after the family switch', () => {
-		const document = parseDocument(fixture('codeblocks--rouge-linenums.html'));
-		const result = new Defuddle(document, {
-			contentSelector: 'article, main, body',
-			removeHiddenElements: false,
-			removeLowScoring: false,
-			removeContentPatterns: false,
-			removeSmallImages: false,
-			markdown: false,
-			url: 'https://example.test/code',
-		}).parse();
-		const built = buildValidatedContentProfile(document, result.content);
-		expect(built.status).toBe('success');
-		if (built.status !== 'success') return;
-		const outcome = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, built.profile, 'commonmark');
-		expect(outcome.status).not.toBe('failure');
-		const markdown = outcome.status === 'failure' ? '' : outcome.output;
-		expect(markdown).toContain('```cpp');
-		expect(markdown).toContain('using Int = int;');
+	// RFC-6201 Story D batch 4: the fence behavior is asserted through the
+	// canonical contract (read -> exportDocument), not the legacy facade.
+	test('preserves exporter fence behavior after the family switch', async () => {
+		const readResult = await read(
+			parseDocument(fixture('codeblocks--rouge-linenums.html'), 'https://example.test/code'),
+			{ url: 'https://example.test/code' },
+		);
+		expect(readResult.status).toBe('success');
+		if (readResult.status !== 'success') return;
+		const outcome = exportDocument(readResult.profile, { format: 'commonmark' });
+		expect(outcome.status).toBe('success');
+		if (outcome.status !== 'success') return;
+		expect(outcome.output).toContain('```cpp');
+		expect(outcome.output).toContain('using Int = int;');
 	});
 });

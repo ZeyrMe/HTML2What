@@ -17,8 +17,8 @@ import {
 	mathRecoverHandler,
 } from '../../src/handlers/math/recover-handler';
 import { validateHandlerResult } from '../../src/handlers/validation';
-import * as publicEntry from '../helpers/legacy-facade';
-import * as publicFullEntry from '../helpers/legacy-facade';
+import * as publicEntry from '../../src/node';
+import * as publicFullEntry from '../../src/browser';
 
 type MutableElement = {
 	nodeKind: 'element';

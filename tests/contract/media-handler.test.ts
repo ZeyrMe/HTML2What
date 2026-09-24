@@ -10,7 +10,7 @@ import {
 } from '../../src/handlers/media/recover-handler';
 import { readMediaEvidence } from '../../src/handlers/media/evidence-reader';
 import type { MediaCandidate } from '../../src/handlers/media/evidence-contracts';
-import * as publicEntry from '../helpers/legacy-facade';
+import * as publicEntry from '../../src/node';
 
 interface MutableElement {
 	readonly nodeKind: 'element';

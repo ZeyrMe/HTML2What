@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import * as publicEntry from '../helpers/legacy-facade';
-import * as publicFullEntry from '../helpers/legacy-facade';
+import * as publicEntry from '../../src/node';
+import * as publicFullEntry from '../../src/browser';
 import type { DomElement, DomNode, DomTextualNode } from '../../src/handlers/contracts';
 import {
 	MAX_CODE_EVIDENCE_NODES,

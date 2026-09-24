@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseDocument } from '../helpers';
 import { ExtractionSession } from '../../src/application/extraction-session';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
-import { Defuddle } from '../helpers/legacy-facade';
+import { createApplicationExtraction } from '../../src/application/extract';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
 import type { ExtractorResult } from '../../src/types/extractors';
@@ -81,19 +81,22 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 		expect('content' in result).toBe(false);
 	});
 
-	test('legacy facade attempt still works for the same error path', () => {
+	test('the application boundary still extracts content on the same error path', async () => {
 		vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
 			(doc, url, schemaOrgData, options) => new BrokenExtractor(doc, url, schemaOrgData, options),
 		);
-		// RFC-6201 Story D: the session attempt API is canonical-only; the
-		// retained legacy facade projects at the application boundary.
-		const defuddle = new Defuddle(
-			parseDocument('<html><body><p>legacy body</p></body></html>', 'https://example.test/legacy-error'),
-			{ url: 'https://example.test/legacy-error', useAsync: false },
-		);
-		const result = defuddle.parse();
+		// RFC-6201 Story D batch 4: the canonical-only application boundary
+		// replaces the legacy facade; no DefuddleResponse is projected here.
+		const extraction = createApplicationExtraction({
+			document: parseDocument('<html><body><p>legacy body</p></body></html>', 'https://example.test/legacy-error'),
+			url: 'https://example.test/legacy-error',
+			options: { useAsync: false },
+		});
+		const result = await extraction.extractCanonicalAsync();
 
-		expect(result.content).toContain('legacy body');
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		expect(result.contentHtml).toContain('legacy body');
 	});
 
 	test('the session is canonical-only with no legacy projection surface', () => {

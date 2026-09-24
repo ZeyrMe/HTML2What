@@ -10,8 +10,8 @@ import {
 } from '../../src/handlers/code/recover-handler';
 import { MAX_CODE_EVIDENCE_NODES } from '../../src/handlers/code/evidence-reader';
 import { validateHandlerResult } from '../../src/handlers/validation';
-import * as publicEntry from '../helpers/legacy-facade';
-import * as publicFullEntry from '../helpers/legacy-facade';
+import * as publicEntry from '../../src/node';
+import * as publicFullEntry from '../../src/browser';
 
 interface MutableElement {
 	readonly nodeKind: 'element';
