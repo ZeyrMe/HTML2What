@@ -8,6 +8,7 @@ import {
 } from '../../src/stages/canonical-input';
 import { parseDocument } from '../helpers';
 import { ExtractionSession } from '../../src/application/extraction-session';
+import { projectCanonicalStageToLegacy } from '../../src/application/canonical-projection';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 
 const baseMetadata = {
@@ -77,7 +78,14 @@ describe('RFC-6201 canonical stage input metadata', () => {
 			useAsync: false,
 		});
 		legacySession.begin();
-		const legacy = legacySession.runAttempt();
+		// RFC-6201 Story D: the session attempt is canonical-only; the retained
+		// facade projects at the application boundary. Use the cover-image
+		// bridge through the canonical attempt and check the facade projection.
+		const legacyStage = legacySession.runAttemptCanonical();
+		const legacy = projectCanonicalStageToLegacy(
+			legacyStage,
+			legacySession.getLegacyProjectionContext(),
+		);
 		expect(legacy.image).toBe('https://example.test/cover@2x.png');
 
 		const canonicalSession = new ExtractionSession(parseDocument(html, 'https://example.test/cover'), {

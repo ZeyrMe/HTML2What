@@ -48,6 +48,7 @@ import type {
 } from './contracts/canonical-extraction';
 import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { ExtractionSession } from './extraction-session';
+import { projectCanonicalStageToLegacy } from './canonical-projection';
 
 /**
  * Public handle returned by `createApplicationExtraction`. The facade holds
@@ -273,6 +274,27 @@ function wantsAttemptSummaries(options: DefuddleOptions): boolean {
 }
 
 /**
+ * RFC-6201 Story D: legacy projection adapter, confined to the retained
+ * `Defuddle` facade boundary. The canonical session result is projected to
+ * `DefuddleResponse` here — the session itself is canonical-only.
+ */
+function projectToLegacyResponse(stage: CanonicalStageExport, session: ExtractionSession): ExtractionResult {
+	return projectCanonicalStageToLegacy(stage, session.getLegacyProjectionContext());
+}
+
+/**
+ * RFC-6201 Story D: legacy async extractor attempt for the facade path.
+ * Runs the canonical async extractor and projects at this boundary.
+ */
+async function tryLegacyAsyncExtraction(
+	session: ExtractionSession,
+	runner: Parameters<ExtractionSession['tryAsyncSourceExtractorCanonical']>[0],
+): Promise<ExtractionResult | null> {
+	const stage = await session.tryAsyncSourceExtractorCanonical(runner);
+	return stage ? projectToLegacyResponse(stage, session) : null;
+}
+
+/**
  * Create the production extraction runtime for one request. The session (and
  * its processing context) is created once; invalid input throws
  * `DefuddleInputError` exactly as the historical facade constructor did.
@@ -303,7 +325,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 	const extract = (): ExtractionResult => {
 		const attempts: AttemptSummary[] = [];
 		const canonical = extractCanonicalAttempt(attempts);
-		const result = session.projectCanonicalStage(canonical.stage);
+		const result = projectToLegacyResponse(canonical.stage, session);
 		return wantsAttemptSummaries(session.options)
 			? { ...result, attempts: [...attempts] }
 			: result;
@@ -312,9 +334,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 	const extractAsync = async (): Promise<ExtractionResult> => {
 		checkAborted('before async extraction');
 		if (session.options.useAsync !== false) {
-			const asyncResult = await session.tryAsyncSourceExtractor(
-				runPreferredAsyncExtractor
-			);
+			const asyncResult = await tryLegacyAsyncExtraction(session, runPreferredAsyncExtractor);
 			if (asyncResult) return asyncResult;
 		}
 
@@ -324,9 +344,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			return result;
 		}
 
-		return (await session.tryAsyncSourceExtractor(
-			runAsyncExtractor
-		)) ?? result;
+		return (await tryLegacyAsyncExtraction(session, runAsyncExtractor)) ?? result;
 	};
 
 	return {

@@ -1,10 +1,11 @@
 /**
- * RFC-6201 Story C: canonical attempt error/fallback isolation.
+ * RFC-6201 Story D: canonical attempt error/fallback isolation.
  *
  * The canonical attempt path (`runAttemptCanonical`) must return a
  * `CanonicalStageExport` even for empty/broken documents and processing
- * errors, without assembling a legacy `DefuddleResponse` first and
- * projecting it through `projectLegacyResponseToCanonicalStage`.
+ * errors. The session no longer contains any legacy `DefuddleResponse`
+ * assembly or projection; the retained facade projects only at the
+ * application boundary (src/application/extract.ts).
  */
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseDocument } from '../helpers';
 import { ExtractionSession } from '../../src/application/extraction-session';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
+import { Defuddle } from '../../src/defuddle';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
 import type { ExtractorResult } from '../../src/types/extractors';
@@ -34,7 +36,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-describe('RFC-6201 Story C: canonical attempt fallback isolation', () => {
+describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 	test('empty document returns a canonical export directly', () => {
 		const session = new ExtractionSession(parseDocument('<html><body></body></html>', 'https://example.test/empty'), {
 			url: 'https://example.test/empty',
@@ -83,28 +85,33 @@ describe('RFC-6201 Story C: canonical attempt fallback isolation', () => {
 		vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
 			(doc, url, schemaOrgData, options) => new BrokenExtractor(doc, url, schemaOrgData, options),
 		);
-		const session = new ExtractionSession(
+		// RFC-6201 Story D: the session attempt API is canonical-only; the
+		// retained legacy facade projects at the application boundary.
+		const defuddle = new Defuddle(
 			parseDocument('<html><body><p>legacy body</p></body></html>', 'https://example.test/legacy-error'),
 			{ url: 'https://example.test/legacy-error', useAsync: false },
 		);
-		session.begin();
-		const result = session.runAttempt();
+		const result = defuddle.parse();
 
-		expect(isCanonicalStageExport(result)).toBe(false);
 		expect(result.content).toContain('legacy body');
 	});
 
-	test('canonical branch no longer calls the legacy projection', () => {
+	test('the session is canonical-only with no legacy projection surface', () => {
 		const source = readFileSync(sessionSourcePath, 'utf8');
 		expect(source).toContain('buildEmptyDocumentCanonicalExport');
 		expect(source).toContain('buildErrorCanonicalExport');
-		// The empty-document and error branches are fully decoupled from the
-		// legacy response projection.
-		expect(source).not.toContain('projectLegacyResponseToCanonicalStage(emptyResult)');
-		expect(source).not.toContain('projectLegacyResponseToCanonicalStage(errorResult)');
-		// runAttemptCanonical itself fails closed instead of projecting.
-		const methodStart = source.indexOf('\trunAttemptCanonical(');
-		const methodSource = source.slice(methodStart, methodStart + 900);
-		expect(methodSource).not.toContain('projectLegacyResponseToCanonicalStage');
+		// The session no longer assembles or projects legacy responses.
+		expect(source).not.toMatch(/\brunAttempt\(/);
+		expect(source).not.toContain('projectCanonicalStageToLegacy');
+		expect(source).not.toContain('projectLegacyResponseToCanonicalStage');
+		expect(source).not.toContain('withExtractorStageMetadata');
+		expect(source).not.toContain('buildSourceExtractorResponse');
+		// The legacy projection adapter lives at the application facade boundary.
+		const extractSource = readFileSync(
+			fileURLToPath(new URL('../../src/application/extract.ts', import.meta.url)),
+			'utf8',
+		);
+		expect(extractSource).toContain('projectCanonicalStageToLegacy');
+		expect(extractSource).toMatch(/session\.runAttemptCanonical\(/);
 	});
 });

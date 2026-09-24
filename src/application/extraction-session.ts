@@ -18,14 +18,10 @@
  */
 
 import { MetadataExtractor } from '../metadata';
-import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from '../types';
-import { isCanonicalStageExport, type CanonicalStageExport } from './contracts/canonical-extraction';
+import { DefuddleMetadata, DefuddleOptions, MetaTagItem } from '../types';
+import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
-import {
-	projectCanonicalStageToLegacy,
-	projectLegacyResponseToCanonicalStage,
-	type LegacyProjectionContext,
-} from './canonical-projection';
+import type { LegacyProjectionContext } from './canonical-projection';
 import {
 	runAsyncExtractor,
 	runPreferredAsyncExtractor,
@@ -205,36 +201,14 @@ export class ExtractionSession {
 	 * One attempt = extractor routing, an
 	 * independent working clone, and the five-stage orchestrated pipeline.
 	 * No retry decisions are made here.
+	 *
+	 * RFC-6201 Story D: the attempt body is canonical-only. Every branch
+	 * (empty document, extractor html stage, orchestrated pipeline, error
+	 * fallback) builds a `CanonicalStageExport` directly; the retained legacy
+	 * `Defuddle` facade projects only at the application boundary
+	 * (src/application/extract.ts).
 	 */
-	runAttempt(overrideOptions: Partial<DefuddleOptions> = {}): DefuddleResponse {
-		const result = this.runAttemptInternal(overrideOptions, true);
-		if (isCanonicalStageExport(result)) {
-			return this.projectCanonicalStage(result);
-		}
-		return result;
-	}
-
-	/** Run one attempt with a canonical stage result at the orchestrator boundary. */
 	runAttemptCanonical(overrideOptions: Partial<DefuddleOptions> = {}): CanonicalStageExport {
-		const result = this.runAttemptInternal(overrideOptions, false);
-		// RFC-6201 Story C: every non-legacy attempt branch now builds the
-		// CanonicalStageExport directly, so the legacy projection is no longer
-		// reachable from this path. Fail closed if that invariant regresses.
-		if (!isCanonicalStageExport(result)) {
-			throw new Error('runAttemptCanonical: attempt returned a non-canonical result');
-		}
-		return result;
-	}
-
-	/** Project one canonical attempt only at the retained legacy facade boundary. */
-	projectCanonicalStage(stage: CanonicalStageExport): DefuddleResponse {
-		return projectCanonicalStageToLegacy(stage, this.getLegacyProjectionContext());
-	}
-
-	private runAttemptInternal(
-		overrideOptions: Partial<DefuddleOptions>,
-		projectLegacy: boolean,
-	): DefuddleResponse | CanonicalStageExport {
 		const startTime = Date.now();
 		const profile: Record<string, number> = {};
 		const doProfile = this.options.profile ?? false;
@@ -246,30 +220,8 @@ export class ExtractionSession {
 			return result;
 		};
 
-		// RFC-6201 Story C: the empty-document guard builds the canonical result
-		// directly for the canonical attempt path; only the retained legacy facade
-		// branch still assembles a DefuddleResponse here.
 		if (!this.doc.documentElement) {
-			if (!projectLegacy) {
-				return buildEmptyDocumentCanonicalExport(Date.now() - startTime);
-			}
-			const url = this.options.url || '';
-			const emptyResult: DefuddleResponse = {
-				content: '',
-				title: '',
-				description: '',
-				domain: url ? new URL(url).hostname : '',
-				favicon: '',
-				image: '',
-				language: '',
-				parseTime: Date.now() - startTime,
-				published: '',
-				author: '',
-				site: '',
-				schemaOrgData: null,
-				wordCount: 0,
-			};
-			return emptyResult;
+			return buildEmptyDocumentCanonicalExport(Date.now() - startTime);
 		}
 
 		let options = {
@@ -351,14 +303,13 @@ export class ExtractionSession {
 				// top-level retry strategy (now the application use case) is
 				// untouched.
 				if (stageInput.kind === 'html') {
-					const canonical = this.buildSourceExtractorCanonical(
+					return this.buildSourceExtractorCanonical(
 						stageInput.contentHtml,
 						extractorRun.variables,
 						extractorRun.extractorId,
 						metadata,
 						startTime,
 					);
-					return projectLegacy ? this.projectCanonicalStage(canonical) : canonical;
 				}
 
 				// kind === 'selector' | 'fallback'. Historical semantics: the
@@ -453,26 +404,11 @@ export class ExtractionSession {
 			};
 			const orchestrated = runOrchestrator(input, createStagePorts(this, input));
 			metadata.image = coverImage.current;
-			return projectLegacy
-				? projectCanonicalStageToLegacy(orchestrated.output.payload.value, { metadata, pageMetaTags })
-				: orchestrated.output.payload.value;
+			return orchestrated.output.payload.value;
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
 			const errorContent = this._serializeFallbackBody();
 			const endTime = Date.now();
-			if (projectLegacy) {
-				const errorResult: DefuddleResponse = {
-					content: errorContent,
-					...metadata,
-					wordCount: this.countHtmlWords(errorContent),
-					parseTime: Math.round(endTime - startTime),
-					metaTags: pageMetaTags
-				};
-				return extractorStage ? this.withExtractorStageMetadata(errorResult, extractorStage) : errorResult;
-			}
-			// RFC-6201 Story C: the canonical error branch builds a canonical
-			// export directly instead of assembling a legacy response and
-			// projecting it back through the legacy projection.
 			const canonicalError = buildErrorCanonicalExport(
 				errorContent,
 				{
@@ -492,7 +428,13 @@ export class ExtractionSession {
 		}
 	}
 
-	private getLegacyProjectionContext(): LegacyProjectionContext {
+	/**
+	 * RFC-6201 Story D: legacy projection data accessor. The session performs
+	 * no legacy projection itself; the application facade boundary
+	 * (src/application/extract.ts) reads this context and projects it to the
+	 * legacy `DefuddleResponse` for the retained `Defuddle` facade.
+	 */
+	getLegacyProjectionContext(): LegacyProjectionContext {
 		const url = this.options.url || this.doc.URL || '';
 		const metadata: DefuddleMetadata = this._metadata ?? {
 			title: '',
@@ -518,13 +460,6 @@ export class ExtractionSession {
 	 * selector; otherwise use the sanitized schema text directly as content.
 	 * The original working document is restored afterwards.
 	 */
-	applySchemaOrgFallback(schemaText: string, incumbent: DefuddleResponse): DefuddleResponse {
-		return this.projectCanonicalStage(
-			this.applySchemaOrgFallbackCanonical(schemaText, projectLegacyResponseToCanonicalStage(incumbent)),
-		);
-	}
-
-	/** Apply the schema fallback without reconstructing a legacy response. */
 	applySchemaOrgFallbackCanonical(schemaText: string, incumbent: CanonicalStageExport): CanonicalStageExport {
 		// Re-extract from a sanitized clone so dangerous elements and URI
 		// attributes (e.g. data:text/html in an img src) in the matched
@@ -585,40 +520,10 @@ export class ExtractionSession {
 		return null;
 	}
 
-	async tryAsyncSourceExtractor(
-		runner: ExtractorRunner
-	): Promise<DefuddleResponse | null> {
-		try {
-			const url = this.options.url || this.doc.URL;
-			const schemaOrgData = this.getSchemaOrgData();
-			const extractorOpts: SourceExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
-			const startTime = Date.now();
-			const execution = await runner(this.doc, url, schemaOrgData, extractorOpts);
-
-			if (execution) {
-				const pageMetaTags = this._collectMetaTags();
-				const metadata = MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
-				return this.buildSourceExtractorResponse(
-					execution.contentHtml,
-					execution.variables,
-					execution.extractorId,
-					metadata,
-					startTime,
-					pageMetaTags
-				);
-			}
-		} catch (error) {
-			console.error('Defuddle', 'Error in async extraction:', error);
-		}
-
-		return null;
-	}
-
 	/**
-	 * Canonical async extractor path used by the hard-fork boundary. This keeps
-	 * extractor HTML and metadata out of the legacy response assembly; the
-	 * retained `tryAsyncSourceExtractor` method remains for the legacy facade's
-	 * sync/async compatibility path until Story B is complete.
+	 * Canonical async extractor path. Extractor HTML and metadata stay in the
+	 * canonical stage contract; the retained `Defuddle` facade projects at the
+	 * application boundary (RFC-6201 Story D).
 	 */
 	async tryAsyncSourceExtractorCanonical(
 		runner: ExtractorRunner
@@ -635,8 +540,10 @@ export class ExtractionSession {
 			const execution = await runner(this.doc, url, schemaOrgData, extractorOpts);
 			if (!execution) return null;
 
-			const pageMetaTags = this._collectMetaTags();
-			const metadata = MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
+			const pageMetaTags = this._metaTags ?? this._collectMetaTags();
+			this._metaTags = pageMetaTags;
+			const metadata = this._metadata ?? MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
+			this._metadata = metadata;
 			const contentHtml = this._sanitizeExtractorHtml(execution.contentHtml);
 			const variables = this.getExtractorVariables(execution.variables);
 			return {
@@ -1427,24 +1334,6 @@ export class ExtractionSession {
 		});
 	}
 
-	/**
-	 * Build a DefuddleResponse from a source extractor execution (either the
-	 * sync html stage or an async execution) with metadata
-	 */
-	private buildSourceExtractorResponse(
-		contentHtml: string,
-		variables: { [key: string]: string } | undefined,
-		extractorId: string,
-		metadata: ReturnType<typeof MetadataExtractor.extract>,
-		startTime: number,
-		pageMetaTags: MetaTagItem[]
-	): DefuddleResponse {
-		return projectCanonicalStageToLegacy(
-			this.buildSourceExtractorCanonical(contentHtml, variables, extractorId, metadata, startTime),
-			{ metadata, pageMetaTags },
-		);
-	}
-
 	/** Build extractor output directly in the canonical stage contract. */
 	private buildSourceExtractorCanonical(
 		contentHtml: string,
@@ -1505,28 +1394,6 @@ export class ExtractionSession {
 		this.resolveRelativeUrls(container);
 		standardizeExtractorOutput(container, this.debug);
 		return serializeHTML(container);
-	}
-
-	/**
-	 * Merge extractor-owned metadata into a pipeline result produced on the
-	 * selector/fallback stage path (RFC-2201 Story C). This is the merge the
-	 * historical recursive attempt wrapper applied to its inner result:
-	 * extractor variables win over page metadata, custom (non-standard)
-	 * variables ride along, and the extractor type is stamped for provenance.
-	 */
-	withExtractorStageMetadata(result: DefuddleResponse, stage: ExtractorMetadataMerge): DefuddleResponse {
-		const variables = this.getExtractorVariables(stage.variables);
-		return {
-			...result,
-			title: stage.variables?.title || result.title,
-			description: stage.variables?.description || result.description,
-			author: stage.variables?.author || result.author,
-			published: stage.variables?.published || result.published,
-			site: stage.variables?.site || result.site,
-			language: stage.variables?.language || result.language,
-			extractorType: stage.extractorType,
-			...(variables ? { variables } : {}),
-		};
 	}
 
 	/**

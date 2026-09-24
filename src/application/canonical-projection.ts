@@ -46,33 +46,3 @@ export function projectCanonicalStageToLegacy(
 	if (observation.profile !== undefined) output.profile = { ...observation.profile };
 	return output;
 }
-
-/**
- * Transitional adapter for the few attempt branches that still assemble a
- * legacy response before the canonical attempt API is fully migrated.
- */
-export function projectLegacyResponseToCanonicalStage(
-	response: DefuddleResponse,
-): CanonicalStageExport {
-	return {
-		contentHtml: response.content,
-		metadata: {
-			title: response.title,
-			description: response.description,
-			author: response.author,
-			published: response.published,
-			site: response.site,
-			language: response.language,
-		},
-		...(response.extractorType !== undefined ? { extractorType: response.extractorType } : {}),
-		...(response.variables !== undefined ? { variables: { ...response.variables } } : {}),
-		observability: {
-			wordCount: response.wordCount,
-			parseMs: response.parseTime,
-			...(response.debug?.contentSelector !== undefined ? { contentSelector: response.debug.contentSelector } : {}),
-			...(response.debug?.removals !== undefined ? { removals: response.debug.removals } : {}),
-			...(response.debug?.diagnostics !== undefined ? { diagnostics: response.debug.diagnostics } : {}),
-			...(response.profile !== undefined ? { profile: response.profile } : {}),
-		},
-	};
-}
