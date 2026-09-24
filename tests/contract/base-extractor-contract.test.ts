@@ -1,6 +1,10 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import type { SourceExtractorOutput } from '../../src/sources/contracts';
+import type {
+	SourceExtractor,
+	SourceExtractorOptions,
+	SourceExtractorOutput
+} from '../../src/sources/contracts';
 import type {
 	ConversationMessage,
 	ConversationMetadata,
@@ -8,6 +12,7 @@ import type {
 } from '../../src/extractors/conversation-contracts';
 
 const LEGACY_MODULE_PATH = 'src/types/extractors.ts';
+const LEGACY_BASE_PATH = 'src/extractors/_base.ts';
 
 function listTsFiles(dir: string): string[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -17,36 +22,56 @@ function listTsFiles(dir: string): string[] {
 	});
 }
 
-describe('BaseExtractor source-contract dependency narrowing', () => {
-	test('_base.ts does not import the legacy extractor types module', () => {
-		const source = readFileSync(new URL('../../src/extractors/_base.ts', import.meta.url), 'utf8');
-		expect(source).not.toContain('../types/extractors');
-		expect(source).not.toMatch(/from\s+'..\/types\/extractors'/);
-		expect(source).toContain("from '../sources/contracts'");
+/** Minimal local structural `SourceExtractor` (RFC-6201 Story D): the
+ * contract stays usable with no shared base class anywhere.
+ */
+function makeStructuralExtractor(): SourceExtractor {
+	return {
+		canExtract: () => true,
+		canExtractAsync: () => false,
+		prefersAsync: () => false,
+		extract: (): SourceExtractorOutput => ({ content: '<p>x</p>', contentHtml: '<p>x</p>' }),
+		extractAsync: async () => ({ content: '<p>x</p>', contentHtml: '<p>x</p>' }),
+		constructor: { name: 'StructuralProbe' },
+	};
+}
+
+describe('Legacy extractor base deletion (RFC-6201 Story D, fail-closed)', () => {
+	test('_base.ts no longer exists', () => {
+		expect(existsSync(new URL(`../../${LEGACY_BASE_PATH}`, import.meta.url))).toBe(false);
 	});
 
-	test('BaseExtractor.extract() return type satisfies SourceExtractorOutput', async () => {
-		const { BaseExtractor } = await import('../../src/extractors/_base');
-		class ProbeExtractor extends BaseExtractor {
-			canExtract(): boolean {
-				return true;
+	test('no production source file references the legacy base', () => {
+		const violations: string[] = [];
+		for (const file of listTsFiles(new URL('../../src', import.meta.url).pathname)) {
+			const source = readFileSync(file, 'utf8');
+			if (/from\s+['"][^'"]*extractors\/_base['"]/.test(source)) {
+				violations.push(`${file} imports the legacy base module path`);
 			}
-
-			extract(): SourceExtractorOutput {
-				return {
-					content: '<p>probe</p>',
-					contentHtml: '<p>probe</p>',
-					contentSelector: 'body',
-					extractedContent: { title: 'Probe' },
-					variables: { site: 'probe' }
-				};
+			if (/_base\b/.test(source)) {
+				violations.push(`${file} references the legacy _base path`);
+			}
+			if (/\bBaseExtractor\b/.test(source)) {
+				violations.push(`${file} references the deleted BaseExtractor base class`);
+			}
+			if (/\bExtractorOptions\b/.test(source)) {
+				violations.push(`${file} references the deleted ExtractorOptions alias`);
 			}
 		}
-		const probe = new ProbeExtractor({} as Document, 'https://probe.example/x');
-		const output: SourceExtractorOutput = probe.extract();
-		expect(output.contentHtml).toBe('<p>probe</p>');
-		const asyncOutput: SourceExtractorOutput = await probe.extractAsync();
-		expect(asyncOutput.contentHtml).toBe('<p>probe</p>');
+		expect(violations).toEqual([]);
+	});
+
+	test('SourceExtractorOptions / SourceExtractor remain the public extractor contracts', async () => {
+		const options: SourceExtractorOptions = { includeReplies: false, language: 'fr' };
+		expect(options.language).toBe('fr');
+		const contracts = await import('../../src/sources/contracts');
+		expect(typeof contracts.createSourceDocument).toBe('function');
+		const extractor = makeStructuralExtractor();
+		const output: SourceExtractorOutput = extractor.extract();
+		const asyncOutput: SourceExtractorOutput = await extractor.extractAsync();
+		expect(output.contentHtml).toBe('<p>x</p>');
+		expect(asyncOutput.contentHtml).toBe('<p>x</p>');
+		expect(extractor.canExtract()).toBe(true);
 	});
 });
 

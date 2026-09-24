@@ -154,8 +154,7 @@ export interface SourceExtractorOptions {
  * This is the exact runtime surface the registry and the runner actually
  * need: the two extractability probes, the async-preference flag, the two
  * extraction entry points, and the class name (for the stable extractor id
- * derivation). Concrete extractors may still be implemented by extending
- * the legacy `BaseExtractor`; this interface only fixes the structural
+ * derivation). This interface fixes the structural
  * contract the registry returns and the runner consumes, so no concrete
  * extractor class ever crosses the registry boundary by name.
  */
@@ -176,9 +175,9 @@ export interface SourceExtractor {
 
 /**
  * Constructor of a structural `SourceExtractor`, mirroring the historical
- * registry construction arguments exactly. `BaseExtractor` subclasses are
- * structurally assignable to this shape, so registered concrete extractors
- * keep compiling unchanged.
+ * registry construction arguments exactly. Any concrete extractor
+ * structurally assignable to this shape can be registered, so concrete
+ * extractors compile without a shared base class.
  */
 export type SourceExtractorConstructor = new (
 	document: Document,

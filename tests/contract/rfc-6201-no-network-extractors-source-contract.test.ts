@@ -10,9 +10,8 @@ import type { SourceExtractor, SourceExtractorConstructor } from '../../src/sour
  *
  * These three concrete extractors implement the closed `SourceExtractor`
  * contract (src/sources/contracts.ts) directly and must not depend on the
- * legacy `BaseExtractor` base (`src/extractors/_base.ts`) or the legacy
- * `ExtractorOptions` alias. The base stays in place only for the remaining
- * not-yet-migrated concrete extractors.
+ * deleted legacy `BaseExtractor` base or the legacy `ExtractorOptions`
+ * alias; those legacy contracts no longer exist anywhere in production.
  */
 
 const MIGRATED_MODULES = [

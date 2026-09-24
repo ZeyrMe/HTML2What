@@ -9,9 +9,7 @@ import { countHtmlWords } from '../utils';
  * structural contract directly (src/sources/contracts.ts). It deliberately
  * owns only the conversation-family context — the working document, the
  * page URL, schema.org data, and the source extractor options — and is NOT
- * a subclass of the legacy extractor base (`src/extractors/_base.ts`) nor
- * a compatibility adapter. The remaining concrete extractors stay on the
- * legacy base until their own migrations.
+ * a subclass of any legacy base nor a compatibility adapter.
  */
 export abstract class ConversationExtractor {
 	protected document: Document;

@@ -16,9 +16,8 @@ import type { SourceExtractor } from '../../src/sources/contracts';
  * the structural contract only. The runner re-exports the same contract
  * instead of declaring a duplicate handle interface.
  *
- * NOTE: this increment closes the registry boundary only. `BaseExtractor`
- * itself, the concrete extractor algorithms, and their migration remain
- * in-progress under RFC-6201 Story B/D.
+ * NOTE: this increment closed the registry boundary; the shared
+ * `BaseExtractor` base was later deleted outright (RFC-6201 Story D).
  */
 
 const REGISTRY_PATH = fileURLToPath(new URL('../../src/extractor-registry.ts', import.meta.url));

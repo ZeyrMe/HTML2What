@@ -4,7 +4,7 @@ import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/c
  * RFC-6201 incremental migration: this extractor implements the closed
  * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
  * and owns only the context it needs — the working document. It is not a
- * subclass of the legacy base (`src/extractors/_base.ts`), a base clone,
+ * subclass of the legacy base, a base clone,
  * or a compatibility adapter.
  */
 export class LeetCodeExtractor {

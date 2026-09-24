@@ -11,10 +11,13 @@
  * - the concrete legacy registry dependency (`src/extractor-registry.ts`
  *   and, transitively, the concrete extractors it registers), now held by
  *   the source-local provider `./extractor-registry-provider` — the
- *   concrete registry and `BaseExtractor` remain isolated behind that
- *   provider; this rename does NOT replace the legacy extractor
- *   algorithm — and
- * - `src/extractors/_base.ts` (the legacy `BaseExtractor` contract).
+ *   concrete registry and its concrete extractor implementations remain
+ *   isolated behind that provider; this rename does NOT replace the legacy
+ *   extractor algorithm.
+ *
+ * The historical shared extractor base module was deleted by RFC-6201
+ * Story D; concrete extractors now implement the
+ * structural `SourceExtractor` contract from `./contracts` directly.
  *
  * The core must not import any of those modules directly; it consumes only
  * the stable structural contracts and lookup functions declared here.
@@ -25,8 +28,7 @@
  *   preferred-async lookups. Each forwards its runner arguments
  *   (`document`, `url`, `schemaOrgData`, `options`) to the registry verbatim
  *   and returns the located instance behind the stable
- *   `ExtractorHandle` structural interface — the core never sees the
- *   `BaseExtractor` class.
+ *   `ExtractorHandle` — the core never sees a concrete extractor class.
  * - `extractorId`: the stable extractor id derivation the core used to
  *   inline (`constructor.name` minus the `Extractor` suffix, lowercased).
  * - `SourceExtractorOptions` / `SourceExtractorOutput`: the source-boundary
@@ -49,7 +51,7 @@
  * - No DOM implementation imports and no host globals; the `Document`
  *   parameter is the standard structural interface, the same port the
  *   legacy registry already consumes.
- * - No `any`, no type-escape casts: `BaseExtractor` is structurally
+ * - No `any`, no type-escape casts: every concrete extractor is structurally
  *   assignable to `ExtractorHandle` at the return sites, so the
  *   narrowing is total and checked by the compiler.
  * - Zero behavior change: the lookups are thin forwarders, and the runners

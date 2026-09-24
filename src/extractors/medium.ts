@@ -5,7 +5,7 @@ import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/c
  * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
  * and owns only the context it needs — the working document and the
  * schema.org data. It is not a subclass of the legacy base
- * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ *, a base clone, or a compatibility adapter.
  */
 export class MediumExtractor {
 	private document: Document;

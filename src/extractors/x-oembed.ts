@@ -253,7 +253,7 @@ function isFxTwitterResponse(value: unknown): value is FxTwitterResponse {
  * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
  * and owns only the context it needs — the working document, the effective
  * URL, and the runner options. It is not a subclass of the legacy base
- * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ *, a base clone, or a compatibility adapter.
  */
 export class XOembedExtractor {
 	private document: Document;

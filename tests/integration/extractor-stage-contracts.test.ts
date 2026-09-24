@@ -1,17 +1,38 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createApplicationExtraction } from '../../src/application/extract';
 import { ExtractorRegistry } from '../../src/extractor-registry';
-import { BaseExtractor } from '../../src/extractors/_base';
 import { adaptExtractorSource } from '../../src/sources/extractor-stage';
-import type { SourceExtractorOutput } from '../../src/sources/contracts';
+import type {
+	SourceExtractor,
+	SourceExtractorOptions,
+	SourceExtractorOutput
+} from '../../src/sources/contracts';
 import { parseDocument } from '../helpers';
 
 const URL_ = 'https://stage-contract.example/article';
 const LONG_TEXT = Array.from({ length: 220 }, (_, index) => `word${index}`).join(' ');
 
-class SelectorFixtureExtractor extends BaseExtractor {
+/** Minimal local structural fixtures (RFC-6201 Story D): each implements
+ * the closed `SourceExtractor` structural contract directly — there is no
+ * shared base class anymore. */
+class SelectorFixtureExtractor implements SourceExtractor {
+	constructor(
+		_document: Document,
+		_url: string,
+		_schemaOrgData?: unknown,
+		_options?: SourceExtractorOptions,
+	) {}
+
 	canExtract(): boolean {
 		return true;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
 	}
 
 	extract(): SourceExtractorOutput {
@@ -25,11 +46,30 @@ class SelectorFixtureExtractor extends BaseExtractor {
 			}
 		};
 	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
+	}
 }
 
-class HtmlFixtureExtractor extends BaseExtractor {
+class HtmlFixtureExtractor implements SourceExtractor {
+	constructor(
+		_document: Document,
+		_url: string,
+		_schemaOrgData?: unknown,
+		_options?: SourceExtractorOptions,
+	) {}
+
 	canExtract(): boolean {
 		return true;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
 	}
 
 	extract(): SourceExtractorOutput {
@@ -42,11 +82,30 @@ class HtmlFixtureExtractor extends BaseExtractor {
 			}
 		};
 	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
+	}
 }
 
-class MissingSelectorFixtureExtractor extends BaseExtractor {
+class MissingSelectorFixtureExtractor implements SourceExtractor {
+	constructor(
+		_document: Document,
+		_url: string,
+		_schemaOrgData?: unknown,
+		_options?: SourceExtractorOptions,
+	) {}
+
 	canExtract(): boolean {
 		return true;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
 	}
 
 	extract(): SourceExtractorOutput {
@@ -60,11 +119,30 @@ class MissingSelectorFixtureExtractor extends BaseExtractor {
 			}
 		};
 	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
+	}
 }
 
-class InvalidSelectorFixtureExtractor extends BaseExtractor {
+class InvalidSelectorFixtureExtractor implements SourceExtractor {
+	constructor(
+		_document: Document,
+		_url: string,
+		_schemaOrgData?: unknown,
+		_options?: SourceExtractorOptions,
+	) {}
+
 	canExtract(): boolean {
 		return true;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
 	}
 
 	extract(): SourceExtractorOutput {
@@ -77,6 +155,10 @@ class InvalidSelectorFixtureExtractor extends BaseExtractor {
 				site: 'Invalid selector site'
 			}
 		};
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 }
 

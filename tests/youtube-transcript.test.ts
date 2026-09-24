@@ -1,12 +1,12 @@
 import { describe, test, expect, vi } from 'vitest';
 import { YoutubeExtractor } from '../src/extractors/youtube';
-import type { ExtractorOptions } from '../src/extractors/_base';
+import type { SourceExtractorOptions } from '../src/sources/contracts';
 import { parseDocument } from './helpers';
 
 function createExtractor(
 	html = '<html><body></body></html>',
 	url = 'https://www.youtube.com/watch?v=test123',
-	options?: ExtractorOptions
+	options?: SourceExtractorOptions
 ): YoutubeExtractor {
 	const doc = parseDocument(html, url);
 	return new YoutubeExtractor(doc, url, undefined, options);

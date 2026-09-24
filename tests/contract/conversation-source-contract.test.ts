@@ -9,8 +9,8 @@ import type { SourceExtractor, SourceExtractorConstructor } from '../../src/sour
  *
  * The conversation family (`_conversation.ts` plus chatgpt/claude/gemini/grok)
  * implements the closed `SourceExtractor` contract directly and must not
- * depend on the legacy `BaseExtractor` base (`src/extractors/_base.ts`),
- * which remains in place only for the not-yet-migrated concrete extractors.
+ * depend on the deleted legacy `BaseExtractor` base; no shared base class
+ * exists anywhere in production.
  */
 
 const CONVERSATION_MODULES = [

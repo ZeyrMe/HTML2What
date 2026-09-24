@@ -1,12 +1,12 @@
 import { describe, test, expect, vi } from 'vitest';
 import { BilibiliExtractor } from '../src/extractors/bilibili';
-import type { ExtractorOptions } from '../src/extractors/_base';
+import type { SourceExtractorOptions } from '../src/sources/contracts';
 import { parseDocument } from './helpers';
 
 function createExtractor(
 	html = '<html><body></body></html>',
 	url = 'https://www.bilibili.com/video/BV1nNkFBMEDS',
-	options?: ExtractorOptions,
+	options?: SourceExtractorOptions,
 ): BilibiliExtractor {
 	const doc = parseDocument(html, url);
 	return new BilibiliExtractor(doc, url, undefined, options);

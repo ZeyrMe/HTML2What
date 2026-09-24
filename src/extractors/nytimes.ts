@@ -135,7 +135,7 @@ function isNytArticle(value: unknown): value is NytArticle {
  * and owns only the context it needs — the working document. The historical
  * constructor shape is preserved: `schemaOrgData`, `options` and `url` are
  * still accepted but not stored, since no current behavior reads them. It
- * is not a subclass of the legacy base (`src/extractors/_base.ts`), a base
+ * is not a subclass of the legacy base, a base
  * clone, or a compatibility adapter.
  */
 export class NytimesExtractor {

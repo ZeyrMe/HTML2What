@@ -15,15 +15,40 @@ import { ExtractionSession } from '../../src/application/extraction-session';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 import { createApplicationExtraction } from '../../src/application/extract';
 import { ExtractorRegistry } from '../../src/extractor-registry';
-import { BaseExtractor } from '../../src/extractors/_base';
-import type { SourceExtractorOutput } from '../../src/sources/contracts';
+import type {
+	SourceExtractor,
+	SourceExtractorOptions,
+	SourceExtractorOutput
+} from '../../src/sources/contracts';
 
-class BrokenExtractor extends BaseExtractor {
+// Minimal local structural fixture (RFC-6201 Story D): implements the
+// closed `SourceExtractor` structural contract directly — no shared base.
+class BrokenExtractor implements SourceExtractor {
+	constructor(
+		_document: Document,
+		_url: string,
+		_schemaOrgData?: unknown,
+		_options?: SourceExtractorOptions,
+	) {}
+
 	canExtract(): boolean {
 		return true;
 	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
 	extract(): SourceExtractorOutput {
 		throw new Error('boom');
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 }
 
