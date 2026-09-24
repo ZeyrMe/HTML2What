@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { Defuddle } from './helpers/legacy-defuddle';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
+import { canonicalContentHtml } from './helpers';
 
 const PARA = '<p>Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris.</p>';
 
@@ -20,45 +20,45 @@ describe.each(['linkedom', 'jsdom'])('Declarative shadow DOM (%s)', implementati
 	}
 
 	test.each(['shadowrootmode', 'shadowroot'])('keeps content behind a %s template', async attr => {
-		const result = await Defuddle(
+		const content = await canonicalContentHtml(
 			parse(page(`<template ${attr}="open"><p>Shadow body text worth keeping.</p></template>`)),
 			URL_
 		);
 
-		expect(result.content).toContain('Shadow body text worth keeping.');
-		expect(result.content).not.toMatch(/<template\b/i);
+		expect(content).toContain('Shadow body text worth keeping.');
+		expect(content).not.toMatch(/<template\b/i);
 	});
 
 	test.each(['shadowrootmode', 'shadowroot'])('does not hoist an invalid %s mode', async attr => {
-		const result = await Defuddle(
+		const content = await canonicalContentHtml(
 			parse(page(`<template ${attr}="bogus"><p>Inert shadow text must stay hidden.</p></template>`)),
 			URL_
 		);
 
-		expect(result.content).not.toContain('Inert shadow text must stay hidden.');
-		expect(result.content).not.toMatch(/<template\b/i);
+		expect(content).not.toContain('Inert shadow text must stay hidden.');
+		expect(content).not.toMatch(/<template\b/i);
 	});
 
 	test('keeps content behind a nested declarative shadow root', async () => {
-		const result = await Defuddle(
+		const content = await canonicalContentHtml(
 			parse(page('<template shadowrootmode="open"><div><template shadowrootmode="open"><p>Nested shadow text worth keeping.</p></template></div></template>')),
 			URL_
 		);
 
-		expect(result.content).toContain('Nested shadow text worth keeping.');
-		expect(result.content).not.toMatch(/<template\b/i);
+		expect(content).toContain('Nested shadow text worth keeping.');
+		expect(content).not.toMatch(/<template\b/i);
 	});
 
 	test('still sanitizes a payload inside a declarative shadow root', async () => {
-		const result = await Defuddle(
+		const content = await canonicalContentHtml(
 			parse(page('<template shadowrootmode="open"><p>Shadow body text worth keeping.</p><img src="x" onerror="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)">z</a></template>')),
 			URL_
 		);
 
-		expect(result.content).toContain('Shadow body text worth keeping.');
-		expect(result.content).not.toMatch(/\son[a-z]+\s*=/i);
-		expect(result.content).not.toMatch(/<script\b/i);
-		expect(result.content).not.toContain('javascript:');
+		expect(content).toContain('Shadow body text worth keeping.');
+		expect(content).not.toMatch(/\son[a-z]+\s*=/i);
+		expect(content).not.toMatch(/<script\b/i);
+		expect(content).not.toContain('javascript:');
 	});
 
 	test('keeps positional mapping when declarative and imperative roots coexist', async () => {
@@ -69,10 +69,10 @@ describe.each(['linkedom', 'jsdom'])('Declarative shadow DOM (%s)', implementati
 		const host = doc.querySelector('#imperative-shadow-host') as HTMLElement;
 		host.attachShadow({ mode: 'open' }).innerHTML = '<p>Imperative shadow text.</p>';
 
-		const result = await Defuddle(doc, URL_);
+		const content = await canonicalContentHtml(doc, URL_);
 
-		expect(result.content).toContain('Declarative shadow one.');
-		expect(result.content).toContain('Declarative shadow two.');
-		expect(result.content).toContain('Imperative shadow text.');
+		expect(content).toContain('Declarative shadow one.');
+		expect(content).toContain('Declarative shadow two.');
+		expect(content).toContain('Imperative shadow text.');
 	});
 });
