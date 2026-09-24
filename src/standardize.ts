@@ -21,8 +21,7 @@ import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripE
 import { removeEmptyLines, standardizeSpaces } from './stages/normalize/whitespace';
 import { replaceCustomElements } from './stages/normalize/custom-elements';
 import { unwrapLayoutTables } from './stages/normalize/tables';
-import { convertDataAsSpans, convertBlockSpans } from './stages/normalize/spans';
-import { unwrapBareSpans } from './stages/normalize/spans';
+import { convertDataAsSpans, convertBlockSpans, unwrapBareSpans, standardizeDropCaps } from './stages/normalize/spans';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
@@ -77,7 +76,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 		}
 		: <T>(_: string, fn: () => T): T => fn();
 
-	step('standardizeDropCaps', () => standardizeDropCaps(element));
+	step('standardizeDropCaps', () => standardizeDropCaps(element, debug));
 	step('standardizeSpaces', () => standardizeSpaces(element));
 	step('removeHtmlComments', () => removeHtmlComments(element, debug));
 	step('standardizeHeadings', () => standardizeHeadingTitles(element, metadata.title, doc));
@@ -253,36 +252,6 @@ function unwrapElement(el: Element): void {
 		el.parentNode?.insertBefore(el.firstChild, el);
 	}
 	el.remove();
-}
-
-/**
- * Merge drop cap elements into their surrounding text.
- * Sites like The Economist use <span data-caps="initial">T</span><small>HE REST</small>
- * which produces "T HE REST" as text. This merges them into "THE REST".
- */
-function standardizeDropCaps(element: Element): void {
-	const caps = Array.from(element.querySelectorAll('span[data-caps="initial"]'));
-	let count = 0;
-
-	for (const span of caps) {
-		if (!span.parentNode) continue;
-		const next = span.nextElementSibling;
-
-		if (next && next.tagName === 'SMALL') {
-			const initial = span.textContent || '';
-			const rest = next.textContent || '';
-			const merged = span.ownerDocument.createTextNode(initial + rest);
-			span.parentNode.insertBefore(merged, span);
-			next.remove();
-			span.remove();
-		} else {
-			unwrapElement(span);
-		}
-		count++;
-	}
-
-	if (count > 0) element.normalize();
-	logDebug(_debug, 'Standardized drop caps:', count);
 }
 
 const LIGHT_DARK_RE = /light-dark\(\s*([^,]+?)\s*,\s*[^)]+?\)/g;

@@ -11,8 +11,9 @@ const DATA_AS_ALLOWED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 
  *
  * `convertDataAsSpans` and `convertBlockSpans` migrated verbatim from
  * `src/standardize.ts` as part of the normalize-stage boundary move, and
- * `unwrapBareSpans` migrated verbatim in a later RFC-6201 Story C batch.
- * Behavior and DOM operations are unchanged; this module owns the passes
+ * `unwrapBareSpans` migrated verbatim in a later RFC-6201 Story C batch, and
+ * `standardizeDropCaps` in a subsequent batch. Behavior and DOM operations
+ * are unchanged; this module owns the passes
  * that turn semantic span markers into real elements. The module-level
  * `_debug` flag was replaced by an explicit `debug` parameter at the move;
  * the algorithms themselves are unchanged in this move — replacing them is
@@ -65,6 +66,51 @@ export function convertBlockSpans(element: Element, doc: Document, debug: boolea
 		convertedCount++;
 	}
 	logDebug(debug, 'Converted block spans to paragraphs:', convertedCount);
+}
+
+/**
+ * RFC-6201 Story C — merge drop cap elements into their surrounding text.
+ *
+ * Migrated verbatim from `src/standardize.ts`; only the module-level `_debug`
+ * flag was replaced by an explicit `debug` parameter at the move. This is a
+ * boundary move, not an algorithm replacement. The unwrap path uses the
+ * module-private child-transfer helper below (equivalent to standardize.ts's
+ * `unwrapElement`); this module must not import back from standardize.ts.
+ */
+export function standardizeDropCaps(element: Element, debug: boolean = false): void {
+	const caps = Array.from(element.querySelectorAll('span[data-caps="initial"]'));
+	let count = 0;
+
+	for (const span of caps) {
+		if (!span.parentNode) continue;
+		const next = span.nextElementSibling;
+
+		if (next && next.tagName === 'SMALL') {
+			const initial = span.textContent || '';
+			const rest = next.textContent || '';
+			const merged = span.ownerDocument.createTextNode(initial + rest);
+			span.parentNode.insertBefore(merged, span);
+			next.remove();
+			span.remove();
+		} else {
+			unwrapInPlace(span);
+		}
+		count++;
+	}
+
+	if (count > 0) element.normalize();
+	logDebug(debug, 'Standardized drop caps:', count);
+}
+
+/**
+ * Private child-transfer helper, equivalent to standardize.ts's `unwrapElement`.
+ * Local copy so this module never reverse-imports standardize.ts.
+ */
+function unwrapInPlace(el: Element): void {
+	while (el.firstChild) {
+		el.parentNode?.insertBefore(el.firstChild, el);
+	}
+	el.remove();
 }
 
 /**

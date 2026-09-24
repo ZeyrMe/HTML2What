@@ -28,9 +28,8 @@ describe('RFC-6201 Story C — normalize bare-span unwrap boundary contract', ()
 		expect(standardizeSource, 'standardize.ts still defines the function body').not.toContain(
 			'function unwrapBareSpans'
 		);
-		expect(standardizeSource).toContain(
-			"unwrapBareSpans } from './stages/normalize/spans'"
-		);
+		expect(standardizeSource).toContain("} from './stages/normalize/spans'");
+		expect(standardizeSource).toContain('unwrapBareSpans');
 		const spansSource = readFileSync(spansPath, 'utf8');
 		expect(spansSource).toContain('export function unwrapBareSpans');
 	});

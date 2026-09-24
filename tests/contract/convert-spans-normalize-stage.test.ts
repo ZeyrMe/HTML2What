@@ -32,9 +32,9 @@ describe('RFC-6201 Story C — normalize span conversion boundary contract', () 
 			'function convertBlockSpans'
 		);
 		expect(standardizeSource).not.toContain('DATA_AS_ALLOWED');
-		expect(standardizeSource).toContain(
-			"import { convertDataAsSpans, convertBlockSpans } from './stages/normalize/spans'"
-		);
+		expect(standardizeSource).toContain("} from './stages/normalize/spans'");
+		expect(standardizeSource).toContain('convertDataAsSpans');
+		expect(standardizeSource).toContain('convertBlockSpans');
 		const spansSource = readFileSync(spansPath, 'utf8');
 		expect(spansSource).toContain('export function convertDataAsSpans');
 		expect(spansSource).toContain('export function convertBlockSpans');
