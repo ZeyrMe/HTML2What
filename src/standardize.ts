@@ -19,6 +19,7 @@ import { imageRules } from './stages/normalize/images';
 import { blockRules, type StandardizationRule } from './stages/normalize/blocks';
 import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './stages/normalize/cleanup';
 import { removeEmptyLines, standardizeSpaces } from './stages/normalize/whitespace';
+import { replaceCustomElements } from './stages/normalize/custom-elements';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
@@ -81,7 +82,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 	step('resolveSvgColors', () => resolveSvgColors(element, doc));
 
 	if (!debug) {
-		step('replaceCustomElements', () => replaceCustomElements(element, doc));
+		step('replaceCustomElements', () => replaceCustomElements(element, doc, debug));
 		step('convertDataAsSpans', () => convertDataAsSpans(element, doc));
 		step('convertBlockSpans', () => convertBlockSpans(element, doc));
 		step('unwrapLayoutTables', () => unwrapLayoutTables(element));
@@ -147,7 +148,9 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 // private helpers) now live in ./stages/normalize/whitespace
 // (normalize-stage boundary migration); the algorithm bodies are unchanged
 // by the move, and debug is passed explicitly. Likewise `removeTrailingHeadings`
-// now lives in ./stages/normalize/headings (debug passed explicitly).
+// now lives in ./stages/normalize/headings (debug passed explicitly) and
+// `replaceCustomElements` now lives in ./stages/normalize/custom-elements
+// (debug passed explicitly; boundary move, algorithm unchanged).
 
 // Keep the extractor's own class tokens and drop the page's. Returns the new
 // attribute value, or '' when nothing survives.
@@ -287,30 +290,6 @@ function unwrapLayoutTables(element: Element): void {
 
 const TW_BLOCK_RE = /(?:^|\s)block(?:\s|$)/;
 const DISPLAY_BLOCK_RE = /display\s*:\s*block/i;
-
-/**
- * Replace custom elements (hyphenated tag names) with divs so they
- * participate in block-level flattening instead of being treated as inline.
- */
-function replaceCustomElements(element: Element, doc: Document): void {
-	const customElements = Array.from(element.querySelectorAll('*')).filter(
-		el => el.tagName.includes('-')
-			&& !INLINE_ELEMENTS.has(el.tagName.toLowerCase())
-			&& !isSVGElement(el)
-	).reverse();
-
-	let replacedCount = 0;
-	for (const el of customElements) {
-		if (!el.parentNode) continue;
-		const div = doc.createElement('div');
-		while (el.firstChild) {
-			div.appendChild(el.firstChild);
-		}
-		el.replaceWith(div);
-		replacedCount++;
-	}
-	logDebug(_debug, 'Replaced custom elements with divs:', replacedCount);
-}
 
 const DATA_AS_ALLOWED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote']);
 
