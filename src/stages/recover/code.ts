@@ -56,6 +56,20 @@ export function recoverCodeFamily(root: Element, doc: Document): CodeRecoverySta
 	const adapter = new StandardDomAdapter(doc);
 	const context: HandlerContext = { adapter, params: {}, sourceUrl: null };
 
+	// RFC-6201 batch: the legacy `code > pre` nesting fix migrated here from
+	// normalize/elements.ts. Sites wrap `<pre>` in an outer `<code>` as a
+	// highlight container; Turndown/inline-code semantics would treat the
+	// outer `<code>` as inline code and collapse the block into a single
+	// backtick span. Unwrap the outer `<code>` before candidate recovery so
+	// the canonical handler rebuilds the `<pre>` as a block in its place.
+	// Behavior is unchanged from the legacy normalize branch; idempotent
+	// because the unwrapped `<pre>` no longer matches `code > pre`.
+	Array.from(root.querySelectorAll('code > pre')).forEach(pre => {
+		const outerCode = pre.parentElement;
+		if (!outerCode || outerCode.tagName !== 'CODE') return;
+		outerCode.replaceWith(pre);
+	});
+
 	// `querySelectorAll('*')` excludes the root itself, so seed the walk
 	// with the root: a working-content root that is itself a code candidate
 	// (e.g. a content element that *is* the sole code block) must be handed

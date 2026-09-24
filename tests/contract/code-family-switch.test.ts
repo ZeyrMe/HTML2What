@@ -54,10 +54,51 @@ describe('RFC-4403 Story C code family switch', () => {
 		expect(text).toContain('Bool.true : Bool\n\n/- Evaluate -/');
 	});
 
+	// RFC-6201 batch: the legacy `code > pre` nesting fix migrated verbatim
+	// from normalize/elements.ts into this recover-stage family pass.
+	test('unwraps outer code around a pre and rebuilds one canonical block', () => {
+		const document = parseDocument(
+			'<div id="root"><p>intro</p><code><pre>let x = 1;</pre></code></div>',
+			);
+		const root = document.getElementById('root')!;
+		const stats = recoverCodeFamily(root, document);
+		expect(stats.processedCount).toBeGreaterThan(0);
+		expect(root.querySelector('code > pre')).toBeNull();
+		const block = root.querySelector('pre[data-defuddle-code="recovered"]');
+		expect(block).not.toBeNull();
+		expect(block!.textContent).toContain('let x = 1;');
+		// Idempotent: no code > pre remains and repeated runs are no-ops.
+		const before = root.innerHTML;
+		expect(recoverCodeFamily(root, document).processedCount).toBe(0);
+		expect(root.innerHTML).toBe(before);
+	});
+
+	test('keeps exporter output a fenced block, not an inline backtick span (code > pre)', async () => {
+		const readResult = await read(
+			parseDocument(
+				'<article><p>Intro.</p><code><pre>let x = 1;</pre></code></article>',
+				'https://example.test/nested',
+			),
+			{ url: 'https://example.test/nested' },
+		);
+		expect(readResult.status).toBe('success');
+		if (readResult.status !== 'success') return;
+		const outcome = exportDocument(readResult.profile, { format: 'commonmark' });
+		expect(outcome.status).toBe('success');
+		if (outcome.status !== 'success') return;
+		expect(outcome.output).toContain('```');
+		expect(outcome.output).toContain('let x = 1;');
+		expect(outcome.output).not.toMatch(/`let x = 1;`/);
+	});
+
 	test('removes the deleted legacy code rule module and keeps the public runtime surface closed', () => {
 		const standardize = readFileSync(`${ROOT}/src/stages/normalize/pipeline.ts`, 'utf8');
 		expect(standardize).not.toContain('...codeBlockRules');
 		expect(standardize).not.toContain('mergeAdjacentVersoCodeBlocks(element');
+		// RFC-6201 batch: the `code > pre` fix is owned exclusively by the
+		// recover-stage family pass.
+		const elements = readFileSync(`${ROOT}/src/stages/normalize/elements.ts`, 'utf8');
+		expect(elements).not.toContain("'code > pre'");
 		expect(existsSync(`${ROOT}/src/elements/code.ts`)).toBe(false);
 	});
 

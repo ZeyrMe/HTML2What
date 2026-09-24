@@ -21,11 +21,12 @@ const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
  * `standardizeElements` migrated verbatim from `src/standardize.ts` as
  * part of the normalize-stage boundary move. Behavior and DOM operations
  * are unchanged: rule iteration over `ELEMENT_STANDARDIZATION_RULES`,
- * the `code > pre` nesting fix, the LaTeXML equation-table marker
- * collapse, `ltx_note_outer` / `ltx_ref` cleanup, empty-table removal,
- * single-column layout-table unwrap, video `controls`, and the
- * `lite-youtube` → `iframe` conversion all keep their original order and
- * step names (`se:` sub-profile keys included). The module-level `_debug`
+ * step names (`se:` sub-profile keys included): the LaTeXML equation-table
+ * marker collapse, `ltx_note_outer` / `ltx_ref` cleanup, empty-table
+ * removal, single-column layout-table unwrap, video `controls`, and the
+ * `lite-youtube` → `iframe` conversion keep their original order.
+ * The `code > pre` nesting fix moved to the recover stage
+ * (`src/stages/recover/code.ts`, RFC-6201 batch). The module-level `_debug`
  * flag was replaced by an explicit `debug` parameter at the move; the
  * algorithm itself is unchanged in this move; replacing it is left for
  * later RFC-6201 work.
@@ -52,9 +53,9 @@ export function standardizeElements(
 	// which runs in the recover stage via `src/stages/recover/math.ts`.
 
 	// RFC-4403 Story C: the legacy code branches (codeBlockRules transform,
-	// wrapPreformattedCode and the Verso merge) moved to the unified
-	// `code.recover` handler, which runs in the recover stage via
-	// `src/stages/recover/code.ts`.
+	// wrapPreformattedCode, the `code > pre` nesting fix and the Verso merge)
+	// moved to the unified `code.recover` handler, which runs in the recover
+	// stage via `src/stages/recover/code.ts`.
 
 	// Convert elements based on standardization rules
 	ELEMENT_STANDARDIZATION_RULES.forEach(rule => {
@@ -78,16 +79,6 @@ export function standardizeElements(
 				}
 			});
 		});
-	});
-
-	// Fix invalid <code><pre> nesting left by sites that wrap <pre> in an outer
-	// <code> as a highlight container. Turndown treats the outer <code> as
-	// inline code and collapses the recovered block into a single backtick
-	// span, so the outer <code> is unwrapped, leaving <pre><code>...</code></pre>.
-	Array.from(element.querySelectorAll('code > pre')).forEach(pre => {
-		const outerCode = pre.parentElement;
-		if (!outerCode || outerCode.tagName !== 'CODE') return;
-		outerCode.replaceWith(pre);
 	});
 
 	// RFC-4402 Story C: arXiv LaTeXML equation tables collapse to their

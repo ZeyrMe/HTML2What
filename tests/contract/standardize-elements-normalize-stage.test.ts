@@ -174,14 +174,15 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		expect(root.querySelector('lite-youtube')).not.toBeNull();
 	});
 
-	test('behavior: code > pre nesting is fixed (outer code unwrapped)', () => {
+	// RFC-6201 batch: the `code > pre` nesting fix moved to the recover
+	// stage (src/stages/recover/code.ts); normalize must not re-own it.
+	test('behavior: code > pre nesting is no longer rewritten by the normalize stage', () => {
 		const document = parseDocument(
 			'<div id="root"><code><pre>let x = 1;</pre></code></div>'
 		);
 		const root = document.getElementById('root')!;
 		standardizeElements(root, document);
-		expect(root.querySelector('code > pre')).toBeNull();
-		expect(root.querySelector('pre')).not.toBeNull();
+		expect(root.querySelector('code > pre')).not.toBeNull();
 	});
 
 	test('behavior: standardization rules are wired (heading rule from blocks/headings module)', () => {
