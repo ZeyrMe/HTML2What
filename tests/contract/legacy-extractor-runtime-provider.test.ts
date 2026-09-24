@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ExtractorRegistry } from '../../src/extractor-registry';
-import { legacyExtractorRegistry } from '../../src/sources/legacy-extractor-runtime';
+import { extractorRegistryProvider } from '../../src/sources/extractor-registry-provider';
 
 /**
  * RFC-4406 boundary: the generic extractor runtime (`src/sources/extractor-runtime.ts`)
  * must not depend on the concrete legacy `ExtractorRegistry`. The dependency is
  * owned exclusively by the source-local provider
- * (`src/sources/legacy-extractor-runtime.ts`), which forwards at call time so
+ * (`src/sources/extractor-registry-provider.ts`), which forwards at call time so
  * registry static-method spies keep intercepting.
  */
 
@@ -37,9 +37,9 @@ describe('legacy extractor runtime registry provider boundary', () => {
 			.spyOn(ExtractorRegistry, 'findPreferredAsyncExtractor')
 			.mockReturnValue(handle);
 
-		expect(legacyExtractorRegistry.findExtractor(document, url, undefined, options)).toBe(handle);
-		expect(legacyExtractorRegistry.findAsyncExtractor(document, url)).toBe(handle);
-		expect(legacyExtractorRegistry.findPreferredAsyncExtractor(document, url)).toBe(handle);
+		expect(extractorRegistryProvider.findExtractor(document, url, undefined, options)).toBe(handle);
+		expect(extractorRegistryProvider.findAsyncExtractor(document, url)).toBe(handle);
+		expect(extractorRegistryProvider.findPreferredAsyncExtractor(document, url)).toBe(handle);
 
 		expect(findExtractor).toHaveBeenCalledWith(document, url, undefined, options);
 		expect(findAsyncExtractor).toHaveBeenCalledWith(document, url, undefined, undefined);

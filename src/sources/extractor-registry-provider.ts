@@ -1,8 +1,8 @@
 /**
- * Source-local legacy extractor registry provider.
+ * Source-local extractor registry provider.
  *
  * This is the single module inside `src/sources` that owns the concrete
- * legacy `ExtractorRegistry` dependency (`src/extractor-registry.ts`, and
+ * concrete `ExtractorRegistry` dependency (`src/extractor-registry.ts`, and
  * transitively every concrete site extractor it registers). The generic
  * extractor runtime contracts/runners in `./extractor-runtime` consume only
  * this provider's stable forwarding surface; they must not import the
@@ -46,7 +46,7 @@ export interface LegacyExtractorRegistryProvider {
 }
 
 /** Default provider backed by the concrete legacy `ExtractorRegistry`. */
-export const legacyExtractorRegistry: LegacyExtractorRegistryProvider = {
+export const extractorRegistryProvider: LegacyExtractorRegistryProvider = {
 	findExtractor(document, url, schemaOrgData, options) {
 		return ExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
 	},

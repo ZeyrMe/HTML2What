@@ -8,7 +8,7 @@
  *
  * - the concrete legacy registry dependency (`src/extractor-registry.ts`
  *   and, transitively, the concrete extractors it registers), now held by
- *   the source-local provider `./legacy-extractor-runtime`, and
+ *   the source-local provider `./extractor-registry-provider`, and
  * - `src/extractors/_base.ts` (the legacy `BaseExtractor` contract).
  *
  * The core must not import any of those modules directly; it consumes only
@@ -57,7 +57,7 @@
  */
 
 import type { SourceExtractorOptions, SourceExtractorOutput, SourceExtractorVariables } from './contracts';
-import { legacyExtractorRegistry } from './legacy-extractor-runtime';
+import { extractorRegistryProvider } from './extractor-registry-provider';
 import { adaptExtractorSource } from './extractor-stage';
 import type { ExtractorStageInput } from './extractor-stage';
 
@@ -173,7 +173,7 @@ export function findExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found = legacyExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
+	const found = extractorRegistryProvider.findExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 
@@ -187,7 +187,7 @@ export function findAsyncExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found = legacyExtractorRegistry.findAsyncExtractor(document, url, schemaOrgData, options);
+	const found = extractorRegistryProvider.findAsyncExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 
@@ -202,7 +202,7 @@ export function findPreferredAsyncExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found = legacyExtractorRegistry.findPreferredAsyncExtractor(document, url, schemaOrgData, options);
+	const found = extractorRegistryProvider.findPreferredAsyncExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 
@@ -262,7 +262,7 @@ export function runSyncExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorSyncRun {
-	const extractor = legacyExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
+	const extractor = extractorRegistryProvider.findExtractor(document, url, schemaOrgData, options);
 	if (!extractor || !extractor.canExtract()) {
 		return Object.freeze({ kind: 'none' });
 	}
