@@ -11,8 +11,7 @@
  *
  * Ownership since Story B: the application extraction use case
  * (src/application/extract.ts) drives this session and owns all retry /
- * fallback sequencing through `AttemptPolicy`; the `Defuddle` facade only
- * builds an ExtractionRequest and translates the result. The session itself
+ * fallback sequencing through `AttemptPolicy`. The session itself
  * makes no retry decisions. The historical retry chain and its aliases were
  * deleted by the RFC-2401 Story C legacy retirement; the use case is the only
  * entry.
@@ -431,9 +430,9 @@ export class ExtractionSession {
 
 	/**
 	 * RFC-6201 Story D: legacy projection data accessor. The session performs
-	 * no legacy projection itself; the application facade boundary
-	 * (src/application/extract.ts) reads this context and projects it to the
-	 * legacy `DefuddleResponse` for the retained `Defuddle` facade.
+	 * no legacy projection itself; the application boundary
+	 * (src/application/extract.ts) reads this context while the retained
+	 * `ExtractionResult` transition is being removed.
 	 */
 	getLegacyProjectionContext(): LegacyProjectionContext {
 		const url = this.options.url || this.doc.URL || '';

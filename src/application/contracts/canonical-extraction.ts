@@ -99,8 +99,8 @@ export interface CanonicalStageRemoval {
  * Canonical value emitted by the five-stage export port.
  *
  * The stage boundary carries normalized content and canonical metadata only;
- * the legacy `DefuddleResponse` is reconstructed once by ExtractionSession
- * for the still-supported internal facade.
+ * the legacy `DefuddleResponse` projection is confined to the application
+ * transition boundary while the retained `ExtractionResult` API is removed.
  */
 export interface CanonicalStageExport {
 	readonly contentHtml: string;

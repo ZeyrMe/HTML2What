@@ -8,7 +8,8 @@
  * on any DOM lib or implementation.
  *
  * Runtime status: the application extraction use case consumes this contract;
- * `Defuddle` remains a parameter/result facade only.
+ * the public hard-fork API consumes the canonical contract instead. The
+ * legacy `ExtractionResult` surface remains only as a transition boundary.
  */
 
 import type { DefuddleOptions, DefuddleResponse } from '../../types';
