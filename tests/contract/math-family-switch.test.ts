@@ -1,12 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { Defuddle } from '../helpers/legacy-defuddle';
-import { Defuddle as DefuddleClass } from '../helpers/legacy-facade';
 import { recoverMathFamily } from '../../src/stages/recover/math';
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 import { parseDocument } from '../helpers';
-import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
-import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
+import { read, exportDocument } from '../../src/node';
 
 const ROOT = __dirname.replace(/\/tests\/contract$/, '');
 const FIXTURES = [
@@ -37,17 +34,12 @@ function recoverFixture(name: string): { document: Document; processed: number }
 	return { document, processed: first.processedCount };
 }
 
-async function parseWithDefuddle(name: string, markdown = false): Promise<string> {
-	const document = parseDocument(fixture(name));
-	const response = await Defuddle(document, 'https://example.test/math', {
-		contentSelector: 'article, main, body',
-		removeHiddenElements: false,
-		removeLowScoring: false,
-		removeContentPatterns: false,
-		removeSmallImages: false,
-		markdown,
-	});
-	return response.content;
+async function parseWithCanonicalHtml(name: string): Promise<string> {
+	const result = await read(fixture(name), { url: 'https://example.test/math' });
+	if (result.status !== 'success') throw new Error(result.error.message);
+	const exported = exportDocument(result.profile, { format: 'html' });
+	if (exported.status === 'failure') throw new Error(exported.error.message);
+	return exported.output;
 }
 
 /**
@@ -56,19 +48,10 @@ async function parseWithDefuddle(name: string, markdown = false): Promise<string
  * markdown assertions render through the obsidian format.
  */
 async function parseWithObsidianMarkdown(name: string): Promise<string> {
-	const document = parseDocument(fixture(name));
-	const response = await new DefuddleClass(document, {
-		contentSelector: 'article, main, body',
-		removeHiddenElements: false,
-		removeLowScoring: false,
-		removeContentPatterns: false,
-		removeSmallImages: false,
-		url: 'https://example.test/math',
-	}).parseAsync();
-	const built = buildValidatedContentProfile(document, response.content);
-	if (built.status !== 'success') throw new Error('math fixture failed profile validation');
-	const outcome = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, built.profile, 'obsidian');
-	if (outcome.status === 'failure') throw new Error('math fixture export failed');
+	const result = await read(fixture(name), { url: 'https://example.test/math' });
+	if (result.status !== 'success') throw new Error(result.error.message);
+	const outcome = exportDocument(result.profile, { format: 'obsidian' });
+	if (outcome.status === 'failure') throw new Error(outcome.error.message);
 	return outcome.output;
 }
 
@@ -118,9 +101,9 @@ describe('RFC-4402 Story C math family switch', () => {
 		expect(marker?.textContent).toContain('<annotation encoding="application/x-tex">x^2</annotation>');
 	});
 
-	test('wires recovery before hidden removal and exports only normalized math markers', async () => {
-		const html = await parseWithDefuddle('math--katex.html');
-		expect(html).toContain('data-defuddle-math="recovered"');
+	test('wires recovery before hidden removal and exports canonical math nodes', async () => {
+		const html = await parseWithCanonicalHtml('math--katex.html');
+		expect(html).toContain('<math');
 		expect(html).not.toMatch(/class="(?:[^" ]+ )?(?:katex|katex-mathml|katex-html)/i);
 		expect(html).not.toMatch(/<mjx-|class="[^"]*MathJax/i);
 
