@@ -62,7 +62,7 @@ function cleanResult(changed: boolean, status: 'applied' | 'skipped'): HandlerRe
 // ---------------------------------------------------------------------------
 // Example 1 — recover: GitHub markdown alert → standardized callout
 //
-// Extracted from `standardizeCallouts` (src/elements/callouts.ts): a
+// Extracted from the retired legacy callout pass: a
 // `div.markdown-alert` is recovered into the canonical
 // `div[data-callout] > .callout-title + .callout-content` shape before
 // selector removal strips `.markdown-alert` blocks.
@@ -120,7 +120,7 @@ function isMarkdownAlertTitle(element: DomElement): boolean {
 
 /**
  * Example recover handler: recover GitHub markdown alerts into the canonical
- * callout shape. Mirrors the GitHub branch of `standardizeCallouts`.
+ * callout shape. Mirrors the GitHub branch of the retired legacy callout pass.
  */
 export const githubAlertRecoverHandler: HandlerDefinition = {
 	id: 'example.github-alert-recover',

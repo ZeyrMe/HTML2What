@@ -4,7 +4,7 @@
  * Read-only classification of one `DomElement` (RFC-4201 ABI port) into a
  * {@link CalloutEvidence} candidate: GitHub markdown alerts, Bootstrap
  * alerts, Obsidian publish callouts, Hugo/Docsy admonitions and callout
- * asides. Mirrors the classification the legacy `standardizeCallouts`
+ * asides. Mirrors the classification the legacy callout pass
  * performed, plus the Story C additions:
  *
  * - kind mapping through the closed {@link CALLOUT_KIND_SET}; unknown page

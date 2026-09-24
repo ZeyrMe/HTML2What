@@ -2,7 +2,7 @@
 
 父 RFC：[RFC-4405](../rfc/rfc-4405-footnote-callout-family.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：`src/stages/normalize/footnotes.ts`（原 `elements/footnotes.ts`，约 1.4k 行，已迁入 normalize-stage 边界）、`elements/callouts.ts`、`adoptExternalFootnotes`。目标边界：`src/handlers/footnotes/` 与 `callouts/`，共享 Profile refs 而不互相导入实现。
+当前锚点：`src/stages/normalize/footnotes.ts`（原 `elements/footnotes.ts`，约 1.4k 行，已迁入 normalize-stage 边界）、`src/stages/recover/callouts.ts` + `src/handlers/callouts/`（原 `elements/callouts.ts` 已于 RFC-6201 P6.1 删除，零消费退役，fail-closed 证据 `tests/contract/legacy-callout-retirement.test.ts`）、`adoptExternalFootnotes`。目标边界：`src/handlers/footnotes/` 与 `callouts/`，共享 Profile refs 而不互相导入实现。
 
 ## Story A：实现 footnote reference reader
 
@@ -51,7 +51,7 @@
 - 新增 `src/handlers/callouts/evidence-contracts.ts`、`evidence-reader.ts` 与 `recover-handler.ts`（`callout.recover`），通过 RFC-4201 `DomElement` port 识别 GitHub markdown alert、Bootstrap alert、Obsidian publish callout、Hugo/Docsy admonition 与 `aside.callout-*`。
 - 统一重建 `callout` / `callout-title` / `callout-content` 结构；type 使用闭集 kind，未知类型降级为 `note` 并产生 `NORMALIZE_CALLOUT_UNKNOWN_KIND`。标题优先级固定为显式标题元素、`data-callout-title`、kind 默认标题，视觉 class 不进入最终语义。
 - Obsidian 折叠状态转换为 `data-callout-fold`，移除折叠图标并清除 `display:none`，以 `verbatim` protection 保留隐藏内容；handler 对重复运行幂等，对 detached root fail-closed。
-- `recoverCalloutFamily` 已替换 legacy `standardizeCallouts`；`recoverFootnoteFamily` 对整个 content root 单次扫描，使跨分支引用与外部定义建立关系。脚注定义仍由既有标准化逻辑输出，engine-internal marker 不进入 Profile。
+- `recoverCalloutFamily` 已替换 legacy `standardizeCallouts`；旧实现 `src/elements/callouts.ts` 已于 RFC-6201/P6.1 在零消费验证后整体删除（无转发壳/兼容别名，`tests/contract/legacy-callout-retirement.test.ts` 锁定）；`recoverFootnoteFamily` 对整个 content root 单次扫描，使跨分支引用与外部定义建立关系。脚注定义仍由既有标准化逻辑输出，engine-internal marker 不进入 Profile。
 
 ### Story C 独立验收（已通过）
 

@@ -297,7 +297,7 @@ export function createStagePorts(
 			// class-based removals strip `.alert`-style classes — that is when
 			// the source evidence (visual class, title element, fold state) is
 			// still observable and collapsed content has not been deleted by the
-			// hidden filter. This replaces the legacy standardizeCallouts pass.
+			// hidden filter. This replaces the legacy callout pass.
 			input.profileStep('recoverCallouts', () => {
 				if (input.options.standardize) {
 					recoverCalloutFamily(contentElement, input.clone);

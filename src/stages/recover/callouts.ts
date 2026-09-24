@@ -5,7 +5,7 @@
  * subtree through the shared RFC-4201 `StandardDomAdapter` (the same
  * adapter the math/code/media recover passes use — no concrete
  * linkedom/JSDOM import, no host globals, no exporter dependency). This
- * replaces the legacy `standardizeCallouts` pass that used to run in
+ * replaces the legacy callout pass that used to run in
  * `Defuddle.parse()` before hidden/class removals.
  *
  * Ordering contract (mirrors the handler's documented requirement): callout

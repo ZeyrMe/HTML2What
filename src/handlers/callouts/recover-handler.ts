@@ -7,7 +7,7 @@
  * candidate detection, maps the page type/title/content onto the closed
  * callout kind vocabulary and rebuilds the standardized
  * `<div class="callout" data-callout="…">` shape the markdown exporter
- * consumes — byte-compatible with the legacy `standardizeCallouts` output.
+ * consumes — byte-compatible with the retired legacy callout pass output.
  *
  * Scope guards (mirroring the math/code/media/footnotes family handlers):
  * - Closed kind mapping: unknown page types degrade to `note` with a
