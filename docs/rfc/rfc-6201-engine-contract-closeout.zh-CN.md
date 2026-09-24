@@ -154,7 +154,7 @@ export -> ExportResult
 - 删除旧 DOM/response adapter 依赖。
 - 保持 retry、cancellation、observer、timing 等基础设施语义可观测。
 
-当前进度：export port 已输出 `CanonicalStageExport`，不再 import 或构造 `DefuddleResponse`；五阶段输入已迁移到 DOM-free 闭集 `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`，`pageMetaTags` 依赖已移出 stage port，封面图升级改经 `CoverImageUpgradeBridge` 回写）。CLI 与 website worker 生产路径也已改为 `read -> ValidatedDocumentProfile -> exportDocument`，CLI/website 的 JSON、HTML、Markdown 和 frontmatter 均只接受 canonical profile/claims；website playground 直接调用同一 DOM-free exporter，不再手写第二套 Profile renderer。其余阶段仍复用 legacy DOM 算法，source/runtime adapter 与 `standardize` 仍未拆解，因此只完成边界子步骤；media family 已通过 canonical adapter 到 Profile/exporter 的专项接线，不再依赖旧 source/poster 兼容语义。
+当前进度：export port 已输出 `CanonicalStageExport`，不再 import 或构造 `DefuddleResponse`；五阶段输入已迁移到 DOM-free 闭集 `CanonicalStageInputMetadata` 与阶段专用 `CanonicalStageOptions`（`src/stages/canonical-input.ts`，`pageMetaTags` 依赖已移出 stage port，封面图升级改经 `CoverImageUpgradeBridge` 回写）。CLI 与 website worker 生产路径也已改为 `read -> ValidatedDocumentProfile -> exportDocument`，CLI/website 的 JSON、HTML、Markdown 和 frontmatter 均只接受 canonical profile/claims；website playground 直接调用同一 DOM-free exporter，不再手写第二套 Profile renderer。其余阶段仍复用 legacy DOM 算法，source/runtime adapter 与 `standardize` 仍未拆解，因此只完成边界子步骤；media family 已通过 canonical adapter 到 Profile/exporter 的专项接线，不再依赖旧 source/poster 兼容语义。
 
 ### Story D：删除 legacy runtime、门禁和迁移材料（`in-progress`）
 

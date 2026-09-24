@@ -26,6 +26,24 @@ export interface CanonicalStageInputMetadata extends CanonicalStageMetadata {
 	readonly image: string;
 }
 
+/**
+ * Closed stage-only option view. The five ports must not receive the full
+ * public/legacy option bag; application code may still pass a wider object
+ * structurally, but stage code can only consume these fields.
+ */
+export interface CanonicalStageOptions {
+	readonly url?: string;
+	readonly contentSelector?: string;
+	readonly removeExactSelectors?: boolean;
+	readonly removePartialSelectors?: boolean;
+	readonly removeHiddenElements?: boolean;
+	readonly removeLowScoring?: boolean;
+	readonly removeSmallImages?: boolean;
+	readonly removeContentPatterns?: boolean;
+	readonly standardize?: boolean;
+	readonly profile?: boolean;
+}
+
 /** Mutable holder for the cover-image upgrade written by the normalize stage. */
 export interface CoverImageUpgradeBridge {
 	current: string;

@@ -49,6 +49,7 @@ describe('RFC-6201 canonical stage input metadata', () => {
 
 	test('stage ports no longer depend on legacy metadata or page meta tags', () => {
 		const source = readFileSync(new URL('../../src/stages/ports.ts', import.meta.url), 'utf8');
+		expect(source).not.toMatch(/import[\s\S]*DefuddleOptions/);
 		expect(source).not.toMatch(/import[^\n]*DefuddleMetadata/);
 		expect(source).not.toMatch(/import[^\n]*MetaTagItem/);
 		expect(source).not.toContain('pageMetaTags');

@@ -26,10 +26,10 @@
  * - export: sanitize, serialize, and emit a canonical stage payload.
  */
 
-import type { DefuddleOptions } from '../types';
 import type { CanonicalStageExport } from '../application/contracts/canonical-extraction';
 import type {
 	CanonicalStageInputMetadata,
+	CanonicalStageOptions,
 	CoverImageUpgradeBridge
 } from './canonical-input';
 import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
@@ -97,7 +97,7 @@ export interface PipelineAttemptInput {
 	/** Per-attempt working clone; the removal steps mutate it. */
 	readonly clone: Document;
 	/** Merged options: defaults + caller options + retry/extractor overrides. */
-	readonly options: DefuddleOptions;
+	readonly options: CanonicalStageOptions;
 	/** Canonical stage metadata view; DOM-free closed set (RFC-6201 Story C). */
 	readonly metadata: CanonicalStageInputMetadata;
 	/** Cached schema.org data (extracted before scripts are stripped). */
@@ -132,7 +132,7 @@ export interface StageHost {
 	readonly doc: Document;
 	readonly sourceDoc: Document;
 	readonly context: ProcessingContext;
-	readonly options: DefuddleOptions;
+	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 
 	_log(...args: unknown[]): void;
 	adoptExternalFootnotes(mainContent: Element, root: Document | Element): void;

@@ -32,7 +32,7 @@
 
 交付：`find -> recover -> filter -> normalize -> export` 传递明确阶段对象；最终 stage ports 不再包装 legacy DOM/response 算法。
 
-当前进度：export port 已不再 import 或构造 `DefuddleResponse`，改为输出 `CanonicalStageExport`；五阶段输入已迁移到 DOM-free 闭集 `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`），`pageMetaTags` 依赖移出 stage port，封面图升级改经 `CoverImageUpgradeBridge` 回写，`standardizeContent` 收窄为 `{ title }`；CLI 与 website worker 生产路径已改为 `read -> ValidatedDocumentProfile -> exportDocument`，CLI/website 的 JSON、HTML、Markdown 和 frontmatter 均只接受 canonical profile/claims，website playground 直接复用 `exportDocument` 而不再手写 renderer。其余阶段仍复用 legacy DOM 步骤，因此只完成边界子步骤。
+当前进度：export port 已不再 import 或构造 `DefuddleResponse`，改为输出 `CanonicalStageExport`；五阶段输入已迁移到 DOM-free 闭集 `CanonicalStageInputMetadata` 与 `CanonicalStageOptions`（`src/stages/canonical-input.ts`），`pageMetaTags` 依赖移出 stage port，封面图升级改经 `CoverImageUpgradeBridge` 回写，`standardizeContent` 收窄为 `{ title }`；CLI 与 website worker 生产路径已改为 `read -> ValidatedDocumentProfile -> exportDocument`，CLI/website 的 JSON、HTML、Markdown 和 frontmatter 均只接受 canonical profile/claims，website playground 直接复用 `exportDocument` 而不再手写 renderer。其余阶段仍复用 legacy DOM 步骤，因此只完成边界子步骤。
 
 当前证据：`tests/contract/rfc-6201-stage-export.test.ts`、`tests/contract/rfc-6201-stage-input.test.ts`、`tests/cli-contract.test.ts`、`tests/cli.test.ts`、`tests/debug.test.ts`、`tests/contract/hard-fork-golden.test.ts`；全量回归 160 个测试文件 / 1269 个测试。完整 stage contract、observer/timing、failure propagation、Profile validation 和 exporter integration 仍待完成。
 
