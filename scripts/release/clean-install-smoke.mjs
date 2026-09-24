@@ -28,9 +28,7 @@ const EXPORT_CHECKS = PUBLIC_ENTRYPOINTS.map((entry) => ({
 	script:
 		entry.check === 'named'
 			? "typeof m.read === 'function' && typeof m.exportDocument === 'function'"
-			: entry.check === 'compatibility'
-				? "typeof m.checkCompatibility === 'function' && typeof m.CURRENT_COMPATIBILITY_MANIFEST === 'object'"
-				: "typeof m.default === 'function'",
+			: "typeof m.default === 'function'",
 }));
 
 function fail(message) {
