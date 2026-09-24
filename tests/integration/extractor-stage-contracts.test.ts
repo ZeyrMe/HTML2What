@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { Defuddle } from '../helpers/legacy-facade';
+import { createApplicationExtraction } from '../../src/application/extract';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
 import { adaptExtractorSource } from '../../src/extractors/source-adapter';
@@ -142,7 +142,14 @@ describe('RFC-2201 Story C legacy extractor source adapter', () => {
 });
 
 describe('RFC-2201 Story C extractor integration', () => {
-	test('runs contentSelector through the existing pipeline and keeps extractor metadata', () => {
+	// RFC-6201 Story D batch 4 — migrated off `tests/helpers/legacy-facade`:
+	// the pipeline is consumed through the application canonical extraction
+	// boundary (`extractCanonicalAsync`, the same boundary hard-fork `read`
+	// uses), so no legacy `Defuddle` response escapes this test. The legacy
+	// `content`/`title`/`site` response fields map onto the canonical
+	// `contentHtml`/`metadata` payload; `extractorType` stays a canonical
+	// extraction field and is not promoted to the public read/export API.
+	test('runs contentSelector through the existing pipeline and keeps extractor metadata', async () => {
 		const document = parseDocument(`
 			<html><body>
 				<article id="extractor-target"><p>SELECTOR_MARKER ${LONG_TEXT}</p></article>
@@ -153,18 +160,25 @@ describe('RFC-2201 Story C extractor integration', () => {
 			(doc, url, schemaOrgData, options) => new SelectorFixtureExtractor(doc, url, schemaOrgData, options)
 		);
 
-		const result = new Defuddle(document, { url: URL_, useAsync: false }).parse();
+		const extraction = createApplicationExtraction({
+			document,
+			url: URL_,
+			options: { url: URL_, useAsync: false },
+		});
+		const result = await extraction.extractCanonicalAsync();
 
-		expect(result.content).toContain('SELECTOR_MARKER');
-		expect(result.content).not.toContain('HTML path must not win');
-		expect(result.content).not.toContain('OUTSIDE_MARKER');
-		expect(result.title).toBe('Selector title');
-		expect(result.site).toBe('Selector site');
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') throw new Error('expected canonical extraction success');
+		expect(result.contentHtml).toContain('SELECTOR_MARKER');
+		expect(result.contentHtml).not.toContain('HTML path must not win');
+		expect(result.contentHtml).not.toContain('OUTSIDE_MARKER');
+		expect(result.metadata.title).toBe('Selector title');
+		expect(result.metadata.site).toBe('Selector site');
 		expect(result.extractorType).toBe('selectorfixture');
 		expect(findExtractor).toHaveBeenCalledTimes(1);
 	});
 
-	test('keeps contentHtml on the direct sanitized extractor path', () => {
+	test('keeps contentHtml on the direct sanitized extractor path', async () => {
 		const document = parseDocument(`
 			<html><body><article><p>SOURCE_PAGE_MARKER ${LONG_TEXT}</p></article></body></html>
 		`, URL_);
@@ -172,19 +186,26 @@ describe('RFC-2201 Story C extractor integration', () => {
 			(doc, url, schemaOrgData, options) => new HtmlFixtureExtractor(doc, url, schemaOrgData, options)
 		);
 
-		const result = new Defuddle(document, { url: URL_, useAsync: false }).parse();
+		const extraction = createApplicationExtraction({
+			document,
+			url: URL_,
+			options: { url: URL_, useAsync: false },
+		});
+		const result = await extraction.extractCanonicalAsync();
 
-		expect(result.content).toContain('word219');
-		expect(result.content).not.toContain('SOURCE_PAGE_MARKER');
-		expect(result.content).not.toMatch(/\sonerror=/i);
-		expect(result.content).not.toMatch(/javascript\s*:/i);
-		expect(result.title).toBe('HTML title');
-		expect(result.site).toBe('HTML site');
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') throw new Error('expected canonical extraction success');
+		expect(result.contentHtml).toContain('word219');
+		expect(result.contentHtml).not.toContain('SOURCE_PAGE_MARKER');
+		expect(result.contentHtml).not.toMatch(/\sonerror=/i);
+		expect(result.contentHtml).not.toMatch(/javascript\s*:/i);
+		expect(result.metadata.title).toBe('HTML title');
+		expect(result.metadata.site).toBe('HTML site');
 		expect(result.extractorType).toBe('htmlfixture');
 		expect(findExtractor).toHaveBeenCalledTimes(1);
 	});
 
-	test('falls back to automatic location when an extractor selector misses', () => {
+	test('falls back to automatic location when an extractor selector misses', async () => {
 		const document = parseDocument(`
 			<html><body><article><p>AUTO_FALLBACK_MARKER ${LONG_TEXT}</p></article></body></html>
 		`, URL_);
@@ -192,17 +213,24 @@ describe('RFC-2201 Story C extractor integration', () => {
 			(doc, url, schemaOrgData, options) => new MissingSelectorFixtureExtractor(doc, url, schemaOrgData, options)
 		);
 
-		const result = new Defuddle(document, { url: URL_, useAsync: false }).parse();
+		const extraction = createApplicationExtraction({
+			document,
+			url: URL_,
+			options: { url: URL_, useAsync: false },
+		});
+		const result = await extraction.extractCanonicalAsync();
 
-		expect(result.content).toContain('AUTO_FALLBACK_MARKER');
-		expect(result.content).not.toContain('HTML fallback must not win');
-		expect(result.title).toBe('Fallback title');
-		expect(result.site).toBe('Fallback site');
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') throw new Error('expected canonical extraction success');
+		expect(result.contentHtml).toContain('AUTO_FALLBACK_MARKER');
+		expect(result.contentHtml).not.toContain('HTML fallback must not win');
+		expect(result.metadata.title).toBe('Fallback title');
+		expect(result.metadata.site).toBe('Fallback site');
 		expect(result.extractorType).toBe('missingselectorfixture');
 		expect(findExtractor).toHaveBeenCalledTimes(1);
 	});
 
-	test('keeps extractor metadata when an invalid selector reaches error fallback', () => {
+	test('keeps extractor metadata when an invalid selector reaches error fallback', async () => {
 		const document = parseDocument(`
 			<html><body><article><p>ERROR_FALLBACK_MARKER ${LONG_TEXT}</p></article></body></html>
 		`, URL_);
@@ -210,12 +238,19 @@ describe('RFC-2201 Story C extractor integration', () => {
 			(doc, url, schemaOrgData, options) => new InvalidSelectorFixtureExtractor(doc, url, schemaOrgData, options)
 		);
 
-		const result = new Defuddle(document, { url: URL_, useAsync: false }).parse();
+		const extraction = createApplicationExtraction({
+			document,
+			url: URL_,
+			options: { url: URL_, useAsync: false },
+		});
+		const result = await extraction.extractCanonicalAsync();
 
-		expect(result.content).toContain('ERROR_FALLBACK_MARKER');
-		expect(result.content).not.toContain('HTML fallback must not win');
-		expect(result.title).toBe('Invalid selector title');
-		expect(result.site).toBe('Invalid selector site');
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') throw new Error('expected canonical extraction success');
+		expect(result.contentHtml).toContain('ERROR_FALLBACK_MARKER');
+		expect(result.contentHtml).not.toContain('HTML fallback must not win');
+		expect(result.metadata.title).toBe('Invalid selector title');
+		expect(result.metadata.site).toBe('Invalid selector site');
 		expect(result.extractorType).toBe('invalidselectorfixture');
 		expect(findExtractor).toHaveBeenCalledTimes(1);
 	});
