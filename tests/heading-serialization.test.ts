@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
-import { headingRules } from '../src/elements/headings';
+import { headingRules } from '../src/stages/normalize/headings';
 
 describe.each(['linkedom', 'jsdom'])('heading serialization with %s', implementation => {
 	it.each([1, 2, 3, 4, 5, 6])('serializes cleaned h%i tags in lowercase', level => {

@@ -1,4 +1,4 @@
-import { ALLOWED_ATTRIBUTES } from "../constants";
+import { ALLOWED_ATTRIBUTES } from "../../constants";
 
 /**
  * Remove permalink anchors from headings and definition terms.

@@ -178,7 +178,7 @@ export const githubAlertRecoverHandler: HandlerDefinition = {
 // Example 2 — normalize: remove permalink anchors from headings
 //
 // Extracted from `removePermalinkAnchors` / `isPermalinkAnchor`
-// (src/elements/headings.ts): heading-internal anchors whose only purpose is
+// (src/stages/normalize/headings.ts): heading-internal anchors whose only purpose is
 // navigation (`#fragment` hrefs, permalink classes, lone symbols) are
 // dropped so the heading text survives Markdown export cleanly.
 // ---------------------------------------------------------------------------

@@ -14,7 +14,7 @@ import {
 	TW_ARBITRARY_RE
 } from './constants';
 
-import { headingRules, removePermalinkAnchors, isPermalinkAnchor } from './elements/headings';
+import { headingRules, removePermalinkAnchors, isPermalinkAnchor } from './stages/normalize/headings';
 import { imageRules } from './elements/images';
 import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug, normalizeText } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
