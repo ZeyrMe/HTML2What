@@ -20,6 +20,7 @@ import { blockRules, type StandardizationRule } from './stages/normalize/blocks'
 import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './stages/normalize/cleanup';
 import { removeEmptyLines, standardizeSpaces } from './stages/normalize/whitespace';
 import { replaceCustomElements } from './stages/normalize/custom-elements';
+import { unwrapLayoutTables } from './stages/normalize/tables';
 import { convertDataAsSpans, convertBlockSpans } from './stages/normalize/spans';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
@@ -86,7 +87,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 		step('replaceCustomElements', () => replaceCustomElements(element, doc, debug));
 		step('convertDataAsSpans', () => convertDataAsSpans(element, doc, debug));
 		step('convertBlockSpans', () => convertBlockSpans(element, doc, debug));
-		step('unwrapLayoutTables', () => unwrapLayoutTables(element));
+		step('unwrapLayoutTables', () => unwrapLayoutTables(element, debug));
 		step('flattenWrapperElements[1]', () => flattenWrapperElements(element, doc));
 		step('removePermalinkAnchors', () => removePermalinkAnchors(element));
 		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
@@ -151,7 +152,9 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 // by the move, and debug is passed explicitly. Likewise `removeTrailingHeadings`
 // now lives in ./stages/normalize/headings (debug passed explicitly) and
 // `replaceCustomElements` now lives in ./stages/normalize/custom-elements
-// (debug passed explicitly; boundary move, algorithm unchanged).
+// (debug passed explicitly; boundary move, algorithm unchanged), and
+// `unwrapLayoutTables` now lives in ./stages/normalize/tables (debug passed
+// explicitly; boundary move, algorithm unchanged).
 
 // Keep the extractor's own class tokens and drop the page's. Returns the new
 // attribute value, or '' when nothing survives.
@@ -249,44 +252,6 @@ function unwrapElement(el: Element): void {
 		el.parentNode?.insertBefore(el.firstChild, el);
 	}
 	el.remove();
-}
-
-/**
- * Replace layout-only tables with their content. After selector removal,
- * some tables end up with only one non-empty cell (e.g. a TOC cell was
- * emptied). If that cell holds a single block element, the table is just
- * a layout wrapper and should be unwrapped.
- */
-function unwrapLayoutTables(element: Element): void {
-	const tables = Array.from(element.querySelectorAll('table'));
-	let count = 0;
-
-	for (const table of tables) {
-		if (!table.parentNode) continue;
-
-		// Skip data tables with explicit structure hints
-		if (table.querySelector('thead, tfoot, th, caption')) continue;
-
-		// Only check direct cells to avoid matching nested tables
-		const cells = Array.from(table.querySelectorAll(':scope > tbody > tr > td, :scope > tr > td'));
-		const nonEmptyCells = cells.filter(td => td.textContent?.trim());
-
-		if (nonEmptyCells.length !== 1) continue;
-
-		const cell = nonEmptyCells[0];
-		if (!cell) continue;
-		const children = Array.from(cell.children).filter(
-			c => c.textContent?.trim()
-		);
-
-		const onlyChild = children[0];
-		if (children.length === 1 && onlyChild && BLOCK_LEVEL_ELEMENTS.has(onlyChild.tagName.toLowerCase())) {
-			table.replaceWith(onlyChild);
-			count++;
-		}
-	}
-
-	logDebug(_debug, 'Unwrapped layout tables:', count);
 }
 
 /**
