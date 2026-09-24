@@ -3,7 +3,11 @@ import { JSDOM } from 'jsdom';
 import { createParser } from '../website/src/client/parser';
 import { getPlaygroundPage } from '../website/src/playground';
 
-const result = (content: string) => Response.json({ content, contentHtml: `<p>${content}</p>`, title: content });
+const result = (content: string) => Response.json({
+	status: 'success',
+	profile: { content },
+	diagnostics: [],
+});
 function deferred() {
 	let settle: ((value: Response) => void) | undefined;
 	const promise = new Promise<Response>(done => { settle = done; });
@@ -34,7 +38,9 @@ describe('playground live parsing', () => {
 		expect(onResult).toHaveBeenCalledTimes(1);
 		const parsedResult = onResult.mock.calls[0]?.[0];
 		if (!parsedResult) throw new Error('Expected parser result');
-		expect(parsedResult.content).toBe('current');
+		expect(parsedResult.status).toBe('success');
+		expect(parsedResult.profile.content).toBe('current');
+		expect(parsedResult.diagnostics).toEqual([]);
 		expect(onState).toHaveBeenLastCalledWith('success');
 	});
 	it('does not restore output after clearing a pending parse', async () => {
@@ -57,7 +63,10 @@ describe('playground live parsing', () => {
 		expect(onResult).toHaveBeenLastCalledWith(null);
 		await parser.parse('<p>Recovered</p>');
 		expect(onState).toHaveBeenLastCalledWith('success');
-		expect(onResult.mock.calls.at(-1)?.[0].content).toBe('Recovered');
+		const recovered = onResult.mock.calls.at(-1)?.[0];
+		if (!recovered) throw new Error('Expected recovered parser result');
+		expect(recovered.status).toBe('success');
+		expect(recovered.profile.content).toBe('Recovered');
 	});
 	it('clears empty input without making a request', async () => {
 		const onResult = vi.fn(), onState = vi.fn(), request = vi.fn();
