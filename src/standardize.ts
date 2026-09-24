@@ -17,7 +17,8 @@ import {
 import { headingRules, removePermalinkAnchors, standardizeHeadingTitles } from './stages/normalize/headings';
 import { imageRules } from './stages/normalize/images';
 import { blockRules, type StandardizationRule } from './stages/normalize/blocks';
-import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
+import { removeHtmlComments, removeOrphanedDividers } from './stages/normalize/cleanup';
+import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
 
@@ -73,7 +74,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 
 	step('standardizeDropCaps', () => standardizeDropCaps(element));
 	step('standardizeSpaces', () => standardizeSpaces(element));
-	step('removeHtmlComments', () => removeHtmlComments(element));
+	step('removeHtmlComments', () => removeHtmlComments(element, debug));
 	step('standardizeHeadings', () => standardizeHeadingTitles(element, metadata.title, doc));
 	step('standardizeElements', () => standardizeElements(element, doc, subProfile));
 	step('resolveSvgColors', () => resolveSvgColors(element, doc));
@@ -222,71 +223,6 @@ function removeTrailingHeadings(element: Element): void {
 	if (removedCount > 0) {
 		logDebug(_debug, 'Removed trailing headings:', removedCount);
 	}
-}
-
-export function removeOrphanedDividers(element: Element): void {
-	// Remove leading <hr> elements (skipping whitespace text nodes)
-	while (true) {
-		let node = element.firstChild;
-		while (node && isTextNode(node) && !(node.textContent || '').trim()) {
-			node = node.nextSibling;
-		}
-		if (node && isElement(node) && (node as Element).tagName.toLowerCase() === 'hr') {
-			(node as Element).remove();
-		} else {
-			break;
-		}
-	}
-
-	// Remove trailing <hr> elements (skipping whitespace text nodes)
-	while (true) {
-		let node = element.lastChild;
-		while (node && isTextNode(node) && !(node.textContent || '').trim()) {
-			node = node.previousSibling;
-		}
-		if (node && isElement(node) && (node as Element).tagName.toLowerCase() === 'hr') {
-			(node as Element).remove();
-		} else {
-			break;
-		}
-	}
-
-	// Collapse consecutive <hr> elements (skipping whitespace text nodes between them)
-	for (const hr of element.querySelectorAll('hr')) {
-		if (!hr.parentNode) continue;
-		let node: Node | null = hr.nextSibling;
-		while (node) {
-			if (isTextNode(node) && !(node.textContent || '').trim()) {
-				node = node.nextSibling;
-				continue;
-			}
-			if (isElement(node) && (node as Element).tagName === 'HR') {
-				const next = node.nextSibling;
-				(node as Element).remove();
-				node = next;
-				continue;
-			}
-			break;
-		}
-	}
-}
-
-function removeHtmlComments(element: Element): void {
-	let removedCount = 0;
-	const doc = element.ownerDocument;
-
-	// Use TreeWalker to find comment nodes directly (O(n) instead of O(n*m))
-	const walker = doc.createTreeWalker(element, 128 /* NodeFilter.SHOW_COMMENT */);
-	const comments: Node[] = [];
-	while (walker.nextNode()) {
-		comments.push(walker.currentNode);
-	}
-	for (const node of comments) {
-		node.parentNode?.removeChild(node);
-		removedCount++;
-	}
-
-	logDebug(_debug, 'Removed HTML comments:', removedCount);
 }
 
 // Keep the extractor's own class tokens and drop the page's. Returns the new

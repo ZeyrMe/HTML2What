@@ -1,7 +1,7 @@
 import { FOOTNOTE_LIST_SELECTORS, FOOTNOTE_INLINE_REFERENCES, BLOCK_LEVEL_ELEMENTS } from '../../constants';
 import { transferContent, parseHTML, serializeHTML, getClassName } from '../../utils/dom';
 import { isElement, isTextNode } from '../../utils';
-import { removeOrphanedDividers } from '../../standardize';
+import { removeOrphanedDividers } from './cleanup';
 
 /**
  * RFC-6201 normalize-stage footnote pass.
