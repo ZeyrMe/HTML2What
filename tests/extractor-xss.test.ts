@@ -1,8 +1,9 @@
 import { describe, test, expect } from 'vitest';
-// Load the application extraction chain before the extractors: importing
-// `ConversationExtractor` first would enter the module cycle
-// (_conversation -> extraction-session -> extractor-runner -> registry ->
-// chatgpt -> _conversation) at the wrong entry and hit a TDZ `extends`.
+// Load the application extraction chain first for import-order stability:
+// extract() output is later sanitized/normalized by the application
+// extraction path (registry -> conversation extractors -> _conversation),
+// and priming that entry avoids evaluating a shared module cycle at the
+// wrong entry point.
 import '../src/application/extract';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
 import { canonicalContentHtml } from './helpers';
@@ -76,10 +77,11 @@ describe('Extractor output XSS sanitization (GHSA-jg4p-g6xj-4qmf)', () => {
 // data-* attributes, and footnote URLs. Per CLAUDE.md every one of those must
 // be escaped at the point of interpolation.
 //
-// End-to-end this is currently masked. extract() re-parses the result through a
-// nested Defuddle pass whose attribute strip removes anything injected. That
-// backstop is not the guarantee (it can be reordered or bypassed by a future
-// caller), so the property is asserted here, on the markup the method emits.
+// End-to-end this is masked: the application extraction path re-parses and
+// sanitizes the emitted HTML before export, and that pass's attribute strip
+// removes anything injected. That backstop is not the guarantee (it can be
+// reordered or bypassed by a future caller), so the property is asserted
+// here, on the markup the method emits.
 describe('ConversationExtractor markup escaping', () => {
 	// Minimal concrete subclass: createContentHtml is protected and takes its
 	// inputs directly, so no DOM is needed to exercise it.

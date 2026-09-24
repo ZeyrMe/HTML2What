@@ -4,13 +4,12 @@ import { parseDocument, canonicalContentHtml } from './helpers';
 /**
  * Regression test for #298.
  *
- * ConversationExtractor.extract() builds a scratch document to re-clean the
- * formatted message HTML. linkedom does not provide
- * `document.implementation.createHTMLDocument`, so the extractor must fall back
- * to `document.defaultView.DOMParser`. Before the fallback existed the extractor
- * threw `TypeError: undefined is not an object (evaluating
- * 'this.document.implementation.createHTMLDocument')`, logged a stack trace via
- * console.error, and silently fell back to the generic extractor.
+ * ConversationExtractor.extract() generates the conversation HTML directly
+ * from the parsed page document (no scratch document is built anymore; the
+ * RFC-6201 direct-output change removed the nested re-clean pass). linkedom
+ * never needs `document.implementation.createHTMLDocument` on this path, so
+ * the historical #298 crash (`this.document.implementation.
+ * createHTMLDocument` being undefined) must never reappear.
  */
 describe('ConversationExtractor on linkedom (#298)', () => {
 	test('Claude share page extracts without crashing and uses the conversation extractor', async () => {

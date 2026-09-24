@@ -1,5 +1,5 @@
 import { ConversationExtractor } from './_conversation';
-import { ExtractorOptions } from './_base';
+import type { SourceExtractorOptions } from '../sources/contracts';
 import { ConversationMessage, ConversationMetadata, Footnote } from './conversation-contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 
@@ -10,7 +10,7 @@ export class GrokExtractor extends ConversationExtractor {
 	private footnotes: Footnote[];
 	private footnoteCounter: number;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.messageBubbles = document.querySelectorAll(this.messageContainerSelector);
 		this.footnotes = [];

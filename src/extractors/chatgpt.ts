@@ -1,5 +1,5 @@
 import { ConversationExtractor } from './_conversation';
-import { ExtractorOptions } from './_base';
+import type { SourceExtractorOptions } from '../sources/contracts';
 import { ConversationMessage, ConversationMetadata, Footnote } from './conversation-contracts';
 import { parseHTML, serializeHTML, escapeHtml } from '../utils/dom';
 
@@ -9,7 +9,7 @@ export class ChatGPTExtractor extends ConversationExtractor {
 	private footnoteCounter: number;
 	private cachedMessages: ConversationMessage[] | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.turns = document.querySelectorAll('[data-testid^="conversation-turn-"]');
 		this.footnotes = [];

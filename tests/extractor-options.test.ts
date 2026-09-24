@@ -1,7 +1,8 @@
 import { describe, test, expect, vi } from 'vitest';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
 import { ExtractorRegistry } from '../src/extractor-registry';
-import { BaseExtractor, ExtractorOptions } from '../src/extractors/_base';
+import { BaseExtractor } from '../src/extractors/_base';
+import type { SourceExtractorOptions } from '../src/sources/contracts';
 import { RedditExtractor } from '../src/extractors/reddit';
 import { TwitterExtractor } from '../src/extractors/twitter';
 import { XArticleExtractor } from '../src/extractors/x-article';
@@ -18,7 +19,7 @@ type ExtractorConstructor = new (
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
-	options?: ExtractorOptions
+	options?: SourceExtractorOptions
 ) => BaseExtractor;
 
 // Every extractor the registry can construct with four arguments. A narrower
@@ -63,7 +64,7 @@ describe('extractor constructors forward schemaOrgData and options', () => {
 	test.each(EXTRACTORS)('%s', (_name, Extractor) => {
 		const document = parseLinkedomHTML('<html><body></body></html>');
 		const schemaOrgData = { '@type': 'Article' };
-		const options: ExtractorOptions = { includeReplies: false, language: 'fr' };
+		const options: SourceExtractorOptions = { includeReplies: false, language: 'fr' };
 
 		const instance = new Extractor(document, 'https://example.com/', schemaOrgData, options);
 
@@ -75,7 +76,7 @@ describe('extractor constructors forward schemaOrgData and options', () => {
 		const Extractor = await loadExtractor();
 		const document = parseLinkedomHTML('<html><body></body></html>');
 		const schemaOrgData = { '@type': 'Article' };
-		const options: ExtractorOptions = { includeReplies: false, language: 'fr' };
+		const options: SourceExtractorOptions = { includeReplies: false, language: 'fr' };
 
 		const instance = new Extractor(document, 'https://example.com/', schemaOrgData, options);
 

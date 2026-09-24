@@ -1,10 +1,40 @@
-import { BaseExtractor } from './_base';
 import { ConversationMessage, ConversationMetadata, Footnote } from './conversation-contracts';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { countHtmlWords } from '../utils';
 
-export abstract class ConversationExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: the conversation-family base is now a
+ * source-owned abstract extractor implementing the closed `SourceExtractor`
+ * structural contract directly (src/sources/contracts.ts). It deliberately
+ * owns only the conversation-family context — the working document, the
+ * page URL, schema.org data, and the source extractor options — and is NOT
+ * a subclass of the legacy extractor base (`src/extractors/_base.ts`) nor
+ * a compatibility adapter. The remaining concrete extractors stay on the
+ * legacy base until their own migrations.
+ */
+export abstract class ConversationExtractor {
+	protected document: Document;
+	protected url: string;
+	protected schemaOrgData?: unknown;
+	protected options: SourceExtractorOptions;
+
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.schemaOrgData = schemaOrgData;
+		this.options = options || {};
+	}
+
+	get extractorOptions(): Readonly<SourceExtractorOptions> {
+		return this.options;
+	}
+
+	get schemaData(): unknown {
+		return this.schemaOrgData;
+	}
+
+	abstract canExtract(): boolean;
 	protected abstract extractMessages(): ConversationMessage[];
 	protected abstract getMetadata(): ConversationMetadata;
 	protected getFootnotes(): Footnote[] {
@@ -37,6 +67,18 @@ export abstract class ConversationExtractor extends BaseExtractor {
 				wordCount: wordCount > 0 ? wordCount.toString() : '',
 			}
 		};
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 
 	protected createContentHtml(messages: ConversationMessage[], footnotes: Footnote[]): string {

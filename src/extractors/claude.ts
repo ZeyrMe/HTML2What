@@ -1,12 +1,12 @@
 import { ConversationExtractor } from './_conversation';
-import { ExtractorOptions } from './_base';
+import type { SourceExtractorOptions } from '../sources/contracts';
 import { ConversationMessage, ConversationMetadata } from './conversation-contracts';
 import { serializeHTML } from '../utils/dom';
 
 export class ClaudeExtractor extends ConversationExtractor {
 	private articles: NodeListOf<Element> | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		// Find all message blocks - both user and assistant messages
 		this.articles = document.querySelectorAll('div[data-testid="user-message"], div[data-testid="assistant-message"], div.font-claude-response');

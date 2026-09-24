@@ -1,5 +1,5 @@
 import { ConversationExtractor } from './_conversation';
-import { ExtractorOptions } from './_base';
+import type { SourceExtractorOptions } from '../sources/contracts';
 import { ConversationMessage, ConversationMetadata, Footnote } from './conversation-contracts';
 import { parseHTML, serializeHTML, escapeHtml } from '../utils/dom';
 
@@ -8,7 +8,7 @@ export class GeminiExtractor extends ConversationExtractor {
 	private footnotes: Footnote[];
 	private messageCount: number | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
 		super(document, url, schemaOrgData, options);
 		this.conversationContainers = document.querySelectorAll('div.conversation-container');
 		this.footnotes = [];
