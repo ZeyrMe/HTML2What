@@ -65,7 +65,7 @@ exporter 只接受新 `ValidatedDocumentProfile`。旧 `legacy-markdown` flavor�
 - `retirement`：旧入口、旧输出、旧 adapter、旧版本 gate、迁移 harness 和 rollback material 删除完成。
 - `rebaseline`：新 golden、性能基线、发布入口和文档已重新验收。
 
-当前状态（2026-09-24）：root/browser/node/hardfork 公共入口已完成硬分叉切换，类型、构建和全量回归通过；但 `DefuddleResponse`、legacy ExtractionSession 职责和 stage adapter 仍存在于生产内部。RFC-6201 的四个 Story 完成后，才能把 P6.1 标记为 `implemented`。
+当前状态（2026-09-24）：root/browser/node/hardfork 公共入口已完成硬分叉切换，类型、构建和全量回归通过；公共 `read`、CLI 生产路径与 ConversationExtractor 也已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse` 消费。但 `src/defuddle.ts` 本体、ExtractionSession 的 legacy projection/`runAttempt()`/async compatibility、`website/src/convert.ts`、legacy tests/fixtures 和旧 compatibility harness/gates 仍存在于生产与测试内部。RFC-6201 的四个 Story 完成后，才能把 P6.1 标记为 `implemented`。
 
 ## 回滚策略
 

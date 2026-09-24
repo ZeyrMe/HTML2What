@@ -12,7 +12,7 @@
 
 验收：contract tests 覆盖 success/lossy/failure union、schema/version、source failure、capability/degradation 和 deterministic golden。
 
-完成证据：`tests/contract/rfc-6201-contract.test.ts`、`tests/contract/hard-fork-contract.test.ts`、`tests/contract/hard-fork-golden.test.ts`；定向验收 27/27，全量回归 150 个测试文件 / 1227 个测试，`npm run typecheck`、`npm run release:check`、`npm run release:drill` 均通过。
+完成证据：`tests/contract/rfc-6201-contract.test.ts`、`tests/contract/hard-fork-contract.test.ts`、`tests/contract/hard-fork-golden.test.ts`；验收当时定向 27/27，全量回归 150 个测试文件 / 1227 个测试，`npm run typecheck`、`npm run release:check`、`npm run release:drill` 均通过。
 
 ## Story B：canonical IR 与 ExtractionSession 迁移
 
@@ -22,9 +22,9 @@
 
 验收：source/session contract、no-mutate、cancellation、diagnostics、attempt policy 和旧 response 零生产引用。
 
-当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；stage export、同步 extractor 和 async extractor 输出已改为进入独立的 `CanonicalStageExport`，retry policy 的事实输入已收口为 `CanonicalAttemptFacts`，同步 policy 已直接消费 canonical attempt，legacy projection 已集中到 application-owned `src/application/canonical-projection.ts`。`ExtractionSession.runAttempt()` 和 legacy facade 仍保留作为最终投影/历史路径，因此 session 的投影边界和旧 response assembly 尚未退役。
+当前进度：已建立 DOM-free `CanonicalExtractionResult` 闭集 union，并让 hard-fork `read` 通过 `extractCanonicalAsync` 消费；stage export、同步 extractor 和 async extractor 输出已改为进入独立的 `CanonicalStageExport`，retry policy 的事实输入已收口为 `CanonicalAttemptFacts`，同步 policy 已直接消费 canonical attempt，legacy projection 已集中到 application-owned `src/application/canonical-projection.ts`。本轮新增：`runAttemptCanonical()` 的空文档与异常分支已直接构造 `CanonicalStageExport`（`src/application/canonical-attempt-fallbacks.ts`）；ConversationExtractor 临时文档清理已改走 canonical `ExtractionSession`，不再重入 legacy facade（`src/extractors/_conversation.ts`）；公共 `src/public/read.ts` 已脱离 `Defuddle` facade 与 `DefuddleResponse`，经 `createApplicationExtraction`/`extractCanonicalAsync` 输出 canonical 边界。`ExtractionSession.runAttempt()` 和 legacy facade 仍保留作为最终投影/历史路径，因此 session 的投影边界和旧 response assembly 尚未退役。
 
-当前证据：`src/application/contracts/canonical-extraction.ts`、`src/application/contracts/extraction.ts`、`src/application/canonical-projection.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`、`tests/contract/rfc-6201-attempt-facts.test.ts`、`tests/contract/rfc-6201-async-stage.test.ts`、`tests/contract/rfc-6201-sync-attempt.test.ts`；canonical/policy/stage/async/sync 定向 12/12，关键回归通过，全量回归 155 个测试文件 / 1238 个测试，typecheck 和 release checks 通过。该证据证明 retry policy 和同步/异步 extractor attempt 已脱离 legacy response assembly，但不代表 Story B 已完成。
+当前证据：`src/application/contracts/canonical-extraction.ts`、`src/application/contracts/extraction.ts`、`src/application/canonical-projection.ts`、`src/application/canonical-attempt-fallbacks.ts`、`tests/contract/rfc-6201-canonical-extraction.test.ts`、`tests/contract/rfc-6201-attempt-facts.test.ts`、`tests/contract/rfc-6201-async-stage.test.ts`、`tests/contract/rfc-6201-sync-attempt.test.ts`、`tests/contract/rfc-6201-canonical-attempt-fallbacks.test.ts`、`tests/contract/public-read-canonical-boundary.test.ts`、`tests/conversation-canonical-session.test.ts`；全量回归 160 个测试文件 / 1269 个测试，typecheck 通过。该证据证明 retry policy、同步/异步 extractor attempt、canonical 空文档/异常 fallback、ConversationExtractor 与公共 `read` 均已脱离 legacy response assembly/facade，但不代表 Story B 已完成：`ExtractionSession` 的 legacy projection、`runAttempt()` facade 与 async compatibility 仍在。
 
 ## Story C：五阶段新 contract 接线
 
@@ -32,9 +32,9 @@
 
 交付：`find -> recover -> filter -> normalize -> export` 传递明确阶段对象；最终 stage ports 不再包装 legacy DOM/response 算法。
 
-当前进度：export port 已不再 import 或构造 `DefuddleResponse`，改为输出 `CanonicalStageExport`；其余阶段仍复用 legacy DOM 步骤，且 session 仍保留 projection，因此只完成边界子步骤。
+当前进度：export port 已不再 import 或构造 `DefuddleResponse`，改为输出 `CanonicalStageExport`；五阶段输入已迁移到 DOM-free 闭集 `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`），`pageMetaTags` 依赖移出 stage port，封面图升级改经 `CoverImageUpgradeBridge` 回写，`standardizeContent` 收窄为 `{ title }`；CLI 生产路径已改为 `read -> ValidatedDocumentProfile -> exportDocument`，默认输出与 `--markdown` 分别走 html/commonmark 导出器，`--json` 输出 canonical `{ profile, diagnostics }`，`--property` 只接受 canonical metadata claims，`src/frontmatter.ts` 改为接收 canonical metadata claims。其余阶段仍复用 legacy DOM 步骤，且 session 仍保留 projection，因此只完成边界子步骤。
 
-当前证据：`tests/contract/rfc-6201-stage-export.test.ts`、`tests/debug.test.ts`、`tests/contract/hard-fork-golden.test.ts`；18/18 通过。完整 stage contract、observer/timing、failure propagation、Profile validation 和 exporter integration 仍待完成。
+当前证据：`tests/contract/rfc-6201-stage-export.test.ts`、`tests/contract/rfc-6201-stage-input.test.ts`、`tests/cli-contract.test.ts`、`tests/cli.test.ts`、`tests/debug.test.ts`、`tests/contract/hard-fork-golden.test.ts`；全量回归 160 个测试文件 / 1269 个测试。完整 stage contract、observer/timing、failure propagation、Profile validation 和 exporter integration 仍待完成。
 
 ## Story D：legacy runtime、门禁和迁移材料退役
 
@@ -43,6 +43,14 @@
 交付：删除旧 runtime adapter、兼容 gate、migration harness、rollback material 和旧 compatibility report；更新全部现役文档。
 
 验收：静态可达性搜索、全量 typecheck/test、Node/JSDOM、CLI/Worker integration、package/release smoke 和文档链接检查。
+
+分批删除清单（每批先完成依赖迁移，再删生产接线，最后用专属验收证据锁定）：
+
+1. **ExtractionSession legacy 语义退役**。依赖：Story B 收尾。生产接线：`src/application/extraction-session.ts`（`runAttempt()` facade、`projectCanonicalStage`、async compatibility wrapper）与 `src/application/canonical-projection.ts`。专属验收：静态/契约测试断言 session 不再产出 `DefuddleResponse`，async 路径与同步 canonical 路径行为等价。删除顺序：先移除 `runAttempt()` 调用方，再删 projection，最后删 facade。
+2. **`website/src/convert.ts` 与 playground 迁移**。依赖：公共 `read` canonical 边界稳定（已满足）。生产接线：`website/src/convert.ts` 的 `Defuddle` 类调用与 legacy 响应字段合成 claims 适配器。专属验收：playground 转换行为回归（frontmatter/metadata claims）。可与第 3 批合并提交。
+3. **`src/defuddle.ts` facade 删除**。依赖：第 1、2 批。生产接线：`src/defuddle.ts` 本体及 `src/node.ts` 等导出残留。专属验收：`rg "src/defuddle"` 生产代码零命中，package exports 契约测试保持绿色。
+4. **legacy tests/fixtures 迁移或删除**。依赖：第 1、3 批。接线位置：`tests/helpers/legacy-defuddle.ts`、`tests/schema-fallback.test.ts`、`tests/perf.test.ts`、`tests/no-mutate-live-doc.test.ts`、`tests/gmail-published-date.test.ts`、`tests/reddit-author.test.ts`、`tests/extractor-attributes.test.ts`、`tests/integration/engine-takeover.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、`tests/unit/input-context-bridge.test.ts` 及 `tests/contract/*-handler*.test.ts` 的 publicEntry/publicFullEntry 断言。专属验收：等价 canonical/golden 门禁先落地再删旧断言。
+5. **旧 compatibility harness/gates 删除**。依赖：前四批全部完成。接线位置：旧 Markdown compatibility gate、dual-run diff、rollback flag、migration harness 与旧 release compatibility report。专属验收：release checks 在新 contract/golden/security 测试上通过。
 
 ## 统一完成条件
 
