@@ -20,6 +20,7 @@
 import { MetadataExtractor } from '../metadata';
 import { DefuddleMetadata, DefuddleOptions, DefuddleResponse, MetaTagItem } from '../types';
 import { isCanonicalStageExport, type CanonicalStageExport } from './contracts/canonical-extraction';
+import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
 import {
 	projectCanonicalStageToLegacy,
 	projectLegacyResponseToCanonicalStage,
@@ -216,9 +217,13 @@ export class ExtractionSession {
 	/** Run one attempt with a canonical stage result at the orchestrator boundary. */
 	runAttemptCanonical(overrideOptions: Partial<DefuddleOptions> = {}): CanonicalStageExport {
 		const result = this.runAttemptInternal(overrideOptions, false);
-		return isCanonicalStageExport(result)
-			? result
-			: projectLegacyResponseToCanonicalStage(result);
+		// RFC-6201 Story C: every non-legacy attempt branch now builds the
+		// CanonicalStageExport directly, so the legacy projection is no longer
+		// reachable from this path. Fail closed if that invariant regresses.
+		if (!isCanonicalStageExport(result)) {
+			throw new Error('runAttemptCanonical: attempt returned a non-canonical result');
+		}
+		return result;
 	}
 
 	/** Project one canonical attempt only at the retained legacy facade boundary. */
@@ -241,8 +246,13 @@ export class ExtractionSession {
 			return result;
 		};
 
-		// Guard against empty/broken documents (e.g. empty HTML, bot-blocked pages)
+		// RFC-6201 Story C: the empty-document guard builds the canonical result
+		// directly for the canonical attempt path; only the retained legacy facade
+		// branch still assembles a DefuddleResponse here.
 		if (!this.doc.documentElement) {
+			if (!projectLegacy) {
+				return buildEmptyDocumentCanonicalExport(Date.now() - startTime);
+			}
 			const url = this.options.url || '';
 			const emptyResult: DefuddleResponse = {
 				content: '',
@@ -259,7 +269,7 @@ export class ExtractionSession {
 				schemaOrgData: null,
 				wordCount: 0,
 			};
-			return projectLegacy ? emptyResult : projectLegacyResponseToCanonicalStage(emptyResult);
+			return emptyResult;
 		}
 
 		let options = {
@@ -450,17 +460,32 @@ export class ExtractionSession {
 			console.error('Defuddle', 'Error processing document:', error);
 			const errorContent = this._serializeFallbackBody();
 			const endTime = Date.now();
-			const errorResult: DefuddleResponse = {
-				content: errorContent,
-				...metadata,
-				wordCount: this.countHtmlWords(errorContent),
-				parseTime: Math.round(endTime - startTime),
-				metaTags: pageMetaTags
-			};
 			if (projectLegacy) {
+				const errorResult: DefuddleResponse = {
+					content: errorContent,
+					...metadata,
+					wordCount: this.countHtmlWords(errorContent),
+					parseTime: Math.round(endTime - startTime),
+					metaTags: pageMetaTags
+				};
 				return extractorStage ? this.withExtractorStageMetadata(errorResult, extractorStage) : errorResult;
 			}
-			const canonicalError = projectLegacyResponseToCanonicalStage(errorResult);
+			// RFC-6201 Story C: the canonical error branch builds a canonical
+			// export directly instead of assembling a legacy response and
+			// projecting it back through the legacy projection.
+			const canonicalError = buildErrorCanonicalExport(
+				errorContent,
+				{
+					title: metadata.title,
+					description: metadata.description,
+					author: metadata.author,
+					published: metadata.published,
+					site: metadata.site,
+					language: metadata.language,
+				},
+				this.countHtmlWords(errorContent),
+				Math.round(endTime - startTime),
+			);
 			return extractorStage
 				? this.withExtractorStageCanonical(canonicalError, extractorStage)
 				: canonicalError;
