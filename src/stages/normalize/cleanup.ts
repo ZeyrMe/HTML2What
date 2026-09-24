@@ -1,4 +1,4 @@
-import { ALLOWED_EMPTY_ELEMENTS } from '../../constants';
+import { ALLOWED_EMPTY_ELEMENTS, BLOCK_LEVEL_ELEMENTS } from '../../constants';
 import { isElement, isTextNode, logDebug } from '../../utils';
 
 /**
@@ -147,4 +147,127 @@ export function removeEmptyElements(element: Element, debug: boolean = false): v
 	}
 
 	logDebug(debug, 'Removed empty elements:', removedCount);
+}
+
+/**
+ * RFC-6201 Story C — normalize-stage br cleanup.
+ *
+ * `stripExtraBrElements` migrated verbatim from `src/standardize.ts` as part
+ * of the normalize-stage boundary move. Behavior, ordering, and DOM operations
+ * are unchanged; this module owns the pass that collapses runs of more than two
+ * consecutive `<br>` elements and removes spacer `<br>` groups between
+ * block-level siblings or at the end of blocks. The module-level `_debug` flag
+ * was replaced by an explicit `debug` parameter at the move; the algorithm
+ * itself is unchanged in this move; replacing it is left for later RFC-6201
+ * work.
+ */
+export function stripExtraBrElements(element: Element, debug: boolean = false): void {
+	let processedCount = 0;
+	const startTime = Date.now();
+
+	// Get all br elements directly
+	const brElements = Array.from(element.getElementsByTagName('br'));
+
+	// Keep track of consecutive br elements
+	let consecutiveBrs: Element[] = [];
+
+	// Helper to process collected br elements
+	const processBrs = () => {
+		if (consecutiveBrs.length > 2) {
+			// Keep only two br elements
+			for (let i = 2; i < consecutiveBrs.length; i++) {
+				const extraBr = consecutiveBrs[i];
+				if (!extraBr) continue;
+				extraBr.remove();
+				processedCount++;
+			}
+		}
+		consecutiveBrs = [];
+	};
+
+	brElements.forEach(currentNode => {
+		let isConsecutive = false;
+		if (consecutiveBrs.length > 0) {
+			const lastBr = consecutiveBrs[consecutiveBrs.length - 1];
+			if (skipWhitespace(currentNode, 'previous') === lastBr) {
+				isConsecutive = true;
+			}
+		}
+
+		if (isConsecutive) {
+			consecutiveBrs.push(currentNode);
+		} else {
+			processBrs();
+			consecutiveBrs = [currentNode];
+		}
+	});
+
+	processBrs();
+
+	// Remove <br> elements (or groups of <br>) between block-level elements,
+	// and trailing <br> inside blocks. CMS editors often insert standalone <br>
+	// as spacers between paragraphs, figures, and headings. These are redundant
+	// because block elements already produce spacing.
+	const remainingBrs = Array.from(element.getElementsByTagName('br'));
+
+	for (const br of remainingBrs) {
+		const parent = br.parentElement;
+		if (!parent) continue;
+		if (br.closest('pre, code')) continue;
+
+		const parentTag = parent.tagName.toLowerCase();
+
+		// Case 1: <br> (or consecutive group) between block-level siblings
+		// e.g. </p><br><p>, </figure><br><br><p>, </h2><br><p>
+		if (BLOCK_LEVEL_ELEMENTS.has(parentTag) || parentTag === 'body') {
+			const group: Element[] = [br];
+			let scan = skipWhitespace(br, 'next');
+			while (scan && isElement(scan) && scan.tagName.toLowerCase() === 'br') {
+				group.push(scan);
+				scan = skipWhitespace(scan, 'next');
+			}
+
+			const firstBr = group[0];
+			const lastBr = group[group.length - 1];
+			if (!firstBr || !lastBr) continue;
+			const prev = skipWhitespace(firstBr, 'previous');
+			const next = skipWhitespace(lastBr, 'next');
+			const prevIsBlock = prev && isElement(prev) && BLOCK_LEVEL_ELEMENTS.has(prev.tagName.toLowerCase());
+			const nextIsBlock = next && isElement(next) && BLOCK_LEVEL_ELEMENTS.has(next.tagName.toLowerCase());
+
+			if ((prevIsBlock && nextIsBlock) || (prevIsBlock && !next) || !prev) {
+				for (const b of group) {
+					b.remove();
+					processedCount++;
+				}
+				continue;
+			}
+		}
+
+		// Case 2: trailing <br> inside a block element
+		// e.g. <p>Some text. <br></p>
+		if (BLOCK_LEVEL_ELEMENTS.has(parentTag)) {
+			if (!skipWhitespace(br, 'next')) {
+				br.remove();
+				processedCount++;
+			}
+		}
+	}
+
+	const endTime = Date.now();
+	logDebug(debug, 'Standardized br elements:', {
+		removed: processedCount,
+		processingTime: `${(endTime - startTime).toFixed(2)}ms`
+	});
+}
+
+/** Walk siblings in one direction, skipping whitespace-only text nodes. */
+/** Walk siblings in one direction, skipping whitespace-only text nodes. */
+function skipWhitespace(node: Node, direction: 'previous' | 'next'): Node | null {
+	const prop = direction === 'previous' ? 'previousSibling' : 'nextSibling';
+	let sibling: Node | null = node[prop];
+	while (sibling && isTextNode(sibling) && !sibling.textContent?.trim()) {
+		sibling = sibling[prop];
+	}
+	return sibling;
 }

@@ -17,7 +17,7 @@ import {
 import { headingRules, removePermalinkAnchors, removeTrailingHeadings, standardizeHeadingTitles } from './stages/normalize/headings';
 import { imageRules } from './stages/normalize/images';
 import { blockRules, type StandardizationRule } from './stages/normalize/blocks';
-import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers } from './stages/normalize/cleanup';
+import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './stages/normalize/cleanup';
 import { standardizeSpaces } from './stages/normalize/whitespace';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
@@ -58,7 +58,7 @@ export function standardizeExtractorOutput(element: Element, debug: boolean = fa
 	// standardizeContent likewise skips this in debug mode, to keep the structure
 	// inspectable.
 	if (!debug) removeEmptyElements(element, debug);
-	stripExtraBrElements(element);
+	stripExtraBrElements(element, debug);
 }
 
 export function standardizeContent(element: Element, metadata: { readonly title: string }, doc: Document, debug: boolean = false, subProfile?: Record<string, number>): void {
@@ -128,12 +128,12 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 		step('removeOrphanedDividers[1]', () => removeOrphanedDividers(element));
 		step('flattenWrapperElements[2]', () => flattenWrapperElements(element, doc));
 		step('removeOrphanedDividers[2]', () => removeOrphanedDividers(element));
-		step('stripExtraBrElements', () => stripExtraBrElements(element));
+		step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
 		step('removeEmptyLines', () => removeEmptyLines(element, doc));
 	} else {
 		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
 		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
-		step('stripExtraBrElements', () => stripExtraBrElements(element));
+		step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
 		logDebug(_debug, 'Debug mode: Skipping div flattening to preserve structure');
 	}
 }
@@ -655,116 +655,6 @@ function resolveTailwindClasses(el: Element): void {
 		const sep = existing && !existing.endsWith(';') ? ';' : '';
 		el.setAttribute('style', existing + sep + styles.join(';'));
 	}
-}
-
-function stripExtraBrElements(element: Element): void {
-	let processedCount = 0;
-	const startTime = Date.now();
-
-	// Get all br elements directly
-	const brElements = Array.from(element.getElementsByTagName('br'));
-
-	// Keep track of consecutive br elements
-	let consecutiveBrs: Element[] = [];
-
-	// Helper to process collected br elements
-	const processBrs = () => {
-		if (consecutiveBrs.length > 2) {
-			// Keep only two br elements
-			for (let i = 2; i < consecutiveBrs.length; i++) {
-				const extraBr = consecutiveBrs[i];
-				if (!extraBr) continue;
-				extraBr.remove();
-				processedCount++;
-			}
-		}
-		consecutiveBrs = [];
-	};
-
-	brElements.forEach(currentNode => {
-		let isConsecutive = false;
-		if (consecutiveBrs.length > 0) {
-			const lastBr = consecutiveBrs[consecutiveBrs.length - 1];
-			if (skipWhitespace(currentNode, 'previous') === lastBr) {
-				isConsecutive = true;
-			}
-		}
-
-		if (isConsecutive) {
-			consecutiveBrs.push(currentNode);
-		} else {
-			processBrs();
-			consecutiveBrs = [currentNode];
-		}
-	});
-
-	processBrs();
-
-	// Remove <br> elements (or groups of <br>) between block-level elements,
-	// and trailing <br> inside blocks. CMS editors often insert standalone <br>
-	// as spacers between paragraphs, figures, and headings. These are redundant
-	// because block elements already produce spacing.
-	const remainingBrs = Array.from(element.getElementsByTagName('br'));
-
-	for (const br of remainingBrs) {
-		const parent = br.parentElement;
-		if (!parent) continue;
-		if (br.closest('pre, code')) continue;
-
-		const parentTag = parent.tagName.toLowerCase();
-
-		// Case 1: <br> (or consecutive group) between block-level siblings
-		// e.g. </p><br><p>, </figure><br><br><p>, </h2><br><p>
-		if (BLOCK_LEVEL_ELEMENTS.has(parentTag) || parentTag === 'body') {
-			const group: Element[] = [br];
-			let scan = skipWhitespace(br, 'next');
-			while (scan && isElement(scan) && scan.tagName.toLowerCase() === 'br') {
-				group.push(scan);
-				scan = skipWhitespace(scan, 'next');
-			}
-
-			const firstBr = group[0];
-			const lastBr = group[group.length - 1];
-			if (!firstBr || !lastBr) continue;
-			const prev = skipWhitespace(firstBr, 'previous');
-			const next = skipWhitespace(lastBr, 'next');
-			const prevIsBlock = prev && isElement(prev) && BLOCK_LEVEL_ELEMENTS.has(prev.tagName.toLowerCase());
-			const nextIsBlock = next && isElement(next) && BLOCK_LEVEL_ELEMENTS.has(next.tagName.toLowerCase());
-
-			if ((prevIsBlock && nextIsBlock) || (prevIsBlock && !next) || !prev) {
-				for (const b of group) {
-					b.remove();
-					processedCount++;
-				}
-				continue;
-			}
-		}
-
-		// Case 2: trailing <br> inside a block element
-		// e.g. <p>Some text. <br></p>
-		if (BLOCK_LEVEL_ELEMENTS.has(parentTag)) {
-			if (!skipWhitespace(br, 'next')) {
-				br.remove();
-				processedCount++;
-			}
-		}
-	}
-
-	const endTime = Date.now();
-	logDebug(_debug, 'Standardized br elements:', {
-		removed: processedCount,
-		processingTime: `${(endTime - startTime).toFixed(2)}ms`
-	});
-}
-
-/** Walk siblings in one direction, skipping whitespace-only text nodes. */
-function skipWhitespace(node: Node, direction: 'previous' | 'next'): Node | null {
-	const prop = direction === 'previous' ? 'previousSibling' : 'nextSibling';
-	let sibling: Node | null = node[prop];
-	while (sibling && isTextNode(sibling) && !sibling.textContent?.trim()) {
-		sibling = sibling[prop];
-	}
-	return sibling;
 }
 
 function moveWhitespaceOutside(node: Element, doc: Document, direction: 'leading' | 'trailing'): number {

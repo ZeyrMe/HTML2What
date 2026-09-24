@@ -29,7 +29,7 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 			'function removeEmptyElements'
 		);
 		expect(standardizeSource).toContain(
-			"import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers } from './stages/normalize/cleanup'"
+			"import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './stages/normalize/cleanup'"
 		);
 		const cleanupSource = readFileSync(cleanupPath, 'utf8');
 		expect(cleanupSource).toContain('export function removeEmptyElements');
@@ -146,10 +146,10 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 	test('call ordering: extractor-output path keeps strip → removeEmptyElements → stripExtraBrElements', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		const fn = source.indexOf('export function standardizeExtractorOutput');
-		const body = source.slice(fn, source.indexOf('}', source.indexOf('stripExtraBrElements(element);', fn)));
+		const body = source.slice(fn, source.indexOf('}', source.indexOf('stripExtraBrElements(element, debug);', fn)));
 		const stripIdx = body.indexOf('stripUnwantedAttributes(element, debug, true);');
 		const emptyIdx = body.indexOf('removeEmptyElements(element, debug);');
-		const brIdx = body.indexOf('stripExtraBrElements(element);');
+		const brIdx = body.indexOf('stripExtraBrElements(element, debug);');
 		expect(stripIdx).toBeGreaterThan(-1);
 		expect(emptyIdx).toBeGreaterThan(stripIdx);
 		expect(brIdx).toBeGreaterThan(emptyIdx);
