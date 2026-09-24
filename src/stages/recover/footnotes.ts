@@ -44,6 +44,8 @@
 import type { HandlerContext } from '../../handlers/contracts';
 import { footnoteRecoverHandler } from '../../handlers/footnotes/recover-handler';
 import { StandardDomAdapter } from './standard-dom-adapter';
+import { FOOTNOTE_SECTION_RE } from '../normalize/footnotes';
+import { getClassName } from '../../utils/dom';
 
 /** Result of one footnote recovery pass over the working subtree. */
 export interface FootnoteRecoveryStats {
@@ -117,4 +119,44 @@ export function recoverFootnoteFamily(root: Element, doc: Document): FootnoteRec
 	const latexmlMarks = recoverLatexmlFootnoteMarks(root, doc);
 
 	return { processedCount: latexmlMarks + (result.changed ? 1 : 0) };
+}
+
+/**
+ * RFC-6201 batch — external footnote-section adoption, migrated verbatim
+ * from the extraction session's `adoptExternalFootnotes` host helper.
+ *
+ * Moves footnote sections that live outside the main content element into
+ * it. Candidates are `div`/`section`/`aside` elements whose class or id
+ * matches /footnote/i, that are neither inside `mainContent` nor contain
+ * it, and whose first heading matches `FOOTNOTE_SECTION_RE`
+ * (e.g. "Footnotes", "Notes", "References"). The candidate is appended to
+ * the end of `mainContent`.
+ *
+ * Explicit root injection (`Document | Element`): no session, host, or
+ * global document dependency. Fail-closed: a `Document` root without a
+ * body, a root that is the main content itself, or a root from a different
+ * document than `mainContent` declines without touching the DOM. Naturally
+ * idempotent: adopted sections end up inside `mainContent` and are skipped
+ * on subsequent passes.
+ */
+export function adoptExternalFootnotes(mainContent: Element, root: Document | Element): void {
+	if (!root || !mainContent) return;
+
+	const body = root.nodeType === 9 ? (root as Document).body : root;
+	if (!body || mainContent === body) return;
+
+	if (body.ownerDocument !== mainContent.ownerDocument) return;
+
+	body.querySelectorAll('div, section, aside').forEach((el: Element) => {
+		const className = getClassName(el);
+		const id = el.id || '';
+		if (!/footnote/i.test(className) && !/footnote/i.test(id)) return;
+
+		if (mainContent.contains(el) || el.contains(mainContent)) return;
+
+		const heading = el.querySelector('h1, h2, h3, h4, h5, h6');
+		if (!heading || !FOOTNOTE_SECTION_RE.test(heading.textContent?.trim() || '')) return;
+
+		mainContent.appendChild(el);
+	});
 }

@@ -54,7 +54,7 @@ import { recoverMathFamily } from './recover/math';
 import { recoverCodeFamily } from './recover/code';
 import { recoverMediaFamily } from './recover/media';
 import { recoverCalloutFamily } from './recover/callouts';
-import { recoverFootnoteFamily } from './recover/footnotes';
+import { adoptExternalFootnotes, recoverFootnoteFamily } from './recover/footnotes';
 import { deduplicateMediaImages } from './normalize/media-resources';
 import { removeSmallImages } from '../removals/small-images';
 import { removeHiddenElements } from '../removals/hidden';
@@ -135,7 +135,6 @@ export interface StageHost {
 	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 
 	_log(...args: unknown[]): void;
-	adoptExternalFootnotes(mainContent: Element, root: Document | Element): void;
 	_getSchemaText(schemaOrgData: unknown, depth?: number): string;
 	_findElementBySchemaText(root: Element, schemaText: string): Element | null;
 	mediaRecoverBaseUrl(): string | null;
@@ -263,7 +262,7 @@ export function createStagePorts(
 
 			// Pull in footnote sections that live outside the main content element
 			input.profileStep('adoptExternalFootnotes', () => {
-				host.adoptExternalFootnotes(contentElement, input.clone);
+				adoptExternalFootnotes(contentElement, input.clone);
 				changes.push('external-footnotes');
 			});
 

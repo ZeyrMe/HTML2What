@@ -32,12 +32,11 @@ import {
 	HIDDEN_EXACT_SKIP_SELECTOR
 } from '../constants';
 import { normalizeContent, normalizeExtractorOutput } from '../stages/normalize/pipeline';
-import { FOOTNOTE_SECTION_RE } from '../stages/normalize/footnotes';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { getElementSelector } from '../stages/find/locate';
 import { findSmallImages } from '../removals/small-images';
 import { countWords, countHtmlWords } from '../utils';
-import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassName } from '../utils/dom';
+import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl } from '../utils/dom';
 import { isRecord } from '../utils/unknown';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
@@ -750,25 +749,6 @@ export class ExtractionSession {
 
 		if (!best || bestWords < 30) return undefined;
 		return getElementSelector(best, this.doc);
-	}
-
-	// Move footnote sections that live outside the main content element into it.
-	adoptExternalFootnotes(mainContent: Element, root: Document | Element): void {
-		const body = root.nodeType === 9 ? (root as Document).body : root;
-		if (!body || mainContent === body) return;
-
-		body.querySelectorAll('div, section, aside').forEach((el: Element) => {
-			const className = getClassName(el);
-			const id = el.id || '';
-			if (!/footnote/i.test(className) && !/footnote/i.test(id)) return;
-
-			if (mainContent.contains(el) || el.contains(mainContent)) return;
-
-			const heading = el.querySelector('h1, h2, h3, h4, h5, h6');
-			if (!heading || !FOOTNOTE_SECTION_RE.test(heading.textContent?.trim() || '')) return;
-
-			mainContent.appendChild(el);
-		});
 	}
 
 	/**
