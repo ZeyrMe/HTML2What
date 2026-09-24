@@ -4,8 +4,6 @@ import {
 	BLOCK_LEVEL_ELEMENTS,
 	PRESERVE_ELEMENTS,
 	INLINE_ELEMENTS,
-	ALLOWED_ATTRIBUTES,
-	ALLOWED_ATTRIBUTES_DEBUG,
 	ALLOWED_EMPTY_ELEMENTS,
 	TAILWIND_COLORS,
 	TAILWIND_SPECIAL,
@@ -22,9 +20,9 @@ import { removeEmptyLines, standardizeSpaces } from './stages/normalize/whitespa
 import { replaceCustomElements } from './stages/normalize/custom-elements';
 import { unwrapLayoutTables } from './stages/normalize/tables';
 import { convertDataAsSpans, convertBlockSpans, unwrapBareSpans, standardizeDropCaps } from './stages/normalize/spans';
+import { stripUnwantedAttributes } from './stages/normalize/attributes';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
-import { isExtractorClass } from './utils/comments';
 
 // Module-level debug flag, set by standardizeContent for child functions
 let _debug = false;
@@ -155,97 +153,9 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 // (debug passed explicitly; boundary move, algorithm unchanged), and
 // `unwrapLayoutTables` now lives in ./stages/normalize/tables (debug passed
 // explicitly; boundary move, algorithm unchanged).
-
-// Keep the extractor's own class tokens and drop the page's. Returns the new
-// attribute value, or '' when nothing survives.
-function filterExtractorClasses(value: string): string {
-	return value.split(/\s+/).filter(isExtractorClass).join(' ');
-}
-
-/**
- * Strip attributes that carry no meaning once the page's CSS is gone.
- *
- * @param extractorOutput - Set for HTML built by a site extractor, which keeps
- * only the classes the extractor itself emits (see isExtractorClass).
- */
-function stripUnwantedAttributes(element: Element, debug: boolean, extractorOutput: boolean = false): void {
-	let attributeCount = 0;
-
-	const processElement = (el: Element) => {
-		// SVG elements: preserve all rendering attributes but strip class
-		// (CSS is no longer available, so classes serve no purpose)
-		if (isSVGElement(el)) {
-			if (!debug && el.hasAttribute('class')) {
-				el.removeAttribute('class');
-				attributeCount++;
-			}
-			return;
-		}
-
-		const attributes = Array.from(el.attributes);
-		const tag = el.tagName.toLowerCase();
-		
-		attributes.forEach(attr => {
-			const attrName = attr.name.toLowerCase();
-			const attrValue = attr.value;
-
-			// Special cases for preserving specific attributes
-			if (
-				// Preserve footnote IDs
-				(attrName === 'id' && (
-					attrValue.startsWith('fnref:') || // Footnote reference
-					attrValue.startsWith('fn:') || // Footnote content
-					attrValue === 'footnotes' // Footnotes container
-				)) ||
-				// Preserve code block language classes, footnote backref class, and callout classes
-				(attrName === 'class' && (
-					(tag === 'code' && attrValue.startsWith('language-')) ||
-					attrValue === 'footnote-backref' ||
-					/^callout(?:-|$)/.test(attrValue)
-				)) ||
-				// Marks the extractor output wrapper (emitted by buildContentHtml).
-				(extractorOutput && attrName === 'data-defuddle')
-			) {
-				return;
-			}
-
-			// Extractor markup classes survive. The page-authored classes sitting
-			// next to them in the same attribute do not. Skipped in debug mode,
-			// which keeps every class so the structure stays inspectable.
-			if (extractorOutput && !debug && attrName === 'class') {
-				const kept = filterExtractorClasses(attrValue);
-				if (kept) {
-					if (kept !== attrValue) {
-						el.setAttribute('class', kept);
-						attributeCount++;
-					}
-					return;
-				}
-			}
-
-			// In debug mode, allow debug attributes and data- attributes
-			if (debug) {
-				if (!ALLOWED_ATTRIBUTES.has(attrName) && 
-					!ALLOWED_ATTRIBUTES_DEBUG.has(attrName) && 
-					!attrName.startsWith('data-')) {
-					el.removeAttribute(attr.name);
-					attributeCount++;
-				}
-			} else {
-				// In normal mode, only allow standard attributes
-				if (!ALLOWED_ATTRIBUTES.has(attrName)) {
-					el.removeAttribute(attr.name);
-					attributeCount++;
-				}
-			}
-		});
-	};
-
-	processElement(element);
-	element.querySelectorAll('*').forEach(processElement);
-
-	logDebug(_debug, 'Stripped attributes:', attributeCount);
-}
+// `stripUnwantedAttributes` (with its helper `filterExtractorClasses`) now
+// lives in ./stages/normalize/attributes (debug passed explicitly; boundary
+// move, algorithm unchanged).
 
 function unwrapElement(el: Element): void {
 	while (el.firstChild) {
