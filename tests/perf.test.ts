@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'fs';
 import { basename } from 'path';
-import { Defuddle as DefuddleClass } from '../src/defuddle';
+import { Defuddle as DefuddleClass } from './helpers/legacy-facade';
 import { getFixtures, parseDocument } from './helpers';
 
 describe('Performance', () => {

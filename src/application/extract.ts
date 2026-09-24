@@ -1,8 +1,9 @@
 /**
  * Application extraction use case (RFC-2401 Story B).
  *
- * The single production runtime owner between the public `Defuddle` facade
- * (src/defuddle.ts) and the unique five-stage orchestrator
+ * The single production runtime owner between the public extraction
+ * entries (the historical `Defuddle` facade in `src/defuddle.ts` was
+ * deleted by RFC-6201 Story D batch 3) and the unique five-stage orchestrator
  * (src/core/pipeline/orchestrator.ts). It:
  *
  * 1. consumes an `ExtractionRequest` (RFC-2401 Story A contract);

@@ -2,8 +2,9 @@
  * Structured public error classes for the extraction entry (RFC-2101/2102).
  *
  * Owned by the application layer since RFC-2401 Story B: the use case throws
- * them, and the `Defuddle` facade (src/defuddle.ts) re-exports them so the
- * public import surface (`defuddle/node` etc.) is unchanged.
+ * them. The historical `Defuddle` facade re-export (`src/defuddle.ts`) was
+ * deleted by RFC-6201 Story D batch 3; the classes remain the engine's
+ * structured input/clone error contract.
  */
 
 import type { InputError, InputErrorCode } from '../core/input/contracts';

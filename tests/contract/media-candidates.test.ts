@@ -11,8 +11,8 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import * as publicEntry from '../../src/defuddle';
-import * as publicFullEntry from '../../src/defuddle';
+import * as publicEntry from '../helpers/legacy-facade';
+import * as publicFullEntry from '../helpers/legacy-facade';
 import type { DomElement, DomNode, DomTextualNode } from '../../src/handlers/contracts';
 import {
 	MAX_MEDIA_CANDIDATES,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'fs';
 import { basename } from 'path';
-import { Defuddle } from '../../src/defuddle';
+import { Defuddle } from '../helpers/legacy-facade';
 import { fingerprintDocument, getFixtures, parseDocument } from '../helpers';
 
 describe('RFC-2102 Story C live DOM immutability', () => {

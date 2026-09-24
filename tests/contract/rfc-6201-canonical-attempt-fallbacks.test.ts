@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseDocument } from '../helpers';
 import { ExtractionSession } from '../../src/application/extraction-session';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
-import { Defuddle } from '../../src/defuddle';
+import { Defuddle } from '../helpers/legacy-facade';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
 import type { ExtractorResult } from '../../src/types/extractors';

@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { describe, expect, test } from 'vitest';
@@ -22,6 +22,42 @@ describe('RFC-6101 Story B package exports', () => {
 		expect(Object.keys(packageJson.exports).sort()).toEqual([
 			'.', './browser', './hardfork', './node'
 		]);
+	});
+
+	describe('RFC-6201 Story D batch 3 legacy facade removal', () => {
+		function listSources(dir: string): string[] {
+			const files: string[] = [];
+			for (const entry of readdirSync(dir, { withFileTypes: true })) {
+				const full = join(dir, entry.name);
+				if (entry.isDirectory()) files.push(...listSources(full));
+				else if (entry.isFile() && entry.name.endsWith('.ts')) files.push(full);
+			}
+			return files;
+		}
+
+		test('src/defuddle.ts is deleted from production', () => {
+			expect(existsSync(resolve(root, 'src/defuddle.ts')), 'src/defuddle.ts must not exist').toBe(false);
+		});
+
+		test('no production source imports the legacy defuddle facade', () => {
+			const violations: string[] = [];
+			for (const file of listSources(resolve(root, 'src'))) {
+				const source = readFileSync(file, 'utf8');
+				if (/from\s+['"][./]*defuddle['"]/.test(source) || /import\s+['"][./]*defuddle['"]/.test(source)) {
+					violations.push(`${file} imports the legacy defuddle facade`);
+				}
+			}
+			expect(violations).toEqual([]);
+		});
+
+		test('the facade import pattern actually rejects a forbidden import (self-check)', () => {
+			expect(/from\s+['"][./]*defuddle['"]/.test("import { Defuddle } from '../defuddle';")).toBe(true);
+		});
+
+		test('the built package no longer ships the legacy facade modules', () => {
+			expect(existsSync(resolve(root, 'dist/defuddle.js')), 'dist/defuddle.js must be gone').toBe(false);
+			expect(existsSync(resolve(root, 'dist/defuddle.d.ts')), 'dist/defuddle.d.ts must be gone').toBe(false);
+		});
 	});
 
 	test('resolves named hard-fork API from root, browser, node, and hardfork entries', () => {

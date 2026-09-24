@@ -1,5 +1,5 @@
 import { describe, test, expect, afterEach } from 'vitest';
-import { Defuddle } from '../src/defuddle';
+import { Defuddle } from './helpers/legacy-facade';
 import { parseDocument } from './helpers';
 
 // The .g3 title Gmail renders carries no timezone, so it parses as local time.

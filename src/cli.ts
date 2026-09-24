@@ -2,7 +2,8 @@
 /**
  * RFC-6201 Story D: the CLI production path uses the hard-fork public API
  * (`read` + `exportDocument`) and the canonical Document Profile. It never
- * imports the legacy facade in src/defuddle.ts or the legacy response type,
+ * imports the legacy facade (deleted with `src/defuddle.ts`, RFC-6201
+ * Story D batch 3) or the legacy response type,
  * and never mutates a response object.
  */
 

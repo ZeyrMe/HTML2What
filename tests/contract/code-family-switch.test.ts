@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { Defuddle } from '../../src/defuddle';
+import { Defuddle } from '../helpers/legacy-facade';
 import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
 import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
 import { recoverCodeFamily } from '../../src/stages/recover/code';

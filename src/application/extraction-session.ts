@@ -2,7 +2,8 @@
  * Extraction session (RFC-2401 Story B/C).
  *
  * This class is the verbatim relocation of the private engine machinery that
- * used to live inside the `Defuddle` class (src/defuddle.ts): processing
+ * used to live inside the `Defuddle` class (module deleted by RFC-6201
+ * Story D batch 3): processing
  * context caches (schema.org, metadata, mobile styles, small images), the
  * entry preparation (ownership clone + shadow-DOM/streaming-SSR passes), the
  * per-attempt execution body, the five-stage adapter host helpers, and the

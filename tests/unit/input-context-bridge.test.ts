@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { Defuddle } from '../../src/defuddle';
+import { Defuddle } from '../helpers/legacy-facade';
 import { Defuddle as NodeDefuddle } from '../helpers/legacy-defuddle';
-import { DefuddleInputError } from '../../src/defuddle';
+import { DefuddleInputError } from '../helpers/legacy-facade';
 import { parseDocument } from '../helpers';
 
 const HTML = '<html><head><title>Bridge</title></head><body><article><h1>Bridge title</h1><p>This article contains enough stable text for the compatibility bridge to select the article body without changing the existing extraction behavior.</p><p>The second paragraph makes the output deterministic across browser and node entry points.</p></article></body></html>';

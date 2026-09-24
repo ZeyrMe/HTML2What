@@ -2,7 +2,8 @@
  * RFC-4406 Story C — legacy extractor runtime/registry adapter.
  *
  * This module is the single boundary through which the engine core
- * (`src/defuddle.ts`) reaches the legacy site-extractor runtime. It
+ * (formerly via the `src/defuddle.ts` facade, deleted by RFC-6201 Story D
+ * batch 3) reaches the legacy site-extractor runtime. It
  * centrally owns every dependency on the legacy extractor world:
  *
  * - `src/extractor-registry.ts` (and, transitively, the concrete extractors

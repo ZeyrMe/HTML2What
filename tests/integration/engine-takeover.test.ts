@@ -9,7 +9,7 @@ vi.mock('../../src/core/pipeline/orchestrator', async (importOriginal) => {
 	};
 });
 
-import { Defuddle } from '../../src/defuddle';
+import { Defuddle } from '../helpers/legacy-facade';
 import { createApplicationExtraction } from '../../src/application/extract';
 import { ATTEMPT_POLICY_RULES } from '../../src/core/pipeline/attempt-policy';
 import { OrchestratorAbortError, runOrchestrator } from '../../src/core/pipeline/orchestrator';
@@ -42,7 +42,7 @@ describe('RFC-2401 Story B engine takeover', () => {
 	});
 
 	test('facade has no concrete pipeline, extractor, handler, or markdown imports', () => {
-		const source = readFileSync(new URL('../../src/defuddle.ts', import.meta.url), 'utf8');
+		const source = readFileSync(new URL('../helpers/legacy-facade.ts', import.meta.url), 'utf8');
 
 		expect(source).not.toMatch(/from\s+['"][^'"]*(?:stages|handlers|extractors|markdown|removals|elements)\//);
 		expect(source).not.toMatch(/\b(?:parseInternal|runOrchestratedPipeline)\s*\(/);

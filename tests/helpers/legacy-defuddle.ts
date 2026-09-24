@@ -8,7 +8,7 @@
  * preserved here for the test suite until Story C/D retire them.
  */
 
-import { Defuddle as DefuddleClass } from '../../src/defuddle';
+import { Defuddle as DefuddleClass } from './legacy-facade';
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
 import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';

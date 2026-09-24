@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { Defuddle } from '../helpers/legacy-defuddle';
-import { Defuddle as DefuddleClass } from '../../src/defuddle';
+import { Defuddle as DefuddleClass } from '../helpers/legacy-facade';
 import { recoverMathFamily } from '../../src/stages/recover/math';
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 import { parseDocument } from '../helpers';

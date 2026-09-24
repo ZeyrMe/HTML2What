@@ -1,30 +1,29 @@
 /**
- * `Defuddle` public API facade (RFC-2401 Story B/C).
+ * RFC-6201 Story D batch 3 — historical test-only `Defuddle` facade.
  *
- * This class is a pure facade: it builds an `ExtractionRequest`, delegates to
- * the application extraction use case (src/application/extract.ts), and
- * translates the `ExtractionResult` back into the public `DefuddleResponse`.
- * It owns no retry, fallback, or stage sequencing decisions, and imports no
- * stage, handler, extractor, or markdown implementations — those live behind
- * the use case, the unique orchestrator (src/core/pipeline/orchestrator.ts),
- * and the stage adapters (src/stages/ports.ts).
+ * `src/defuddle.ts` was deleted from production: no production entry
+ * (`src/node.ts`, `src/browser.ts`, `src/hardfork.ts`, `src/cli.ts`,
+ * `src/public/**`) imports the class any more, and the package exports are
+ * frozen to the hard-fork contract (`read` / `exportDocument`). The class
+ * is preserved verbatim here as a clearly-marked historical test boundary
+ * so the legacy test suite (Story D batch 4) can keep running until those
+ * tests are migrated to canonical/golden gates or deleted.
  *
- * The historical legacy orchestration (retry chain and its aliases) was
- * deleted by the RFC-2401 Story C legacy retirement; the application use
- * case is the only entry.
+ * It is a pure facade over `createApplicationExtraction`: it owns no retry,
+ * fallback, or stage sequencing decisions, and imports no stage, handler,
+ * extractor, or markdown implementations.
  */
 
-import type { DefuddleOptions, DefuddleResponse } from './types';
+import type { DefuddleOptions, DefuddleResponse } from '../../src/types';
 import {
 	createApplicationExtraction,
 	type ApplicationExtraction
-} from './application/extract';
-import type { ExtractionRequest, ExtractionResult } from './application/contracts/extraction';
+} from '../../src/application/extract';
+import type { ExtractionRequest, ExtractionResult } from '../../src/application/contracts/extraction';
 
-// Public structured error classes, owned by the application layer since the
-// Story B takeover; re-exported here so the historical import surface
-// (`import { DefuddleInputError } from 'defuddle/node'` etc.) is unchanged.
-export { DefuddleInputError, DefuddleCloneError } from './application/errors';
+// Structured error classes owned by the application layer; re-exported so
+// historical tests (`import { DefuddleInputError } ...`) keep working.
+export { DefuddleInputError, DefuddleCloneError } from '../../src/application/errors';
 
 export class Defuddle {
 	private readonly extraction: ApplicationExtraction;
@@ -33,10 +32,7 @@ export class Defuddle {
 	 * Create a new Defuddle instance
 	 *
 	 * Builds the ExtractionRequest and the application extraction runtime.
-	 * The runtime creates the processing context (RFC-2101 Story C entry),
-	 * resolving the effective URL (explicit options.url > document URL >
-	 * none) and merging the default options once. Structured invalid input
-	 * throws `DefuddleInputError`.
+	 * Structured invalid input throws `DefuddleInputError`.
 	 *
 	 * @param doc - The document to parse (read-only; the engine clones)
 	 * @param options - Options for parsing

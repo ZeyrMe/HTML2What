@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from '../src/defuddle';
+import { Defuddle } from './helpers/legacy-facade';
 import { normalizeHtmlAttributes, parseDocument } from './helpers';
 
 /**
