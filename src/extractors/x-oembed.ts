@@ -1,5 +1,4 @@
-import { BaseExtractor } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, serializeHTML, escapeHtml } from '../utils/dom';
 import { buildContentHtml } from '../utils/comments';
 import { hasBrowserLayout } from '../utils';
@@ -249,7 +248,37 @@ function isFxTwitterResponse(value: unknown): value is FxTwitterResponse {
 		|| (Array.isArray(tweet.article.media_entities) && tweet.article.media_entities.every(isArticleMediaEntity));
 }
 
-export class XOembedExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document, the effective
+ * URL, and the runner options. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+export class XOembedExtractor {
+	private document: Document;
+	private url: string;
+	private schemaOrgData?: unknown;
+	private options: SourceExtractorOptions;
+
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.schemaOrgData = schemaOrgData;
+		this.options = options || {};
+	}
+
+	/** Fetch through caller-injected fetch or the platform default. */
+	private get fetch(): typeof globalThis.fetch {
+		const fn = this.options.fetch || globalThis.fetch;
+		return fn.bind(globalThis);
+	}
+
+	/** Title for the post, falling back to the author form. */
+	private postTitle(author: string, site: string): string {
+		return `Post by ${author} on ${site}`;
+	}
+
 	canExtract(): boolean {
 		return false;
 	}
