@@ -14,7 +14,6 @@ import {
 	TW_ARBITRARY_RE
 } from './constants';
 
-import { DefuddleMetadata } from './types';
 import { headingRules, removePermalinkAnchors, isPermalinkAnchor } from './elements/headings';
 import { imageRules } from './elements/images';
 import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug, normalizeText } from './utils';
@@ -172,7 +171,7 @@ export function standardizeExtractorOutput(element: Element, debug: boolean = fa
 	stripExtraBrElements(element);
 }
 
-export function standardizeContent(element: Element, metadata: DefuddleMetadata, doc: Document, debug: boolean = false, subProfile?: Record<string, number>): void {
+export function standardizeContent(element: Element, metadata: { readonly title: string }, doc: Document, debug: boolean = false, subProfile?: Record<string, number>): void {
 	_debug = debug;
 
 	const step = subProfile

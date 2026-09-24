@@ -49,6 +49,7 @@ import { isRecord } from '../utils/unknown';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
 import { runOrchestrator } from '../core/pipeline/orchestrator';
+import type { CoverImageUpgradeBridge } from '../stages/canonical-input';
 import {
 	createStagePorts,
 	type ExtractorMetadataMerge,
@@ -411,10 +412,24 @@ export class ExtractionSession {
 			// as it ran inline — same order, same profileStep keys, same debug
 			// removals, same fallback paths — so the public output is unchanged;
 			// only the sequencing is owned by the core orchestrator.
+			// RFC-6201 Story C: the stages consume a canonical, closed-set metadata
+			// view; the legacy `DefuddleMetadata` object stays at the facade/projection
+			// boundary. Cover-image upgrades are threaded through the mutable bridge
+			// and written back to the cached legacy metadata below, preserving the
+			// historical in-place upgrade (including across retries).
+			const coverImage: CoverImageUpgradeBridge = { current: metadata.image };
 			const input: PipelineAttemptInput = {
 				clone,
 				options,
-				metadata,
+				metadata: {
+					title: metadata.title,
+					description: metadata.description,
+					author: metadata.author,
+					published: metadata.published,
+					site: metadata.site,
+					language: metadata.language,
+					image: metadata.image
+				},
 				schemaOrgData,
 				smallImages,
 				removalSink,
@@ -422,13 +437,14 @@ export class ExtractionSession {
 				profile,
 				doProfile,
 				startTime,
-				pageMetaTags,
+				coverImage,
 				extractorStage,
 				mediaResourceBridge
 			};
 			const orchestrated = runOrchestrator(input, createStagePorts(this, input));
+			metadata.image = coverImage.current;
 			return projectLegacy
-				? projectCanonicalStageToLegacy(orchestrated.output.payload.value, input)
+				? projectCanonicalStageToLegacy(orchestrated.output.payload.value, { metadata, pageMetaTags })
 				: orchestrated.output.payload.value;
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
@@ -1261,27 +1277,6 @@ export class ExtractionSession {
 			extractorType: stage.extractorType,
 			...(variables ? { variables } : {}),
 		};
-	}
-
-	/**
-	 * Build the no-content fallback result: the whole (sanitized, URL-resolved)
-	 * body with metadata. Shared by the export port's no-main-content branch
-	 * and its skip branch; mirrors the historical early return, including the
-	 * extractor-stage metadata merge and the absence of debug/profile fields.
-	 */
-	buildBodyFallbackResponse(input: PipelineAttemptInput): DefuddleResponse {
-		const fallbackContent = this._serializeFallbackBody();
-		const endTime = Date.now();
-		const fallbackResult: DefuddleResponse = {
-			content: fallbackContent,
-			...input.metadata,
-			wordCount: this.countHtmlWords(fallbackContent),
-			parseTime: Math.round(endTime - input.startTime),
-			metaTags: input.pageMetaTags
-		};
-		return input.extractorStage
-			? this.withExtractorStageMetadata(fallbackResult, input.extractorStage)
-			: fallbackResult;
 	}
 
 	countHtmlWords(content: string): number {

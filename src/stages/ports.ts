@@ -26,8 +26,12 @@
  * - export: sanitize, serialize, and emit a canonical stage payload.
  */
 
-import type { DefuddleMetadata, DefuddleOptions, MetaTagItem } from '../types';
+import type { DefuddleOptions } from '../types';
 import type { CanonicalStageExport } from '../application/contracts/canonical-extraction';
+import type {
+	CanonicalStageInputMetadata,
+	CoverImageUpgradeBridge
+} from './canonical-input';
 import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import type { ProcessingContext } from '../core/input/create-context';
 import {
@@ -94,8 +98,8 @@ export interface PipelineAttemptInput {
 	readonly clone: Document;
 	/** Merged options: defaults + caller options + retry/extractor overrides. */
 	readonly options: DefuddleOptions;
-	/** Page metadata; mutated in place when a cover image upgrades `image`. */
-	readonly metadata: DefuddleMetadata;
+	/** Canonical stage metadata view; DOM-free closed set (RFC-6201 Story C). */
+	readonly metadata: CanonicalStageInputMetadata;
 	/** Cached schema.org data (extracted before scripts are stripped). */
 	readonly schemaOrgData: unknown;
 	/** Small-image URL set measured on the live source document. */
@@ -110,8 +114,8 @@ export interface PipelineAttemptInput {
 	readonly doProfile: boolean;
 	/** Attempt start time, used for `parseTime`. */
 	readonly startTime: number;
-	/** Cached page meta tags attached to the result. */
-	readonly pageMetaTags: MetaTagItem[];
+	/** Cover image URL holder; the normalize stage records upgrades here. */
+	readonly coverImage: CoverImageUpgradeBridge;
 	/** Extractor metadata merge armed on the selector/fallback path, if any. */
 	readonly extractorStage: ExtractorMetadataMerge | undefined;
 	/** Engine-internal media resources collected during recover. */
@@ -451,9 +455,9 @@ export function createStagePorts(
 			deduplicateMediaImages(contentElement, input.mediaResourceBridge.inputs, host.context.source.url);
 			// Remove cover/hero image that duplicates the metadata image.
 			// If the content image has a higher-resolution srcset URL, upgrade metadata.
-			const bestCoverUrl = host._removeCoverImage(contentElement, input.metadata.image || '');
+			const bestCoverUrl = host._removeCoverImage(contentElement, input.coverImage.current);
 			if (bestCoverUrl) {
-				input.metadata.image = bestCoverUrl;
+				input.coverImage.current = bestCoverUrl;
 			}
 
 			// The final HTML is intentionally not serialized here: export must
