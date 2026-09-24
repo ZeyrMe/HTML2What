@@ -29,7 +29,7 @@
  *   `src/types/extractors` extractor plumbing.
  * - `adaptExtractorSource` (RFC-2201 Story C): the legacy
  *   `contentSelector`/`contentHtml` compatibility conversion. The conversion
- *   itself lives in `src/extractors/source-adapter.ts` and is
+ *   itself lives in `src/sources/extractor-stage.ts` and is
  *   re-exported here so the core's source-adapter boundary stays inside
  *   `src/sources` — the core performs no registry lookup and no direct
  *   `./extractors/*` import.
@@ -59,8 +59,8 @@
 import { ExtractorRegistry } from '../extractor-registry';
 import type { BaseExtractor, ExtractorOptions } from '../extractors/_base';
 import type { ExtractorResult, ExtractorVariables } from '../types/extractors';
-import { adaptExtractorSource } from '../extractors/source-adapter';
-import type { ExtractorStageInput } from '../extractors/source-adapter';
+import { adaptExtractorSource } from './extractor-stage';
+import type { ExtractorStageInput } from './extractor-stage';
 
 // ---------------------------------------------------------------------------
 // Stable legacy contracts (re-exported, never redefined)

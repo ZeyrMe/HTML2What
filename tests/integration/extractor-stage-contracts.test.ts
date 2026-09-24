@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createApplicationExtraction } from '../../src/application/extract';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
-import { adaptExtractorSource } from '../../src/extractors/source-adapter';
+import { adaptExtractorSource } from '../../src/sources/extractor-stage';
 import type { ExtractorResult } from '../../src/types/extractors';
 import { parseDocument } from '../helpers';
 
