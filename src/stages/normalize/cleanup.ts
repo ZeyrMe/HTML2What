@@ -1,3 +1,4 @@
+import { ALLOWED_EMPTY_ELEMENTS } from '../../constants';
 import { isElement, isTextNode, logDebug } from '../../utils';
 
 /**
@@ -82,4 +83,68 @@ export function removeOrphanedDividers(element: Element): void {
 			break;
 		}
 	}
+}
+
+/**
+ * RFC-6201 Story C — normalize-stage empty-element cleanup.
+ *
+ * `removeEmptyElements` migrated verbatim from `src/standardize.ts` as part
+ * of the normalize-stage boundary move. Behavior and DOM operations are
+ * unchanged; this module owns the pass that removes empty elements
+ * (deepest-first), honoring ALLOWED_EMPTY_ELEMENTS, the comma-span div
+ * special case, and NBSP semantics, and treating `<br>` as an empty spacer.
+ * The algorithm itself is unchanged in this move; replacing it is left for
+ * later RFC-6201 work.
+ */
+export function removeEmptyElements(element: Element, debug: boolean = false): void {
+	let removedCount = 0;
+
+	const isEmptyElement = (el: Element): boolean => {
+		if (ALLOWED_EMPTY_ELEMENTS.has(el.tagName.toLowerCase())) return false;
+
+		// Special case: divs that only contain spans with commas
+		if (el.tagName === 'DIV') {
+			const children = el.children;
+			if (children.length > 0) {
+				let allCommaSpans = true;
+				for (let i = 0; i < children.length; i++) {
+					const child = children[i];
+					if (!child) continue;
+					if (child.tagName !== 'SPAN') { allCommaSpans = false; break; }
+					const content = child.textContent?.trim() || '';
+					if (content !== ',' && content !== '' && content !== ' ') { allCommaSpans = false; break; }
+				}
+				if (allCommaSpans) return true;
+			}
+		}
+
+		const textContent = el.textContent || '';
+		if (textContent.trim().length > 0 || textContent.includes('\u00A0')) return false;
+
+		// Check if element has no meaningful children (no element children, only whitespace text)
+		if (!el.hasChildNodes()) return true;
+		const childNodes = el.childNodes;
+		for (let i = 0; i < childNodes.length; i++) {
+			const node = childNodes[i];
+			if (!node) continue;
+			// <br> elements are non-content spacers — treat them as empty
+			if (isElement(node) && node.tagName.toLowerCase() === 'br') continue;
+			if (!isTextNode(node)) return false;
+			const nodeText = node.textContent || '';
+			if (nodeText.trim().length > 0 || nodeText.includes('\u00A0')) return false;
+		}
+		return true;
+	};
+
+	// Process deepest-first in a single pass by reversing the element list
+	// (querySelectorAll returns document order, reverse gives deepest last → first)
+	const allElements = Array.from(element.querySelectorAll('*')).reverse();
+	for (const el of allElements) {
+		if (el.parentNode && isEmptyElement(el)) {
+			el.remove();
+			removedCount++;
+		}
+	}
+
+	logDebug(debug, 'Removed empty elements:', removedCount);
 }

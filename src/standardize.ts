@@ -17,7 +17,7 @@ import {
 import { headingRules, removePermalinkAnchors, removeTrailingHeadings, standardizeHeadingTitles } from './stages/normalize/headings';
 import { imageRules } from './stages/normalize/images';
 import { blockRules, type StandardizationRule } from './stages/normalize/blocks';
-import { removeHtmlComments, removeOrphanedDividers } from './stages/normalize/cleanup';
+import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers } from './stages/normalize/cleanup';
 import { standardizeSpaces } from './stages/normalize/whitespace';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
@@ -57,7 +57,7 @@ export function standardizeExtractorOutput(element: Element, debug: boolean = fa
 	stripUnwantedAttributes(element, debug, true);
 	// standardizeContent likewise skips this in debug mode, to keep the structure
 	// inspectable.
-	if (!debug) removeEmptyElements(element);
+	if (!debug) removeEmptyElements(element, debug);
 	stripExtraBrElements(element);
 }
 
@@ -123,7 +123,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 		});
 
 		step('removeObsoleteElements', () => element.querySelectorAll('object, embed, applet').forEach(el => el.remove()));
-		step('removeEmptyElements', () => removeEmptyElements(element));
+		step('removeEmptyElements', () => removeEmptyElements(element, debug));
 		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
 		step('removeOrphanedDividers[1]', () => removeOrphanedDividers(element));
 		step('flattenWrapperElements[2]', () => flattenWrapperElements(element, doc));
@@ -655,59 +655,6 @@ function resolveTailwindClasses(el: Element): void {
 		const sep = existing && !existing.endsWith(';') ? ';' : '';
 		el.setAttribute('style', existing + sep + styles.join(';'));
 	}
-}
-
-function removeEmptyElements(element: Element): void {
-	let removedCount = 0;
-
-	const isEmptyElement = (el: Element): boolean => {
-		if (ALLOWED_EMPTY_ELEMENTS.has(el.tagName.toLowerCase())) return false;
-
-		// Special case: divs that only contain spans with commas
-		if (el.tagName === 'DIV') {
-			const children = el.children;
-			if (children.length > 0) {
-				let allCommaSpans = true;
-				for (let i = 0; i < children.length; i++) {
-					const child = children[i];
-					if (!child) continue;
-					if (child.tagName !== 'SPAN') { allCommaSpans = false; break; }
-					const content = child.textContent?.trim() || '';
-					if (content !== ',' && content !== '' && content !== ' ') { allCommaSpans = false; break; }
-				}
-				if (allCommaSpans) return true;
-			}
-		}
-
-		const textContent = el.textContent || '';
-		if (textContent.trim().length > 0 || textContent.includes('\u00A0')) return false;
-
-		// Check if element has no meaningful children (no element children, only whitespace text)
-		if (!el.hasChildNodes()) return true;
-		const childNodes = el.childNodes;
-			for (let i = 0; i < childNodes.length; i++) {
-				const node = childNodes[i];
-				if (!node) continue;
-			// <br> elements are non-content spacers — treat them as empty
-			if (isElement(node) && node.tagName.toLowerCase() === 'br') continue;
-			if (!isTextNode(node)) return false;
-			const nodeText = node.textContent || '';
-			if (nodeText.trim().length > 0 || nodeText.includes('\u00A0')) return false;
-		}
-		return true;
-	};
-
-	// Process deepest-first in a single pass by reversing the element list
-	// (querySelectorAll returns document order, reverse gives deepest last → first)
-	const allElements = Array.from(element.querySelectorAll('*')).reverse();
-	for (const el of allElements) {
-		if (el.parentNode && isEmptyElement(el)) {
-			el.remove();
-			removedCount++;
-		}
-	}
-
-	logDebug(_debug, 'Removed empty elements:', removedCount);
 }
 
 function stripExtraBrElements(element: Element): void {
