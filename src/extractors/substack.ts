@@ -1,5 +1,4 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, escapeHtml } from '../utils/dom';
 import { getArray, getPath, getString, isRecord } from '../utils/unknown';
 
@@ -32,14 +31,22 @@ function parseSubstackPost(value: unknown): SubstackPostData | null {
 	};
 }
 
-export class SubstackExtractor extends BaseExtractor {
+/**
+ * RFC-6201 Story D incremental migration: this concrete extractor implements
+ * the closed `SourceExtractor` contract (src/sources/contracts.ts) directly
+ * and no longer extends the legacy extractor base. The historical
+ * constructor shape (document, url, schemaOrgData?, options?) is preserved,
+ * but only the inputs this extractor actually uses are stored.
+ */
+export class SubstackExtractor {
+	private readonly document: Document;
 	private noteText: Element | null = null;
 	private noteImage: Element | null = null;
 	private postData: SubstackPostData | null = null;
 	private postContentSelector: string | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, _url: string, _schemaOrgData?: unknown, _options?: SourceExtractorOptions) {
+		this.document = document;
 
 		// Check for rendered post body first (browser/extension context, after React hydration)
 		if (document.querySelector('div.body.markup')) {
@@ -87,11 +94,23 @@ export class SubstackExtractor extends BaseExtractor {
 		return this.postContentSelector !== null || this.noteText !== null;
 	}
 
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
 	extract(): SourceExtractorOutput {
 		if (this.postContentSelector) {
 			return this.extractPost();
 		}
 		return this.extractNote();
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 
 	private extractPost(): SourceExtractorOutput {

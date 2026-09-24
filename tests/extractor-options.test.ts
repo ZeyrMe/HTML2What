@@ -4,7 +4,6 @@ import { ExtractorRegistry } from '../src/extractor-registry';
 import type { SourceExtractorOptions } from '../src/sources/contracts';
 import { RedditExtractor } from '../src/extractors/reddit';
 import { TwitterExtractor } from '../src/extractors/twitter';
-import { XArticleExtractor } from '../src/extractors/x-article';
 import { HackerNewsExtractor } from '../src/extractors/hackernews';
 import { GitHubExtractor } from '../src/extractors/github';
 
@@ -26,10 +25,12 @@ type ExtractorConstructor = new (
 
 // Every extractor the registry can construct with four arguments. A narrower
 // constructor here means the caller's options are silently discarded.
+// x-article (substack) is intentionally absent: it is migrated to the
+// direct SourceExtractor contract (RFC-6201 Story D) and neither reads
+// options nor schema.org data, so there is nothing to forward.
 const EXTRACTORS: [string, ExtractorConstructor][] = [
 	['reddit', RedditExtractor],
 	['twitter', TwitterExtractor],
-	['x-article', XArticleExtractor],
 	['hackernews', HackerNewsExtractor],
 	['github', GitHubExtractor],
 ];

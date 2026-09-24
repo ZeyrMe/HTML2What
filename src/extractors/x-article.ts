@@ -1,5 +1,4 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 
 const SELECTORS = {
@@ -20,16 +19,38 @@ const SELECTORS = {
 	HEADER_BLOCK: '[data-testid="longform-header"]',
 } as const;
 
-export class XArticleExtractor extends BaseExtractor {
+/**
+ * RFC-6201 Story D incremental migration: this concrete extractor implements
+ * the closed `SourceExtractor` contract (src/sources/contracts.ts) directly
+ * and no longer extends the legacy extractor base. The historical
+ * constructor shape (document, url, schemaOrgData?, options?) is preserved,
+ * but only the inputs this extractor actually uses are stored.
+ */
+export class XArticleExtractor {
+	private readonly document: Document;
+	private readonly url: string;
 	private articleContainer: Element | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, _schemaOrgData?: unknown, _options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
 		this.articleContainer = document.querySelector(SELECTORS.ARTICLE_CONTAINER);
 	}
 
 	canExtract(): boolean {
 		return !!this.articleContainer;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 
 	extract(): SourceExtractorOutput {
