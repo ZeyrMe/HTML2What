@@ -1,13 +1,25 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 
-export class DiscourseExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document, the effective
+ * URL and the runner options. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+export class DiscourseExtractor {
+	private document: Document;
+	private url: string;
+	private options: SourceExtractorOptions;
+
 	private isDiscourse: boolean;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.options = options || {};
 		const generator = document.querySelector('meta[name="generator"]')?.getAttribute('content') || '';
 		this.isDiscourse = generator.startsWith('Discourse');
 	}
@@ -168,5 +180,17 @@ export class DiscourseExtractor extends BaseExtractor {
 		});
 
 		return buildCommentTree(commentData);
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 }

@@ -1,7 +1,6 @@
 import { describe, test, expect, vi } from 'vitest';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
 import { ExtractorRegistry } from '../src/extractor-registry';
-import { BaseExtractor } from '../src/extractors/_base';
 import type { SourceExtractorOptions } from '../src/sources/contracts';
 import { RedditExtractor } from '../src/extractors/reddit';
 import { TwitterExtractor } from '../src/extractors/twitter';
@@ -15,12 +14,15 @@ import { GitHubExtractor } from '../src/extractors/github';
 // silent — `includeReplies: false` was ignored and an injected `options.fetch`
 // was never used.
 
+// Structural view: migrated concrete extractors no longer extend the legacy
+// base (RFC-6201 Story D incremental migration); they only need to expose the
+// runner-facing context getters this regression asserts.
 type ExtractorConstructor = new (
 	document: Document,
 	url: string,
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
-) => BaseExtractor;
+) => { extractorOptions: Readonly<SourceExtractorOptions>; schemaData: unknown };
 
 // Every extractor the registry can construct with four arguments. A narrower
 // constructor here means the caller's options are silently discarded.

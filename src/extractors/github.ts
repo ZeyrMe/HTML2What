@@ -1,16 +1,39 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, serializeHTML } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 
-export class GitHubExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document, the effective
+ * URL and the runner options. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+export class GitHubExtractor {
+	private document: Document;
+	private url: string;
+	private schemaOrgData?: unknown;
+	private options: SourceExtractorOptions;
+
 	private isIssue: boolean;
 	private isPR: boolean;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.schemaOrgData = schemaOrgData;
+		this.options = options || {};
 		this.isIssue = /\/issues\/\d+/.test(url);
 		this.isPR = /\/pull\/\d+/.test(url);
+	}
+
+	/** Runner-facing context accessors kept for the registry contract tests. */
+	get extractorOptions(): Readonly<SourceExtractorOptions> {
+		return this.options;
+	}
+
+	get schemaData(): unknown {
+		return this.schemaOrgData;
 	}
 
 	canExtract(): boolean {
@@ -294,5 +317,17 @@ export class GitHubExtractor extends BaseExtractor {
 		return tempDiv.textContent?.trim()
 			.slice(0, 140)
 			.replace(/\s+/g, ' ') || '';
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 }

@@ -1,9 +1,23 @@
-import { BaseExtractor } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 
-export class LwnExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document and the runner
+ * options. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+export class LwnExtractor {
+	private document: Document;
+	private options: SourceExtractorOptions;
+
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.options = options || {};
+	}
+
 	canExtract(): boolean {
 		return !!this.document.querySelector('.PageHeadline') &&
 			!!this.document.querySelector('.ArticleText');
@@ -133,5 +147,17 @@ export class LwnExtractor extends BaseExtractor {
 		}
 
 		return content;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 }
