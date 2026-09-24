@@ -316,7 +316,7 @@ Git 操作要求：
 | async/API extractor | `parseAsync()`、`ExtractorRegistry` 和 `extractAsync()`；网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
 | Markdown 转换 | `src/node.ts` 调用 `toMarkdown()`；独立转换器为 `src/markdown.ts` | `tests/markdown.test.ts`、209 个 fixture Markdown golden |
 
-这些入口仍共享 legacy-compatible 管线语义：生产 `read`/CLI/ConversationExtractor 已在 canonical 边界上运行，但 `ExtractionSession` 仍保留 legacy projection、`runAttempt()` facade 和 async compatibility，`src/defuddle.ts` facade 本体仍只被 `website/src/convert.ts` 引用，等待 RFC-6201 Story D 分批删除。表格用于冻结现状，不表示 P2/P3 的新 Profile 编排已经实现。
+这些入口仍共享 legacy-compatible 管线语义：生产 `read`/CLI/ConversationExtractor/website worker 已在 canonical 边界上运行，但 `ExtractionSession` 仍保留 legacy projection、`runAttempt()` facade 和 async compatibility，`src/defuddle.ts` facade 本体仍作为内部历史路径保留，等待 RFC-6201 Story D 分批删除。表格用于冻结现状，不表示 P2/P3 的新 Profile 编排已经实现。
 
 ## 11. 当前基线事实
 
