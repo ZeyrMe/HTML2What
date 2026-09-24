@@ -1,8 +1,9 @@
 /**
  * RFC-5301 Story A/B — the public `read` API.
  *
- * `readDocument(input, options)` runs the legacy extraction pipeline over a
- * caller-supplied `Document`, canonicalizes the normalized
+ * `readDocument(input, options)` runs extraction through the canonical
+ * application boundary (`createApplicationExtraction` /
+ * `extractCanonicalAsync`, RFC-6201 Story D), canonicalizes the normalized
  * content through the Profile boundary (RFC-5102 bridge) and validates it
  * at the RFC-5101 Story B export boundary. Success returns the frozen,
  * deeply-frozen-content `ValidatedDocumentProfile`; every expected failure
@@ -15,13 +16,12 @@
  *   contract violations) still throw per RFC-5301.
  */
 
-import { Defuddle } from '../defuddle';
+import { createApplicationExtraction } from '../application/extract';
 import { buildValidatedContentProfile } from '../stages/normalize/build-content';
-import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { createPublicApiFailure, createReadFailedFailure } from './errors';
 import type { PublicApiIssue, PublicApiIssueInput } from './errors';
 import type { ReadOptions, ReadResult } from './contracts';
-import type { DefuddleResponse } from '../types';
+import type { CanonicalExtractionDiagnostic } from '../application/contracts/canonical-extraction';
 
 /** Structural check for a `Document`-shaped value (no concrete class). */
 function isDocumentLike(value: unknown): value is Document {
@@ -41,20 +41,16 @@ function reRootProfileIssues(
 	}));
 }
 
-/** Project internal aggregates into the stable public issue shape. */
-function projectDiagnostics(response: DefuddleResponse): readonly PublicApiIssue[] {
-	const diagnostics = response.debug?.diagnostics ?? [];
+/** Project canonical boundary diagnostics into the public issue shape. */
+function projectDiagnostics(
+	diagnostics: readonly CanonicalExtractionDiagnostic[],
+): readonly PublicApiIssue[] {
 	return Object.freeze(
 		diagnostics.map((diagnostic) =>
 			Object.freeze({
 				code: diagnostic.code,
-				path:
-					diagnostic.location?.kind === 'profile-path'
-						? diagnostic.location.value
-						: `/diagnostics/${diagnostic.stage}`,
-				message:
-					getDiagnosticDefinition(diagnostic.code)?.message ??
-					diagnostic.code,
+				path: diagnostic.path,
+				message: diagnostic.message,
 			}),
 		),
 	);
@@ -145,22 +141,32 @@ export async function readDocument(
 		]);
 	}
 
-	// Extraction and profile validation are engine contracts. Unexpected
-	// invariant/dependency errors intentionally propagate to the caller.
-	const parseOptions = optionsRecord === undefined
-		? {}
-		: {
-				url: optionsRecord.url,
-				useAsync: optionsRecord.useAsync,
-				debug: optionsRecord.diagnostics === true,
-			};
-	const response = await new Defuddle(doc, parseOptions).parseAsync();
-	const built = buildValidatedContentProfile(doc, response.content, {
-		title: response.title,
-		description: response.description,
-		author: response.author,
-		published: response.published,
-		site: response.site,
+	// RFC-6201 Story D: extraction goes through the canonical application
+	// boundary (`extractCanonicalAsync`); the legacy `Defuddle` facade and
+	// its legacy response type are no longer part of this module's dependency
+	// graph. Extraction and profile validation are engine contracts:
+	// unexpected invariant/dependency errors intentionally propagate.
+	const extraction = createApplicationExtraction({
+		document: doc,
+		url: optionsRecord?.url,
+		options: {
+			url: optionsRecord?.url,
+			useAsync: optionsRecord?.useAsync,
+			debug: optionsRecord?.diagnostics === true,
+		},
+	});
+	const canonical = await extraction.extractCanonicalAsync();
+	if (canonical.status === 'failure') {
+		// Canonical failures map onto the existing READ_FAILED semantics; no
+		// canonical message payload crosses the public boundary.
+		return Object.freeze({ status: 'failure' as const, ...createReadFailedFailure() });
+	}
+	const built = buildValidatedContentProfile(doc, canonical.contentHtml, {
+		title: canonical.metadata.title,
+		description: canonical.metadata.description,
+		author: canonical.metadata.author,
+		published: canonical.metadata.published,
+		site: canonical.metadata.site,
 	});
 	if (built.status === 'failure') {
 		return failure(
@@ -174,7 +180,7 @@ export async function readDocument(
 		profile: built.profile,
 		diagnostics:
 			optionsRecord?.diagnostics === true
-				? projectDiagnostics(response)
+				? projectDiagnostics(canonical.diagnostics ?? [])
 				: Object.freeze([]),
 	});
 }
