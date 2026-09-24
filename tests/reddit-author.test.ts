@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-facade';
 import { parseDocument } from './helpers';
+import { read } from '../src/node';
 
 const REDDIT_URL = 'https://www.reddit.com/r/test/comments/abc123/test_post/';
 
@@ -61,21 +61,24 @@ const NEW_REDDIT_WITH_COMMENTS_HTML = `
 `;
 
 describe('Reddit author extraction', () => {
-	test('comments page without loaded comments returns only the post author, title, and site', () => {
+	test('comments page without loaded comments returns only the post author, title, and site', async () => {
 		const doc = parseDocument(NEW_REDDIT_NO_COMMENTS_HTML, REDDIT_URL);
-		const defuddle = new Defuddle(doc, { url: REDDIT_URL });
-		const result = defuddle.parse();
+		const result = await read(doc, { url: REDDIT_URL });
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		const claim = (key: string) => result.profile.metadata.claims.find(item => item.key === key)?.value;
 
-		expect(result.author).toBe('original_poster');
-		expect(result.site).toBe('r/test');
-		expect(result.title).toBe('Test Post Title');
+		expect(claim('author')).toBe('original_poster');
+		expect(claim('site')).toBe('r/test');
+		expect(claim('title')).toBe('Test Post Title');
 	});
 
-	test('comments page with loaded comments returns only the post author', () => {
+	test('comments page with loaded comments returns only the post author', async () => {
 		const doc = parseDocument(NEW_REDDIT_WITH_COMMENTS_HTML, REDDIT_URL);
-		const defuddle = new Defuddle(doc, { url: REDDIT_URL });
-		const result = defuddle.parse();
+		const result = await read(doc, { url: REDDIT_URL });
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
 
-		expect(result.author).toBe('original_poster');
+		expect(result.profile.metadata.claims.find(item => item.key === 'author')?.value).toBe('original_poster');
 	});
 });

@@ -1,6 +1,6 @@
 import { describe, test, expect, afterEach } from 'vitest';
-import { Defuddle } from './helpers/legacy-facade';
 import { parseDocument } from './helpers';
+import { read } from '../src/node';
 
 // The .g3 title Gmail renders carries no timezone, so it parses as local time.
 // Deriving `published` via toISOString() converted that to UTC and rolled an
@@ -34,32 +34,34 @@ const gmailHtml = (dateTitle: string) => `
 </html>
 `;
 
-function publishedIn(timeZone: string, dateTitle = SENT_AT): string {
+async function publishedIn(timeZone: string, dateTitle = SENT_AT): Promise<string> {
 	process.env.TZ = timeZone;
 	const doc = parseDocument(gmailHtml(dateTitle), GMAIL_URL);
-	return new Defuddle(doc, { url: GMAIL_URL }).parse().published || '';
+	const result = await read(doc, { url: GMAIL_URL });
+	if (result.status !== 'success') return '';
+	return result.profile.metadata.claims.find(claim => claim.key === 'published')?.value ?? '';
 }
 
 describe('Gmail published date', () => {
 	const original = process.env.TZ;
 	afterEach(() => { process.env.TZ = original; });
 
-	test('reports the date Gmail rendered, whatever the reader timezone', () => {
+	test('reports the date Gmail rendered, whatever the reader timezone', async () => {
 		// Same instant, same calendar date, on both sides of Greenwich.
-		expect(publishedIn('UTC')).toBe('2026-05-13');
-		expect(publishedIn('America/New_York')).toBe('2026-05-13');
-		expect(publishedIn('America/Los_Angeles')).toBe('2026-05-13');
-		expect(publishedIn('Asia/Tokyo')).toBe('2026-05-13');
-		expect(publishedIn('Pacific/Kiritimati')).toBe('2026-05-13');
+		expect(await publishedIn('UTC')).toBe('2026-05-13');
+		expect(await publishedIn('America/New_York')).toBe('2026-05-13');
+		expect(await publishedIn('America/Los_Angeles')).toBe('2026-05-13');
+		expect(await publishedIn('Asia/Tokyo')).toBe('2026-05-13');
+		expect(await publishedIn('Pacific/Kiritimati')).toBe('2026-05-13');
 	});
 
-	test('pads single-digit months and days', () => {
-		expect(publishedIn('America/New_York', 'Jan 5, 2026, 9:00 PM')).toBe('2026-01-05');
+	test('pads single-digit months and days', async () => {
+		expect(await publishedIn('America/New_York', 'Jan 5, 2026, 9:00 PM')).toBe('2026-01-05');
 	});
 
-	test('is empty when the locale-formatted title cannot be parsed', () => {
+	test('is empty when the locale-formatted title cannot be parsed', async () => {
 		// Non-English Gmail UIs render titles this parser cannot read. An empty
 		// value is better than a wrong one.
-		expect(publishedIn('UTC', '2026年5月13日 23:02')).toBe('');
+		expect(await publishedIn('UTC', '2026年5月13日 23:02')).toBe('');
 	});
 });
