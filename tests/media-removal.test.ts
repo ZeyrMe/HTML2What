@@ -2,6 +2,14 @@ import { describe, test, expect } from 'vitest';
 import { Defuddle } from './helpers/legacy-defuddle';
 import { parseDocument } from './helpers';
 
+/**
+ * RFC-6201 Story D batch 4 audit: NOT migrated. The canonical Profile
+ * canonicalizer treats `video`/`source` as a transparent passthrough (no
+ * inline children survive), so the "media source is preserved" assertion has
+ * no faithful `read` -> `exportDocument` equivalent yet. Stays on the legacy
+ * helper until the canonical media-preservation contract lands.
+ */
+
 describe('Media removal', () => {
 	test('preserves video elements that use source children', async () => {
 		const html = `<!DOCTYPE html>

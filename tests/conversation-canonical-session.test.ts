@@ -1,9 +1,9 @@
 import { describe, test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-// Load the application entry first to settle the module evaluation order
+// Load a production entry first to settle the module evaluation order
 // (extractor modules and the extraction session are mutually referenced).
-import './helpers/legacy-defuddle';
+import '../src/node';
 import { ChatGPTExtractor } from '../src/extractors/chatgpt';
 import { ConversationExtractor } from '../src/extractors/_conversation';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
