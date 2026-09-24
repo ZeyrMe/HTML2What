@@ -35,6 +35,7 @@ import { normalizeContent, normalizeExtractorOutput } from '../stages/normalize/
 import { resolveRelativeUrls } from '../stages/normalize/urls';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { getElementSelector } from '../stages/find/locate';
+import { findElementBySchemaText } from '../stages/find/schema';
 import { findSmallImages } from '../removals/small-images';
 import { countWords, countHtmlWords } from '../utils';
 import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl } from '../utils/dom';
@@ -448,7 +449,7 @@ export class ExtractionSession {
 		this._stripUnsafeElements(safeDoc.body);
 		this.doc = safeDoc;
 		try {
-			const bestMatch = this._findElementBySchemaText(this.doc.body, schemaText);
+			const bestMatch = findElementBySchemaText(this.doc.body, schemaText);
 			if (bestMatch) {
 				// Re-run the full pipeline with the schema-identified element as the
 				// content root so it benefits from the same cleanup as normal extraction.
@@ -526,35 +527,6 @@ export class ExtractionSession {
 	// Bodies are verbatim relocations of the historical Defuddle private
 	// methods; the adapters call them exactly where the inline steps did.
 	// ---------------------------------------------------------------------------
-
-	/**
-	 * Extract text content from schema.org data (e.g. SocialMediaPosting, Article)
-	 */
-	_getSchemaText(schemaOrgData: unknown, depth: number = 0): string {
-		if (!schemaOrgData || depth > 10) return '';
-
-		const items = Array.isArray(schemaOrgData) ? schemaOrgData : [schemaOrgData];
-		for (const item of items) {
-			// Recurse into nested arrays
-			if (Array.isArray(item)) {
-				const found = this._getSchemaText(item, depth + 1);
-				if (found) return found;
-				continue;
-			}
-			if (isRecord(item) && typeof item.text === 'string') {
-				return item.text;
-			}
-			if (isRecord(item) && typeof item.articleBody === 'string') {
-				return item.articleBody;
-			}
-			// Traverse @graph arrays (common in JSON-LD with multiple entities)
-			if (isRecord(item) && Array.isArray(item['@graph'])) {
-				const found = this._getSchemaText(item['@graph'], depth + 1);
-				if (found) return found;
-			}
-		}
-		return '';
-	}
 
 	/**
 	 * Serialize the body for the fallback/error paths, where extraction found
@@ -695,36 +667,6 @@ export class ExtractionSession {
 				}
 			}
 		}
-	}
-
-	/**
-	 * Find the smallest DOM element whose text contains the search phrase
-	 * and whose word count is at least 80% of the expected count.
-	 */
-	_findElementBySchemaText(root: Element, schemaText: string): Element | null {
-		const firstPara = schemaText.split(/\n\s*\n/)[0]?.trim() || '';
-		const searchPhrase = firstPara.substring(0, 100).trim();
-		if (!searchPhrase) return null;
-
-		const schemaWordCount = countWords(schemaText);
-		let bestMatch: Element | null = null;
-		let bestSize = Infinity;
-
-		const allElements = root.querySelectorAll('*');
-		for (const el of allElements) {
-			if (el === root) continue;
-
-			const elText = el.textContent || '';
-			if (!elText.includes(searchPhrase)) continue;
-
-			const elWords = countWords(elText);
-			if (elWords >= schemaWordCount * 0.8 && elWords < bestSize) {
-				bestSize = elWords;
-				bestMatch = el;
-			}
-		}
-
-		return bestMatch;
 	}
 
 	findLargestHiddenContentSelector(): string | undefined {

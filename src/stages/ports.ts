@@ -49,6 +49,7 @@ import {
 } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
 import { findMainContent, getElementSelector } from './find/locate';
+import { findElementBySchemaText, getSchemaText } from './find/schema';
 import { standardizeFootnotes } from './normalize/footnotes';
 import { recoverMathFamily } from './recover/math';
 import { recoverCodeFamily } from './recover/code';
@@ -136,8 +137,6 @@ export interface StageHost {
 	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 
 	_log(...args: unknown[]): void;
-	_getSchemaText(schemaOrgData: unknown, depth?: number): string;
-	_findElementBySchemaText(root: Element, schemaText: string): Element | null;
 	normalizeContent(
 		element: Element,
 		metadata: { readonly title: string },
@@ -200,9 +199,9 @@ export function createStagePorts(
 				// If we fell back to <body>, try using schema.org articleBody/text
 				// to find a more specific content element within the DOM.
 				if (found && found.tagName.toLowerCase() === 'body') {
-					const schemaText = host._getSchemaText(pipeline.schemaOrgData);
+					const schemaText = getSchemaText(pipeline.schemaOrgData);
 					if (schemaText) {
-						const schemaContent = host._findElementBySchemaText(pipeline.clone.body, schemaText);
+						const schemaContent = findElementBySchemaText(pipeline.clone.body, schemaText);
 						if (schemaContent) {
 							host._log('Found content element via schema.org text');
 							found = schemaContent;
