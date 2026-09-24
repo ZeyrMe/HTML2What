@@ -15,7 +15,7 @@ import {
 } from './constants';
 
 import { headingRules, removePermalinkAnchors, isPermalinkAnchor } from './stages/normalize/headings';
-import { imageRules } from './elements/images';
+import { imageRules } from './stages/normalize/images';
 import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug, normalizeText } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';

@@ -1,0 +1,160 @@
+import { readFileSync, readdirSync, statSync, existsSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, test } from 'vitest';
+import { parseDocument } from '../helpers';
+import { imageRules } from '../../src/stages/normalize/images';
+import { isBase64Placeholder } from '../../src/utils/image-placeholders';
+
+const srcRoot = join(__dirname, '../../src');
+
+function listSrcFiles(dir: string): string[] {
+	const out: string[] = [];
+	for (const entry of readdirSync(dir)) {
+		const full = join(dir, entry);
+		if (statSync(full).isDirectory()) out.push(...listSrcFiles(full));
+		else if (/\.(ts|tsx|js|mjs|cjs)$/.test(entry)) out.push(full);
+	}
+	return out;
+}
+
+// Historical comments in the migrated module may name the retired path;
+// only real (non-comment) references are fail-closed offenders.
+function stripComments(text: string): string {
+	return text
+		.replace(/\/\*[\s\S]*?\*\//g, '')
+		.replace(/^\s*\/\/.*$/gm, '');
+}
+
+function findImageRule(selectorPrefix: string): {
+	selector: string;
+	transform: (el: Element, doc: Document) => Element;
+} {
+	const rule = imageRules.find(r => r.selector.startsWith(selectorPrefix));
+	if (!rule || !rule.transform) {
+		throw new Error(`Expected image rule matching '${selectorPrefix}'`);
+	}
+	return rule;
+}
+
+describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
+	test('fail-closed: retired src/elements/images.ts no longer exists', () => {
+		expect(existsSync(join(srcRoot, 'elements/images.ts'))).toBe(false);
+		expect(existsSync(join(srcRoot, 'elements/images.js'))).toBe(false);
+	});
+
+	test('fail-closed: production src has zero references to the legacy module path', () => {
+		const offenders: string[] = [];
+		for (const file of listSrcFiles(srcRoot)) {
+			const text = stripComments(readFileSync(file, 'utf8'));
+			if (/elements\/images/.test(text)) {
+				offenders.push(file);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	test('fail-closed: no dangling build/test alias maps into the retired module', () => {
+		const configRoot = join(__dirname, '../..');
+		for (const file of ['vitest.config.ts', 'package.json', 'tsconfig.json', 'tsconfig.node.json', 'tsconfig.tests.json']) {
+			const full = join(configRoot, file);
+			if (!existsSync(full)) continue;
+			const text = readFileSync(full, 'utf8');
+			expect(text.includes('elements/images'), `${file} references elements/images`).toBe(false);
+		}
+	});
+
+	test('wiring: standardize imports imageRules from the normalize stage boundary', () => {
+		const standardizeSource = readFileSync(join(srcRoot, 'standardize.ts'), 'utf8');
+		expect(standardizeSource).toContain("from './stages/normalize/images'");
+		expect(standardizeSource).not.toContain('elements/images');
+	});
+
+	test('wiring: small-image removal consumes the shared placeholder utility, not the normalize stage', () => {
+		const smallImagesSource = readFileSync(join(srcRoot, 'removals/small-images.ts'), 'utf8');
+		expect(smallImagesSource).toContain("from '../utils/image-placeholders'");
+		expect(smallImagesSource).not.toContain('elements/images');
+		expect(smallImagesSource).not.toContain('stages/normalize');
+	});
+
+	test('fail-closed: no forwarding shell — normalize module imports, never re-exports, the placeholder helper', () => {
+		const imagesSource = readFileSync(join(srcRoot, 'stages/normalize/images.ts'), 'utf8');
+		expect(imagesSource).toContain("from '../../utils/image-placeholders'");
+		// The header comment documents the migration and may name the retired
+		// path; only non-comment references are fail-closed offenders.
+		expect(stripComments(imagesSource)).not.toContain('elements/images');
+		expect(/\bexport\b[^\n]*isBase64Placeholder/.test(imagesSource)).toBe(false);
+	});
+
+	test('behavior: isBase64Placeholder keeps the 133-byte base64 threshold', () => {
+		expect(isBase64Placeholder('data:image/gif;base64,AAAA')).toBe(true);
+		expect(isBase64Placeholder('data:image/png;base64,' + 'A'.repeat(132))).toBe(true);
+		expect(isBase64Placeholder('data:image/png;base64,' + 'A'.repeat(133))).toBe(false);
+	});
+
+	test('behavior: isBase64Placeholder skips SVG data URLs and non-data URLs', () => {
+		expect(isBase64Placeholder('data:image/svg+xml;base64,AAAA')).toBe(false);
+		expect(isBase64Placeholder('https://example.com/a.png')).toBe(false);
+		expect(isBase64Placeholder('')).toBe(false);
+	});
+
+	test('behavior: lazy-load rule drops the placeholder src and promotes data-src', () => {
+		const document = parseDocument(
+			'<main><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" ' +
+			'data-src="https://example.com/pic.jpg"></main>'
+		);
+		const img = document.querySelector('img')!;
+		const rule = findImageRule('img[data-src]');
+		rule.transform(img, document);
+		expect(img.getAttribute('src')).toBe('https://example.com/pic.jpg');
+		expect(img.hasAttribute('data-src')).toBe(false);
+		expect(img.hasAttribute('data-srcset')).toBe(false);
+		expect(img.hasAttribute('loading')).toBe(false);
+	});
+
+	test('behavior: lazy-load rule promotes data-srcset and strips lazy attributes', () => {
+		const document = parseDocument(
+			'<main><img loading="lazy" class="lazy" ' +
+			'data-srcset="https://example.com/a.jpg 1x, https://example.com/b.jpg 2x"></main>'
+		);
+		const img = document.querySelector('img')!;
+		const rule = findImageRule('img[data-src]');
+		rule.transform(img, document);
+		expect(img.getAttribute('srcset')).toBe('https://example.com/a.jpg 1x, https://example.com/b.jpg 2x');
+		expect(img.hasAttribute('loading')).toBe(false);
+		expect(img.classList.contains('lazy')).toBe(false);
+	});
+
+	test('behavior: picture rule selects the highest-resolution source and removes <source> nodes', () => {
+		const document = parseDocument(
+			'<main><picture>' +
+			'<source media="(max-width: 600px)" srcset="https://cdn.example/a-400.jpg 400w">' +
+			'<source media="(min-width: 601px)" srcset="https://cdn.example/a-800.jpg 800w, https://cdn.example/a-1600.jpg 1600w">' +
+			'<img src="https://cdn.example/a-400.jpg">' +
+			'</picture></main>'
+		);
+		const picture = document.querySelector('picture')!;
+		const rule = findImageRule('picture');
+		rule.transform(picture, document);
+		expect(picture.querySelectorAll('source').length).toBe(0);
+		const img = picture.querySelector('img')!;
+		expect(img.getAttribute('src')).toBe('https://cdn.example/a-800.jpg');
+		expect(img.getAttribute('srcset')).toBe(
+			'https://cdn.example/a-800.jpg 800w, https://cdn.example/a-1600.jpg 1600w'
+		);
+	});
+
+	test('behavior: span image wrapper with a meaningful caption becomes a figure', () => {
+		const document = parseDocument(
+			'<main><span><img src="https://example.com/photo.jpg">' +
+			'<span class="image-caption">The lighthouse at dawn, restored 1962</span></span></main>'
+		);
+		const wrapper = document.querySelector('span')!;
+		const rule = findImageRule('span:has(img)');
+		const result = rule.transform(wrapper, document);
+		expect(result.tagName.toLowerCase()).toBe('figure');
+		expect(result.querySelector('img')?.getAttribute('src')).toBe('https://example.com/photo.jpg');
+		expect(result.querySelector('figcaption')?.textContent?.trim()).toBe(
+			'The lighthouse at dawn, restored 1962'
+		);
+	});
+});

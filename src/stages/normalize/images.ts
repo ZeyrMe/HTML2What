@@ -1,14 +1,21 @@
 /**
- * Standardization rules for handling images
+ * Standardization rules for handling images.
+ *
+ * RFC-6201 image normalize-boundary migration: the full `imageRules`
+ * algorithm moved here verbatim from the retired legacy module
+ * `src/elements/images.ts` (no forwarding shell, no compatibility alias).
+ * Only the relative imports changed. `isBase64Placeholder` was extracted
+ * to the shared utility `src/utils/image-placeholders.ts` so the removal
+ * stage can consume it without depending on the normalize stage.
  */
 
-import { isElement, isTextNode } from '../utils';
-import { transferContent, parseHTML, serializeHTML } from '../utils/dom';
-import { BLOCK_LEVEL_ELEMENTS } from '../constants';
-import { getString } from '../utils/unknown';
+import { isElement, isTextNode } from '../../utils';
+import { transferContent, parseHTML, serializeHTML } from '../../utils/dom';
+import { BLOCK_LEVEL_ELEMENTS } from '../../constants';
+import { getString } from '../../utils/unknown';
+import { isBase64Placeholder } from '../../utils/image-placeholders';
 
 // Pre-compile regular expressions
-const b64DataUrlRegex = /^data:image\/([^;]+);base64,/;
 const srcsetPattern = /\.(jpg|jpeg|png|webp)\s+\d/;
 const srcPattern = /^\s*\S+\.(jpg|jpeg|png|webp)\S*\s*$/;
 const imageUrlPattern = /\.(jpg|jpeg|png|webp|gif|avif)(\?.*)?$/i;
@@ -350,30 +357,6 @@ function copyAttributesExcept(source: Element, target: Element, excludeAttrs: st
 			target.setAttribute(attr.name, attr.value);
 		}
 	}
-}
-
-/**
- * Check if a string is a base64 placeholder image
- */
-export function isBase64Placeholder(src: string): boolean {
-	// Check if it's a base64 data URL
-	const match = src.match(b64DataUrlRegex);
-	
-	if (!match) {
-		return false;
-	}
-	
-	// Skip SVG images as they can be meaningful even when small
-	if (match[1] === 'svg+xml') {
-		return false;
-	}
-	
-	// Check if the base64 part is too small (likely a placeholder)
-	const b64starts = match[0].length;
-	const b64length = src.length - b64starts;
-	
-	// If less than 133 bytes (100 bytes after base64 encoding), it's likely a placeholder
-	return b64length < 133;
 }
 
 /**

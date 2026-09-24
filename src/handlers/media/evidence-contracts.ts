@@ -49,7 +49,8 @@ export type MediaElementKind =
  * - `'src'` / `'srcset'`: the element's own native attributes.
  * - `'data-src'` / `'data-srcset'` / `'data-lazy-src'` /
  *   `'data-original'` / `'data-orig'`: verified lazy-loading attributes
- *   (mirroring the legacy `elements/images.ts` list).
+ *   (mirroring the normalize-stage image rules in
+ *   `stages/normalize/images.ts`).
  * - `'picture-source-srcset'` / `'picture-source-data-srcset'` /
  *   `'picture-source-src'`: `<source>` inside a `<picture>`.
  * - `'noscript-src'` / `'noscript-srcset'`: `<noscript>` fallback markup.

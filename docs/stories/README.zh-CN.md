@@ -29,7 +29,7 @@
 本次拆分不是按理想目录凭空切割，而是依据当前职责聚集和测试资产：
 
 - 生产 legacy 编排职责已分布在 `src/application/extraction-session.ts`（约 1,549 行）、`src/stages/ports.ts`（约 540 行）和 `src/standardize.ts`（约 1,759 行）；`src/defuddle.ts` facade 与历史测试 helper 已删除。这正是 RFC-6201 要消除的兼容编排分布。
-- `src/stages/normalize/footnotes.ts`（已从 `src/elements/footnotes.ts` 迁入 normalize-stage 边界，算法本体待后续替换）、`src/stages/normalize/headings.ts`（已从 `src/elements/headings.ts` 迁入 normalize-stage 边界，fail-closed 证据 `tests/contract/heading-normalize-stage.test.ts`，算法本体待后续替换）、`src/elements/images.ts`、`src/removals/content-patterns.ts` 仍是较大的语义/过滤模块；它们可以迁移为 handler 或 filter bounded context，但必须通过新 Profile contract 验收。
+- `src/stages/normalize/footnotes.ts`（已从 `src/elements/footnotes.ts` 迁入 normalize-stage 边界，算法本体待后续替换）、`src/stages/normalize/headings.ts`（已从 `src/elements/headings.ts` 迁入 normalize-stage 边界，fail-closed 证据 `tests/contract/heading-normalize-stage.test.ts`，算法本体待后续替换）、`src/stages/normalize/images.ts`（已从 `src/elements/images.ts` 迁入 normalize-stage 边界，算法本体待后续替换）、`src/removals/content-patterns.ts` 仍是较大的语义/过滤模块；它们可以迁移为 handler 或 filter bounded context，但必须通过新 Profile contract 验收。
 - exporter 已拆到 `src/exporters/`，Profile 和 validator 已拆到 `src/profile/`；不要重新引入单一 `markdown.ts` 或 DOM-to-string 中间真相。
 - `src/extractor-registry.ts` 管理 28 个 `src/extractors/*` 实现，现有 `contentSelector`、`contentHtml` 与 async API 路径行为不同；因此先建立 SourceDocument，再分批迁移平台。
 - 现有 209 个 HTML fixture；canonical fixture/intermediate golden 与 math、code、footnote、security、no-mutate、debug、async extractor、linkedom/JSDOM 测试，为 Story 提供可直接复用的回归门禁。旧 Markdown expected 仅保留为历史比较材料，不是硬分叉验收基线。
