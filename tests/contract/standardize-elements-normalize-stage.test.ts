@@ -35,7 +35,6 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		const elementsSource = readFileSync(elementsPath, 'utf8');
 		expect(elementsSource).toContain('export function standardizeElements');
 		expect(elementsSource).toContain('const ELEMENT_STANDARDIZATION_RULES');
-		expect(elementsSource).toContain("'lite-youtube'");
 
 		// RFC-6201 batch: the LaTeXML equation-table collapse moved to the
 		// recover stage (src/stages/recover/math.ts); normalize must not
@@ -57,6 +56,15 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		);
 		expect(recoverFootnotesSource).toContain("span.ltx_note_outer");
 		expect(recoverFootnotesSource).toContain('a.ltx_ref');
+
+		// RFC-6201 batch: the video `controls` and `lite-youtube` → iframe
+		// media branches moved to the media family
+		// (src/stages/recover/media.ts); normalize must not re-own them.
+		expect(elementsSource).not.toContain('lite-youtube');
+		expect(elementsSource).not.toContain('video:not([controls])');
+		const recoverMediaSource = readFileSync(join(srcRoot, 'stages/recover/media.ts'), 'utf8');
+		expect(recoverMediaSource).toContain('lite-youtube');
+		expect(recoverMediaSource).toContain('video:not([controls])');
 	});
 
 	test('fail-closed: no compatibility alias remains in the pipeline', () => {
@@ -160,31 +168,24 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		expect(data.querySelector('table')).not.toBeNull();
 	});
 
-	test('behavior: video without controls gains controls attribute', () => {
+	// RFC-6201 batch: the video `controls` and `lite-youtube` → iframe
+	// media branches moved to the recover stage media family
+	// (src/stages/recover/media.ts); behavior coverage lives in
+	// tests/contract/media-family-legacy-elements-switch.test.ts.
+	test('behavior: video without controls is no longer touched by the normalize stage', () => {
 		const document = parseDocument('<div id="root"><video src="a.mp4"></video></div>');
 		const root = document.getElementById('root')!;
 		standardizeElements(root, document);
-		expect(root.querySelector('video')!.hasAttribute('controls')).toBe(true);
+		expect(root.querySelector('video')!.hasAttribute('controls')).toBe(false);
 	});
 
-	test('behavior: lite-youtube is converted to an embed iframe', () => {
+	test('behavior: lite-youtube elements are no longer touched by the normalize stage', () => {
 		const document = parseDocument(
 			'<div id="root"><lite-youtube videoid="dQw4w9WgXcQ" videotitle="Rick"></lite-youtube></div>'
 		);
 		const root = document.getElementById('root')!;
 		standardizeElements(root, document);
-		const iframe = root.querySelector('iframe');
-		expect(iframe).not.toBeNull();
-		expect(iframe!.getAttribute('src')).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ');
-		expect(iframe!.getAttribute('title')).toBe('Rick');
-		expect(iframe!.hasAttribute('allowfullscreen')).toBe(true);
-		expect(root.querySelector('lite-youtube')).toBeNull();
-	});
-
-	test('behavior: lite-youtube without videoid is left untouched', () => {
-		const document = parseDocument('<div id="root"><lite-youtube></lite-youtube></div>');
-		const root = document.getElementById('root')!;
-		standardizeElements(root, document);
+		expect(root.querySelector('iframe')).toBeNull();
 		expect(root.querySelector('lite-youtube')).not.toBeNull();
 	});
 

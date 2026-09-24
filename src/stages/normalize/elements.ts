@@ -22,12 +22,14 @@ const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
  * part of the normalize-stage boundary move. Behavior and DOM operations
  * are unchanged: rule iteration over `ELEMENT_STANDARDIZATION_RULES`,
  * step names (`se:` sub-profile keys included): the empty-table
- * removal, single-column layout-table unwrap, video `controls`, and the
- * `lite-youtube` → `iframe` conversion keep their original order.
- * The `code > pre` nesting fix moved to the recover stage
- * (`src/stages/recover/code.ts`) and the arXiv LaTeXML hidden-note removal
+ * removal and single-column layout-table unwrap keep their original
+ * order. The `code > pre` nesting fix moved to the recover stage
+ * (`src/stages/recover/code.ts`), the arXiv LaTeXML hidden-note removal
  * and reference-link unwrap moved to the footnote family
- * (`src/stages/recover/footnotes.ts`), all in RFC-6201 batches. The module-level `_debug`
+ * (`src/stages/recover/footnotes.ts`), and the media element standardization
+ * branches (video player controls and the YouTube embed conversion) moved
+ * to the media family (`src/stages/recover/media.ts`), all in RFC-6201
+ * batches. The module-level `_debug`
  * flag was replaced by an explicit `debug` parameter at the move; the
  * algorithm itself is unchanged in this move; replacing it is left for
  * later RFC-6201 work.
@@ -86,7 +88,10 @@ export function standardizeElements(
 	// recover stage (src/stages/recover/math.ts, `recoverMathFamily`), and
 	// the LaTeXML hidden-note removal and reference-link unwrap moved to
 	// the footnote family (src/stages/recover/footnotes.ts,
-	// `recoverFootnoteFamily`); normalize must not re-own either.
+	// `recoverFootnoteFamily`), and the media element standardization
+	// branches (video player controls, YouTube embed conversion) moved to
+	// the media family (src/stages/recover/media.ts, `recoverMediaFamily`);
+	// normalize must not re-own any of them.
 
 	// Remove tables with no text and no media in any cell
 	for (const table of Array.from(element.querySelectorAll('table'))) {
@@ -131,29 +136,9 @@ export function standardizeElements(
 		processedCount++;
 	});
 
-	// Add controls to video elements that don't have them
-	element.querySelectorAll('video:not([controls])').forEach(el => {
-		el.setAttribute('controls', '');
-	});
-
-	// Convert lite-youtube elements
-	const liteYoutubeElements = element.querySelectorAll('lite-youtube');
-	liteYoutubeElements.forEach(el => {
-		const videoId = el.getAttribute('videoid');
-		if (!videoId) return;
-
-		const iframe = doc.createElement('iframe');
-		iframe.width = '560';
-		iframe.height = '315';
-		iframe.src = `https://www.youtube.com/embed/${videoId}`;
-		iframe.title = el.getAttribute('videotitle') || 'YouTube video player';
-		iframe.frameBorder = '0';
-		iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-		iframe.setAttribute('allowfullscreen', '');
-
-		el.replaceWith(iframe);
-		processedCount++;
-	});
+	// RFC-6201: the media element standardization branches (video player
+	// controls, YouTube embed conversion) moved to the media family recover
+	// pass (src/stages/recover/media.ts, `recoverLegacyMediaElements`).
 
 	logDebug(debug, 'Converted embedded elements:', processedCount);
 }
