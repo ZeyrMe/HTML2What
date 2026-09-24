@@ -40,6 +40,8 @@ if (result.ok) {
 			case 'emphasis':
 			case 'strong':
 			case 'delete':
+			case 'subscript':
+			case 'superscript':
 			case 'codeInline':
 			case 'mathInline':
 			case 'link':

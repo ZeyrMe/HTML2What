@@ -252,6 +252,8 @@ class PlainTextRenderer {
 			case 'emphasis':
 			case 'strong':
 			case 'delete':
+			case 'subscript':
+			case 'superscript':
 				return this.renderInlineChildren(node.children, path);
 			case 'codeInline':
 				return node.value;

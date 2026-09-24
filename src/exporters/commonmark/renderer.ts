@@ -138,6 +138,10 @@ const DIAGNOSTIC_CODES = Object.freeze({
 	mathInlineHtmlFallback: 'commonmark/math-inline-html-fallback',
 	/** Deleted text lost its strikethrough semantics. */
 	deletePlainText: 'commonmark/delete-plain-text',
+	/** A subscript was emitted as raw inline HTML. */
+	subscriptHtmlFallback: 'commonmark/subscript-html-fallback',
+	/** A superscript was emitted as raw inline HTML. */
+	superscriptHtmlFallback: 'commonmark/superscript-html-fallback',
 	/** A footnote reference degraded to bracketed plain text. */
 	footnoteRefPlainText: 'commonmark/footnote-ref-plain-text',
 	/** A figure degraded to children plus a caption paragraph. */
@@ -158,6 +162,8 @@ const DEGRADED_KIND_LEVEL: Readonly<Record<string, 'approximate' | 'unsupported'
 	table: 'unsupported',
 	mathBlock: 'unsupported',
 	mathInline: 'unsupported',
+	subscript: 'unsupported',
+	superscript: 'unsupported',
 	delete: 'unsupported',
 	footnoteRef: 'unsupported',
 	figure: 'approximate',
@@ -174,6 +180,8 @@ const DEGRADED_KIND_STRATEGY: Readonly<
 	table: 'html-passthrough',
 	mathBlock: 'html-passthrough',
 	mathInline: 'html-passthrough',
+	subscript: 'html-passthrough',
+	superscript: 'html-passthrough',
 	delete: 'plain-text',
 	footnoteRef: 'plain-text',
 	figure: 'plain-text',
@@ -458,6 +466,17 @@ class CommonMarkProfileRenderer {
 				// inline content, the loss is recorded.
 				this.degrade(node.kind, DIAGNOSTIC_CODES.deletePlainText, path);
 				return this.visitInlineChildren(node.children, path);
+			case 'subscript':
+				// No subscript syntax in CommonMark: raw inline HTML
+				// (spec-legal) with children rendered through the normal inline
+				// renderer, while the loss is recorded.
+				this.degrade(node.kind, DIAGNOSTIC_CODES.subscriptHtmlFallback, path);
+				return `<sub>${this.visitInlineChildren(node.children, path)}</sub>`;
+			case 'superscript':
+				// No superscript syntax in CommonMark: raw inline HTML with
+				// children rendered through the normal inline renderer.
+				this.degrade(node.kind, DIAGNOSTIC_CODES.superscriptHtmlFallback, path);
+				return `<sup>${this.visitInlineChildren(node.children, path)}</sup>`;
 			case 'codeInline':
 				return renderCodeSpan(node.value);
 			case 'mathInline':
@@ -586,6 +605,8 @@ class CommonMarkProfileRenderer {
 			case 'emphasis':
 			case 'strong':
 			case 'delete':
+			case 'subscript':
+			case 'superscript':
 			case 'link':
 			case 'unknownInline':
 				return this.plainInlineChildren(node.children, path);
@@ -639,6 +660,8 @@ class CommonMarkProfileRenderer {
 			case 'emphasis':
 			case 'strong':
 			case 'delete':
+			case 'subscript':
+			case 'superscript':
 			case 'codeInline':
 			case 'mathInline':
 			case 'link':
@@ -673,6 +696,8 @@ function isInlineNode(node: ProfileNode): node is ProfileInlineNode {
 		case 'emphasis':
 		case 'strong':
 		case 'delete':
+		case 'subscript':
+		case 'superscript':
 		case 'codeInline':
 		case 'mathInline':
 		case 'link':

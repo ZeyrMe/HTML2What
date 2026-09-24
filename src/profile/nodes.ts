@@ -150,6 +150,26 @@ export interface ProfileDeleteNode extends ProfileNodeBase {
 }
 
 /**
+ * Inline subscript (`<sub>`-style typographic shift below the baseline).
+ * Children are inline-only. Footnote markers never map here: a `<sup
+ * id="fnref:*">` citation is canonicalized as `footnoteRef` instead.
+ */
+export interface ProfileSubscriptNode extends ProfileNodeBase {
+	readonly kind: "subscript";
+	readonly children: readonly ProfileInlineNode[];
+}
+
+/**
+ * Inline superscript (`<sup>`-style typographic shift above the baseline).
+ * Children are inline-only. Non-footnote `sup` elements map here; footnote
+ * citation markers map to `footnoteRef` instead.
+ */
+export interface ProfileSuperscriptNode extends ProfileNodeBase {
+	readonly kind: "superscript";
+	readonly children: readonly ProfileInlineNode[];
+}
+
+/**
  * An inline code span. Leaf node holding the raw code text in `value`:
  * mirroring CommonMark code spans, nested inline nodes are unrepresentable.
  */
@@ -225,6 +245,8 @@ export type ProfileInlineNode =
 	| ProfileEmphasisNode
 	| ProfileStrongNode
 	| ProfileDeleteNode
+	| ProfileSubscriptNode
+	| ProfileSuperscriptNode
 	| ProfileCodeInlineNode
 	| ProfileMathInlineNode
 	| ProfileLinkNode
@@ -419,6 +441,8 @@ export type ProfileNode =
 	| ProfileEmphasisNode
 	| ProfileStrongNode
 	| ProfileDeleteNode
+	| ProfileSubscriptNode
+	| ProfileSuperscriptNode
 	| ProfileCodeInlineNode
 	| ProfileMathInlineNode
 	| ProfileLinkNode
@@ -446,6 +470,8 @@ export type ProfileNodeKind =
 	| "emphasis"
 	| "strong"
 	| "delete"
+	| "subscript"
+	| "superscript"
 	| "codeInline"
 	| "mathInline"
 	| "link"
@@ -658,6 +684,34 @@ export function createDeleteNode(
 ): ProfileDeleteNode {
 	const node: ProfileDeleteNode = {
 		kind: "delete",
+		id,
+		children: frozenChildren(children),
+	};
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen subscript node with copied, frozen inline children. */
+export function createSubscriptNode(
+	id: NodeId,
+	children: readonly ProfileInlineNode[],
+	location?: ProfileSourceLocation,
+): ProfileSubscriptNode {
+	const node: ProfileSubscriptNode = {
+		kind: "subscript",
+		id,
+		children: frozenChildren(children),
+	};
+	return Object.freeze(location === undefined ? node : { ...node, location });
+}
+
+/** Create a frozen superscript node with copied, frozen inline children. */
+export function createSuperscriptNode(
+	id: NodeId,
+	children: readonly ProfileInlineNode[],
+	location?: ProfileSourceLocation,
+): ProfileSuperscriptNode {
+	const node: ProfileSuperscriptNode = {
+		kind: "superscript",
 		id,
 		children: frozenChildren(children),
 	};
@@ -964,6 +1018,8 @@ export function normalizeProfileNodeKind(
 		case "emphasis":
 		case "strong":
 		case "delete":
+		case "subscript":
+		case "superscript":
 		case "codeInline":
 		case "mathInline":
 		case "link":
@@ -1001,6 +1057,8 @@ const PROFILE_NODE_KIND_LIST = [
 	"emphasis",
 	"strong",
 	"delete",
+	"subscript",
+	"superscript",
 	"codeInline",
 	"mathInline",
 	"link",
@@ -1043,6 +1101,8 @@ export function isProfileNodeKind(value: string): value is ProfileNodeKind {
 		case "emphasis":
 		case "strong":
 		case "delete":
+		case "subscript":
+		case "superscript":
 		case "codeInline":
 		case "mathInline":
 		case "link":

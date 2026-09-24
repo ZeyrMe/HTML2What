@@ -349,6 +349,8 @@ export const PROFILE_NODE_KINDS = Object.freeze([
 	"emphasis",
 	"strong",
 	"delete",
+	"subscript",
+	"superscript",
 	"codeInline",
 	"mathInline",
 	"link",

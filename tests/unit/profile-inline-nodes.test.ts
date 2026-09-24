@@ -11,6 +11,8 @@ import {
 	createMathInlineNode,
 	createNodeId,
 	createStrongNode,
+	createSubscriptNode,
+	createSuperscriptNode,
 	createTextNode,
 	isProfileNodeKind,
 	normalizeProfileNodeKind,
@@ -30,10 +32,14 @@ describe('RFC-3101 Story C profile inline nodes', () => {
 		const emphasis = createEmphasisNode(nodeId('n2'), children);
 		const strong = createStrongNode(nodeId('n3'), children);
 		const deleted = createDeleteNode(nodeId('n4'), children);
+		const subscript = createSubscriptNode(nodeId('n22'), children);
+		const superscript = createSuperscriptNode(nodeId('n23'), children);
 		const nodes: ProfileInlineNode[] = [
 			emphasis,
 			strong,
 			deleted,
+			subscript,
+			superscript,
 			createCodeInlineNode(nodeId('n5'), 'code'),
 			createMathInlineNode(nodeId('n6'), 'x^2'),
 			createLinkNode(nodeId('n7'), 'https://example.com', children, 'Example'),
@@ -47,6 +53,8 @@ describe('RFC-3101 Story C profile inline nodes', () => {
 			'emphasis',
 			'strong',
 			'delete',
+			'subscript',
+			'superscript',
 			'codeInline',
 			'mathInline',
 			'link',
@@ -78,6 +86,8 @@ describe('RFC-3101 Story C profile inline nodes', () => {
 			'emphasis',
 			'strong',
 			'delete',
+			'subscript',
+			'superscript',
 			'codeInline',
 			'mathInline',
 			'link',

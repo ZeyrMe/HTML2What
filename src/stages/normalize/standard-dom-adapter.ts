@@ -492,11 +492,17 @@ function semanticsOf(
 		}
 		case 'sup': {
 			const id = el.getAttribute('id');
-			if (id === null || !id.startsWith('fnref:')) return undefined;
-			const key = id.replace('fnref:', '').split('-')[0] ?? '';
-			const mapped = options.footnoteRefMap?.get(key);
-			return { role: 'footnote-ref', reference: mapped ?? key };
+			if (id !== null && id.startsWith('fnref:')) {
+				const key = id.replace('fnref:', '').split('-')[0] ?? '';
+				const mapped = options.footnoteRefMap?.get(key);
+				return { role: 'footnote-ref', reference: mapped ?? key };
+			}
+			// A non-marker `sup` is a typographic superscript, never a footnote
+			// reference: the closed inline role keeps the semantics explicit.
+			return { role: 'superscript' };
 		}
+		case 'sub':
+			return { role: 'subscript' };
 		case 'div': {
 			const callout = el.getAttribute('data-callout');
 			if (callout === null || !hasClass(el, 'callout')) return undefined;

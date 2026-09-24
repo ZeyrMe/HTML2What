@@ -112,6 +112,10 @@ const DIAGNOSTIC_CODES = Object.freeze({
 	mathInlineHtmlFallback: 'gfm/math-inline-html-fallback',
 	/** A footnote reference degraded to bracketed plain text. */
 	footnoteRefPlainText: 'gfm/footnote-ref-plain-text',
+	/** A subscript was emitted as raw inline HTML. */
+	subscriptHtmlFallback: 'gfm/subscript-html-fallback',
+	/** A superscript was emitted as raw inline HTML. */
+	superscriptHtmlFallback: 'gfm/superscript-html-fallback',
 	/** A figure degraded to children plus a caption paragraph. */
 	figurePlainText: 'gfm/figure-plain-text',
 	/** A callout became a GFM alert; folding state and titles are lost. */
@@ -125,6 +129,8 @@ const DEGRADED_KIND_LEVEL: Readonly<Record<string, 'approximate' | 'unsupported'
 	table: 'approximate',
 	mathBlock: 'unsupported',
 	mathInline: 'unsupported',
+	subscript: 'unsupported',
+	superscript: 'unsupported',
 	footnoteRef: 'approximate',
 	figure: 'approximate',
 	callout: 'approximate',
@@ -140,6 +146,8 @@ const DEGRADED_KIND_STRATEGY: Readonly<
 	table: 'plain-text',
 	mathBlock: 'html-passthrough',
 	mathInline: 'html-passthrough',
+	subscript: 'html-passthrough',
+	superscript: 'html-passthrough',
 	footnoteRef: 'plain-text',
 	figure: 'plain-text',
 	callout: 'plain-text',
@@ -432,6 +440,15 @@ class GfmProfileRenderer {
 			case 'mathInline':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.mathInlineHtmlFallback, path);
 				return `<span class="math-inline">${escapeHtmlText(node.value)}</span>`;
+			case 'subscript':
+				// No subscript syntax in the GFM spec: raw inline HTML, the
+				// loss is recorded.
+				this.degrade(node.kind, DIAGNOSTIC_CODES.subscriptHtmlFallback, path);
+				return `<sub>${this.visitInlineChildren(node.children, path)}</sub>`;
+			case 'superscript':
+				// No superscript syntax in the GFM spec: raw inline HTML.
+				this.degrade(node.kind, DIAGNOSTIC_CODES.superscriptHtmlFallback, path);
+				return `<sup>${this.visitInlineChildren(node.children, path)}</sup>`;
 			case 'link':
 				return this.renderLink(node, path);
 			case 'image':
@@ -534,6 +551,8 @@ function isInlineNode(node: ProfileNode): node is ProfileInlineNode {
 		case 'emphasis':
 		case 'strong':
 		case 'delete':
+		case 'subscript':
+		case 'superscript':
 		case 'codeInline':
 		case 'mathInline':
 		case 'link':

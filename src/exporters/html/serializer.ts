@@ -362,6 +362,10 @@ class ProfileHtmlSerializer {
 				);
 			case 'delete':
 				return this.wrapChildren('del', node.children, `${path}/children`);
+			case 'subscript':
+				return this.wrapChildren('sub', node.children, `${path}/children`);
+			case 'superscript':
+				return this.wrapChildren('sup', node.children, `${path}/children`);
 			case 'codeInline':
 				return this.renderElement(
 					'code',

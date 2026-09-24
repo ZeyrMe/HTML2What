@@ -120,10 +120,10 @@ if (buildResult.ok !== true) {
 	}
 } else {
 	const contract = buildResult.contract;
-	if (contract.entries.length !== 24) {
+	if (contract.entries.length !== 26) {
 		fail(
 			'registry-contract-invalid',
-			`expected the initial manifest to cover 24 behaviors, found ${contract.entries.length}`
+			`expected the initial manifest to cover 26 behaviors, found ${contract.entries.length}`
 		);
 	}
 	for (const entry of contract.entries) {
@@ -172,4 +172,4 @@ if (failures.length > 0) {
 	process.exit(1);
 }
 
-console.log('RFC-3201 behavior-contract gate passed: 24 behaviors fully bound.');
+console.log('RFC-3201 behavior-contract gate passed: 26 behaviors fully bound.');

@@ -23,6 +23,8 @@ Generated from the registered behavior descriptors. Stable column order, sorted 
 | behavior.mathInline.default | mathInline | element:math, inlineMath | value | math | inlineLeaf | plain-text | tests/fixtures/math--katex-data-math.html |
 | behavior.paragraph.default | paragraph | element:p | children | p | blockContainer | plain-text | tests/fixtures/issues--263-buttons-in-paragraphs.html |
 | behavior.strong.default | strong | element:strong | children | b, strong | inlineContainer | plain-text | tests/fixtures/general--wikipedia-ipa-pronunciation.html |
+| behavior.subscript.default | subscript | element:sub | children | sub | inlineContainer | plain-text | tests/fixtures/footnotes--maggieappleton.com-xanadu-patterns.html |
+| behavior.superscript.default | superscript | element:sup | children | sup | inlineContainer | plain-text | tests/fixtures/issues--144-arxiv-footnote-marks.html |
 | behavior.table.default | table | element:table | header, rows | table | blockContainer, tabular | html-passthrough | tests/fixtures/elements--data-table.html |
 | behavior.text.default | text | textRun | value | text-node | inlineLeaf | plain-text | tests/fixtures/issues--218-footnote-wrapper-text-lost.html |
 | behavior.thematicBreak.default | thematicBreak | element:hr | location | hr | blockLeaf | plain-text | tests/fixtures/issues--114-leading-hr.html |

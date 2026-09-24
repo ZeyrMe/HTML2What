@@ -101,6 +101,14 @@ export type CanonicalElementSemantics =
 			readonly reference: string;
 		}
 	| {
+			/** Inline typographic subscript (`<sub>`); children are canonicalized inline. */
+			readonly role: 'subscript';
+		}
+	| {
+			/** Inline typographic superscript (`<sup>` that is not a footnote marker). */
+			readonly role: 'superscript';
+		}
+	| {
 			/** Callout kind mapped from safe evidence (e.g. `data-callout`) onto the closed Profile set. */
 			readonly role: 'callout';
 			readonly calloutKind: ProfileCalloutKind;

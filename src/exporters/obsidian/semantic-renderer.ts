@@ -606,6 +606,12 @@ class ObsidianSemanticRenderer {
 				return this.wrapInline(node.children, '**', path);
 			case 'delete':
 				return this.wrapInline(node.children, '~~', path);
+			case 'subscript':
+				// Native Obsidian subscript: the children between `~` markers.
+				return this.wrapInline(node.children, '~', path);
+			case 'superscript':
+				// Native Obsidian superscript: the children between `^` markers.
+				return this.wrapInline(node.children, '^', path);
 			case 'codeInline':
 				return renderCodeSpan(node.value);
 			case 'mathInline':
@@ -775,6 +781,8 @@ function isInlineNode(node: ProfileNode): node is ProfileInlineNode {
 		case 'emphasis':
 		case 'strong':
 		case 'delete':
+		case 'subscript':
+		case 'superscript':
 		case 'codeInline':
 		case 'mathInline':
 		case 'link':

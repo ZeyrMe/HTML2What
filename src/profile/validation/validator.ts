@@ -640,6 +640,8 @@ const INLINE_SLOT_KINDS: ReadonlySet<string> = new Set([
 	"emphasis",
 	"strong",
 	"delete",
+	"subscript",
+	"superscript",
 	"codeInline",
 	"mathInline",
 	"link",
@@ -742,6 +744,8 @@ const KIND_PROPERTIES: Readonly<Record<ProfileNodeKind, readonly string[]>> = {
 	emphasis: ["kind", "id", "location", "children", "provenanceRefs"],
 	strong: ["kind", "id", "location", "children", "provenanceRefs"],
 	delete: ["kind", "id", "location", "children", "provenanceRefs"],
+	subscript: ["kind", "id", "location", "children", "provenanceRefs"],
+	superscript: ["kind", "id", "location", "children", "provenanceRefs"],
 	codeInline: ["kind", "id", "location", "value", "provenanceRefs"],
 	mathInline: ["kind", "id", "location", "value", "provenanceRefs"],
 	link: [
@@ -887,6 +891,8 @@ function validateNodeByKind(
 		case "emphasis":
 		case "strong":
 		case "delete":
+		case "subscript":
+		case "superscript":
 		case "link":
 			if (kind === "link") {
 				checkUrlField(record, "href", path, issues);
@@ -1098,6 +1104,8 @@ const ALL_NODE_KINDS: ReadonlySet<string> = new Set<string>([
 	"emphasis",
 	"strong",
 	"delete",
+	"subscript",
+	"superscript",
 	"codeInline",
 	"mathInline",
 	"link",
@@ -1777,6 +1785,8 @@ function validateNode(
 		case "emphasis":
 		case "strong":
 		case "delete":
+		case "subscript":
+		case "superscript":
 		case "link":
 			recurseChildren(record, "children", path, issues, depth, budget);
 			break;

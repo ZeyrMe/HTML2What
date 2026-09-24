@@ -63,6 +63,8 @@ import {
 	createMathInlineNode,
 	createNodeId,
 	createParagraphNode,
+	createSubscriptNode,
+	createSuperscriptNode,
 	createTableNode,
 	createTextNode,
 	createUnknownBlockNode,
@@ -326,6 +328,8 @@ const INLINE_KINDS: ReadonlySet<string> = new Set([
 	'emphasis',
 	'strong',
 	'delete',
+	'subscript',
+	'superscript',
 	'codeInline',
 	'mathInline',
 	'link',
@@ -420,7 +424,9 @@ const INLINE_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
 	'image',
 	'code-inline',
 	'math-inline',
-	'footnote-ref'
+	'footnote-ref',
+	'subscript',
+	'superscript'
 ]);
 
 /** Inline style tags can appear directly in a legacy block flow. */
@@ -755,6 +761,12 @@ class Canonicalizer {
 					`footnote reference on <${tag ?? '?'}> carried an empty reference id and was dropped`
 				);
 				return undefined;
+			case 'subscript':
+			case 'superscript':
+				// Typographic shift roles carry no extra fields; children are
+				// canonicalized inline by the descendInline handler below.
+				valid = true;
+				break;
 			case 'callout':
 				valid = typeof semantics.calloutKind === 'string' &&
 					CALLOUT_KINDS.has(semantics.calloutKind);
@@ -1614,6 +1626,14 @@ class Canonicalizer {
 			}
 			if (semantics?.role === 'footnote-ref') {
 				parts.push(Canonicalizer.attach(createFootnoteRefNode(this.mintNodeId(), semantics.reference, child.location), this.domRef(child, 'footnote-ref')));
+				continue;
+			}
+			if (semantics?.role === 'subscript') {
+				parts.push(Canonicalizer.attach(createSubscriptNode(this.mintNodeId(), this.descendInline(child.childNodes), child.location), this.domRef(child, 'subscript')));
+				continue;
+			}
+			if (semantics?.role === 'superscript') {
+				parts.push(Canonicalizer.attach(createSuperscriptNode(this.mintNodeId(), this.descendInline(child.childNodes), child.location), this.domRef(child, 'superscript')));
 				continue;
 			}
 			// Tag fallback: a bare `<code>` element is an inline code span with

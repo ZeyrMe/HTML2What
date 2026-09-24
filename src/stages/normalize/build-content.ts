@@ -235,59 +235,15 @@ function protectDataImages(root: BridgeQueryRoot, contentHtml: string): Readonly
 }
 
 /**
- * Minimal production fix (fixture `footnotes--maggieappleton.com-xanadu-patterns`):
- * the legacy Markdown renderer passed pure-text `<sub>` elements through as
- * raw HTML, while the Profile canonicalizer has no `sub` representation and
- * drops the element keeping only its text. To keep the legacy output without
- * extending the ProfileNode union, the bridge swaps each safe pure-text
- * `<sub>` for a unique ASCII placeholder token that survives markdown
- * escaping unchanged, then restores the reconstructed `<sub>...</sub>` at
- * the very end of legacy post-processing. Tokens are guarded against user
- * text collisions: a token already present in the source HTML voids that
- * substitution (the element then degrades to plain text, as today). Only
- * pure-text content is restored — attributes and child markup never flow
- * back into the output.
+ * RFC-6201 Story D batch 4: pure-text `<sub>`/`<sup>` no longer degrade to
+ * legacy Markdown placeholder tokens. The closed-set inline kinds
+ * `subscript`/`superscript` (standard DOM adapter → Profile canonicalizer)
+ * carry the semantics, so canonical `read` + `exportDocument(html)` round-trip
+ * the tags instead of leaking `%%DEFSUB%%`-style tokens. The legacy Markdown
+ * bridge keeps no sub/sup restorations; Markdown exporters declare their own
+ * explicit degradation (raw inline HTML for CommonMark/GFM, `~`/`^` for
+ * Obsidian, collapsed text for plain text) with stable diagnostics.
  */
-const SUB_TOKEN_PREFIX = '%%DEFSUB-TOKEN-';
-
-function escapeSubText(text: string): string {
-	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function protectTextSubElements(
-	root: BridgeQueryRoot,
-	contentHtml: string
-): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const sub of toStaticList(root.querySelectorAll('sub'))) {
-		const text = sub.textContent ?? '';
-		if (text === '' || sub.querySelector('*') !== null) continue;
-		const token = `${SUB_TOKEN_PREFIX}${index}-TOKEN%%`;
-		index += 1;
-		if (contentHtml.includes(token)) continue;
-		const owner = sub.ownerDocument;
-		if (owner === null) continue;
-		sub.replaceWith(owner.createTextNode(token));
-		restorations.set(token, `<sub>${escapeSubText(text)}</sub>`);
-	}
-	return restorations;
-}
-
-/**
- * Minimal production fix (RFC-5102 Story C legacy parity, fixture
- * `issues--144-arxiv-footnote-marks`): the legacy Markdown renderer kept
- * non-footnote `<sup>` elements (e.g. `<sup class="note">2</sup>`) as raw
- * HTML, while the Profile canonicalizer has no `sup` representation beyond
- * footnote references and drops the element keeping only its text. The same
- * placeholder-token technique as `protectTextSubElements` bridges the gap:
- * - only pure-text `sup` elements are protected (no child elements),
- * - footnote markers (`id="fnref:…"`) are left untouched so `liftFootnotes`
- *   and the adapter's `footnote-ref` semantics still claim them,
- * - only the text is restored — attributes and child markup never flow
- *   back into the output (no raw DOM reaches the exporter).
- */
-const SUP_TOKEN_PREFIX = '%%DEFSUP-TOKEN-';
 
 /**
  * X Article's extracted author metadata is an empty block to the legacy
@@ -316,28 +272,6 @@ function protectXArticleEmptyBlocks(
 			child.replaceWith(owner.createTextNode(token));
 			restorations.set(token, ' ');
 		}
-	}
-	return restorations;
-}
-
-function protectTextSupElements(
-	root: BridgeQueryRoot,
-	contentHtml: string
-): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const sup of toStaticList(root.querySelectorAll('sup'))) {
-		const id = sup.getAttribute('id');
-		if (id !== null && id.startsWith('fnref:')) continue;
-		const text = sup.textContent ?? '';
-		if (text === '' || sup.querySelector('*') !== null) continue;
-		const token = `${SUP_TOKEN_PREFIX}${index}-TOKEN%%`;
-		index += 1;
-		if (contentHtml.includes(token)) continue;
-		const owner = sup.ownerDocument;
-		if (owner === null) continue;
-		sup.replaceWith(owner.createTextNode(token));
-		restorations.set(token, `<sup>${escapeSubText(text)}</sup>`);
 	}
 	return restorations;
 }
@@ -786,10 +720,6 @@ export function buildValidatedContentProfile(
 	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
 	const layoutBreakRestorations = protectLayoutTableBreaks(fragment, contentHtml);
 	preClean(fragment);
-	const subRestorations = protectTextSubElements(fragment, contentHtml);
-	// Must run before `liftFootnotes`: footnote-marker `sup`s are skipped by
-	// the guard above and stay in place for the `fnref:` evidence lift.
-	const supRestorations = protectTextSupElements(fragment, contentHtml);
 	const xArticleEmptyBlockRestorations = protectXArticleEmptyBlocks(fragment, contentHtml);
 	const vimeoIframeRestorations = protectVimeoIframes(fragment, contentHtml);
 	const tableCodeRestorations = protectTableCellCodeBlocks(fragment, contentHtml);
@@ -797,8 +727,6 @@ export function buildValidatedContentProfile(
 	const dataImageRestorations = protectDataImages(fragment, contentHtml);
 	const looseMathJaxRestorations = protectLooseMathJaxLeadingSpaces(fragment, contentHtml);
 	const inlineRestorations = new Map<string, string>([
-		...subRestorations,
-		...supRestorations,
 		...xArticleEmptyBlockRestorations,
 		...vimeoIframeRestorations,
 		...tableCodeRestorations,

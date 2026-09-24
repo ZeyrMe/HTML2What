@@ -1,6 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
-import { parseDocument } from './helpers';
+import { parseDocument, canonicalContentHtml } from './helpers';
 
 /**
  * Regression for #367: cleanupEmptyElements must not invent a space around
@@ -17,34 +16,41 @@ function page(body: string): string {
 describe('tight inline spacing (#367)', () => {
 	test('does not insert spaces around chemical subscripts', async () => {
 		const html = page('<p>For example, H<sub>2</sub>O is water and (CH<sub>3</sub>)<sub>3</sub>CH is isobutane.</p>');
-		const result = await Defuddle(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
+		const content = await canonicalContentHtml(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
 
-		expect(result.content).toContain('H<sub>2</sub>O');
-		expect(result.content).toContain('(CH<sub>3</sub>)<sub>3</sub>CH');
-		expect(result.content).not.toContain('H <sub>2</sub> O');
+		expect(content).toContain('H<sub>2</sub>O');
+		expect(content).toContain('(CH<sub>3</sub>)<sub>3</sub>CH');
+		expect(content).not.toContain('H <sub>2</sub> O');
 	});
 
 	test('preserves an authored space before a unit after a superscript', async () => {
 		const html = page('<p>The Boltzmann constant is 1.380649×10<sup>−23</sup> J⋅K<sup>−1</sup>.</p>');
-		const result = await Defuddle(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
+		const content = await canonicalContentHtml(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
 
-		expect(result.content).toContain('10<sup>−23</sup> J');
-		expect(result.content).not.toContain('10 <sup>−23</sup>');
+		expect(content).toContain('10<sup>−23</sup> J');
+		expect(content).not.toContain('10 <sup>−23</sup>');
+	});
+
+	test('preserves sub/sup text through attribute-bearing transparent wrappers', async () => {
+		const html = page('<p>Before <span class="container" title="kept" data-astro-cid-x>2021<sub class="styled-sub" data-astro-cid-y>5ya</sub><sup class="styled-sup" data-astro-cid-z>+</sup></span> after.</p>');
+		const content = await canonicalContentHtml(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
+
+		expect(content).toContain('2021<sub>5ya</sub><sup>+</sup>');
 	});
 
 	test('does not insert spaces around inline code', async () => {
 		const html = page('<p>Use the foo<code>x</code>bar identifier.</p>');
-		const result = await Defuddle(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
+		const content = await canonicalContentHtml(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
 
-		expect(result.content).toContain('foo<code>x</code>bar');
-		expect(result.content).not.toContain('foo <code>x</code> bar');
+		expect(content).toContain('foo<code>x</code>bar');
+		expect(content).not.toContain('foo <code>x</code> bar');
 	});
 
 	test('still separates a footnote marker from following prose', async () => {
 		const html = page('<p>A claim<sup id="fnref:1"><a href="#fn:1">1</a></sup>continues in the same sentence.</p>');
-		const result = await Defuddle(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
+		const content = await canonicalContentHtml(parseDocument(html, 'https://example.com/a'), 'https://example.com/a');
 
-		expect(result.content).toMatch(/<\/sup>\s+continues/);
-		expect(result.content).not.toContain('</sup>continues');
+		expect(content).toMatch(/<\/sup>\s+continues/);
+		expect(content).not.toContain('</sup>continues');
 	});
 });

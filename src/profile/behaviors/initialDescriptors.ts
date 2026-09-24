@@ -306,6 +306,44 @@ export const INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS: readonly BehaviorDescripto
 		fixtureRefs: ['tests/fixtures/general--scp-wiki.wikidot.com-scp-9935.html'],
 	},
 	{
+		id: 'behavior.subscript.default',
+		profileKind: 'subscript',
+		inputEvidence: { evidence: ['element:sub'] },
+		allowedFields: ['children'],
+		htmlProjection: {
+			elements: ['sub'],
+			summary: 'Typographic subscript elements carrying inline content.',
+		},
+		astProjection: {
+			roles: ['inlineContainer'],
+			summary: 'Subscript inline node whose children are the closed inline set.',
+		},
+		fallback: {
+			strategy: 'plain-text',
+			summary: 'Exporters without subscript support emit the collapsed child text at baseline level.',
+		},
+		fixtureRefs: ['tests/fixtures/footnotes--maggieappleton.com-xanadu-patterns.html'],
+	},
+	{
+		id: 'behavior.superscript.default',
+		profileKind: 'superscript',
+		inputEvidence: { evidence: ['element:sup'] },
+		allowedFields: ['children'],
+		htmlProjection: {
+			elements: ['sup'],
+			summary: 'Typographic superscript elements (excluding footnote citation markers) carrying inline content.',
+		},
+		astProjection: {
+			roles: ['inlineContainer'],
+			summary: 'Superscript inline node whose children are the closed inline set; footnote markers use footnoteRef instead.',
+		},
+		fallback: {
+			strategy: 'plain-text',
+			summary: 'Exporters without superscript support emit the collapsed child text at baseline level.',
+		},
+		fixtureRefs: ['tests/fixtures/issues--144-arxiv-footnote-marks.html'],
+	},
+	{
 		id: 'behavior.codeInline.default',
 		profileKind: 'codeInline',
 		inputEvidence: { evidence: ['element:code'] },

@@ -28,6 +28,8 @@ const EXPECTED_KINDS: readonly ProfileNodeKind[] = [
 	'emphasis',
 	'strong',
 	'delete',
+	'subscript',
+	'superscript',
 	'codeInline',
 	'mathInline',
 	'link',
