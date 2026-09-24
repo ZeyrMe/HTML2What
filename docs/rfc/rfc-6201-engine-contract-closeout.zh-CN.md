@@ -154,7 +154,7 @@ export -> ExportResult
 - 删除旧 DOM/response adapter 依赖。
 - 保持 retry、cancellation、observer、timing 等基础设施语义可观测。
 
-当前进度：export port 已输出 `CanonicalStageExport`，不再 import 或构造 `DefuddleResponse`；五阶段输入已迁移到 DOM-free 闭集 `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`，`pageMetaTags` 依赖已移出 stage port，封面图升级改经 `CoverImageUpgradeBridge` 回写）。CLI 生产路径也已改为 `read -> ValidatedDocumentProfile -> exportDocument`，`--json` 输出 canonical `{ profile, diagnostics }`，frontmatter 只接受 canonical metadata claims。其余阶段仍复用 legacy DOM 算法，且 session 仍保留 projection，因此只完成边界子步骤。
+当前进度：export port 已输出 `CanonicalStageExport`，不再 import 或构造 `DefuddleResponse`；五阶段输入已迁移到 DOM-free 闭集 `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`，`pageMetaTags` 依赖已移出 stage port，封面图升级改经 `CoverImageUpgradeBridge` 回写）。CLI 与 website worker 生产路径也已改为 `read -> ValidatedDocumentProfile -> exportDocument`，CLI/website 的 JSON、HTML、Markdown 和 frontmatter 均只接受 canonical profile/claims；website playground 直接调用同一 DOM-free exporter，不再手写第二套 Profile renderer。其余阶段仍复用 legacy DOM 算法，且 session 仍保留 projection，因此只完成边界子步骤。
 
 ### Story D：删除 legacy runtime、门禁和迁移材料（`planned`）
 
@@ -164,7 +164,7 @@ export -> ExportResult
 
 分批删除顺序与剩余边界（详见 Story pack）：
 
-1. `website/src/convert.ts` 的 `Defuddle` 类调用改走公共 `read`/canonical 边界，playground 适配器不再合成 legacy 响应字段。
+1. `website/src/convert.ts`、`website/src/client/parser.ts`、`website/src/client/playground.ts` 与 website docs 已改走公共 `read`/`exportDocument` canonical 边界，worker/playground 不再合成或消费 legacy 响应字段（已完成，专属证据见 `website/tests/convert-canonical.test.ts`、`website/tests/parser-canonical.test.ts`）。
 2. `ExtractionSession` 退役 legacy projection（`src/application/canonical-projection.ts`）、`runAttempt()` facade 与 async compatibility wrapper，只保留基础设施职责。
 3. 删除 `src/defuddle.ts` legacy facade 本体及其在 `src/node.ts` 等处的导出残留。
 4. 分批迁移/删除 legacy tests 与 fixtures（`tests/helpers/legacy-defuddle.ts`、`tests/schema-fallback.test.ts`、`tests/perf.test.ts`、`tests/integration/engine-takeover.test.ts`、`tests/contract/*-handler*.test.ts` 中的 publicEntry/publicFullEntry 断言等），改用 canonical/golden 等价门禁。

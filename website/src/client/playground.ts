@@ -1,5 +1,5 @@
 import { createEditor } from './editor';
-import { createParser, type ParseResult } from './parser';
+import { createParser, type ParseIssue, type ParseSuccess } from './parser';
 import { setupPlaygroundColumns } from './columns';
 import { setupPlaygroundTabs } from './tabs';
 import { setupSettings } from './settings';
@@ -7,6 +7,41 @@ import { setupCopy } from './copy';
 import { formatHTML } from './format-html';
 import { setupSearch } from './search';
 import { requireElement } from './dom';
+import { getString, isRecord } from '../../../src/utils/unknown';
+import { exportDocument } from '../../../src/public/export-document';
+
+/**
+ * Canonical profile rendering (RFC-6201 Story D): the playground renders
+ * HTML and Markdown previews exclusively through the DOM-free `exportDocument`
+ * exporter — the single projection truth. Legacy response fields (`content`,
+ * `contentHtml`, `wordCount`, …) are never read.
+ */
+
+function renderProfile(profile: unknown, format: 'html' | 'gfm'): string {
+	if (!isRecord(profile)) return '';
+	const result = exportDocument(profile, { format });
+	return result.status === 'success' || result.status === 'lossy' ? result.output : '';
+}
+
+/** Render the canonical profile content tree as safe, preview HTML. */
+export function profileToHTML(profile: unknown): string {
+	return renderProfile(profile, 'html');
+}
+
+/** Render the canonical profile content tree as a Markdown preview. */
+export function profileToMarkdown(profile: unknown): string {
+	return renderProfile(profile, 'gfm');
+}
+/** Canonical metadata view: profile metadata, diagnostics — no legacy fields. */
+export function profileToMetadataJSON(profile: ParseSuccess['profile'], diagnostics: readonly ParseIssue[]): string {
+	const view: Record<string, unknown> = {
+		status: 'success',
+		profile: { metadata: isRecord(profile.metadata) ? profile.metadata : { claims: [] }, schemaVersion: profile.schemaVersion ?? undefined },
+		diagnostics,
+	};
+	return JSON.stringify(view, null, 2);
+}
+
 
 const root = requireElement(document.querySelector<HTMLElement>('.playground'), '.playground');
 // Prevent iOS from zooming when an editor gains focus.
@@ -32,7 +67,7 @@ const initialInput = input.value;
 const inputCopy = setupCopy('input', () => input.value);
 const outputCopy = setupCopy('output', () => output.value);
 let format: 'markdown' | 'html' | 'metadata' = 'markdown';
-let result: ParseResult | null = null;
+let result: ParseSuccess | null = null;
 let formattedHTML = '';
 let timer: number | undefined;
 let fileRevision = 0;
@@ -42,17 +77,22 @@ function setStatus(element: HTMLElement, message: string, state = '') {
 	element.dataset.state = state;
 }
 function showOutput() {
-	const { content = '', contentHtml, ...properties } = result ?? {};
-	const value = format === 'metadata' ? (result ? JSON.stringify(properties, null, 2) : '') : format === 'markdown' ? content : formattedHTML;
+	const markdown = result ? profileToMarkdown(result.profile) : '';
+	const metadata = result ? profileToMetadataJSON(result.profile, result.diagnostics) : '';
+	const value = format === 'metadata' ? metadata : format === 'markdown' ? markdown : formattedHTML;
 	output.setValue(value);
 	output.element.setAttribute('aria-label', format === 'metadata' ? 'Metadata JSON' : format === 'markdown' ? 'Markdown output' : 'HTML output');
 	outputCopy.refresh();
-	setStatus(outputStatus, format === 'metadata' ? (result ? `${Object.keys(properties).length} properties` : '') : `${output.value.length.toLocaleString()} characters`);
+	if (format === 'metadata') {
+		setStatus(outputStatus, result ? `${result.profile?.metadata && isRecord(result.profile.metadata) && Array.isArray((result.profile.metadata as { claims?: unknown }).claims) ? (result.profile.metadata as { claims: readonly unknown[] }).claims.length : 0} claims · ${result.diagnostics.length} diagnostics` : '');
+	} else {
+		setStatus(outputStatus, `${output.value.length.toLocaleString()} characters`);
+	}
 }
 const parser = createParser({
 	onResult(value) {
 		result = value;
-		formattedHTML = value?.contentHtml ? formatHTML(value.contentHtml) : '';
+		formattedHTML = value ? formatHTML(profileToHTML(value.profile)) : '';
 		showOutput();
 	},
 	onState(state, message) {

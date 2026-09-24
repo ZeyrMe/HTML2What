@@ -21,50 +21,56 @@ npx defuddle parse https://example.com/article</code></pre>
 
 		<h2 id="browser">Browser use</h2>
 
-		<p>In the browser, create a Defuddle instance with a <code>Document</code> object and call <code>parse()</code>.</p>
+		<p>The public API is <code>read</code> plus <code>exportDocument</code>. In the browser, import <code>read</code> from <code>defuddle/browser</code>, pass the input document, and check the returned <code>ReadResult</code> status:</p>
 
-<pre><code class="language-javascript">import Defuddle from 'defuddle';
+<pre><code class="language-javascript">import { read } from 'defuddle/browser';
 
-const result = new Defuddle(document).parse();
+const result = await read(document, { diagnostics: true });
 
-console.log(result.content);  // cleaned HTML string
-console.log(result.title);    // page title
-console.log(result.author);   // author name</code></pre>
-
-		<p>You can also parse HTML strings using <code>DOMParser</code>:</p>
-
-<pre><code class="language-javascript">const parser = new DOMParser();
-const doc = parser.parseFromString(htmlString, 'text/html');
-const result = new Defuddle(doc).parse();</code></pre>
-
-		<p>Pass options as the second argument:</p>
-
-<pre><code class="language-javascript">const result = new Defuddle(document, {
-  url: 'https://example.com/article',
-  debug: true
-}).parse();</code></pre>
+if (result.status === 'success') {
+  // ValidatedDocumentProfile: metadata claims + normalized content tree
+  console.log(result.profile.metadata.claims);
+  console.log(result.diagnostics);
+} else {
+  // Structured failure: { status, error: { code, message }, issues }
+  console.error(result.error.code, result.error.message);
+}</code></pre>
 
 		<h2 id="node">Node.js use</h2>
 
-		<p>The Node.js API accepts a DOM <code>Document</code> from any implementation (linkedom, JSDOM, happy-dom, etc.) and returns a promise.</p>
+		<p>Use the root entry (<code>defuddle</code>, also available as <code>defuddle/node</code> for explicitness). It accepts an HTML string and injects a DOM parser port:</p>
 
-<pre><code class="language-javascript">import { parseHTML } from 'linkedom';
-import { Defuddle } from 'defuddle/node';
+<pre><code class="language-javascript">import { read, exportDocument } from 'defuddle';
+import { parseHTML } from 'linkedom';
 
-const { document } = parseHTML(htmlString);
-const result = await Defuddle(document, 'https://example.com/article', {
-  markdown: true
-});</code></pre>
+const result = await read(htmlString, {
+  url: 'https://example.com/article',
+  parseHtml: (input) => parseHTML(input).document,
+});
+
+if (result.status === 'success') {
+  const exported = exportDocument(result.profile, {
+    format: 'gfm',
+    options: { common: { baseUrl: 'https://example.com/article' } },
+  });
+  if (exported.status !== 'failure') {
+    console.log(exported.output); // markdown string
+    console.log(exported.status); // 'success' or 'lossy'
+  }
+}</code></pre>
 
 		<p>Or with JSDOM:</p>
 
 <pre><code class="language-javascript">import { JSDOM } from 'jsdom';
-import { Defuddle } from 'defuddle/node';
+import { read } from 'defuddle/node';
 
 const dom = new JSDOM(htmlString, { url: 'https://example.com/article' });
-const result = await Defuddle(dom.window.document, 'https://example.com/article');</code></pre>
+const result = await read(dom.window.document, {
+  url: 'https://example.com/article',
+});</code></pre>
 
 		<p><strong>Note:</strong> For <code>defuddle/node</code> to import properly, your <code>package.json</code> must have <code>"type": "module"</code>.</p>
+
 
 		<h2 id="cli">CLI use</h2>
 
@@ -129,78 +135,68 @@ npx defuddle parse page.html --output result.html</code></pre>
 
 <pre><code class="language-bash">curl -H "Authorization: Bearer YOUR_KEY" https://defuddle.md/stephango.com</code></pre>
 
-		<h2 id="options">Options</h2>
+		<h2 id="options">Read options</h2>
 
-		<p>Options can be passed when creating a Defuddle instance (browser) or as the third argument (Node.js).</p>
+		<p>Options are passed to <code>read</code> as its second argument:</p>
 
 		<table>
 			<thead>
 				<tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr>
 			</thead>
 			<tbody>
-				<tr><td><code>url</code></td><td>string</td><td></td><td>URL of the page being parsed</td></tr>
-				<tr><td><code>markdown</code></td><td>boolean</td><td>false</td><td>Convert <code>content</code> to Markdown</td></tr>
-				<tr><td><code>separateMarkdown</code></td><td>boolean</td><td>false</td><td>Keep <code>content</code> as HTML and return Markdown in <code>contentMarkdown</code></td></tr>
-				<tr><td><code>removeExactSelectors</code></td><td>boolean</td><td>true</td><td>Remove elements matching exact selectors (ads, social buttons, etc.)</td></tr>
-				<tr><td><code>removePartialSelectors</code></td><td>boolean</td><td>true</td><td>Remove elements matching partial selectors</td></tr>
-				<tr><td><code>removeHiddenElements</code></td><td>boolean</td><td>true</td><td>Remove elements hidden via CSS (display:none, visibility:hidden, etc.)</td></tr>
-					<tr><td><code>removeLowScoring</code></td><td>boolean</td><td>true</td><td>Remove non-content blocks by scoring (navigation, link lists, etc.)</td></tr>
-					<tr><td><code>removeSmallImages</code></td><td>boolean</td><td>true</td><td>Remove small images (icons, tracking pixels, etc.)</td></tr>
-					<tr><td><code>removeImages</code></td><td>boolean</td><td>false</td><td>Remove images from the output</td></tr>
-					<tr><td><code>useAsync</code></td><td>boolean</td><td>true</td><td>Allow async extractors to fetch from third-party APIs when no local content is available.</td></tr>
-					<tr><td><code>standardize</code></td><td>boolean</td><td>true</td><td>Standardize HTML (footnotes, headings, code blocks, etc.)</td></tr>
-					<tr><td><code>contentSelector</code></td><td>string</td><td></td><td>CSS selector to use as the main content element, bypassing auto-detection</td></tr>
-					<tr><td><code>language</code></td><td>string</td><td></td><td>Preferred language (BCP 47 tag, e.g. <code>en</code>, <code>fr</code>). Sets <code>Accept-Language</code> header and selects transcript language.</td></tr>
-					<tr><td><code>includeReplies</code></td><td>boolean | 'extractors'</td><td>'extractors'</td><td>Include replies: <code>'extractors'</code> for site-specific extractors only, <code>true</code> for all, <code>false</code> for none</td></tr>
-					<tr><td><code>debug</code></td><td>boolean</td><td>false</td><td>Enable debug logging and return debug info in the response</td></tr>
+				<tr><td><code>url</code></td><td>string</td><td></td><td>Effective page URL used for URL resolution and extractor matching</td></tr>
+				<tr><td><code>useAsync</code></td><td>boolean</td><td>true</td><td>Allow the source adapter to perform asynchronous fallback work</td></tr>
+				<tr><td><code>diagnostics</code></td><td>boolean</td><td>false</td><td>Include aggregated pipeline diagnostics in the success result</td></tr>
+				<tr><td><code>parseHtml</code></td><td>function</td><td></td><td>Injected string→Document port; the engine never touches a host global</td></tr>
 			</tbody>
 		</table>
 
-		<h2 id="response">Response</h2>
+		<h2 id="response">Result contracts</h2>
 
-		<p>The <code>parse()</code> method returns an object with the following properties:</p>
+		<p><code>read</code> returns a frozen <code>ReadResult</code> discriminated on <code>status</code>:</p>
 
 		<table>
 			<thead>
-				<tr><th>Property</th><th>Type</th><th>Description</th></tr>
+				<tr><th>Status</th><th>Properties</th><th>Description</th></tr>
 			</thead>
 			<tbody>
-				<tr><td><code>content</code></td><td>string</td><td>Cleaned HTML string of the extracted content</td></tr>
-				<tr><td><code>contentMarkdown</code></td><td>string</td><td>Markdown version (when <code>separateMarkdown</code> is true)</td></tr>
-				<tr><td><code>title</code></td><td>string</td><td>Title of the article</td></tr>
-				<tr><td><code>description</code></td><td>string</td><td>Description or summary</td></tr>
-				<tr><td><code>author</code></td><td>string</td><td>Author of the article</td></tr>
-				<tr><td><code>site</code></td><td>string</td><td>Name of the website</td></tr>
-				<tr><td><code>domain</code></td><td>string</td><td>Domain name of the website</td></tr>
-				<tr><td><code>favicon</code></td><td>string</td><td>URL of the website's favicon</td></tr>
-				<tr><td><code>image</code></td><td>string</td><td>URL of the article's main image</td></tr>
-				<tr><td><code>language</code></td><td>string</td><td>Language of the page in BCP 47 format (e.g. <code>en</code>, <code>en-US</code>)</td></tr>
-				<tr><td><code>published</code></td><td>string</td><td>Publication date</td></tr>
-				<tr><td><code>wordCount</code></td><td>number</td><td>Number of words in the extracted content</td></tr>
-				<tr><td><code>parseTime</code></td><td>number</td><td>Time taken to parse in milliseconds</td></tr>
-				<tr><td><code>metaTags</code></td><td>object[]</td><td>Meta tags from the page</td></tr>
-				<tr><td><code>schemaOrgData</code></td><td>object</td><td>Schema.org data extracted from the page</td></tr>
-				<tr><td><code>extractorType</code></td><td>string</td><td>Type of site-specific extractor used, if any</td></tr>
-				<tr><td><code>debug</code></td><td>object</td><td>Debug info including content selector and removals (when <code>debug: true</code>)</td></tr>
+				<tr><td><code>success</code></td><td><code>profile</code>, <code>diagnostics</code></td><td>A <code>ValidatedDocumentProfile</code> (metadata claims plus the normalized content tree) and read diagnostics</td></tr>
+				<tr><td><code>failure</code></td><td><code>error</code>, <code>issues</code></td><td>A structured error (<code>code</code>, <code>message</code>) and queryable issues; no profile is produced</td></tr>
 			</tbody>
 		</table>
+
+		<p><code>exportDocument</code> returns an <code>ExportResult</code>: <code>success</code> or <code>lossy</code> (both with <code>output</code>; lossy additionally reports degradations), or <code>failure</code> with structured issues and no output:</p>
+
+<pre><code class="language-javascript">import { exportDocument } from 'defuddle';
+
+const exported = exportDocument(profile, {
+  format: 'commonmark', // or 'gfm' | 'html'
+  options: { common: { baseUrl, includeFrontmatter, failurePolicy } },
+});
+
+if (exported.status === 'failure') {
+  console.error(exported.issues);
+} else {
+  console.log(exported.output);
+}</code></pre>
+
+		<p>Historical note: the legacy <code>Defuddle</code> class, its options object, and its flat response (<code>content</code>, <code>wordCount</code>, <code>metaTags</code>, …) were removed by this hard fork; they are no longer part of the public API.</p>
 
 		<h2 id="bundles">Bundles</h2>
 
-		<p>Defuddle is available in three bundles:</p>
+		<p>The package exposes four entry points:</p>
 
 		<table>
 			<thead>
-				<tr><th>Bundle</th><th>Import</th><th>Description</th></tr>
+				<tr><th>Entry</th><th>Import</th><th>Description</th></tr>
 			</thead>
 			<tbody>
-				<tr><td>Core</td><td><code>defuddle</code></td><td>Browser usage. No dependencies. Handles math content but without MathML/LaTeX conversion fallbacks.</td></tr>
-				<tr><td>Full</td><td><code>defuddle/full</code></td><td>Includes math equation parsing (MathML ↔ LaTeX) and Markdown conversion via Turndown.</td></tr>
-				<tr><td>Node.js</td><td><code>defuddle/node</code></td><td>For Node.js. Accepts any DOM Document (linkedom, JSDOM, happy-dom, etc.). Includes full capabilities for math and Markdown conversion.</td></tr>
+				<tr><td>Root</td><td><code>defuddle</code></td><td>Node usage: <code>read</code>, <code>exportDocument</code>, rule loading. Accepts an injected DOM parser port.</td></tr>
+				<tr><td>Browser</td><td><code>defuddle/browser</code></td><td>Browser usage of <code>read</code> and <code>exportDocument</code> without Node dependencies.</td></tr>
+				<tr><td>Node</td><td><code>defuddle/node</code></td><td>Explicit Node entry, same surface as the root.</td></tr>
+				<tr><td>Hard fork</td><td><code>defuddle/hardfork</code></td><td>Hard-fork-specific surface.</td></tr>
 			</tbody>
 		</table>
-
-		<p>The core bundle is recommended for most use cases.</p>
 
 		<h2 id="standardization">HTML standardization</h2>
 
@@ -247,73 +243,24 @@ npx defuddle parse page.html --output result.html</code></pre>
 
 		<h2 id="debugging">Debugging</h2>
 
-		<h3>Debug mode</h3>
+		<p>Pass <code>diagnostics: true</code> to <code>read</code> to get aggregated pipeline diagnostics in the success result. Each diagnostic is a structured issue with a stable code — there is no legacy debug field:</p>
 
-		<p>When debug mode is enabled:</p>
-		<ul>
-			<li>Returns a <code>debug</code> field in the response with detailed information about content extraction</li>
-			<li>More verbose console logging about the parsing process</li>
-			<li>Preserves HTML class and id attributes that are normally stripped</li>
-			<li>Retains all <code>data-*</code> attributes</li>
-			<li>Skips div flattening to preserve document structure</li>
-		</ul>
+<pre><code class="language-javascript">const result = await read(document, { diagnostics: true });
 
-<pre><code class="language-javascript">const result = new Defuddle(document, { debug: true }).parse();
+if (result.status === 'success') {
+  for (const diagnostic of result.diagnostics) {
+    console.log(diagnostic);
+  }
+} else {
+  // Structured failure with stable codes and messages
+  console.error(result.error.code, result.error.message, result.issues);
+}</code></pre>
 
-// CSS selector path of chosen main content element
-console.log(result.debug.contentSelector);
+		<p>Exports can degrade recoverably; request a strict policy to fail instead:</p>
 
-// Array of removed elements with step, reason, selector, and text preview
-console.log(result.debug.removals);</code></pre>
-
-		<p>The <code>debug</code> field contains:</p>
-
-		<table>
-			<thead>
-				<tr><th>Property</th><th>Type</th><th>Description</th></tr>
-			</thead>
-			<tbody>
-				<tr><td><code>contentSelector</code></td><td>string</td><td>CSS selector path of the chosen main content element</td></tr>
-				<tr><td><code>removals</code></td><td>array</td><td>List of elements removed during processing</td></tr>
-			</tbody>
-		</table>
-
-		<p>Each removal entry contains:</p>
-
-		<table>
-			<thead>
-				<tr><th>Property</th><th>Type</th><th>Description</th></tr>
-			</thead>
-			<tbody>
-				<tr><td><code>step</code></td><td>string</td><td>Pipeline step (e.g. <code>removeLowScoring</code>, <code>removeBySelector</code>, <code>removeHiddenElements</code>)</td></tr>
-				<tr><td><code>selector</code></td><td>string</td><td>CSS selector or pattern that matched</td></tr>
-				<tr><td><code>reason</code></td><td>string</td><td>Why the element was removed (e.g. <code>score: -20</code>, <code>display:none</code>)</td></tr>
-				<tr><td><code>text</code></td><td>string</td><td>First 200 characters of removed element's text content</td></tr>
-			</tbody>
-		</table>
-
-		<h3>Pipeline toggles</h3>
-
-		<p>Disable individual pipeline steps to diagnose content extraction issues:</p>
-
-<pre><code class="language-javascript">// Skip content scoring
-const result = new Defuddle(document, { removeLowScoring: false }).parse();
-
-// Skip hidden element removal
-const result = new Defuddle(document, { removeHiddenElements: false }).parse();
-
-// Skip small image removal
-const result = new Defuddle(document, { removeSmallImages: false }).parse();
-
-// Skip HTML standardization
-const result = new Defuddle(document, { standardize: false }).parse();</code></pre>
-
-		<h3>Content selector</h3>
-
-		<p>Use <code>contentSelector</code> to bypass auto-detection and specify the main content element directly. Falls back to auto-detection if the selector doesn't match.</p>
-
-<pre><code class="language-javascript">const result = new Defuddle(document, {
-  contentSelector: 'article.post-content'
-}).parse();</code></pre>
+<pre><code class="language-javascript">const exported = exportDocument(profile, {
+  format: 'gfm',
+  options: { common: { failurePolicy: 'fail' } },
+});</code></pre>
 
 `;

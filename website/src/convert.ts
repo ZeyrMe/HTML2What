@@ -1,32 +1,99 @@
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
-import { Defuddle } from '../../src/defuddle';
 import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
 import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
-import { countWords } from '../../src/utils';
+import { read } from '../../src/public/node';
+import { exportDocument } from '../../src/public/export-document';
 import { buildFrontmatter } from '../../src/frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA, DEFAULT_UA, FETCH_TIMEOUT } from '../../src/fetch';
-import type { DefuddleOptions, DefuddleResponse } from '../../src/types';
-import type { MetadataClaim, MetadataClaimKey } from '../../src/profile/document';
-import { getString } from '../../src/utils/unknown';
+import type { PublicApiIssue } from '../../src/public/errors';
+import type { ReadResult, ReadSuccess } from '../../src/public/contracts';
+import type { ValidatedDocumentProfile } from '../../src/profile/validation/exporter';
 
-function createDefuddle(html: string, targetUrl: string, opts?: Partial<DefuddleOptions>) {
-	const doc = parseLinkedomHTML(html, targetUrl);
-	return new Defuddle(doc, { url: targetUrl, ...opts });
+/**
+ * RFC-6201 Story D (batch 2): the worker conversion layer speaks the
+ * canonical public API (`read` + `exportDocument`) only. The legacy
+ * `Defuddle` facade, `DefuddleResponse`, `contentHtml`, `wordCount` and
+ * `extractorType` are gone; every worker output below is a serializable
+ * canonical contract.
+ */
+
+/** A successful worker conversion: canonical profile plus export output. */
+export interface ConversionSuccess {
+	readonly status: 'success';
+	/** Canonical validated Document Profile (null only for raw-markdown output without a readable profile). */
+	readonly profile: ValidatedDocumentProfile | null;
+	readonly diagnostics: readonly PublicApiIssue[];
+	/** The exported body: exporter output, or verified raw markdown. */
+	readonly output: string;
+	/** True when the exporter reported a recoverable degradation. */
+	readonly lossy: boolean;
+	/** True when `output` came from raw markdown embedded in the page, not an exporter. */
+	readonly rawMarkdown: boolean;
 }
 
-function defuddleHtml(html: string, targetUrl: string): DefuddleResponse {
-	return createDefuddle(html, targetUrl).parse();
+/** A failed worker conversion: structured error, no output. */
+export interface ConversionFailure {
+	readonly status: 'failure';
+	readonly error: { readonly code: string; readonly message: string };
+	readonly issues: readonly PublicApiIssue[];
 }
 
-async function defuddleHtmlAsync(html: string, targetUrl: string, language?: string): Promise<DefuddleResponse> {
-	return createDefuddle(html, targetUrl, { language }).parseAsync();
+export type ConversionResult = ConversionSuccess | ConversionFailure;
+
+function conversionFromReadFailure(result: Extract<ReadResult, { status: 'failure' }>): ConversionFailure {
+	return {
+		status: 'failure',
+		error: { code: result.error.code, message: result.error.message },
+		issues: result.issues,
+	};
+}
+
+function conversionFromExportFailure(issues: readonly PublicApiIssue[]): ConversionFailure {
+	return {
+		status: 'failure',
+		error: { code: 'EXPORT_FAILED', message: 'export failed' },
+		issues,
+	};
+}
+
+/** Read HTML through the canonical public `read` with the linkedom port injected. */
+function readHtml(html: string, targetUrl: string, _language?: string, useAsync = true): Promise<ReadResult> {
+	void _language; // canonical `read` has no language option yet; the fetch layer still honors it
+	return read(html, {
+		url: targetUrl,
+		useAsync,
+		diagnostics: true,
+		parseHtml: (input, url) => parseLinkedomHTML(input, url),
+	});
+}
+
+/** Export a successful read into the requested built-in format. */
+function exportRead(
+	result: ReadSuccess,
+	format: 'html' | 'commonmark' | 'gfm',
+	targetUrl: string,
+): ConversionResult {
+	const outcome = exportDocument(result.profile, {
+		format,
+		options: format === 'html' ? undefined : { common: { baseUrl: targetUrl } },
+	});
+	if (outcome.status === 'failure') {
+		return conversionFromExportFailure(outcome.issues);
+	}
+	return {
+		status: 'success',
+		profile: result.profile,
+		diagnostics: result.diagnostics,
+		output: outcome.output,
+		lossy: outcome.status === 'lossy',
+		rawMarkdown: false,
+	};
 }
 
 /**
- * RFC-6101 Story C: the worker's markdown target is the hard-fork `gfm`
- * exporter routed through the validated-Profile boundary. The legacy
- * Turndown renderer and the old `toMarkdown` response mutation are deleted;
- * this helper is pure — the response object is never mutated.
+ * RFC-6101 Story C: the markdown target is the hard-fork `gfm` exporter
+ * routed through the validated-Profile boundary. Pure helper used by the
+ * static marketing pages.
  */
 export function htmlFragmentToMarkdown(html: string, url: string): string {
 	const doc = parseLinkedomHTML('<!DOCTYPE html><html><body></body></html>', url);
@@ -38,14 +105,8 @@ export function htmlFragmentToMarkdown(html: string, url: string): string {
 	return outcome.status === 'failure' ? '' : outcome.output;
 }
 
-function contentMarkdown(result: DefuddleResponse, targetUrl: string): string {
-	return htmlFragmentToMarkdown(result.content, targetUrl);
-}
-
-export function parseHtml(html: string, url: string): DefuddleResponse & { contentHtml?: string } {
-	const result = defuddleHtml(html, url);
-	const contentHtml = result.content;
-	return { ...result, content: contentMarkdown(result, url), contentHtml };
+function hasOutput(output: string): boolean {
+	return output.trim() !== '';
 }
 
 function isYouTubeUrl(url: string): boolean {
@@ -75,7 +136,7 @@ function isRedditUrl(url: string): boolean {
  * Fetch Reddit content via old.reddit.com to bypass bot verification pages.
  * Resolves /s/ share links by following redirects first.
  */
-async function fetchRedditContent(targetUrl: string, language?: string): Promise<DefuddleResponse> {
+async function fetchRedditRead(targetUrl: string, language?: string): Promise<ReadResult> {
 	let resolvedUrl = targetUrl;
 
 	if (/\/r\/[^/]+\/s\//.test(targetUrl)) {
@@ -100,12 +161,11 @@ async function fetchRedditContent(targetUrl: string, language?: string): Promise
 		}
 	}
 
-	// RedditExtractor owns source selection — it tries old.reddit.com and falls
-	// back to the Atom feed. Fetching the page here as well would spend a second
-	// request on the same URL against a host that throttles hard, and hand the
-	// extractor a login page to read metadata from.
-	const minimalHtml = '<!DOCTYPE html><html><head><title>Reddit</title></head><body></body></html>';
-	return defuddleHtmlAsync(minimalHtml, resolvedUrl, language);
+	return readHtml(redditSourceHtml(), resolvedUrl, language);
+}
+
+function redditSourceHtml(): string {
+	return '<!DOCTYPE html><html><head><title>Reddit</title></head><body></body></html>';
 }
 
 /**
@@ -113,7 +173,7 @@ async function fetchRedditContent(targetUrl: string, language?: string): Promise
  * Uses oEmbed for metadata and the existing YoutubeExtractor (InnerTube API) for transcripts.
  * This avoids 429 rate-limiting that Cloudflare IPs receive from youtube.com.
  */
-async function fetchYouTubeContent(targetUrl: string, language?: string): Promise<DefuddleResponse> {
+async function fetchYouTubeRead(targetUrl: string, language?: string): Promise<ReadResult> {
 	const videoId = getYouTubeVideoId(targetUrl);
 	if (!videoId) throw new Error('Could not extract YouTube video ID');
 
@@ -126,9 +186,9 @@ async function fetchYouTubeContent(targetUrl: string, language?: string): Promis
 		const resp = await fetch(oEmbedUrl, { signal: AbortSignal.timeout(4000) });
 		if (resp.ok) {
 			const data: unknown = await resp.json();
-			title = getString(data, 'title') || '';
-			author = getString(data, 'author_name') || '';
-			thumbnailUrl = getString(data, 'thumbnail_url') || thumbnailUrl;
+			title = getStringValue(data, 'title') || '';
+			author = getStringValue(data, 'author_name') || '';
+			thumbnailUrl = getStringValue(data, 'thumbnail_url') || thumbnailUrl;
 		}
 	} catch {
 		// oEmbed failed — proceed with empty metadata; transcript may still work
@@ -145,54 +205,87 @@ async function fetchYouTubeContent(targetUrl: string, language?: string): Promis
 	const pageTitle = title ? `${title} - YouTube` : 'YouTube';
 	const minimalHtml = `<!DOCTYPE html><html><head><title>${pageTitle}</title><script type="application/ld+json">${schemaOrg}<\/script></head><body></body></html>`;
 
-	return defuddleHtmlAsync(minimalHtml, targetUrl, language);
+	return readHtml(minimalHtml, targetUrl, language);
 }
 
-export async function convertToHtml(targetUrl: string, language?: string): Promise<DefuddleResponse> {
+function getStringValue(value: unknown, key: string): string | null {
+	if (typeof value !== 'object' || value === null || !(key in value)) return null;
+	const raw = (value as Record<string, unknown>)[key];
+	return typeof raw === 'string' ? raw : null;
+}
+
+
+/**
+ * /api/parse: return the serializable canonical read result
+ * ({profile, diagnostics}) — never a synthesized legacy response.
+ */
+export async function parseHtml(html: string, url: string): Promise<ReadResult> {
+	try {
+		return await readHtml(html, url, undefined, false);
+	} catch {
+		return {
+			status: 'failure',
+			error: { code: 'READ_FAILED', message: 'the document could not be read' },
+			issues: [],
+		};
+	}
+}
+
+export async function convertToHtml(targetUrl: string, language?: string): Promise<ConversionResult> {
 	if (isYouTubeUrl(targetUrl)) {
-		return fetchYouTubeContent(targetUrl, language);
+		const result = await fetchYouTubeRead(targetUrl, language);
+		return result.status === 'failure' ? conversionFromReadFailure(result) : exportRead(result, 'html', targetUrl);
 	}
 	if (isRedditUrl(targetUrl)) {
-		return fetchRedditContent(targetUrl, language);
+		const result = await fetchRedditRead(targetUrl, language);
+		return result.status === 'failure' ? conversionFromReadFailure(result) : exportRead(result, 'html', targetUrl);
 	}
 
 	const initialUA = getInitialUA(targetUrl);
 	const html = await fetchPage(targetUrl, initialUA, language);
-	let result = await defuddleHtmlAsync(html, targetUrl, language);
+	let result = await readHtml(html, targetUrl, language);
+	let conversion = result.status === 'failure' ? conversionFromReadFailure(result) : exportRead(result, 'html', targetUrl);
 
-	if (result.wordCount === 0 && initialUA !== BOT_UA) {
+	if (conversion.status === 'success' && !hasOutput(conversion.output) && initialUA !== BOT_UA) {
 		try {
 			const botHtml = await fetchPage(targetUrl, BOT_UA, language);
-			const botResult = await defuddleHtmlAsync(botHtml, targetUrl, language);
-			if (botResult.wordCount > 0) {
-				return botResult;
+			const botResult = await readHtml(botHtml, targetUrl, language);
+			if (botResult.status === 'success') {
+				const botConversion = exportRead(botResult, 'html', targetUrl);
+				if (botConversion.status === 'success' && hasOutput(botConversion.output)) {
+					return botConversion;
+				}
 			}
 		} catch {
 			// Bot UA may be blocked — fall through to original result
 		}
 	}
 
-	return result;
+	return conversion;
 }
 
-export async function convertToMarkdown(targetUrl: string, language?: string): Promise<DefuddleResponse> {
+
+export async function convertToMarkdown(targetUrl: string, language?: string): Promise<ConversionResult> {
 	// YouTube: bypass page fetch — use oEmbed + InnerTube API to avoid 429 rate-limiting
 	if (isYouTubeUrl(targetUrl)) {
-		const result = await fetchYouTubeContent(targetUrl, language);
-		return { ...result, content: contentMarkdown(result, targetUrl) };
+		const result = await fetchYouTubeRead(targetUrl, language);
+		return result.status === 'failure' ? conversionFromReadFailure(result) : exportRead(result, 'gfm', targetUrl);
 	}
 	if (isRedditUrl(targetUrl)) {
-		const result = await fetchRedditContent(targetUrl, language);
-		return { ...result, content: contentMarkdown(result, targetUrl) };
+		const result = await fetchRedditRead(targetUrl, language);
+		return result.status === 'failure' ? conversionFromReadFailure(result) : exportRead(result, 'gfm', targetUrl);
 	}
 
 	const initialUA = getInitialUA(targetUrl);
 	const html = await fetchPage(targetUrl, initialUA, language);
-	let result = await defuddleHtmlAsync(html, targetUrl, language);
+	const result = await readHtml(html, targetUrl, language);
+	const conversion = result.status === 'failure'
+		? conversionFromReadFailure(result)
+		: exportRead(result, 'gfm', targetUrl);
 
-	// If no content was extracted, the page may be JS-rendered.
+	// If no content was exported, the page may be JS-rendered.
 	// Retry with a bot UA — some sites serve pre-rendered content to bots.
-	if (result.wordCount === 0 && initialUA !== BOT_UA) {
+	if (conversion.status === 'success' && !hasOutput(conversion.output) && initialUA !== BOT_UA) {
 		try {
 			const botHtml = await fetchPage(targetUrl, BOT_UA, language);
 
@@ -201,34 +294,43 @@ export async function convertToMarkdown(targetUrl: string, language?: string): P
 			// Publish embed raw markdown in a text node for bot UAs.
 			const rawMarkdown = extractRawMarkdown(botHtml);
 			if (rawMarkdown) {
-				const botResult = await defuddleHtmlAsync(botHtml, targetUrl, language);
 				const raw = cleanMarkdownContent(rawMarkdown);
-				return { ...botResult, content: raw, wordCount: countWords(raw) };
+				const botResult = await readHtml(botHtml, targetUrl, language);
+				// Raw markdown is an explicit worker output — never a fake
+				// exporter result.
+				return {
+					status: 'success',
+					profile: botResult.status === 'success' ? botResult.profile : null,
+					diagnostics: botResult.status === 'success' ? botResult.diagnostics : [],
+					output: raw,
+					lossy: false,
+					rawMarkdown: true,
+				};
 			}
-			const botResult = await defuddleHtmlAsync(botHtml, targetUrl, language);
-			if (botResult.wordCount > 0) {
-				return { ...botResult, content: contentMarkdown(botResult, targetUrl) };
+			const botResult = await readHtml(botHtml, targetUrl, language);
+			if (botResult.status === 'success') {
+				const botConversion = exportRead(botResult, 'gfm', targetUrl);
+				if (botConversion.status === 'success' && hasOutput(botConversion.output)) {
+					return botConversion;
+				}
 			}
-		} catch (e) {
+		} catch {
 			// Bot UA may be blocked — fall through to original result
 		}
 	}
 
-	return { ...result, content: contentMarkdown(result, targetUrl) };
+	return conversion;
 }
 
-export function formatResponse(result: DefuddleResponse, sourceUrl: string): string {
-	// RFC-6201 Story D: buildFrontmatter consumes canonical metadata claims;
-	// adapt the legacy response fields into synthetic top-confidence claims.
-	const claims: MetadataClaim[] = [];
-	const push = (key: MetadataClaimKey, value: string | null | undefined) => {
-		if (value) claims.push({ key, value, source: 'legacy-response', confidence: 1 });
-	};
-	push('title', result.title);
-	push('author', result.author);
-	push('site', result.site);
-	push('published', result.published);
-	push('language', result.language);
-	push('description', result.description);
-	return buildFrontmatter({ metadata: { claims } }, sourceUrl) + result.content;
+/**
+ * Build the markdown response body: canonical frontmatter (from the
+ * profile's metadata claims) followed by the markdown export output.
+ * Accepts only canonical conversion successes — no legacy fields are
+ * read or produced.
+ */
+export function formatResponse(result: ConversionSuccess, sourceUrl: string): string {
+	const frontmatter = result.profile
+		? buildFrontmatter(result.profile, sourceUrl)
+		: buildFrontmatter({ metadata: { claims: [] } }, sourceUrl);
+	return frontmatter + result.output;
 }

@@ -9,6 +9,7 @@ import { getPricingPage } from './pricing';
 import { getSuccessPage } from './success';
 import { getPageMarkdown, markdownPaths } from './page-markdown';
 import { convertToHtml, convertToMarkdown, formatResponse, parseHtml } from './convert';
+import type { ConversionResult } from './convert';
 import { getBoolean, getNumber, getPath, getRecord, getString } from '../../src/utils/unknown';
 
 const PRIMARY_HOST = 'defuddle.md';
@@ -84,6 +85,13 @@ function getDefaultCache(): Cache {
 
 function isLocal(url: URL): boolean {
 	return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+}
+
+/** RFC-6201 Story D: cache decisions use canonical output/diagnostics only. */
+function hasCacheableResult(result: ConversionResult): boolean {
+	if (result.status !== 'success') return false;
+	if (result.output.trim() !== '') return true;
+	return (result.profile?.metadata.claims.length ?? 0) > 0;
 }
 
 export default {
@@ -411,7 +419,7 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 			if (!html) {
 				return errorResponse('Missing "html" field in request body.', 400);
 			}
-			const result = parseHtml(html, getString(body, 'url') || '');
+			const result = await parseHtml(html, getString(body, 'url') || '');
 			return jsonResponse(result);
 		} catch (err) {
 			const message = err instanceof Error ? err.message : 'An unexpected error occurred';
@@ -664,12 +672,16 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 		const result = htmlMode
 			? await convertToHtml(targetUrl, language)
 			: await convertToMarkdown(targetUrl, language);
-		const body = htmlMode ? result.content : formatResponse(result, targetUrl);
+		if (result.status === 'failure') {
+			return errorResponse(`Conversion failed: ${result.error.code}`, 502);
+		}
+		const body = htmlMode ? result.output : formatResponse(result, targetUrl);
 		const contentType = htmlMode ? 'text/html; charset=utf-8' : 'text/markdown; charset=utf-8';
 
-		// Cache if there's meaningful text content, or if an extractor ran and got metadata
-		// (e.g. YouTube without transcript — avoids hammering InnerTube on every request)
-		const shouldCache = result.wordCount > 0 || !!result.extractorType;
+		// Cache when the canonical output has content, or when the profile carries
+		// metadata claims (e.g. YouTube without transcript — avoids hammering
+		// InnerTube on every request)
+		const shouldCache = hasCacheableResult(result);
 
 		const response = new Response(body, {
 			headers: {
