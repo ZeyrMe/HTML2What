@@ -104,7 +104,7 @@ const CONSUMED_LAZY_ATTRIBUTES: readonly string[] = [
 
 /**
  * Lazy attributes whose mere presence marks a candidate as needing recovery
- * (the shapes the legacy lazy-image rule in `standardizeContent` owned).
+ * (the shapes the legacy lazy-image rule in the normalize pipeline owned).
  */
 const LAZY_ATTRIBUTE_NAMES: readonly string[] = [
 	'data-src',

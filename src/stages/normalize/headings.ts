@@ -88,7 +88,7 @@ function isHeadingNavElement(node: Element): boolean {
  *
  * `removeTrailingHeadings` migrated verbatim from `src/standardize.ts`
  * (normalize-stage boundary migration); behavior, the bottom-to-top pass,
- * and the `removeTrailingHeadings` step ordering in standardizeContent
+ * and the `removeTrailingHeadings` step ordering in normalizeContent
  * are unchanged. The debug flag is now an explicit parameter instead of
  * the legacy module-level `_debug`. The algorithm body is unchanged by
  * the move; replacing it is left for later RFC-6201 work.
