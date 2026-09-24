@@ -17,7 +17,7 @@ import { removePermalinkAnchors, removeTrailingHeadings, standardizeHeadingTitle
 import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './cleanup';
 import { removeEmptyLines, standardizeSpaces } from './whitespace';
 import { replaceCustomElements } from './custom-elements';
-import { unwrapLayoutTables } from './tables';
+import { unwrapLayoutTables, standardizeTables } from './tables';
 import { convertDataAsSpans, convertBlockSpans, unwrapBareSpans, standardizeDropCaps } from './spans';
 import { stripUnwantedAttributes } from './attributes';
 import { resolveSvgColors } from './svg';
@@ -70,6 +70,13 @@ export function normalizeContent(element: Element, metadata: { readonly title: s
 	step('removeHtmlComments', () => removeHtmlComments(element, debug));
 	step('standardizeHeadings', () => standardizeHeadingTitles(element, metadata.title, doc));
 	step('standardizeElements', () => standardizeElements(element, doc, debug, subProfile));
+	// RFC-6201 batch: the legacy table branches (empty-table removal,
+	// single-column layout-table unwrap) moved out of the
+	// `standardizeElements` body into the table boundary; they still run
+	// at the same relative point — after the element rules and before
+	// resolveSvgColors. The later `unwrapLayoutTables` step below is a
+	// distinct, later unwrap and is preserved unchanged.
+	step('standardizeTables', () => standardizeTables(element, doc, debug));
 	step('resolveSvgColors', () => resolveSvgColors(element, doc));
 
 	if (!debug) {

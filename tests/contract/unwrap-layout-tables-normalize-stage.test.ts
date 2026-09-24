@@ -30,7 +30,7 @@ describe('RFC-6201 Story C — normalize layout-table unwrap boundary contract',
 		);
 		expect(standardizeSource).not.toContain("'thead, tfoot, th, caption'");
 		expect(standardizeSource).toContain(
-			"import { unwrapLayoutTables } from './tables'"
+			"import { unwrapLayoutTables, standardizeTables } from './tables'"
 		);
 		const tablesSource = readFileSync(tablesPath, 'utf8');
 		expect(tablesSource).toContain('export function unwrapLayoutTables');

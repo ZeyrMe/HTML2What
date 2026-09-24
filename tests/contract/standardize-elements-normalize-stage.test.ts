@@ -36,6 +36,16 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		expect(elementsSource).toContain('export function standardizeElements');
 		expect(elementsSource).toContain('const ELEMENT_STANDARDIZATION_RULES');
 
+		// RFC-6201 batch: the table-specific branches (empty-table removal
+		// and single-column layout-table unwrap) moved to the table boundary
+		// (src/stages/normalize/tables.ts); normalize must not re-own them.
+		expect(elementsSource).not.toContain('isDirectTableChild');
+		expect(elementsSource).not.toMatch(/querySelectorAll\('table'\)/);
+		expect(elementsSource).not.toContain("querySelector('img, picture, video, audio, iframe, svg, math')");
+		const tablesSource = readFileSync(join(srcRoot, 'stages/normalize/tables.ts'), 'utf8');
+		expect(tablesSource).toContain('export function standardizeTables');
+		expect(tablesSource).toContain('isDirectTableChild');
+
 		// RFC-6201 batch: the LaTeXML equation-table collapse moved to the
 		// recover stage (src/stages/recover/math.ts); normalize must not
 		// re-own it.
@@ -141,31 +151,22 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		expect(root.textContent).toContain('[1]');
 	});
 
-	test('behavior: tables with only empty cells are removed; media-only tables preserved', () => {
-		const empty = parseDocument('<div id="root"><table><tr><td></td><td> </td></tr></table></div>');
-		standardizeElements(empty.getElementById('root')!, empty);
-		expect(empty.querySelector('table')).toBeNull();
-
-		const media = parseDocument(
-			'<div id="root"><table><tr><td><video src="v.mp4"></video></td><td><video src="w.mp4"></video></td></tr></table></div>'
-		);
-		standardizeElements(media.getElementById('root')!, media);
-		expect(media.querySelector('table')).not.toBeNull();
+	// RFC-6201 batch: the empty-table removal and the single-column
+	// layout-table unwrap moved to the table boundary
+	// (src/stages/normalize/tables.ts, `standardizeTables`); behavior
+	// coverage lives in tests/contract/standardize-tables-normalize-stage.test.ts.
+	test('behavior: empty tables are no longer removed by element standardization', () => {
+		const document = parseDocument('<div id="root"><table><tr><td></td><td> </td></tr></table></div>');
+		standardizeElements(document.getElementById('root')!, document);
+		expect(document.querySelector('table')).not.toBeNull();
 	});
 
-	test('behavior: single-column layout tables are unwrapped, th tables preserved', () => {
-		const layout = parseDocument(
+	test('behavior: single-column layout tables are no longer unwrapped by element standardization', () => {
+		const document = parseDocument(
 			'<div id="root"><table><tr><td><p>a</p></td></tr><tr><td><p>b</p></td></tr></table></div>'
 		);
-		standardizeElements(layout.getElementById('root')!, layout);
-		expect(layout.querySelector('table')).toBeNull();
-		expect(layout.querySelectorAll('p')).toHaveLength(2);
-
-		const data = parseDocument(
-			'<div id="root"><table><tr><th>H</th></tr><tr><td><p>a</p></td></tr></table></div>'
-		);
-		standardizeElements(data.getElementById('root')!, data);
-		expect(data.querySelector('table')).not.toBeNull();
+		standardizeElements(document.getElementById('root')!, document);
+		expect(document.querySelector('table')).not.toBeNull();
 	});
 
 	// RFC-6201 batch: the video `controls` and `lite-youtube` → iframe

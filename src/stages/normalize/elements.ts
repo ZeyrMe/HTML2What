@@ -2,7 +2,6 @@ import { blockRules, type StandardizationRule } from './blocks';
 import { headingRules } from './headings';
 import { imageRules } from './images';
 import { logDebug } from '../../utils';
-import { isDirectTableChild } from '../../utils/dom';
 
 // Element standardization rules
 // Maps selectors to their target HTML element name
@@ -21,9 +20,10 @@ const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
  * `standardizeElements` migrated verbatim from `src/standardize.ts` as
  * part of the normalize-stage boundary move. Behavior and DOM operations
  * are unchanged: rule iteration over `ELEMENT_STANDARDIZATION_RULES`,
- * step names (`se:` sub-profile keys included): the empty-table
- * removal and single-column layout-table unwrap keep their original
- * order. The `code > pre` nesting fix moved to the recover stage
+ * step names (`se:` sub-profile keys included). The table-specific
+ * branches (empty-table removal and single-column layout-table unwrap)
+ * moved to the table boundary (`src/stages/normalize/tables.ts`,
+ * `standardizeTables`) in an RFC-6201 batch. The `code > pre` nesting fix moved to the recover stage
  * (`src/stages/recover/code.ts`), the arXiv LaTeXML hidden-note removal
  * and reference-link unwrap moved to the footnote family
  * (`src/stages/recover/footnotes.ts`), and the media element standardization
@@ -93,52 +93,10 @@ export function standardizeElements(
 	// the media family (src/stages/recover/media.ts, `recoverMediaFamily`);
 	// normalize must not re-own any of them.
 
-	// Remove tables with no text and no media in any cell
-	for (const table of Array.from(element.querySelectorAll('table'))) {
-		if (!table.parentNode) continue;
-		const cells = table.querySelectorAll('td, th');
-		if (cells.length > 0
-			&& Array.from(cells).every(cell => !(cell.textContent || '').trim())
-			&& !table.querySelector('img, picture, video, audio, iframe, svg, math')) {
-			table.remove();
-			processedCount++;
-		}
-	}
-
-	// Unwrap single-column layout tables (used for styling/positioning, not data)
-	const tables = Array.from(element.querySelectorAll('table'));
-	tables.forEach(table => {
-		if (!table.parentNode) return;
-
-		const directCells = Array.from(table.querySelectorAll('td, th'))
-			.filter(cell => isDirectTableChild(cell, table));
-
-		// Skip data tables that have direct header cells
-		if (directCells.some(cell => cell.tagName === 'TH')) return;
-
-		const directRows = Array.from(table.querySelectorAll('tr'))
-			.filter(row => isDirectTableChild(row, table));
-		if (directRows.length === 0) return;
-
-		// Check that every row has at most one direct cell
-		const isSingleColumn = directRows.every(tr =>
-			directCells.filter(cell => cell.parentNode === tr).length <= 1
-		);
-		if (!isSingleColumn) return;
-
-		const fragment = doc.createDocumentFragment();
-		directCells.forEach(cell => {
-			while (cell.firstChild) {
-				fragment.appendChild(cell.firstChild);
-			}
-		});
-		table.replaceWith(fragment);
-		processedCount++;
-	});
-
-	// RFC-6201: the media element standardization branches (video player
-	// controls, YouTube embed conversion) moved to the media family recover
-	// pass (src/stages/recover/media.ts, `recoverLegacyMediaElements`).
+	// RFC-6201 batch: the table-specific branches (empty-table removal and
+	// the single-column layout-table unwrap) moved to the table boundary
+	// (src/stages/normalize/tables.ts, `standardizeTables`); this module
+	// must not re-own any table algorithm.
 
 	logDebug(debug, 'Converted embedded elements:', processedCount);
 }
