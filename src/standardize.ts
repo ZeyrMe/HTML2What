@@ -22,6 +22,7 @@ import { removeEmptyLines, standardizeSpaces } from './stages/normalize/whitespa
 import { replaceCustomElements } from './stages/normalize/custom-elements';
 import { unwrapLayoutTables } from './stages/normalize/tables';
 import { convertDataAsSpans, convertBlockSpans } from './stages/normalize/spans';
+import { unwrapBareSpans } from './stages/normalize/spans';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
@@ -91,7 +92,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 		step('flattenWrapperElements[1]', () => flattenWrapperElements(element, doc));
 		step('removePermalinkAnchors', () => removePermalinkAnchors(element));
 		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
-		step('unwrapBareSpans', () => unwrapBareSpans(element));
+		step('unwrapBareSpans', () => unwrapBareSpans(element, debug));
 
 		step('unwrapSpecialLinks', () => {
 			// Unwrap links inside inline code — markdown can't render links in backtick code
@@ -282,34 +283,6 @@ function standardizeDropCaps(element: Element): void {
 
 	if (count > 0) element.normalize();
 	logDebug(_debug, 'Standardized drop caps:', count);
-}
-
-function unwrapBareSpans(element: Element): void {
-	// Process deepest spans first so nested bare spans collapse in one pass
-	const spans = Array.from(element.querySelectorAll('span')).reverse();
-	let unwrappedCount = 0;
-
-	for (const span of spans) {
-		if (!span.parentNode) continue;
-		if (span.attributes.length > 0) continue;
-
-		const parent = span.parentNode;
-		if (!parent) continue;
-
-		// Replace span with its children
-		while (span.firstChild) {
-			parent.insertBefore(span.firstChild, span);
-		}
-		span.remove();
-		unwrappedCount++;
-	}
-
-	// Merge adjacent text nodes left behind in one pass
-	if (unwrappedCount > 0) {
-		element.normalize();
-	}
-
-	logDebug(_debug, 'Unwrapped bare spans:', unwrappedCount);
 }
 
 const LIGHT_DARK_RE = /light-dark\(\s*([^,]+?)\s*,\s*[^)]+?\)/g;

@@ -10,7 +10,8 @@ const DATA_AS_ALLOWED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 
  * RFC-6201 Story C — normalize-stage span conversion.
  *
  * `convertDataAsSpans` and `convertBlockSpans` migrated verbatim from
- * `src/standardize.ts` as part of the normalize-stage boundary move.
+ * `src/standardize.ts` as part of the normalize-stage boundary move, and
+ * `unwrapBareSpans` migrated verbatim in a later RFC-6201 Story C batch.
  * Behavior and DOM operations are unchanged; this module owns the passes
  * that turn semantic span markers into real elements. The module-level
  * `_debug` flag was replaced by an explicit `debug` parameter at the move;
@@ -64,4 +65,40 @@ export function convertBlockSpans(element: Element, doc: Document, debug: boolea
 		convertedCount++;
 	}
 	logDebug(debug, 'Converted block spans to paragraphs:', convertedCount);
+}
+
+/**
+ * RFC-6201 Story C — unwrap attribute-less spans in place.
+ *
+ * Migrated verbatim from `src/standardize.ts`; only the module-level `_debug`
+ * flag was replaced by an explicit `debug` parameter at the move. Processing is
+ * reverse document order so nested bare spans collapse in a single pass, and
+ * `element.normalize()` merges the adjacent text nodes left behind.
+ */
+export function unwrapBareSpans(element: Element, debug: boolean = false): void {
+	// Process deepest spans first so nested bare spans collapse in one pass
+	const spans = Array.from(element.querySelectorAll('span')).reverse();
+	let unwrappedCount = 0;
+
+	for (const span of spans) {
+		if (!span.parentNode) continue;
+		if (span.attributes.length > 0) continue;
+
+		const parent = span.parentNode;
+		if (!parent) continue;
+
+		// Replace span with its children
+		while (span.firstChild) {
+			parent.insertBefore(span.firstChild, span);
+		}
+		span.remove();
+		unwrappedCount++;
+	}
+
+	// Merge adjacent text nodes left behind in one pass
+	if (unwrappedCount > 0) {
+		element.normalize();
+	}
+
+	logDebug(debug, 'Unwrapped bare spans:', unwrappedCount);
 }
