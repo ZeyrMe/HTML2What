@@ -53,7 +53,7 @@
 | `src/handlers/` | `elements/*`、`standardize.ts` | 已发布规范化能力 | 远程代码、宿主 API |
 | `src/rules/` | `constants.ts`、extractor 匹配逻辑 | schema、compiler、index、官方数据 | exporter |
 | `src/exporters/` | `markdown.ts`、`frontmatter.ts` | Profile 到格式 | DOM、source、rules |
-| `src/public/` | `index.ts`、`index.full.ts`、`node.ts` | 稳定 NPM API 与 adapters | 内部深路径泄漏 |
+| `src/public/` | `src/public/index.ts`、`src/public/read.ts`、`src/public/node.ts`、`src/public/browser.ts` | 稳定 NPM API 与 adapters | 内部深路径泄漏 |
 
 依赖方向：
 

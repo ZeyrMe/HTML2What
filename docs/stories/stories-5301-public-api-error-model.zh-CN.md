@@ -2,7 +2,7 @@
 
 父 RFC：[RFC-5301](../rfc/rfc-5301-public-api-error-model.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：`src/public/` 薄驱动 adapter、`node.ts` async function；`index.ts`/`index.full.ts` 继续只承载 legacy UMD class API。目标边界：core 不反向导入，包级 exports 留给 RFC-5302。
+当前锚点：`src/public/` 薄驱动 adapter、`node.ts` async function。目标边界：core 不反向导入，包级 exports 留给 RFC-5302。历史锚点中的 legacy UMD `index.ts`/`index.full.ts` 与 compat 入口已在 RFC-6101 中删除，现役公共面仅剩 `read` / `exportDocument`。
 
 ## Story A：定义 read/export 公共类型
 
@@ -20,10 +20,8 @@
 
 验收：core 不检查运行环境或全局 window。主线程通过 linkedom/JSDOM 双 DOM 全量及 browser adapter 注入 parser 测试。
 
-## Story C：提供 Defuddle 兼容层与错误迁移
+## Story C：提供 Defuddle 兼容层与错误迁移（已废弃）
 
-交付：旧 class/function API 保持兼容，公共 API 与 legacy UMD 解耦，映射结果与错误不暴露新内部路径。**状态：`implemented`。** 包级 compat export 与迁移入口由 RFC-5302 完成。
+历史交付：旧 class/function API 曾保持兼容，公共 API 与 legacy UMD 解耦，并曾新增 `tests/integration/legacy-api-compat.test.ts` 覆盖旧错误与结果字段（该测试已随兼容层一并删除，当前仓库不存在此文件）。**状态：`superseded`（由 [RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md) 替代）。**
 
-测试：扩展 full-bundle/node/CLI 测试，新增 `tests/integration/legacy-api-compat.test.ts` 覆盖旧错误与结果字段。
-
-验收：legacy class 入口在 full bundle/release drill 中保持可用，文档明确 RFC-5302 承担 package compat entry 的后续收口。
+硬分叉后旧 compat/full 入口、legacy default class 与旧错误契约均已从公共面删除，不再作为交付目标；本 Story 的错误模型结论（Result union、闭集错误码、diagnostics 与 error 分离）已被 Story A/B 的 `read`/`exportDocument` 契约吸收，继续生效。

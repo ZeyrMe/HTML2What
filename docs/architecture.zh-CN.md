@@ -310,13 +310,13 @@ Git 操作要求：
 
 | 入口 | 当前实现 | 现有验证 |
 | --- | --- | --- |
-| 普通 DOM 提取 | `src/defuddle.ts` 的 `parse()`，经 application use case（`src/application/extract.ts`）驱动 `ExtractionSession`（`src/application/extraction-session.ts`）与唯一 orchestrator（RFC-2401 Story B 接管，Story C 已删除历史 `parseInternal`/旧 retry 链） | `tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
+| 普通 DOM 提取 | 公共 `src/public/read.ts` 经 `createApplicationExtraction` / `extractCanonicalAsync` 驱动 `ExtractionSession`（`src/application/extraction-session.ts`）与唯一 orchestrator；不再 import `src/defuddle.ts` facade 或 `DefuddleResponse`（RFC-6201 Story B/C） | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
 | `contentSelector` extractor | 每 attempt 以 `contentSelector` 覆盖选项先选定 DOM 根再走统一清理管线（历史 `parseInternal({ contentSelector })` 已退役） | `tests/debug.test.ts` 的 contentSelector 场景、template 安全测试 |
 | 直接 `contentHtml` extractor | `buildExtractorResponse()` 对 extractor 返回 HTML 做统一清理和 metadata 合并 | `tests/extractor-options.test.ts`、各平台 extractor fixture |
 | async/API extractor | `parseAsync()`、`ExtractorRegistry` 和 `extractAsync()`；网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
 | Markdown 转换 | `src/node.ts` 调用 `toMarkdown()`；独立转换器为 `src/markdown.ts` | `tests/markdown.test.ts`、209 个 fixture Markdown golden |
 
-这些入口目前共享 Defuddle 旧管线；表格用于冻结现状，不表示 P2/P3 的新 Profile 编排已经实现。
+这些入口仍共享 legacy-compatible 管线语义：生产 `read`/CLI/ConversationExtractor 已在 canonical 边界上运行，但 `ExtractionSession` 仍保留 legacy projection、`runAttempt()` facade 和 async compatibility，`src/defuddle.ts` facade 本体仍只被 `website/src/convert.ts` 引用，等待 RFC-6201 Story D 分批删除。表格用于冻结现状，不表示 P2/P3 的新 Profile 编排已经实现。
 
 ## 11. 当前基线事实
 

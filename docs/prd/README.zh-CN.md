@@ -33,7 +33,7 @@ P0 基线加固
 | P2.1 | [处理上下文与不可变输入副本](p2-1-context-clone.zh-CN.md) | P0 | `ProcessingContext`、clone/source adapter 边界 |
 | P2.2 | [显式五阶段编排](p2-2-pipeline-orchestration.zh-CN.md) | P2.1 | `find -> recover -> filter -> normalize -> export` 管线 |
 | P2.3 | [exporter 边界](p2-3-export-boundary.zh-CN.md) | P2.2 | 仅依赖新 Profile/IR 的 exporter 边界；旧 Markdown 兼容目标已废弃 |
-| P2.4 | [新引擎接管与 legacy 编排器退役](p2-4-engine-takeover-legacy-retirement.zh-CN.md) | P2.1 至 P2.3、P3.1、P3.3、P4.1、P4.2 | 生产路径切换到唯一 orchestrator、legacy facade 与门禁退役 |
+| P2.4 | [新引擎接管与 legacy 编排器退役](p2-4-engine-takeover-legacy-retirement.zh-CN.md)（`superseded`，由 P6.1 替代） | P2.1 至 P2.3、P3.1、P3.3、P4.1、P4.2 | 生产路径切换到唯一 orchestrator、legacy facade 与门禁退役 |
 | P3.1 | [Profile schema 与 validator](p3-1-profile-schema.zh-CN.md) | P2.2 | 闭集类型、validator、错误模型 |
 | P3.2 | [规范化行为表与 fallback](p3-2-canonicalization.zh-CN.md) | P3.1 | 可审查行为矩阵、canonicalizer |
 | P3.3 | [诊断、来源与恢复状态](p3-3-diagnostics-provenance.zh-CN.md) | P3.1 | provenance、diagnostics、`exact/reconstructed/failed` |
@@ -41,7 +41,7 @@ P0 基线加固
 | P4.2 | [handler registry 与生命周期](p4-2-handler-registry.zh-CN.md) | P3.1、P3.3 | handler ABI、注册表、阶段调度 |
 | P4.3 | [规则 schema、编译器与运行时索引](p4-3-rule-compiler.zh-CN.md) | P4.2 | 声明式规则、绑定校验、冲突检查 |
 | P4.4 | [官方规则与 handler 家族迁移](p4-4-rule-handler-migration.zh-CN.md) | P4.1、P4.3 | 数学、代码、图片、脚注、callout、平台迁移 |
-| P5.1 | [兼容 Markdown exporter](p5-1-compatible-markdown.zh-CN.md) | P3.1、P4.4 | 与当前输出兼容的独立 exporter |
+| P5.1 | [兼容 Markdown exporter](p5-1-compatible-markdown.zh-CN.md)（`superseded`，由 P6.1 替代；仅 RFC-5101 exporter contract 作为新基础延续） | P3.1、P4.4 | 与当前输出兼容的独立 exporter |
 | P5.2 | [exporter 能力矩阵与更多格式](p5-2-exporter-matrix.zh-CN.md) | P5.1 | CommonMark/GFM/Obsidian/HTML/Plain Text |
 | P5.3 | [NPM 引擎产品化](p5-3-npm-productization.zh-CN.md) | P5.1、P5.2 | `read`/`export` 公共 API、构建、类型、发布 |
 

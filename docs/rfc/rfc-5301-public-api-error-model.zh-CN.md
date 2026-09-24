@@ -13,8 +13,8 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5301-public-api-error-
 - `read` 默认 async，以容纳 source adapter；纯 DOM 路径仍可快速完成。
 - 输入错误、source 失败、Profile validation 和 export unsupported 有稳定错误 code。
 - diagnostics 与 error 分开：有损成功仍可返回文档。
-- `Defuddle` 旧 API 通过单独 compatibility entry 保留一个迁移期。
 - 公共 API 不暴露内部 orchestrator、registry 可变对象或文件路径。
+- 历史提案：`Defuddle` 旧 API 曾计划通过单独 compatibility entry 保留一个迁移期。该兼容交付已被 [RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md) 废弃：硬分叉后不提供 compat entry，旧 API 不再是公共面承诺。
 
 ## 备选方案
 
@@ -25,15 +25,17 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5301-public-api-error-
 
 - TypeScript 与 JavaScript 示例覆盖成功、有损成功、可恢复和终止失败。
 - API 可在 Node 和浏览器入口运行，不要求扩展环境。
-- 旧 API 迁移适配有弃用诊断和文档。
+- 历史验收项（已废弃）："旧 API 迁移适配有弃用诊断和文档"——compat entry 未在硬分叉后交付，由 RFC-6101 的 `read`/`exportDocument` 单一公共面替代。
 
 ## 实现与独立验收证据
 
+> 以下为硬分叉前的历史验收记录；其中提到的 legacy UMD 入口（`index.ts`/`index.full.ts`）、`compat` exports 与旧 Defuddle 契约已在 P6.1/RFC-6101 中删除，现役公共面仅剩 `read` / `exportDocument` 与 root/browser/node/hardfork 入口。
+
 - `src/public/contracts.ts`、`errors.ts` 定义冻结的 Profile、Result union、诊断和闭集错误码；预期失败不抛异常，失败结果不携带 `output`。
-- `src/public/node.ts` 负责 Node 字符串输入的 linkedom adapter；`src/public/browser.ts` 只接受标准 `Document` 或注入的 `parseHtml`，不依赖 Node parser。`src/node.ts` 暴露 Node 公共函数，legacy UMD `index.ts`/`index.full.ts` 保持旧 Defuddle 契约，避免把 exporter registry 带入浏览器包。
+- `src/public/node.ts` 负责 Node 字符串输入的 linkedom adapter；`src/public/browser.ts` 只接受标准 `Document` 或注入的 `parseHtml`，不依赖 Node parser。`src/node.ts` 暴露 Node 公共函数。（历史：legacy UMD `index.ts`/`index.full.ts` 当时仍保持旧 Defuddle 契约，以避免把 exporter registry 带入浏览器包；该入口已删。）
 - `tests/contract/public-api-runtime.test.ts` 覆盖 Node read/export、lossy 结果、Profile/options/format 失败、异常信息隔离，以及 browser adapter 注入 parser；`public-api-types.test-d.ts` 覆盖 union narrowing 和公开类型。
-- 主线程独立验收：linkedom 与 JSDOM 各 `152 files / 1294 tests`；`npm run build`、`npm run size`、`npm run typecheck`、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml` 全部通过；release drill 重新生成证据后 root/full/node 入口 smoke 通过。
-- 包级 root/browser/node/compat exports 与 ESM/CJS 产物属于后续 RFC-5302，不在本 RFC 中承诺 legacy UMD 的 named exports。
+- 主线程独立验收（历史基线，硬分叉前）：linkedom 与 JSDOM 各 `152 files / 1294 tests`；`npm run build`、`npm run size`、`npm run typecheck`、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml` 全部通过；release drill 重新生成证据后 root/full/node 入口 smoke 通过（当时的入口集合含 full，现役集合见 RFC-5302）。
+- 包级 root/browser/node exports 与 ESM/CJS 产物属于后续 RFC-5302；compat/full 与 legacy UMD named exports 已不再承诺（见上）。现役入口为 root/browser/node/hardfork，仅暴露 `read` / `exportDocument`（RFC-6101/RFC-6201 边界）。
 
 ## 开放问题
 

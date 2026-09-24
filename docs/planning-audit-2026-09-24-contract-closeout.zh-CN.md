@@ -32,10 +32,11 @@
 ### RFC
 
 - `implemented`：RFC-4405、RFC-5304。
-- `in-progress`：RFC-2101 至 RFC-2302、RFC-3101 至 RFC-3303、RFC-4101 至 RFC-4103、RFC-4201 至 RFC-4203、RFC-4301 至 RFC-4303、RFC-4402 至 RFC-4404、RFC-5101、RFC-5201 至 RFC-5204、RFC-5301 至 RFC-5302、RFC-6101、RFC-6201。
+- `in-progress`：RFC-4301 至 RFC-4303、RFC-4402 至 RFC-4404、RFC-5101、RFC-5201 至 RFC-5204、RFC-5301 至 RFC-5302、RFC-6101、RFC-6201。
+- `deferred`：RFC-2101 至 RFC-2103、RFC-2201 至 RFC-2203、RFC-2301 至 RFC-2302、RFC-3101 至 RFC-3103、RFC-3201 至 RFC-3203、RFC-3301 至 RFC-3303、RFC-4101 至 RFC-4103、RFC-4201 至 RFC-4203（与 P2.1-P2.3、P3.1-P3.3、P4.1、P4.2 的 deferred 状态一致）。
 - `superseded`：RFC-2401、RFC-4401、RFC-4406、RFC-5102、RFC-5103、RFC-5303。
 
-其中大量 `in-progress` 不是“完全没有代码”，而是缺少新 contract 的生产接线、专属验收或父级收口。历史实现记录不得直接升级为 `implemented`。
+其中 `in-progress` 不是“完全没有代码”，而是缺少新 contract 的生产接线、专属验收或父级收口。`deferred` 表示局部代码存在但整条依赖链尚未按新契约重基线。历史实现记录不得直接升级为 `implemented`。
 
 ### Story
 
