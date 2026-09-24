@@ -6,14 +6,14 @@
 
 公共 package surface 已完成硬分叉切换：当前 exports 为 `.`、`./browser`、`./node`、`./hardfork`，公共入口为 `read` 与 `exportDocument`。内部生产管线仍有部分 legacy DOM 算法与测试 helper 迁移未收口，因此 P6.1 和 RFC-6101 不能继续标记为整体 `implemented`。
 
-下一阶段由 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 负责收口。它不恢复旧兼容目标，而是把剩余工作重新定义为四个新 contract 和一条内部迁移路径。Story A 已验收；Story B/C 的 canonical 子步骤持续推进：五阶段输入已迁移到 canonical stage metadata、canonical attempt 的空文档与异常分支直接构造 `CanonicalStageExport`、ConversationExtractor、公共 `read`、CLI 与 website worker/playground 生产路径均已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse`。Story D 第 1、2、3、5 批已完成：ExtractionSession 的 session-level legacy projection、`runAttempt()` facade 与 async compatibility wrapper 已删除，website worker/playground 已迁移，`src/defuddle.ts` 已从生产删除，旧 compatibility/migration/legacy-new rollback 材料已退役；当前剩余仅为第 4 批 legacy tests/fixtures 迁移。
+下一阶段由 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 负责收口。它不恢复旧兼容目标，而是把剩余工作重新定义为四个新 contract 和一条内部迁移路径。Story A 已验收；Story B/C 的 canonical 子步骤持续推进：五阶段输入已迁移到 canonical stage metadata、canonical attempt 的空文档与异常分支直接构造 `CanonicalStageExport`、ConversationExtractor、公共 `read`、CLI 与 website worker/playground 生产路径均已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse`。Story D 第 1、2、3、5 批已完成：ExtractionSession 的 session-level legacy projection、`runAttempt()` facade 与 async compatibility wrapper 已删除，website worker/playground 已迁移，`src/defuddle.ts` 已从生产删除，旧 compatibility/migration/legacy-new rollback 材料已退役；第 4 批本轮又完成了 canonical media Profile、五种 exporter 的 media degradation 及独立契约测试，剩余仅为其他 legacy tests/fixtures 迁移。
 
 ## 现役状态矩阵
 
 | 事实面 | 状态 | 结论 |
 | --- | --- | --- |
 | 公共 API | `changed-and-verified` | `read` / `exportDocument` 已是现役入口；旧 `compat` / `full` 不在 exports map |
-| Profile / exporter | `changed-and-verified` | RFC-6201 Story A 的既有闭集契约、fail-closed 输入和 golden 已验收；本工作树新增 `subscript/superscript` 语义已补齐闭集和回归，fixture/capability 生成物仍待独立验收 |
+| Profile / exporter | `changed-and-verified` | RFC-6201 Story A 的闭集契约、fail-closed 输入和 golden 已验收；`subscript/superscript` 与 `media(video/source/poster)` 语义已补齐 Profile、validator、adapter、exporter capability 和独立契约回归；旧 fixture/golden 仍不作为基线 |
 | Source contract | `in-progress` | hard-fork `read` 与公共 `read` 均已把 `SourceDocument` 的 owned document 交给 application extraction；ConversationExtractor 的临时文档也已直接走 canonical `ExtractionSession.runAttemptCanonical()`，不再重入 legacy facade。session 内部仍以 DOM/legacy extractor helper 为主 |
 | Orchestrator | `in-progress` | export port 已输出 `CanonicalStageExport`，五阶段输入已迁移到 DOM-free `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`）；但 find/recover/filter/normalize 仍包装 legacy DOM 算法，属于 Story B/C 的未收口内部迁移 |
 | Legacy retirement | `in-progress` | 生产 `src/public/read.ts`、`src/cli.ts`、ConversationExtractor、`website/src/convert.ts` 与 website client 已不 import `src/defuddle.ts` 或 `DefuddleResponse`；第 5 批已删除旧 compatibility/migration/legacy-new rollback 材料并保留正常 release rollback，当前只剩第 4 批 legacy tests/fixtures 与历史 helper 引用 |
@@ -51,7 +51,7 @@
 | 前置契约未闭合 | P2.1-P4.2 及其 RFC | 局部代码存在，但未形成当前硬分叉所需的唯一公共契约，且部分依赖已被 RFC-6101 替代 | 保留历史设计，统一 `deferred`，不继续补旧验收 |
 | 目标已废弃 | P2.4、P5.1、RFC-2401、RFC-4401、RFC-4406、RFC-5102、RFC-5103、RFC-5303 | 目标要求保留旧 facade、旧 Markdown 或兼容 gate，与硬分叉产品边界冲突 | `superseded`，只保留历史证据和替代链接 |
 | 实现存在但边界漂移 | P4.3、P4.4、P5.2、P5.3 及对应 RFC | 代码/测试已经有局部交付，但父级依赖仍引用 deferred/superseded contract，缺少 RFC-6201 重新验收 | `deferred`，待新 contract 完成后按能力重新验收 |
-| 当前主线未收口 | P6.1、RFC-6101、RFC-6201、RFC-6201 Story B-D | 公共入口已切换，但内部 legacy stage/extractor adapter、旧测试 helper 和部分生成基线仍未完成迁移 | 保持 `in-progress`，每批用专属 contract/golden/security 测试验收 |
+| 当前主线未收口 | P6.1、RFC-6101、RFC-6201、RFC-6201 Story B-D | 公共入口已切换，但内部 legacy stage/extractor adapter、旧测试 helper 和部分 legacy fixture 基线仍未完成迁移 | 保持 `in-progress`，每批用专属 contract/golden/security 测试验收；已完成能力不得倒退回旧兼容基线 |
 
 ## 外部输入输出与内部管线
 
@@ -109,4 +109,4 @@ npm run typecheck
 npm test  # 当前基线仍有 website playground/search 的既有失败；本轮定向 contract 与 typecheck 通过
 ```
 
-Story A 的新增专属 contract tests 与 hard-fork golden 已通过；Story B 的 canonical extraction/policy facts/async extractor/sync attempt/canonical 空文档与异常 fallback 子步骤，以及 Story C 的 stage input（canonical metadata）与 stage export 边界子步骤也已通过专属测试。Story D 第 1、2、3 批已分别删除 session legacy projection、迁移 website worker/playground、删除生产 `src/defuddle.ts`；第 5 批已删除旧 compatibility/migration/legacy-new rollback 材料，并以 `tests/contract/rfc-6201-legacy-compat-material.test.ts` 建立静态守护。第 5 批定向 release/boundary/contract 32/32，`npm run typecheck`、全部 lint 门禁、`npm run release:check`、`npm run release:drill`、clean-install smoke 与 `git diff --check` 通过；全量 `npm test` 为 1290/1298，通过 stash 复验确认 8 个 website playground/search 失败为既有基线。剩余只有 Story D 第 4 批 legacy tests/fixtures 迁移及其 canonical/golden 等价门禁。
+Story A 的新增专属 contract tests 与 hard-fork golden 已通过；Story B 的 canonical extraction/policy facts/async extractor/sync attempt/canonical 空文档与异常 fallback 子步骤，以及 Story C 的 stage input（canonical metadata）与 stage export 边界子步骤也已通过专属测试。Story D 第 1、2、3 批已分别删除 session legacy projection、迁移 website worker/playground、删除生产 `src/defuddle.ts`；第 4 批本轮新增并验收 media Profile contract（7/7）、media removal contract（1/1）、behavior coverage（18/18）和 capability report，修复了 canonicalizer block-kind 漏项、poster/source 串线与 HTML whitelist 漏项；第 5 批已删除旧 compatibility/migration/legacy-new rollback 材料，并以 `tests/contract/rfc-6201-legacy-compat-material.test.ts` 建立静态守护。`npm run typecheck`、类型/行为/DOM/module-boundary/innerHTML lint 与 `git diff --check` 通过；全量 `npm test` 的既有 website playground/search 与旧 fixture/golden 差异仍不改变本轮结论。剩余只有 Story D 第 4 批其他 legacy tests/fixtures 迁移及其 canonical/golden 等价门禁。
