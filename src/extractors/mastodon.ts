@@ -1,14 +1,39 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type {
+	SourceExtractorOptions,
+	SourceExtractorOutput,
+} from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 
-export class MastodonExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document, the effective
+ * URL and the runner options. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+
+/**
+ * Generate a title from the post description text, falling back to
+ * "Post by {author}" if the description is empty (module-private copy of
+ * the historical base helper, kept behavior-identical).
+ */
+function postTitle(author: string, site: string): string {
+	return `Post by ${author} on ${site}`;
+}
+
+export class MastodonExtractor {
+	private document: Document;
+	private url: string;
+	private options: SourceExtractorOptions;
+
 	private mainPost: Element | null = null;
 	private replyStatuses: Element[] = [];
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.options = options || {};
 
 		this.mainPost = document.querySelector('.detailed-status__wrapper');
 
@@ -31,6 +56,18 @@ export class MastodonExtractor extends BaseExtractor {
 
 		const links = Array.from(this.document.querySelectorAll('link[rel="stylesheet"]'));
 		return links.some(link => (link.getAttribute('href') || '').includes('mastodon'));
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 
 	extract(): SourceExtractorOutput {
@@ -71,7 +108,7 @@ export class MastodonExtractor extends BaseExtractor {
 		const description = this.getDescription();
 		const published = this.getPublishedDate();
 		const siteName = this.document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') || '';
-		const title = this.postTitle(author, siteName || 'Mastodon');
+		const title = postTitle(author, siteName || 'Mastodon');
 
 		return {
 			content: contentHtml,

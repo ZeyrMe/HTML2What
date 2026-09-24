@@ -1,5 +1,7 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type {
+	SourceExtractorOptions,
+	SourceExtractorOutput,
+} from '../sources/contracts';
 import { parseHTML } from '../utils/dom';
 import { getPath, isRecord } from '../utils/unknown';
 
@@ -127,12 +129,22 @@ function isNytArticle(value: unknown): value is NytArticle {
 	}));
 }
 
-export class NytimesExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document. The historical
+ * constructor shape is preserved: `schemaOrgData`, `options` and `url` are
+ * still accepted but not stored, since no current behavior reads them. It
+ * is not a subclass of the legacy base (`src/extractors/_base.ts`), a base
+ * clone, or a compatibility adapter.
+ */
+export class NytimesExtractor {
+	private document: Document;
 	private preloadedData: NytArticle | null = null;
 	private contentSelector: string | null = null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, _url: string, _schemaOrgData?: unknown, _options?: SourceExtractorOptions) {
+		this.document = document;
 		this.preloadedData = this.extractPreloadData();
 
 		if (this.preloadedData) {
@@ -153,6 +165,18 @@ export class NytimesExtractor extends BaseExtractor {
 
 	canExtract(): boolean {
 		return this.contentSelector !== null;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 
 	extract(): SourceExtractorOutput {
