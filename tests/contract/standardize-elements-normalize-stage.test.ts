@@ -1,0 +1,195 @@
+import { readFileSync, readdirSync, statSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, test, vi, afterEach } from 'vitest';
+import { parseDocument } from '../helpers';
+import { standardizeElements } from '../../src/stages/normalize/elements';
+
+const srcRoot = join(__dirname, '../../src');
+const standardizePath = join(srcRoot, 'standardize.ts');
+const elementsPath = join(srcRoot, 'stages/normalize/elements.ts');
+
+function listSrcFiles(dir: string): string[] {
+	const out: string[] = [];
+	for (const entry of readdirSync(dir)) {
+		const full = join(dir, entry);
+		if (statSync(full).isDirectory()) out.push(...listSrcFiles(full));
+		else if (/\.(ts|tsx|js|mjs|cjs)$/.test(entry)) out.push(full);
+	}
+	return out;
+}
+
+describe('RFC-6201 Story C — normalize element standardization boundary contract', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	test('fail-closed: function ownership lives in the elements module, not standardize.ts', () => {
+		const standardizeSource = readFileSync(standardizePath, 'utf8');
+		expect(standardizeSource, 'standardize.ts still defines the function body').not.toContain(
+			'function standardizeElements'
+		);
+		expect(standardizeSource).not.toMatch(/const ELEMENT_STANDARDIZATION_RULES/);
+		expect(standardizeSource).toContain(
+			"import { standardizeElements } from './stages/normalize/elements'"
+		);
+		const elementsSource = readFileSync(elementsPath, 'utf8');
+		expect(elementsSource).toContain('export function standardizeElements');
+		expect(elementsSource).toContain('const ELEMENT_STANDARDIZATION_RULES');
+		expect(elementsSource).toContain("'table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'");
+		expect(elementsSource).toContain("'lite-youtube'");
+	});
+
+	test('fail-closed: no compatibility alias remains in standardize.ts', () => {
+		const standardizeSource = readFileSync(standardizePath, 'utf8');
+		expect(standardizeSource).not.toMatch(/const standardizeElements\s*=/);
+		expect(standardizeSource).not.toContain('standardizeElements = standardizeElements');
+	});
+
+	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
+		const offenders: string[] = [];
+		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {
+			const text = readFileSync(file, 'utf8');
+			if (/from\s+'\.\.\/\.\.\/standardize'/.test(text)) {
+				offenders.push(file);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	test('fail-closed: debug is an explicit parameter, no module-level debug state in elements.ts', () => {
+		const elementsSource = readFileSync(elementsPath, 'utf8');
+		expect(elementsSource).toContain('debug: boolean = false');
+		expect(elementsSource).not.toMatch(/let _debug/);
+		expect(elementsSource).toContain('logDebug(debug,');
+		const standardizeSource = readFileSync(standardizePath, 'utf8');
+		expect(standardizeSource).not.toMatch(/standardizeElements\(element, doc, subProfile\)/);
+	});
+
+	test('fail-closed: standardizeContent step name and order unchanged, debug passed explicitly', () => {
+		const source = readFileSync(standardizePath, 'utf8');
+		expect(source).toContain(
+			"step('standardizeElements', () => standardizeElements(element, doc, debug, subProfile));"
+		);
+		// between standardizeHeadings and resolveSvgColors
+		const headingsIdx = source.indexOf("step('standardizeHeadings'");
+		const elementsIdx = source.indexOf("step('standardizeElements'");
+		const svgIdx = source.indexOf("step('resolveSvgColors'");
+		expect(headingsIdx).toBeGreaterThan(-1);
+		expect(elementsIdx).toBeGreaterThan(headingsIdx);
+		expect(svgIdx).toBeGreaterThan(elementsIdx);
+		// exactly one step call site
+		expect(source.indexOf("step('standardizeElements'", elementsIdx + 1)).toBe(-1);
+	});
+
+	test('the module exports the real function', () => {
+		expect(typeof standardizeElements).toBe('function');
+	});
+
+	test('behavior: LaTeXML equation table collapses to recovered math markers as display blocks', () => {
+		const document = parseDocument(
+			'<div id="root"><table class="ltx_equation"><tr><td>' +
+				'<span data-defuddle-math="recovered">E=mc^2</span></td></tr></table></div>'
+		);
+		const root = document.getElementById('root')!;
+		standardizeElements(root, document);
+		expect(root.querySelector('table')).toBeNull();
+		const marker = root.querySelector('[data-defuddle-math="recovered"]');
+		expect(marker).not.toBeNull();
+		expect(marker!.getAttribute('data-defuddle-math-display')).toBe('block');
+	});
+
+	test('behavior: equation table without recovered markers is preserved', () => {
+		const document = parseDocument(
+			'<div id="root"><table class="ltx_equation"><tr><td><p>x</p></td><td><p>y</p></td></tr></table></div>'
+		);
+		const root = document.getElementById('root')!;
+		standardizeElements(root, document);
+		expect(root.querySelector('table.ltx_equation')).not.toBeNull();
+	});
+
+	test('behavior: ltx_note_outer spans are removed, ltx_ref links are unwrapped to text', () => {
+		const document = parseDocument(
+			'<div id="root"><span class="ltx_note_outer">footnotemark: 1</span>' +
+				'<a class="ltx_ref" href="#bib"><span class="ltx_text ltx_ref_tag">[1]</span></a></div>'
+		);
+		const root = document.getElementById('root')!;
+		standardizeElements(root, document);
+		expect(root.querySelector('span.ltx_note_outer')).toBeNull();
+		expect(root.querySelector('a.ltx_ref')).toBeNull();
+		expect(root.textContent).toContain('[1]');
+	});
+
+	test('behavior: tables with only empty cells are removed; media-only tables preserved', () => {
+		const empty = parseDocument('<div id="root"><table><tr><td></td><td> </td></tr></table></div>');
+		standardizeElements(empty.getElementById('root')!, empty);
+		expect(empty.querySelector('table')).toBeNull();
+
+		const media = parseDocument(
+			'<div id="root"><table><tr><td><video src="v.mp4"></video></td><td><video src="w.mp4"></video></td></tr></table></div>'
+		);
+		standardizeElements(media.getElementById('root')!, media);
+		expect(media.querySelector('table')).not.toBeNull();
+	});
+
+	test('behavior: single-column layout tables are unwrapped, th tables preserved', () => {
+		const layout = parseDocument(
+			'<div id="root"><table><tr><td><p>a</p></td></tr><tr><td><p>b</p></td></tr></table></div>'
+		);
+		standardizeElements(layout.getElementById('root')!, layout);
+		expect(layout.querySelector('table')).toBeNull();
+		expect(layout.querySelectorAll('p')).toHaveLength(2);
+
+		const data = parseDocument(
+			'<div id="root"><table><tr><th>H</th></tr><tr><td><p>a</p></td></tr></table></div>'
+		);
+		standardizeElements(data.getElementById('root')!, data);
+		expect(data.querySelector('table')).not.toBeNull();
+	});
+
+	test('behavior: video without controls gains controls attribute', () => {
+		const document = parseDocument('<div id="root"><video src="a.mp4"></video></div>');
+		const root = document.getElementById('root')!;
+		standardizeElements(root, document);
+		expect(root.querySelector('video')!.hasAttribute('controls')).toBe(true);
+	});
+
+	test('behavior: lite-youtube is converted to an embed iframe', () => {
+		const document = parseDocument(
+			'<div id="root"><lite-youtube videoid="dQw4w9WgXcQ" videotitle="Rick"></lite-youtube></div>'
+		);
+		const root = document.getElementById('root')!;
+		standardizeElements(root, document);
+		const iframe = root.querySelector('iframe');
+		expect(iframe).not.toBeNull();
+		expect(iframe!.getAttribute('src')).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ');
+		expect(iframe!.getAttribute('title')).toBe('Rick');
+		expect(iframe!.hasAttribute('allowfullscreen')).toBe(true);
+		expect(root.querySelector('lite-youtube')).toBeNull();
+	});
+
+	test('behavior: lite-youtube without videoid is left untouched', () => {
+		const document = parseDocument('<div id="root"><lite-youtube></lite-youtube></div>');
+		const root = document.getElementById('root')!;
+		standardizeElements(root, document);
+		expect(root.querySelector('lite-youtube')).not.toBeNull();
+	});
+
+	test('behavior: code > pre nesting is fixed (outer code unwrapped)', () => {
+		const document = parseDocument(
+			'<div id="root"><code><pre>let x = 1;</pre></code></div>'
+		);
+		const root = document.getElementById('root')!;
+		standardizeElements(root, document);
+		expect(root.querySelector('code > pre')).toBeNull();
+		expect(root.querySelector('pre')).not.toBeNull();
+	});
+
+	test('behavior: standardization rules are wired (heading rule from blocks/headings module)', () => {
+		const document = parseDocument('<div id="root"><div style="font-weight:bold">big</div></div>');
+		const root = document.getElementById('root')!;
+		standardizeElements(root, document);
+		// blockRules/headingRules wiring: the rule loop must have run without
+		// throwing on :has()-style selectors in this DOM.
+		expect(root.textContent).toContain('big');
+	});
+});

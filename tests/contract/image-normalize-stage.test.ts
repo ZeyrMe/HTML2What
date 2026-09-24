@@ -65,7 +65,8 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 
 	test('wiring: standardize imports imageRules from the normalize stage boundary', () => {
 		const standardizeSource = readFileSync(join(srcRoot, 'standardize.ts'), 'utf8');
-		expect(standardizeSource).toContain("from './stages/normalize/images'");
+		const elementsSource = readFileSync(join(srcRoot, 'stages/normalize/elements.ts'), 'utf8');
+		expect(elementsSource).toContain("imageRules");
 		expect(standardizeSource).not.toContain('elements/images');
 	});
 

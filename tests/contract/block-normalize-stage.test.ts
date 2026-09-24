@@ -40,8 +40,9 @@ describe('RFC-6201 Story C — block/list normalize-stage contract', () => {
 		for (const selector of BLOCK_SELECTORS) {
 			expect(source, `standardize.ts still contains ${selector}`).not.toContain(selector);
 		}
-		expect(source).toContain("from './stages/normalize/blocks'");
-		expect(source).toContain('...blockRules');
+		const elementsSource = readFileSync(join(srcRoot, 'stages/normalize/elements.ts'), 'utf8');
+		expect(elementsSource).toContain("from './blocks'");
+		expect(elementsSource).toContain('...blockRules');
 	});
 
 	test('fail-closed: role-based block/list selectors live only in the normalize-stage module', () => {
