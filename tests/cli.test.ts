@@ -3,9 +3,9 @@ import { readFileSync, rmSync, writeFileSync, mkdtempSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { Readable } from 'stream';
-import { Defuddle } from './helpers/legacy-defuddle';
 import { parseSource, createProgram } from '../src/cli';
-import { parseDocument } from './helpers';
+import { read } from '../src/public/node';
+import { exportDocument } from '../src/public/export-document';
 
 const fixturePath = join(__dirname, 'fixtures', 'general--appendix-heading.html');
 const fixtureHtml = readFileSync(fixturePath, 'utf-8');
@@ -16,34 +16,55 @@ function createMockStdin(html: string, isTTY = false): NodeJS.ReadStream {
 	return stdin;
 }
 
-async function getExpectedContent(html: string): Promise<string> {
-	const doc = parseDocument(html);
-	const result = await Defuddle(doc);
-	return result.content;
+/** Expected export computed through the same public read/exportDocument path. */
+async function getExpected(fixture: string, format: 'html' | 'commonmark'): Promise<string> {
+	const result = await read(fixture);
+	if (result.status !== 'success') throw new Error('fixture read failed');
+	const outcome = exportDocument(result.profile, { format });
+	if (outcome.status === 'failure') throw new Error('fixture export failed');
+	return outcome.output;
 }
 
-function stripHtmlAndNormalizeWhitespace(html: string): string {
-	return html
-		.replace(/<[^>]*>/g, ' ')
-		.replace(/\s+/g, ' ')
-		.trim();
-}
-
-describe('CLI parseSource', () => {
-	test('reads HTML from stdin when no source is provided', async () => {
-		const expected = await getExpectedContent(fixtureHtml);
+describe('CLI parseSource (canonical profile path)', () => {
+	test('reads HTML from stdin and exports html by default', async () => {
+		const expected = await getExpected(fixtureHtml, 'html');
 
 		const result = await parseSource(undefined, {}, createMockStdin(fixtureHtml));
 
-		expect(stripHtmlAndNormalizeWhitespace(result.output)).toEqual(stripHtmlAndNormalizeWhitespace(expected));
+		expect(result.output).toEqual(expected);
+		expect(result.output).toContain('Appendix I');
 	});
 
-	test('reads HTML from stdin when source is "-"', async () => {
+	test('reads HTML from stdin when source is "-" and --json emits canonical profile/diagnostics', async () => {
 		const result = await parseSource('-', { json: true }, createMockStdin(fixtureHtml));
 		const parsed = JSON.parse(result.output);
 
-		expect(parsed.title).toBe('Article with Appendix');
-		expect(parsed.content).toContain('Appendix I');
+		expect(parsed.profile).toBeDefined();
+		expect(Array.isArray(parsed.diagnostics)).toBe(true);
+		expect(Array.isArray(parsed.profile.metadata.claims)).toBe(true);
+		const titleClaim = parsed.profile.metadata.claims.find((c: { key: string }) => c.key === 'title');
+		expect(titleClaim.value).toBe('Article with Appendix');
+		// Legacy response fields must not be fabricated.
+		expect(parsed.domain).toBeUndefined();
+		expect(parsed.favicon).toBeUndefined();
+		expect(parsed.metaTags).toBeUndefined();
+		expect(parsed.schemaOrgData).toBeUndefined();
+		expect(parsed.wordCount).toBeUndefined();
+		expect(parsed.content).toBeUndefined();
+	});
+
+	test('--markdown routes through the commonmark exporter', async () => {
+		const expected = await getExpected(fixtureHtml, 'commonmark');
+
+		const result = await parseSource(undefined, { markdown: true }, createMockStdin(fixtureHtml));
+
+		expect(result.output).toEqual(expected);
+	});
+
+	test('--md is an alias for --markdown', async () => {
+		const result = await parseSource(undefined, { md: true }, createMockStdin(fixtureHtml));
+
+		expect(result.output).toContain('# Article with Appendix');
 	});
 
 	test('continues to read local HTML files', async () => {
@@ -52,10 +73,10 @@ describe('CLI parseSource', () => {
 		try {
 			writeFileSync(filePath, fixtureHtml, 'utf-8');
 
-			const expected = await getExpectedContent(fixtureHtml);
+			const expected = await getExpected(fixtureHtml, 'html');
 			const result = await parseSource(filePath, {});
 
-			expect(stripHtmlAndNormalizeWhitespace(result.output)).toEqual(stripHtmlAndNormalizeWhitespace(expected));
+			expect(result.output).toEqual(expected);
 		} finally {
 			rmSync(tempDir, { recursive: true, force: true });
 		}
@@ -69,8 +90,16 @@ describe('CLI parseSource', () => {
 		);
 	});
 
-	test('prepends YAML frontmatter when --frontmatter is set', async () => {
-		const body = await getExpectedContent(fixtureHtml);
+	test('throws a clear error for a page with no extractable content', async () => {
+		const emptyHtml = '<!DOCTYPE html><html><head><title>Empty</title></head><body></body></html>';
+
+		await expect(parseSource(undefined, {}, createMockStdin(emptyHtml))).rejects.toThrow(
+			'No content could be extracted from stdin'
+		);
+	});
+
+	test('prepends canonical frontmatter when --frontmatter is set', async () => {
+		const body = await getExpected(fixtureHtml, 'html');
 
 		const result = await parseSource(undefined, { frontmatter: true }, createMockStdin(fixtureHtml));
 
@@ -80,11 +109,42 @@ describe('CLI parseSource', () => {
 		expect(result.output).toContain('---\n\n' + body);
 		// stdin input has no URL, so no source: line is emitted
 		expect(result.output).not.toContain('source:');
+		// canonical frontmatter has no legacy domain/word_count fields
+		expect(result.output).not.toContain('domain:');
+		expect(result.output).not.toContain('word_count:');
+	});
+
+	test('prepends frontmatter to markdown output with --markdown --frontmatter', async () => {
+		const body = await getExpected(fixtureHtml, 'commonmark');
+
+		const result = await parseSource(undefined, { markdown: true, frontmatter: true }, createMockStdin(fixtureHtml));
+
+		expect(result.output.startsWith('---\n')).toBe(true);
+		expect(result.output.endsWith(body)).toBe(true);
 	});
 
 	test('omits frontmatter by default', async () => {
 		const result = await parseSource(undefined, {}, createMockStdin(fixtureHtml));
 		expect(result.output.startsWith('---')).toBe(false);
+	});
+
+	test('--property resolves a canonical metadata claim', async () => {
+		const result = await parseSource(undefined, { property: 'title' }, createMockStdin(fixtureHtml));
+		expect(result.output).toBe('Article with Appendix');
+	});
+
+	test('--property resolves a top-level profile property as JSON', async () => {
+		const result = await parseSource(undefined, { property: 'metadata' }, createMockStdin(fixtureHtml));
+		const parsed = JSON.parse(result.output);
+		expect(Array.isArray(parsed.claims)).toBe(true);
+	});
+
+	test('--property fails with a structured error for unknown properties', async () => {
+		await expect(
+			parseSource(undefined, { property: 'wordCount' }, createMockStdin(fixtureHtml))
+		).rejects.toThrow(
+			'Unknown property "wordCount".'
+		);
 	});
 
 	test('registers the --frontmatter flag with a -f alias', () => {

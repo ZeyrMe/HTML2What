@@ -1,14 +1,22 @@
 #!/usr/bin/env node
+/**
+ * RFC-6201 Story D: the CLI production path uses the hard-fork public API
+ * (`read` + `exportDocument`) and the canonical Document Profile. It never
+ * imports the legacy facade in src/defuddle.ts or the legacy response type,
+ * and never mutates a response object.
+ */
 
 import { Command } from 'commander';
-import { Defuddle } from './defuddle';
-import { buildValidatedContentProfile } from './stages/normalize/build-content';
-import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from './exporters/registry';
 import { writeFile, readFile } from 'fs/promises';
 import { resolve } from 'path';
-import { parseLinkedomHTML } from './utils/linkedom-compat';
-import { countWords } from './utils';
-import { buildFrontmatter } from './frontmatter';
+import { read } from './public/node';
+import { exportDocument } from './public/export-document';
+import type { ExportFormat } from './exporters/contracts';
+import type { ReadResult, ReadSuccess } from './public/contracts';
+import type { ValidatedDocumentProfile } from './profile/validation/exporter';
+import type { DocumentProfile, MetadataClaimKey } from './profile/document';
+import type { ProfileNode } from './profile/nodes';
+import { buildFrontmatter, pickMetadataClaim } from './frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA } from './fetch';
 
 export interface ParseOptions {
@@ -49,49 +57,87 @@ export async function readStdin(input: NodeJS.ReadStream = process.stdin): Promi
 	});
 }
 
+/** True when the profile content tree carries no non-whitespace text. */
+function profileHasText(node: ProfileNode): boolean {
+	if (node.kind === 'text') return node.value.trim() !== '';
+	const children: readonly ProfileNode[] = 'children' in node ? node.children : [];
+	for (const child of children) {
+		if (profileHasText(child)) return true;
+	}
+	return false;
+}
+
+function isUsableRead(result: ReadResult): result is ReadSuccess {
+	return result.status === 'success' && profileHasText(result.profile.content);
+}
+
 /**
- * RFC-6101 Story C: the CLI markdown target is the hard-fork `commonmark`
- * exporter routed through the validated-Profile boundary. The legacy flavor,
- * its Turndown bridge and the old `DefuddleResponse` markdown mutation are
- * deleted; the response object is never mutated here.
+ * Run the hard-fork `read` boundary over one HTML payload. Returns the
+ * discriminated `ReadResult`; the caller decides whether a failure or an
+ * empty profile is terminal (the bot-UA retry may still produce a usable
+ * profile).
  */
-function renderContentMarkdown(
-	doc: Document,
-	contentHtml: string,
-	metadata: { title?: string; description?: string; author?: string; published?: string; site?: string }
-): string {
-	const built = buildValidatedContentProfile(doc, contentHtml, metadata);
-	if (built.status !== 'success') return '';
-	const outcome = runRegisteredExporter(BUILT_IN_EXPORTER_REGISTRY, built.profile, 'commonmark');
-	return outcome.status === 'failure' ? '' : outcome.output;
+async function readProfile(
+	html: string,
+	url: string | undefined,
+	wantDiagnostics: boolean,
+): Promise<ReadResult> {
+	return read(html, { url, diagnostics: wantDiagnostics });
+}
+
+/** Export the validated profile through the public `exportDocument` API. */
+function exportProfile(profile: ValidatedDocumentProfile, format: ExportFormat): string {
+	const outcome = exportDocument(profile, { format });
+	if (outcome.status === 'failure') {
+		throw new Error(`Export failed (${outcome.error.code}): ${outcome.error.message}`);
+	}
+	return outcome.output;
+}
+
+/** Closed sets accepted by --property. */
+const METADATA_CLAIM_KEYS: readonly MetadataClaimKey[] = [
+	'title',
+	'description',
+	'author',
+	'published',
+	'language',
+	'site',
+	'image',
+];
+const PROFILE_TOP_LEVEL_PROPERTIES: readonly (keyof DocumentProfile)[] = [
+	'schemaVersion',
+	'metadata',
+	'content',
+	'resources',
+	'diagnostics',
+	'provenance',
+	'footnotes',
+];
+
+/** Read one property from the canonical profile: claim value or JSON shape. */
+function readProfileProperty(profile: ValidatedDocumentProfile, property: string): string {
+	if ((METADATA_CLAIM_KEYS as readonly string[]).includes(property)) {
+		const key = property as MetadataClaimKey;
+		return pickMetadataClaim(profile.metadata.claims, key)?.value ?? '';
+	}
+	if ((PROFILE_TOP_LEVEL_PROPERTIES as readonly string[]).includes(property)) {
+		const key = property as keyof DocumentProfile;
+		const value = profile[key];
+		return value === undefined ? '' : JSON.stringify(value, null, 2);
+	}
+	throw new Error(
+		`Unknown property "${property}". Allowed: canonical metadata claims (${METADATA_CLAIM_KEYS.join(', ')}) ` +
+		`or top-level profile properties (${PROFILE_TOP_LEVEL_PROPERTIES.join(', ')}).`,
+	);
 }
 
 export async function parseSource(source: string | undefined, options: ParseOptions, input: NodeJS.ReadStream = process.stdin): Promise<ParseResult> {
-	let contentMarkdown: string | undefined;
-	async function parseDoc(doc: Document): Promise<ReturnType<Defuddle['parseAsync']>> {
-		const result = await new Defuddle(doc, { ...defuddleOpts, url }).parseAsync();
-		if (defuddleOpts.markdown || defuddleOpts.separateMarkdown) {
-			contentMarkdown = renderContentMarkdown(doc, result.content, {
-				title: result.title,
-				description: result.description,
-				author: result.author,
-				published: result.published,
-				site: result.site
-			});
-		}
-		return result;
-	}
 	// Handle --md alias
 	if (options.md) {
 		options.markdown = true;
 	}
 
-	const defuddleOpts = {
-		debug: options.debug,
-		markdown: options.markdown,
-		separateMarkdown: options.markdown || options.json,
-		language: options.lang,
-	};
+	const wantDiagnostics = options.json === true || options.debug === true;
 
 	let html: string;
 	let url: string | undefined;
@@ -113,79 +159,55 @@ export async function parseSource(source: string | undefined, options: ParseOpti
 		html = await readFile(filePath, 'utf-8');
 	}
 
-	const doc = parseLinkedomHTML(html);
-	let result = await parseDoc(doc);
+	const sourceLabel = usesStdin ? 'stdin' : source;
 
-	// If no content was extracted from a URL, retry with bot UA.
+	let readResult = await readProfile(html, url, wantDiagnostics);
+	// Raw markdown recovered from a bot-UA retry (Obsidian Publish-style
+	// sources): preserved verbatim as the exported markdown body.
+	let rawMarkdown: string | undefined;
+
+	// If no usable content was extracted from a URL, retry with bot UA.
 	// Some sites (e.g. Obsidian Publish) serve pre-rendered content to bots.
-	// Skipped when the user set a UA explicitly — respect their choice.
-	if (isUrl && result.wordCount === 0 && !options.userAgent) {
+	// The retry re-runs the full read/profile path; the original result is
+	// never mutated. Skipped when the user set a UA explicitly.
+	if (isUrl && !isUsableRead(readResult) && !options.userAgent) {
 		try {
 			const botHtml = await fetchPage(source, BOT_UA, options.lang);
-
 			// Check for raw markdown before DOM parsing destroys whitespace
-			const rawMarkdown = extractRawMarkdown(botHtml);
-			if (rawMarkdown) {
-				const botDoc = parseLinkedomHTML(botHtml);
-				const botResult = await parseDoc(botDoc);
-				botResult.content = cleanMarkdownContent(rawMarkdown);
-				botResult.wordCount = countWords(botResult.content);
-				result = botResult;
-			} else {
-				const botDoc = parseLinkedomHTML(botHtml);
-				const botResult = await parseDoc(botDoc);
-				if (botResult.wordCount > 0) {
-					result = botResult;
-				}
+			const raw = extractRawMarkdown(botHtml);
+			if (raw) rawMarkdown = cleanMarkdownContent(raw);
+			const botRead = await readProfile(botHtml, url, wantDiagnostics);
+			if (isUsableRead(botRead)) {
+				readResult = botRead;
 			}
 		} catch {
-			// Bot UA may be blocked — use original result
+			// Bot UA may be blocked — keep the original result
 		}
 	}
 
-	// Check if parsing produced meaningful content
-	const textContent = parseLinkedomHTML(`<!DOCTYPE html><html><body>${result.content}</body></html>`)
-		.body.textContent?.trim() || '';
-	if (!textContent) {
-		throw new Error(`No content could be extracted from ${usesStdin ? 'stdin' : source}`);
+	if (readResult.status === 'failure') {
+		throw new Error(
+			`Failed to extract content from ${sourceLabel} (${readResult.error.code}): ${readResult.error.message}`
+		);
 	}
+	if (!isUsableRead(readResult)) {
+		throw new Error(`No content could be extracted from ${sourceLabel}`);
+	}
+	const { profile, diagnostics } = readResult;
 
 	// Format output
 	let output: string;
 
 	if (options.property) {
-		const property = options.property;
-		if (property in result) {
-			output = result[property as keyof typeof result]?.toString() || '';
-		} else {
-			throw new Error(`Property "${property}" not found in response`);
-		}
+		output = readProfileProperty(profile, options.property);
 	} else if (options.json) {
-		const markdownBody = options.markdown && contentMarkdown !== undefined && contentMarkdown !== ''
-			? contentMarkdown
-			: undefined;
-		output = JSON.stringify({
-			content: markdownBody !== undefined ? markdownBody : result.content,
-			title: result.title,
-			description: result.description,
-			domain: result.domain,
-			favicon: result.favicon,
-			image: result.image,
-			language: result.language,
-			metaTags: result.metaTags,
-			parseTime: result.parseTime,
-			published: result.published,
-			author: result.author,
-			site: result.site,
-			schemaOrgData: result.schemaOrgData,
-			wordCount: result.wordCount,
-			...(contentMarkdown !== undefined && contentMarkdown !== '' ? { contentMarkdown } : {}),
-			...(result.variables ? { variables: result.variables } : {}),
-		}, null, 2);
-	} else if (options.markdown && contentMarkdown !== undefined && contentMarkdown !== '') {
-		output = options.frontmatter ? buildFrontmatter(result, url) + contentMarkdown : contentMarkdown;
+		output = JSON.stringify({ profile, diagnostics }, null, 2);
+	} else if (options.markdown) {
+		const body = rawMarkdown ?? exportProfile(profile, 'commonmark');
+		output = options.frontmatter ? buildFrontmatter(profile, url) + body : body;
 	} else {
-		output = options.frontmatter ? buildFrontmatter(result, url) + result.content : result.content;
+		const body = exportProfile(profile, 'html');
+		output = options.frontmatter ? buildFrontmatter(profile, url) + body : body;
 	}
 
 	return { output };
@@ -204,13 +226,13 @@ export function createProgram(): Command {
 		.description('Parse HTML content from a file, URL, or stdin')
 		.argument('[source]', 'HTML file path, URL, or "-" to read from stdin')
 		.option('-o, --output <file>', 'Output file path (default: stdout)')
-		.option('-m, --markdown', 'Convert content to markdown format')
+		.option('-m, --markdown', 'Convert content to markdown (commonmark exporter)')
 		.option('--md', 'Alias for --markdown')
-		.option('-j, --json', 'Output as JSON with metadata and content')
-		.option('-f, --frontmatter', 'Prepend YAML frontmatter (title, author, source, etc.) to the output')
-		.option('-p, --property <name>', 'Extract a specific property (e.g., title, description, domain)')
-		.option('--debug', 'Enable debug mode')
-		.option('-l, --lang <code>', 'Preferred language (BCP 47, e.g. en, fr, ja)')
+		.option('-j, --json', 'Output the canonical profile and diagnostics as JSON')
+		.option('-f, --frontmatter', 'Prepend YAML frontmatter (canonical metadata claims) to the output')
+		.option('-p, --property <name>', 'Extract a canonical metadata claim (e.g. title, author, site) or top-level profile property')
+		.option('--debug', 'Enable debug mode (collect pipeline diagnostics)')
+		.option('-l, --lang <code>', 'Preferred language for HTTP requests (BCP 47, e.g. en, fr, ja)')
 		.option('-u, --user-agent <string>', 'Custom User-Agent header for HTTP requests (helps with 403/FORBIDDEN responses)')
 		.action(async (source: string | undefined, options: ParseOptions) => {
 			try {

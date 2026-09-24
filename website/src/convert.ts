@@ -6,6 +6,7 @@ import { countWords } from '../../src/utils';
 import { buildFrontmatter } from '../../src/frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA, DEFAULT_UA, FETCH_TIMEOUT } from '../../src/fetch';
 import type { DefuddleOptions, DefuddleResponse } from '../../src/types';
+import type { MetadataClaim, MetadataClaimKey } from '../../src/profile/document';
 import { getString } from '../../src/utils/unknown';
 
 function createDefuddle(html: string, targetUrl: string, opts?: Partial<DefuddleOptions>) {
@@ -217,5 +218,17 @@ export async function convertToMarkdown(targetUrl: string, language?: string): P
 }
 
 export function formatResponse(result: DefuddleResponse, sourceUrl: string): string {
-	return buildFrontmatter(result, sourceUrl) + result.content;
+	// RFC-6201 Story D: buildFrontmatter consumes canonical metadata claims;
+	// adapt the legacy response fields into synthetic top-confidence claims.
+	const claims: MetadataClaim[] = [];
+	const push = (key: MetadataClaimKey, value: string | null | undefined) => {
+		if (value) claims.push({ key, value, source: 'legacy-response', confidence: 1 });
+	};
+	push('title', result.title);
+	push('author', result.author);
+	push('site', result.site);
+	push('published', result.published);
+	push('language', result.language);
+	push('description', result.description);
+	return buildFrontmatter({ metadata: { claims } }, sourceUrl) + result.content;
 }

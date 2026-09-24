@@ -1,5 +1,38 @@
 import { countWords } from './utils';
-import type { DefuddleResponse } from './types';
+import type { DocumentMetadata, MetadataClaim, MetadataClaimKey } from './profile/document';
+
+/**
+ * RFC-6201 Story D: the CLI frontmatter builder consumes the canonical
+ * Document Profile metadata claims — not the legacy response type.
+ */
+
+/**
+ * Pick the best non-null claim for one key: the highest-confidence claim,
+ * ties keeping the profile's canonical (key, source, value) claim order.
+ * Claims without a numeric `confidence` (provenance-cited) compete with
+ * confidence `0` — mirrors the html exporter head-claim rule.
+ */
+export function pickMetadataClaim(
+	claims: readonly MetadataClaim[],
+	key: MetadataClaimKey,
+): MetadataClaim | undefined {
+	let best: MetadataClaim | undefined;
+	for (const claim of claims) {
+		if (claim.key !== key || claim.value === null) continue;
+		if (best === undefined || (claim.confidence ?? 0) > (best.confidence ?? 0)) {
+			best = claim;
+		}
+	}
+	return best;
+}
+
+/** Resolve the winning string value for one metadata claim key (or null). */
+export function resolveMetadataValue(
+	claims: readonly MetadataClaim[],
+	key: MetadataClaimKey,
+): string | null {
+	return pickMetadataClaim(claims, key)?.value ?? null;
+}
 
 // Count words, treating each CJK character as one word (mirrors countWords),
 // and truncate the text once maxWords is exceeded.
@@ -36,31 +69,41 @@ function truncateWords(text: string, maxWords: number): string {
 }
 
 /**
- * Build a YAML frontmatter block ("---\n…\n---\n\n") from extracted metadata.
- * Shared by the CLI (`--frontmatter`) and the defuddle.md worker so both emit
- * identical output. `source:` is only emitted when a sourceUrl is provided
- * (CLI stdin/file input has no URL).
+ * Build a YAML frontmatter block ("---\n…\n---\n\n") from the canonical
+ * Document Profile metadata claims. Emission order is the fixed
+ * `FRONTMATTER_CLAIM_KEYS` order. `source:` is only emitted when a sourceUrl
+ * is provided (CLI stdin/file input has no URL).
  */
-export function buildFrontmatter(result: DefuddleResponse, sourceUrl?: string): string {
+export function buildFrontmatter(
+	profile: { readonly metadata: DocumentMetadata },
+	sourceUrl?: string,
+): string {
 	const lines: string[] = ['---'];
 
 	// Escape a string for use as a YAML double-quoted value
 	const esc = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, ' ');
 
-	if (result.title) lines.push(`title: "${esc(result.title)}"`);
-	if (result.author) lines.push(`author: "${esc(result.author)}"`);
-	if (result.site) lines.push(`site: "${esc(result.site)}"`);
-	if (result.published) lines.push(`published: ${result.published}`);
+	const value = (key: MetadataClaimKey): string | null =>
+		resolveMetadataValue(profile.metadata.claims, key);
+
+	const title = value('title');
+	if (title) lines.push(`title: "${esc(title)}"`);
+	const author = value('author');
+	if (author) lines.push(`author: "${esc(author)}"`);
+	const site = value('site');
+	if (site) lines.push(`site: "${esc(site)}"`);
+	const published = value('published');
+	if (published) lines.push(`published: ${published}`);
 	if (sourceUrl) lines.push(`source: "${sourceUrl}"`);
-	if (result.domain) lines.push(`domain: "${result.domain}"`);
-	if (result.language) lines.push(`language: "${result.language}"`);
-	if (result.description) {
-		const desc = countWords(result.description) > 300
-			? truncateWords(result.description, 300)
-			: result.description;
+	const language = value('language');
+	if (language) lines.push(`language: "${esc(language)}"`);
+	const description = value('description');
+	if (description) {
+		const desc = countWords(description) > 300
+			? truncateWords(description, 300)
+			: description;
 		lines.push(`description: "${esc(desc)}"`);
 	}
-	if (result.wordCount) lines.push(`word_count: ${result.wordCount}`);
 
 	lines.push('---');
 	return lines.join('\n') + '\n\n';
