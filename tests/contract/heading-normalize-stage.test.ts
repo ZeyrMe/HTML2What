@@ -5,7 +5,8 @@ import { parseDocument } from '../helpers';
 import {
 	headingRules,
 	isPermalinkAnchor,
-	removePermalinkAnchors
+	removePermalinkAnchors,
+	standardizeHeadingTitles
 } from '../../src/stages/normalize/headings';
 
 const srcRoot = join(__dirname, '../../src');
@@ -94,6 +95,47 @@ describe('RFC-6201 P6.1 — heading normalize-stage contract', () => {
 		expect(isPermalinkAnchor(q('c'))).toBe(true);
 		expect(isPermalinkAnchor(q('d'))).toBe(false);
 		expect(isPermalinkAnchor(q('e'))).toBe(false);
+	});
+
+	test('fail-closed: src/standardize.ts no longer defines standardizeHeadings locally', () => {
+		const standardizeSource = readFileSync(join(srcRoot, 'standardize.ts'), 'utf8');
+		expect(standardizeSource).not.toMatch(/function\s+standardizeHeadings\b/);
+		expect(standardizeSource).toContain("standardizeHeadingTitles(element, metadata.title, doc)");
+	});
+
+	test('behavior: standardizeHeadingTitles demotes H1 to H2 and keeps allowed attributes', () => {
+		const document = parseDocument(
+			'<main><h1 id="drop" aria-label="keep" data-x="drop">First</h1><h2>Second</h2></main>'
+		);
+		const root = document.querySelector('main')!;
+		standardizeHeadingTitles(root, 'Unrelated title', document);
+		expect(root.querySelectorAll('h1').length).toBe(0);
+		const h2s = root.querySelectorAll('h2');
+		expect(h2s.length).toBe(2);
+		expect(h2s[0]?.getAttribute('aria-label')).toBe('keep');
+		expect(h2s[0]?.getAttribute('id')).toBeNull();
+		expect(h2s[0]?.getAttribute('data-x')).toBeNull();
+		expect(h2s[0]?.textContent?.trim()).toBe('First');
+	});
+
+	test('behavior: standardizeHeadingTitles removes the first H2 matching the metadata title', () => {
+		const document = parseDocument(
+			'<main><h2>My Page Title</h2><h2>My Page Title</h2><p>body</p></main>'
+		);
+		const root = document.querySelector('main')!;
+		standardizeHeadingTitles(root, 'My Page Title', document);
+		const h2s = root.querySelectorAll('h2');
+		expect(h2s.length).toBe(1);
+		expect(h2s[0]?.textContent?.trim()).toBe('My Page Title');
+	});
+
+	test('behavior: permalink anchor text does not affect the title comparison', () => {
+		const document = parseDocument(
+			'<main><h2>My Page Title <a class="permalink" href="#s">¶</a></h2><p>body</p></main>'
+		);
+		const root = document.querySelector('main')!;
+		standardizeHeadingTitles(root, 'My Page Title', document);
+		expect(root.querySelectorAll('h2').length).toBe(0);
 	});
 
 	test('ports: standardize imports from the normalize stage boundary', () => {

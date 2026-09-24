@@ -14,10 +14,10 @@ import {
 	TW_ARBITRARY_RE
 } from './constants';
 
-import { headingRules, removePermalinkAnchors, isPermalinkAnchor } from './stages/normalize/headings';
+import { headingRules, removePermalinkAnchors, standardizeHeadingTitles } from './stages/normalize/headings';
 import { imageRules } from './stages/normalize/images';
 import { blockRules, type StandardizationRule } from './stages/normalize/blocks';
-import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug, normalizeText } from './utils';
+import { isElement, isTextNode, isCommentNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
 
@@ -74,7 +74,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 	step('standardizeDropCaps', () => standardizeDropCaps(element));
 	step('standardizeSpaces', () => standardizeSpaces(element));
 	step('removeHtmlComments', () => removeHtmlComments(element));
-	step('standardizeHeadings', () => standardizeHeadings(element, metadata.title, doc));
+	step('standardizeHeadings', () => standardizeHeadingTitles(element, metadata.title, doc));
 	step('standardizeElements', () => standardizeElements(element, doc, subProfile));
 	step('resolveSvgColors', () => resolveSvgColors(element, doc));
 
@@ -267,39 +267,6 @@ export function removeOrphanedDividers(element: Element): void {
 				continue;
 			}
 			break;
-		}
-	}
-}
-
-function standardizeHeadings(element: Element, title: string, doc: Document): void {
-	const h1s = element.getElementsByTagName('h1');
-
-	Array.from(h1s).forEach(h1 => {
-		const h2 = doc.createElement('h2');
-		transferContent(h1, h2);
-		// Copy allowed attributes
-		Array.from(h1.attributes).forEach(attr => {
-			if (ALLOWED_ATTRIBUTES.has(attr.name)) {
-				h2.setAttribute(attr.name, attr.value);
-			}
-		});
-		h1.parentNode?.replaceChild(h2, h1);
-	});
-
-	// Remove first H2 if it matches title
-	const h2s = element.getElementsByTagName('h2');
-	if (h2s.length > 0) {
-		const firstH2 = h2s[0];
-		if (!firstH2) return;
-		// Subtract permalink anchor text (e.g. ¶, #, §) which hasn't been stripped yet
-		let permalinkText = '';
-		for (const a of firstH2.querySelectorAll('a')) {
-			if (isPermalinkAnchor(a)) permalinkText += a.textContent || '';
-		}
-		const firstH2Text = normalizeText((firstH2.textContent || '').replace(permalinkText, ''));
-		const normalizedTitle = normalizeText(title);
-		if (normalizedTitle && normalizedTitle === firstH2Text) {
-			firstH2.remove();
 		}
 	}
 }

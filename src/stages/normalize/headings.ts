@@ -1,4 +1,46 @@
 import { ALLOWED_ATTRIBUTES } from "../../constants";
+import { normalizeText } from "../../utils";
+import { transferContent } from "../../utils/dom";
+
+/**
+ * Heading title normalization (RFC-6201 Story C boundary migration):
+ * demote H1s to H2s (copying allowed attributes), then drop the first H2
+ * when its text — with permalink anchor text subtracted — matches the page
+ * metadata title. Migrated verbatim from src/standardize.ts; call site and
+ * ordering (`standardizeHeadings` step) are unchanged.
+ */
+export function standardizeHeadingTitles(element: Element, title: string, doc: Document): void {
+	const h1s = element.getElementsByTagName('h1');
+
+	Array.from(h1s).forEach(h1 => {
+		const h2 = doc.createElement('h2');
+		transferContent(h1, h2);
+		// Copy allowed attributes
+		Array.from(h1.attributes).forEach(attr => {
+			if (ALLOWED_ATTRIBUTES.has(attr.name)) {
+				h2.setAttribute(attr.name, attr.value);
+			}
+		});
+		h1.parentNode?.replaceChild(h2, h1);
+	});
+
+	// Remove first H2 if it matches title
+	const h2s = element.getElementsByTagName('h2');
+	if (h2s.length > 0) {
+		const firstH2 = h2s[0];
+		if (!firstH2) return;
+		// Subtract permalink anchor text (e.g. ¶, #, §) which hasn't been stripped yet
+		let permalinkText = '';
+		for (const a of firstH2.querySelectorAll('a')) {
+			if (isPermalinkAnchor(a)) permalinkText += a.textContent || '';
+		}
+		const firstH2Text = normalizeText((firstH2.textContent || '').replace(permalinkText, ''));
+		const normalizedTitle = normalizeText(title);
+		if (normalizedTitle && normalizedTitle === firstH2Text) {
+			firstH2.remove();
+		}
+	}
+}
 
 /**
  * Remove permalink anchors from headings and definition terms.
