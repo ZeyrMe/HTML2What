@@ -2,7 +2,7 @@
 
 父 RFC：[RFC-4405](../rfc/rfc-4405-footnote-callout-family.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：`elements/footnotes.ts`（约 1.4k 行）、`elements/callouts.ts`、`adoptExternalFootnotes`。目标边界：`src/handlers/footnotes/` 与 `callouts/`，共享 Profile refs 而不互相导入实现。
+当前锚点：`src/stages/normalize/footnotes.ts`（原 `elements/footnotes.ts`，约 1.4k 行，已迁入 normalize-stage 边界）、`elements/callouts.ts`、`adoptExternalFootnotes`。目标边界：`src/handlers/footnotes/` 与 `callouts/`，共享 Profile refs 而不互相导入实现。
 
 ## Story A：实现 footnote reference reader
 

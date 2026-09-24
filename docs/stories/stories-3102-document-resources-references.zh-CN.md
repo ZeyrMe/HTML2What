@@ -2,7 +2,7 @@
 
 父 RFC：[RFC-3102](../rfc/rfc-3102-document-resources-references.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：`src/types.ts` metadata、`src/metadata.ts`、image dedup、`elements/footnotes.ts`。目标边界：`src/profile/document.ts` 与 `resources.ts`，DOM-free。
+当前锚点：`src/types.ts` metadata、`src/metadata.ts`、image dedup、`src/stages/normalize/footnotes.ts`。目标边界：`src/profile/document.ts` 与 `resources.ts`，DOM-free。
 
 ## Story A：定义 DocumentProfile 与 metadata claims
 
@@ -27,4 +27,3 @@
 测试：新增 `tests/unit/profile-references.test.ts`，覆盖一对多引用、重复定义、悬空引用、稳定顺序。
 
 验收：引用只用 Profile ID，不复用原始 DOM id。
-

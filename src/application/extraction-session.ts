@@ -34,7 +34,7 @@ import {
 	ENTRY_POINT_ELEMENTS
 } from '../constants';
 import { standardizeContent, standardizeExtractorOutput } from '../standardize';
-import { FOOTNOTE_SECTION_RE } from '../elements/footnotes';
+import { FOOTNOTE_SECTION_RE } from '../stages/normalize/footnotes';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { ContentScorer, ContentScore } from '../removals/scoring';
 import { findSmallImages } from '../removals/small-images';

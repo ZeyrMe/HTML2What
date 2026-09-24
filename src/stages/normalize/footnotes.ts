@@ -1,7 +1,19 @@
-import { FOOTNOTE_LIST_SELECTORS, FOOTNOTE_INLINE_REFERENCES, BLOCK_LEVEL_ELEMENTS } from '../constants';
-import { transferContent, parseHTML, serializeHTML, getClassName } from '../utils/dom';
-import { isElement, isTextNode } from '../utils';
-import { removeOrphanedDividers } from '../standardize';
+import { FOOTNOTE_LIST_SELECTORS, FOOTNOTE_INLINE_REFERENCES, BLOCK_LEVEL_ELEMENTS } from '../../constants';
+import { transferContent, parseHTML, serializeHTML, getClassName } from '../../utils/dom';
+import { isElement, isTextNode } from '../../utils';
+import { removeOrphanedDividers } from '../../standardize';
+
+/**
+ * RFC-6201 normalize-stage footnote pass.
+ *
+ * The DOM standardization algorithm moved as-is from the legacy
+ * `src/elements/footnotes.ts` location into the `normalize` stage boundary.
+ * This module is the stage-local contract for that pass: the pipeline
+ * imports `standardizeFootnotes` from here, and `FOOTNOTE_SECTION_RE` is the
+ * shared heading heuristic consumed by the session's external-footnote
+ * adoption. The algorithm itself is unchanged in this move; replacing it is
+ * left for later RFC-6201 work.
+ */
 
 // Matches heading text for loose footnote section delimiters
 export const FOOTNOTE_SECTION_RE = /^(foot\s*notes?|end\s*notes?|notes?|references?)$/i;

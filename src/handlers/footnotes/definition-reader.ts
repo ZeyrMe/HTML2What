@@ -20,7 +20,8 @@
  * - Read-only: no mutation, no adapter writes, no concrete
  *   linkedom/JSDOM/browser types, no host globals. Repeatable over the
  *   same snapshot.
- * - The legacy `src/elements/footnotes.ts` DOM implementation is a
+ * - The normalize-stage DOM implementation
+ *   (`src/stages/normalize/footnotes.ts`) is a
  *   behavior-coverage reference only; nothing is copied from it — this
  *   module sees only the structural `DomElement` port (no `querySelector`,
  *   no live collections, no computed styles; hiddenness is attribute-only).

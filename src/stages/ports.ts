@@ -48,7 +48,7 @@ import {
 	type StageSourceReference
 } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
-import { standardizeFootnotes } from '../elements/footnotes';
+import { standardizeFootnotes } from './normalize/footnotes';
 import { recoverMathFamily } from './recover/math';
 import { recoverCodeFamily } from './recover/code';
 import { recoverMediaFamily } from './recover/media';
@@ -271,8 +271,8 @@ export function createStagePorts(
 			// independent candidate pass of the recover family, after external
 			// footnote sections are adopted and before hidden-element removal.
 			// The handler only marks engine-internal relations/diagnostics — it
-			// never moves definitions — so the legacy standardizeFootnotes path
-			// below neither double-runs nor changes existing output.
+			// never moves definitions — so the normalize-stage footnote pass below
+			// neither double-runs nor changes existing output.
 			input.profileStep('recoverFootnotes', () => {
 				if (input.options.standardize) {
 					recoverFootnoteFamily(contentElement, input.clone);
@@ -280,10 +280,11 @@ export function createStagePorts(
 				}
 			});
 
-			// Standardize footnotes before cleanup (CSS sidenotes use display:none)
-			// RFC-4405 Story C: callouts are standardized by the unified
-			// `callout.recover` handler below (replacing the legacy
-			// standardizeCallouts pass) before hidden/class removals.
+			// Normalize-stage footnote pass (module: stages/normalize/footnotes.ts):
+			// standardize footnotes before cleanup (CSS sidenotes use display:none).
+			// It still runs here in the recover block because it must interleave
+			// with the hidden-element removal order; only the module ownership moved
+			// to the normalize-stage boundary — output is unchanged.
 			input.profileStep('standardizeFootnotes', () => {
 				if (input.options.standardize) {
 					standardizeFootnotes(contentElement);
