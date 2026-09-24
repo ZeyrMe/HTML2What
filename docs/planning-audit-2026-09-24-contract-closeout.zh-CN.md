@@ -100,6 +100,16 @@ public adapter / CLI / website
 3. PRD/RFC/Story 索引明确区分“公共边界已切换”和“内部 legacy 迁移未完成”。
 4. 2026-09-23 审计文件保留为历史快照，并明确不再是当前状态来源。
 
+## 当前代码漂移清单
+
+以下清单由 `rg -l "helpers/legacy-(facade|defuddle)" tests --glob '*.ts'` 复核，并逐项排除了只在注释或静态自检样例中出现的文本：
+
+- **仍有现役 legacy helper import，属于 RFC-6201 Story D 第 4 批**：`tests/extractor-options.test.ts`、`tests/fixtures.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、`tests/intermediate-golden.test.ts`、`tests/perf.test.ts`、`tests/schema-fallback.test.ts`、`tests/twitter-linkedom.test.ts`、`tests/x-oembed-surrogates.test.ts`。
+- **历史 helper 本体，待上述引用清零后删除**：`tests/helpers/legacy-facade.ts`、`tests/helpers/legacy-defuddle.ts`。
+- **有意保留的静态守护/历史说明，不构成现役依赖**：`tests/contract/no-legacy-test-helpers.test.ts`、`tests/full-bundle.test.ts` 以及各 contract 测试中的拒绝断言。它们必须继续验证“生产代码和现役 contract tests 不得重新导入 helper”，不能因文本命中而删除。
+
+在这份清单清零前，不把 RFC-6201、P6.1 或五阶段 legacy runtime 标记为完成；也不得通过更新旧 compatibility expected/golden 来掩盖漂移。下一轮实现按 extractor/options、平台 adapter、fixture/intermediate golden、性能/schema fallback 四组顺序迁移，并在每组 canonical contract 验收后删除对应旧 helper 依赖。
+
 ## 验收证据
 
 当前工作区已通过：
