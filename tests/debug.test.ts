@@ -1,192 +1,70 @@
 import { describe, test, expect } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
-import { Defuddle } from './helpers/legacy-defuddle';
-import { parseDocument } from './helpers';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { read } from '../src/node';
 
 /**
- * Tests for debug options: debug info in response, pipeline toggles,
- * and contentSelector.
+ * RFC-6201 canonical diagnostics contract.
+ *
+ * The old debug object and pipeline-toggle options were legacy response
+ * surfaces. Diagnostics are now opt-in on `read`; extraction policy remains a
+ * closed internal contract rather than caller-controlled compatibility flags.
  */
 
-// Use a real fixture to test against realistic HTML
 const fixturePath = join(__dirname, 'fixtures', 'general--stephango.com-buy-wisely.html');
 const fixtureHtml = readFileSync(fixturePath, 'utf-8');
 const fixtureUrl = 'https://stephango.com/buy-wisely';
 
-describe('Debug options', () => {
-	test('debug: true returns debug info with contentSelector and removals', async () => {
-		const result = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, { debug: true });
-
-		expect(result.debug).toBeDefined();
-		expect(result.debug!.contentSelector).toBeTruthy();
-		expect(Array.isArray(result.debug!.removals)).toBe(true);
-		expect(Array.isArray(result.debug!.diagnostics)).toBe(true);
-		expect(result.debug!.diagnostics!.every(entry => entry.count > 0)).toBe(true);
-	});
-
-	test('debug: false does not include debug field', async () => {
-		const result = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl);
-
-		expect(result.debug).toBeUndefined();
-	});
-
-	test('debug removals include step and text for each entry', async () => {
-		const result = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, { debug: true });
-		const removals = result.debug!.removals;
-
-		// There should be at least some removals on a real page
-		if (removals.length > 0) {
-			for (const removal of removals) {
-				expect(removal.step).toBeTruthy();
-				expect(typeof removal.text).toBe('string');
-				expect(removal.text.length).toBeLessThanOrEqual(200);
-				expect(typeof removal.path).toBe('string');
-				expect(removal.path.length).toBeGreaterThan(0);
-			}
-		}
-	});
-
-	test('debug removals preserve legacy fields while deduplicating repeated targets', async () => {
+describe('Canonical diagnostics', () => {
+	test('diagnostics are opt-in and structured', async () => {
 		const html = `<!doctype html><html><body>
 			<main><h1>Article title</h1><p>${'Useful article prose, '.repeat(30)}</p></main>
-			<div class="sidebar"><span>Repeated clutter target</span></div>
+			<div class="sidebar">Repeated clutter target</div>
 		</body></html>`;
-		const result = await Defuddle(parseDocument(html, fixtureUrl), fixtureUrl, { debug: true });
-		const removals = result.debug!.removals;
-		const sidebar = removals.filter(removal => removal.text.includes('Repeated clutter target'));
+		const withoutDiagnostics = await read(html, { url: fixtureUrl });
+		const withDiagnostics = await read(html, { url: fixtureUrl, diagnostics: true });
 
-		expect(sidebar).toHaveLength(1);
-		expect(sidebar[0]).toMatchObject({
-			step: expect.any(String),
-			reason: expect.any(String),
-			text: expect.any(String),
-			path: expect.stringMatching(/^html(?: > |$)/)
-		});
+		expect(withoutDiagnostics.status).toBe('success');
+		expect(withDiagnostics.status).toBe('success');
+		if (withoutDiagnostics.status !== 'success' || withDiagnostics.status !== 'success') return;
+		expect(withoutDiagnostics.diagnostics).toEqual([]);
+		expect(withDiagnostics.diagnostics.length).toBeGreaterThan(0);
+		expect(withDiagnostics.diagnostics).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ code: 'PIPELINE_REMOVAL_RECORDED' }),
+			]),
+		);
+		expect(Object.isFrozen(withDiagnostics.diagnostics)).toBe(true);
 	});
 
-	test('debug snapshots truncate text and redact URL credentials', async () => {
+	test('diagnostics redact URL credentials and remain bounded', async () => {
 		const secret = 'https://alice:super-secret@example.com/private';
 		const html = `<!doctype html><html><body>
 			<main><h1>Article title</h1><p>${'Useful article prose, '.repeat(30)}</p></main>
 			<div class="sidebar"><a href="${secret}">${'Sensitive clutter '.repeat(40)}</a></div>
 		</body></html>`;
-		const result = await Defuddle(parseDocument(html, secret), secret, { debug: true });
-		const serialized = JSON.stringify(result.debug);
+		const result = await read(html, { url: secret, diagnostics: true });
 
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		const serialized = JSON.stringify(result.diagnostics);
 		expect(serialized).not.toContain('alice:super-secret@');
-		for (const removal of result.debug!.removals) {
-			expect(removal.text.length).toBeLessThanOrEqual(160);
-			expect(removal.path.length).toBeLessThanOrEqual(240);
+		for (const diagnostic of result.diagnostics) {
+			expect(diagnostic.message.length).toBeLessThanOrEqual(240);
+			expect(diagnostic.path.length).toBeLessThanOrEqual(240);
 		}
 	});
 
-	test('debug removals include expected step names', async () => {
-		const result = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, { debug: true });
-		const steps = new Set(result.debug!.removals.map(r => r.step));
-		const validSteps = ['scoreAndRemove', 'removeBySelector', 'removeHiddenElements'];
-
-		for (const step of steps) {
-			expect(validSteps).toContain(step);
-		}
-	});
-});
-
-describe('Pipeline toggles', () => {
-	test('scoreAndRemove: false skips content scoring', async () => {
-		const withScoring = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, { debug: true });
-		const withoutScoring = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, {
+	test('legacy debug and pipeline toggle options are rejected', async () => {
+		const result = await read(fixtureHtml, {
+			url: fixtureUrl,
 			debug: true,
 			removeLowScoring: false,
-		});
+		} as never);
 
-		const scoringRemovals = withScoring.debug!.removals.filter(
-			r => r.step === 'scoreAndRemove'
-		);
-		const noScoringRemovals = withoutScoring.debug!.removals.filter(
-			r => r.step === 'scoreAndRemove'
-		);
-
-		expect(noScoringRemovals.length).toBe(0);
-		// Content should be at least as long without scoring (nothing extra removed)
-		expect(withoutScoring.wordCount).toBeGreaterThanOrEqual(withScoring.wordCount);
-	});
-
-	test('removeHiddenElements: false skips hidden element removal', async () => {
-		const withHidden = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, { debug: true });
-		const withoutHidden = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, {
-			debug: true,
-			removeHiddenElements: false,
-		});
-
-		const hiddenRemovals = withoutHidden.debug!.removals.filter(
-			r => r.step === 'removeHiddenElements'
-		);
-		expect(hiddenRemovals.length).toBe(0);
-	});
-
-	test('removeSmallImages: false preserves small images', async () => {
-		const withRemoval = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl);
-		const withoutRemoval = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, {
-			removeSmallImages: false,
-		});
-
-		// Content with small images kept should be >= content without
-		expect(withoutRemoval.content.length).toBeGreaterThanOrEqual(
-			withRemoval.content.length
-		);
-	});
-
-	test('all toggles off produces more or equal content', async () => {
-		const defaults = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl);
-		const allOff = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, {
-			removeLowScoring: false,
-			removeHiddenElements: false,
-			removeSmallImages: false,
-			removeExactSelectors: false,
-			removePartialSelectors: false,
-		});
-
-		expect(allOff.wordCount).toBeGreaterThanOrEqual(defaults.wordCount);
-	});
-});
-
-describe('contentSelector', () => {
-	test('contentSelector selects the specified element', async () => {
-		// Use a broad selector that should exist in any HTML page
-		const result = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, {
-			debug: true,
-			contentSelector: 'body',
-		});
-
-		expect(result.debug!.contentSelector).toContain('body');
-		expect(result.content.length).toBeGreaterThan(0);
-	});
-
-	test('contentSelector falls back to auto-detection on no match', async () => {
-		const autoResult = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, { debug: true });
-		const fallbackResult = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, {
-			debug: true,
-			contentSelector: '.nonexistent-class-xyz',
-		});
-
-		// Both should produce content since fallback kicks in
-		expect(fallbackResult.content.length).toBeGreaterThan(0);
-		// The content selector path should match auto-detection
-		expect(fallbackResult.debug!.contentSelector).toBe(
-			autoResult.debug!.contentSelector
-		);
-	});
-
-	test('contentSelector with specific element narrows content', async () => {
-		const autoResult = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl);
-
-		// Try to find an element that's a subset of the auto-detected content
-		const narrowResult = await Defuddle(parseDocument(fixtureHtml, fixtureUrl), fixtureUrl, {
-			contentSelector: 'p',
-		});
-
-		// A single <p> should have less content than the full article
-		expect(narrowResult.wordCount).toBeLessThan(autoResult.wordCount);
+		expect(result.status).toBe('failure');
+		if (result.status !== 'failure') return;
+		expect(result.error.code).toBe('READ_INPUT_INVALID');
+		expect(result.issues.some(issue => issue.code === 'options-unexpected-property')).toBe(true);
 	});
 });
