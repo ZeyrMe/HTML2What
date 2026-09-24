@@ -6,8 +6,9 @@
  * batch 3) reaches the legacy site-extractor runtime. It
  * centrally owns every dependency on the legacy extractor world:
  *
- * - `src/extractor-registry.ts` (and, transitively, the concrete extractors
- *   it registers), and
+ * - the concrete legacy registry dependency (`src/extractor-registry.ts`
+ *   and, transitively, the concrete extractors it registers), now held by
+ *   the source-local provider `./legacy-extractor-runtime`, and
  * - `src/extractors/_base.ts` (the legacy `BaseExtractor` contract).
  *
  * The core must not import any of those modules directly; it consumes only
@@ -55,12 +56,8 @@
  *   (tests and the migration inventory still use them).
  */
 
-import { ExtractorRegistry } from '../extractor-registry';
-import type {
-	SourceExtractorOptions,
-	SourceExtractorOutput,
-	SourceExtractorVariables,
-} from './contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput, SourceExtractorVariables } from './contracts';
+import { legacyExtractorRegistry } from './legacy-extractor-runtime';
 import { adaptExtractorSource } from './extractor-stage';
 import type { ExtractorStageInput } from './extractor-stage';
 
@@ -176,7 +173,7 @@ export function findExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found = ExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
+	const found = legacyExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 
@@ -190,7 +187,7 @@ export function findAsyncExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found = ExtractorRegistry.findAsyncExtractor(document, url, schemaOrgData, options);
+	const found = legacyExtractorRegistry.findAsyncExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 
@@ -205,7 +202,7 @@ export function findPreferredAsyncExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found = ExtractorRegistry.findPreferredAsyncExtractor(document, url, schemaOrgData, options);
+	const found = legacyExtractorRegistry.findPreferredAsyncExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 
@@ -265,7 +262,7 @@ export function runSyncExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorSyncRun {
-	const extractor = ExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
+	const extractor = legacyExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
 	if (!extractor || !extractor.canExtract()) {
 		return Object.freeze({ kind: 'none' });
 	}
