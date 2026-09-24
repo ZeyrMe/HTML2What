@@ -4,7 +4,7 @@
  * This is the single module inside `src/sources` that owns the concrete
  * concrete `ExtractorRegistry` dependency (`src/extractor-registry.ts`, and
  * transitively every concrete site extractor it registers). The generic
- * extractor runtime contracts/runners in `./extractor-runtime` consume only
+ * extractor runner contracts/runners in `./extractor-runner` consume only
  * this provider's stable forwarding surface; they must not import the
  * concrete registry directly (enforced by a static boundary test).
  *
@@ -15,12 +15,12 @@
 
 import { ExtractorRegistry } from '../extractor-registry';
 import type { SourceExtractorOptions } from './contracts';
-import type { ExtractorHandle } from './extractor-runtime';
+import type { ExtractorHandle } from './extractor-runner';
 
 /**
  * Stable lookup surface over the concrete legacy registry.
  *
- * `extractor-runtime` programs against this shape (and its default
+ * `extractor-runner` programs against this shape (and its default
  * instance below) only; swapping in an injected registry for tests or a
  * future replacement is a matter of supplying another implementation.
  */

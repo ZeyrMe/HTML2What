@@ -26,7 +26,7 @@ import {
 	runSyncExtractor,
 	type SourceExtractorOptions,
 	type ExtractorRunner
-} from '../sources/extractor-runtime';
+} from '../sources/extractor-runner';
 import {
 	MOBILE_WIDTH,
 	BLOCK_ELEMENTS_SELECTOR,

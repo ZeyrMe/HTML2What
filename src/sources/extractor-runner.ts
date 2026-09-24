@@ -1,5 +1,7 @@
 /**
  * RFC-4406 Story C — legacy extractor runtime/registry adapter.
+ * RFC-6201 Story B/D — renamed to `extractor-runner.ts` (source-local
+ * extractor runner; no forwarding alias retained).
  *
  * This module is the single boundary through which the engine core
  * (formerly via the `src/defuddle.ts` facade, deleted by RFC-6201 Story D
@@ -8,7 +10,10 @@
  *
  * - the concrete legacy registry dependency (`src/extractor-registry.ts`
  *   and, transitively, the concrete extractors it registers), now held by
- *   the source-local provider `./extractor-registry-provider`, and
+ *   the source-local provider `./extractor-registry-provider` — the
+ *   concrete registry and `BaseExtractor` remain isolated behind that
+ *   provider; this rename does NOT replace the legacy extractor
+ *   algorithm — and
  * - `src/extractors/_base.ts` (the legacy `BaseExtractor` contract).
  *
  * The core must not import any of those modules directly; it consumes only
@@ -24,15 +29,14 @@
  *   `BaseExtractor` class.
  * - `extractorId`: the stable extractor id derivation the core used to
  *   inline (`constructor.name` minus the `Extractor` suffix, lowercased).
- * - `SourceExtractorOptions` / `SourceExtractorResult`: the source-boundary
+ * - `SourceExtractorOptions` / `SourceExtractorOutput`: the source-boundary
  *   option and structural output contracts the core programs against;
  *   concrete registry and extractor types stay behind this module.
- * - `adaptExtractorSource` (RFC-2201 Story C): the legacy
- *   `contentSelector`/`contentHtml` compatibility conversion. The conversion
- *   itself lives in `src/sources/extractor-stage.ts` and is
- *   re-exported here so the core's source-adapter boundary stays inside
- *   `src/sources` — the core performs no registry lookup and no direct
- *   `./extractors/*` import.
+ * - the legacy `contentSelector`/`contentHtml` compatibility conversion
+ *   (RFC-2201 Story C) from `src/sources/extractor-stage.ts`, used
+ *   internally by the sync runner; it is no longer re-exported here — the
+ *   core's source-adapter boundary stays inside `src/sources` and the core
+ *   performs no registry lookup and no direct `./extractors/*` import.
  * - `runSyncExtractor` / `runAsyncExtractor` /
  *   `runPreferredAsyncExtractor`: frozen execution runners. They fold
  *   locate + `canExtract`/probe + `extract`/`extractAsync` (and, for the
@@ -63,21 +67,8 @@ import type { ExtractorStageInput } from './extractor-stage';
 
 export type { SourceExtractorOptions } from './contracts';
 
-// ---------------------------------------------------------------------------
-// Stable legacy contracts (re-exported, never redefined)
-// ---------------------------------------------------------------------------
-
-/** Source-boundary extractor output; legacy implementations are structural inputs. */
-export type SourceExtractorResult = SourceExtractorOutput;
-
 /** Frozen content-source classification from the legacy source adapter. */
 export type { ExtractorStageInput };
-
-/**
- * Legacy `contentSelector`/`contentHtml` compatibility conversion
- * (RFC-2201 Story C), re-exported at the source-adapter boundary.
- */
-export { adaptExtractorSource };
 
 // ---------------------------------------------------------------------------
 // Stable handle
@@ -100,9 +91,9 @@ export interface ExtractorHandle {
 	/** Whether the async path is strictly preferred over sync. */
 	prefersAsync(): boolean;
 	/** Synchronous extraction. */
-	extract(): SourceExtractorResult;
+	extract(): SourceExtractorOutput;
 	/** Async extraction; defaults to the sync path in the base contract. */
-	extractAsync(): Promise<SourceExtractorResult>;
+	extractAsync(): Promise<SourceExtractorOutput>;
 	/** Class identity, exposed only as a name for the stable id derivation. */
 	readonly constructor: { readonly name: string };
 }

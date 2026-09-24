@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import { ExtractionSession } from '../../src/application/extraction-session';
-import type { ExtractorRunner } from '../../src/sources/extractor-runtime';
+import type { ExtractorRunner } from '../../src/sources/extractor-runner';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 
 describe('RFC-6201 canonical async extractor stage', () => {

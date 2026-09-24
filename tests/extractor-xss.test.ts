@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 // Load the application extraction chain before the extractors: importing
 // `ConversationExtractor` first would enter the module cycle
-// (_conversation -> extraction-session -> extractor-runtime -> registry ->
+// (_conversation -> extraction-session -> extractor-runner -> registry ->
 // chatgpt -> _conversation) at the wrong entry and hit a TDZ `extends`.
 import '../src/application/extract';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';

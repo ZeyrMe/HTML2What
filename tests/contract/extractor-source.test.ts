@@ -25,7 +25,7 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source a
 		const options: SourceExtractorOptions = { includeReplies: 'extractors', language: 'en' };
 		expect(output.contentHtml).toContain('source');
 		expect(options.includeReplies).toBe('extractors');
-		const runtime = readFileSync(new URL('../../src/sources/extractor-runtime.ts', import.meta.url), 'utf8');
+		const runtime = readFileSync(new URL('../../src/sources/extractor-runner.ts', import.meta.url), 'utf8');
 		const stage = readFileSync(new URL('../../src/sources/extractor-stage.ts', import.meta.url), 'utf8');
 		expect(runtime).not.toContain("../types/extractors");
 		expect(runtime).not.toContain("../extractors/_base");
