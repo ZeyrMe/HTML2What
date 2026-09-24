@@ -4,8 +4,7 @@
  * Covers the new DOM-free `CanonicalExtractionResult` boundary:
  * - the canonical success payload carries no legacy `DefuddleResponse`
  *   fields;
- * - the one-time legacy-to-canonical projection at
- *   `extractCanonicalAsync` maps content/metadata stably;
+ * - the canonical extraction boundary maps content/metadata stably;
  * - the hard-fork `read` still succeeds and consumes the canonical fields.
  */
 
@@ -97,40 +96,22 @@ describe('RFC-6201 Story B: canonical extraction contract', () => {
 		expect(isCanonicalExtractionResult({ status: 'failure', code: 'unknown', message: 'nope' })).toBe(false);
 	});
 
-	test('legacy-to-canonical projection maps content and metadata stably', async () => {
-		const legacyDoc = parseDocument(html, url);
-		const legacy = await createApplicationExtraction({
-			document: legacyDoc,
-			url,
-			options: { url },
-		}).extractAsync();
-
+	test('canonical extraction is stable across independent runs', async () => {
 		const canonical = await extractCanonical();
+		const repeat = await extractCanonical();
 		expect(canonical.status).toBe('success');
-		if (canonical.status !== 'success') return;
+		expect(repeat.status).toBe('success');
+		if (canonical.status !== 'success' || repeat.status !== 'success') return;
 
-		// contentHtml is exactly the legacy content payload
-		expect(canonical.contentHtml).toBe(legacy.content);
-		// metadata is exactly the legacy metadata fields, re-shaped
-		expect(canonical.metadata).toEqual({
-			title: legacy.title,
-			description: legacy.description,
-			author: legacy.author,
-			published: legacy.published,
-			site: legacy.site,
-		});
+		expect(canonical.contentHtml).toBe(repeat.contentHtml);
+		expect(canonical.metadata).toEqual(repeat.metadata);
 		// stable concrete values for the fixture metadata
 		expect(canonical.metadata.title).toBe('Canonical Article');
 		expect(canonical.metadata.description).toBe('A stable description.');
 		expect(canonical.metadata.author).toBe('Jane Doe');
 		expect(canonical.metadata.published).toBe('2026-01-02T03:04:05Z');
 		expect(canonical.metadata.site).toBe('ExampleSite');
-		// optional fields mirror the legacy result
-		if (legacy.extractorType !== undefined) {
-			expect(canonical.extractorType).toBe(legacy.extractorType);
-		}
-		// timing mirrors the legacy parseTime of the same run; parseTime is
-		// wall-clock, so assert shape rather than equality across two runs
+		// Timing is wall-clock, so assert shape rather than equality.
 		expect(typeof canonical.timing?.parseMs).toBe('number');
 		expect(canonical.timing?.parseMs).toBeGreaterThanOrEqual(0);
 	});

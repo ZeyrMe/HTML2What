@@ -100,7 +100,7 @@ export interface CanonicalStageRemoval {
  *
  * The stage boundary carries normalized content and canonical metadata only;
  * the legacy `DefuddleResponse` projection is confined to the application
- * transition boundary while the retained `ExtractionResult` API is removed.
+ * transition boundary while legacy response assembly is removed.
  */
 export interface CanonicalStageExport {
 	readonly contentHtml: string;

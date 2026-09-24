@@ -9,9 +9,8 @@
  * The legacy `Defuddle` default class, the old response projection
  * (`DefuddleResponse`) and the old option aliases were removed in Story B;
  * the class was deleted with its production module (`src/defuddle.ts`,
- * RFC-6201 Story D batch 3); it survives only as a historical test-only
- * facade under `tests/helpers/legacy-facade.ts` until the legacy tests are
- * migrated (Story D batch 4).
+ * RFC-6201 Story D batch 3), and no test-only facade remains in the
+ * production or test entry surface.
  *
  * The bindings below are `const` re-exports (not `export { x } from`) so
  * the CommonJS build emits plain `exports.read = ...` assignments that

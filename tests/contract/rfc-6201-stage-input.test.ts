@@ -8,7 +8,6 @@ import {
 } from '../../src/stages/canonical-input';
 import { parseDocument } from '../helpers';
 import { ExtractionSession } from '../../src/application/extraction-session';
-import { projectCanonicalStageToLegacy } from '../../src/application/canonical-projection';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 
 const baseMetadata = {
@@ -54,16 +53,16 @@ describe('RFC-6201 canonical stage input metadata', () => {
 		expect(source).not.toMatch(/import[^\n]*MetaTagItem/);
 		expect(source).not.toContain('pageMetaTags');
 		expect(source).not.toContain('buildBodyFallbackResponse');
-		// Legacy response assembly stays confined to the facade boundary.
+		// Legacy response assembly is no longer part of the session boundary.
 		const sessionSource = readFileSync(
 			new URL('../../src/application/extraction-session.ts', import.meta.url),
 			'utf8',
 		);
 		expect(sessionSource).not.toContain('buildBodyFallbackResponse');
-		expect(sessionSource).toContain('getLegacyProjectionContext');
+		expect(sessionSource).not.toContain('getLegacyProjectionContext');
 	});
 
-	test('cover image upgrade flows through the bridge into the legacy projection', () => {
+	test('cover image upgrade flows through the canonical stage boundary', () => {
 		const html = `<!doctype html><html><head>
 			<meta property="og:image" content="https://example.test/cover.png">
 			<title>Cover upgrade</title>
@@ -73,29 +72,15 @@ describe('RFC-6201 canonical stage input metadata', () => {
 			<img src="https://example.test/cover.png" srcset="https://example.test/cover@2x.png 1200w" alt="">
 			<p>More body text.</p></article>
 			</body></html>`;
-		const legacySession = new ExtractionSession(parseDocument(html, 'https://example.test/cover'), {
+		const session = new ExtractionSession(parseDocument(html, 'https://example.test/cover'), {
 			url: 'https://example.test/cover',
 			useAsync: false,
 		});
-		legacySession.begin();
-		// RFC-6201 Story D: the session attempt is canonical-only; the retained
-		// facade projects at the application boundary. Use the cover-image
-		// bridge through the canonical attempt and check the facade projection.
-		const legacyStage = legacySession.runAttemptCanonical();
-		const legacy = projectCanonicalStageToLegacy(
-			legacyStage,
-			legacySession.getLegacyProjectionContext(),
-		);
-		expect(legacy.image).toBe('https://example.test/cover@2x.png');
-
-		const canonicalSession = new ExtractionSession(parseDocument(html, 'https://example.test/cover'), {
-			url: 'https://example.test/cover',
-			useAsync: false,
-		});
-		canonicalSession.begin();
-		const canonical = canonicalSession.runAttemptCanonical();
+		session.begin();
+		const canonical = session.runAttemptCanonical();
 		expect(isCanonicalStageExport(canonical)).toBe(true);
-		// The cover duplicate is removed from content; only the upgraded URL remains in metadata.
+		// The cover duplicate is removed before canonical export. The image
+		// upgrade is an attempt-local bridge concern, not a legacy response field.
 		expect(canonical.contentHtml).not.toContain('cover.png');
 	});
 

@@ -3,9 +3,8 @@
  *
  * The canonical attempt path (`runAttemptCanonical`) must return a
  * `CanonicalStageExport` even for empty/broken documents and processing
- * errors. The session no longer contains any legacy `DefuddleResponse`
- * assembly or projection; the retained facade projects only at the
- * application boundary (src/application/extract.ts).
+ * errors. The session and application boundary no longer expose legacy
+ * `DefuddleResponse` assembly or projection.
  */
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -109,12 +108,12 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 		expect(source).not.toContain('projectLegacyResponseToCanonicalStage');
 		expect(source).not.toContain('withExtractorStageMetadata');
 		expect(source).not.toContain('buildSourceExtractorResponse');
-		// The legacy projection adapter lives at the application facade boundary.
+		// The application boundary is canonical-only.
 		const extractSource = readFileSync(
 			fileURLToPath(new URL('../../src/application/extract.ts', import.meta.url)),
 			'utf8',
 		);
-		expect(extractSource).toContain('projectCanonicalStageToLegacy');
+		expect(extractSource).not.toContain('projectCanonicalStageToLegacy');
 		expect(extractSource).toMatch(/session\.runAttemptCanonical\(/);
 	});
 });

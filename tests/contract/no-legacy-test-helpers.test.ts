@@ -2,16 +2,14 @@
  * RFC-6201 Story D batch 4 — static contract: test-only legacy helpers.
  *
  * `tests/helpers/legacy-facade.ts` and `tests/helpers/legacy-defuddle.ts`
- * are historical test boundaries, never production dependencies. Production
+ * were historical test boundaries and have now been deleted. Production
  * `src/` must not import them, and active contract tests
  * (`tests/contract/**`) must exercise the canonical `read` /
  * `exportDocument` contract instead of simulating the removed public
  * `Defuddle` entry.
  *
- * The explicit pending list below is the audited remainder of the batch-4
- * migration (tests whose legacy option surface — filter tuning like
- * `contentSelector` / `removeLowScoring` / `markdown` — has no canonical
- * equivalent yet). It must only shrink; adding a file or a new import
+ * The explicit pending list below is retained for any future test-only
+ * migration inventory. It must only shrink; adding a file or a new import
  * outside the list fails this contract.
  */
 
@@ -43,6 +41,11 @@ function referencesLegacyHelper(source: string): boolean {
 }
 
 describe('RFC-6201 Story D batch 4: test-only legacy helper isolation', () => {
+	test('deleted helper paths stay deleted', () => {
+		expect(existsSync(join(ROOT, 'tests/helpers/legacy-facade.ts'))).toBe(false);
+		expect(existsSync(join(ROOT, 'tests/helpers/legacy-defuddle.ts'))).toBe(false);
+	});
+
 	test('production src/ never imports the test-only legacy helpers', () => {
 		const violations: string[] = [];
 		for (const file of listFiles(join(ROOT, 'src'), '.ts')) {

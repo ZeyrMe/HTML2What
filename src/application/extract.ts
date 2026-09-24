@@ -14,7 +14,7 @@
  *    lives in the facade or in stage functions;
  * 4. invokes the unique orchestrator once per attempt, each on an independent
  *    working clone, via the stage adapters in src/stages/ports.ts;
- * 5. assembles the `ExtractionResult`.
+ * 5. emits the canonical extraction result.
  *
  * Dependency direction (RFC-2401): facade -> this module -> core orchestrator
  * -> stage ports. This module never imports the facade, and the facade never
@@ -38,8 +38,7 @@ import { OrchestratorAbortError } from '../core/pipeline/orchestrator';
 import type {
 	AttemptSummary,
 	CanonicalAttemptFacts,
-	ExtractionRequest,
-	ExtractionResult
+	ExtractionRequest
 } from './contracts/extraction';
 import type {
 	CanonicalExtractionDiagnostic,
@@ -49,25 +48,17 @@ import type {
 } from './contracts/canonical-extraction';
 import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { ExtractionSession } from './extraction-session';
-import { projectCanonicalStageToLegacy } from './canonical-projection';
 
 /**
  * Public handle returned by `createApplicationExtraction`. The facade holds
  * one handle per Defuddle instance and delegates its public methods here.
  */
 export interface ApplicationExtraction {
-	/** Synchronous extraction: preparation + policy-driven attempts. */
-	extract(): ExtractionResult;
-	/** Async extraction: preferred async extractors, sync extraction, async fallback. */
-	extractAsync(): Promise<ExtractionResult>;
 	/**
 	 * Async extraction expressed in the canonical contract (RFC-6201
-	 * Story B). Returns the canonical success/failure union; the legacy
-	 * `DefuddleResponse` type never crosses this boundary.
+	 * Story B). Returns the canonical success/failure union.
 	 */
 	extractCanonicalAsync(): Promise<CanonicalExtractionResult>;
-	/** Fetch only async variables (e.g. transcript) without re-parsing. */
-	fetchAsyncVariables(): Promise<{ [key: string]: string } | null>;
 	/** Effective page URL resolved by the processing context. */
 	readonly effectiveUrl: string | undefined;
 }
@@ -269,32 +260,6 @@ function projectCanonicalStageToExtraction(
 	return Object.freeze(success);
 }
 
-/** Whether attempt summaries should be attached to the result (migration period). */
-function wantsAttemptSummaries(options: DefuddleOptions): boolean {
-	return options.debug === true || options.profile === true;
-}
-
-/**
- * RFC-6201 Story D: legacy projection adapter, confined to the retained
- * `Defuddle` facade boundary. The canonical session result is projected to
- * `DefuddleResponse` here — the session itself is canonical-only.
- */
-function projectToLegacyResponse(stage: CanonicalStageExport, session: ExtractionSession): ExtractionResult {
-	return projectCanonicalStageToLegacy(stage, session.getLegacyProjectionContext());
-}
-
-/**
- * RFC-6201 Story D: legacy async extractor attempt for the facade path.
- * Runs the canonical async extractor and projects at this boundary.
- */
-async function tryLegacyAsyncExtraction(
-	session: ExtractionSession,
-	runner: Parameters<ExtractionSession['tryAsyncSourceExtractorCanonical']>[0],
-): Promise<ExtractionResult | null> {
-	const stage = await session.tryAsyncSourceExtractorCanonical(runner);
-	return stage ? projectToLegacyResponse(stage, session) : null;
-}
-
 /**
  * Create the production extraction runtime for one request. The session (and
  * its processing context) is created once; invalid input throws
@@ -323,34 +288,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 		return runAttemptPolicy(session, initial, attempts, checkAborted);
 	};
 
-	const extract = (): ExtractionResult => {
-		const attempts: AttemptSummary[] = [];
-		const canonical = extractCanonicalAttempt(attempts);
-		const result = projectToLegacyResponse(canonical.stage, session);
-		return wantsAttemptSummaries(session.options)
-			? { ...result, attempts: [...attempts] }
-			: result;
-	};
-
-	const extractAsync = async (): Promise<ExtractionResult> => {
-		checkAborted('before async extraction');
-		if (session.options.useAsync !== false) {
-			const asyncResult = await tryLegacyAsyncExtraction(session, runPreferredAsyncExtractor);
-			if (asyncResult) return asyncResult;
-		}
-
-		const result = extract();
-
-		if (result.wordCount > 0 || session.options.useAsync === false) {
-			return result;
-		}
-
-		return (await tryLegacyAsyncExtraction(session, runAsyncExtractor)) ?? result;
-	};
-
 	return {
-		extract,
-		extractAsync,
 		extractCanonicalAsync: async (): Promise<CanonicalExtractionResult> => {
 			// RFC-6201 Story B (restricted sub-step): the canonical boundary.
 			// The in-flight P2 extraction is reused internally, and the single
@@ -384,10 +322,6 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 				if (fallbackCanonical) return projectCanonicalStageToExtraction(fallbackCanonical);
 			}
 			return projectCanonicalStageToExtraction(result.stage);
-		},
-		fetchAsyncVariables: () => {
-			checkAborted('before fetching async variables');
-			return session.fetchAsyncVariables();
 		},
 		get effectiveUrl(): string | undefined {
 			return session.effectiveUrl;

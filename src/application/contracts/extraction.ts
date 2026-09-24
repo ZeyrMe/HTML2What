@@ -8,11 +8,10 @@
  * on any DOM lib or implementation.
  *
  * Runtime status: the application extraction use case consumes this contract;
- * the public hard-fork API consumes the canonical contract instead. The
- * legacy `ExtractionResult` surface remains only as a transition boundary.
+ * the public hard-fork API consumes the canonical contract instead.
  */
 
-import type { DefuddleOptions, DefuddleResponse } from '../../types';
+import type { DefuddleOptions } from '../../types';
 import type { CanonicalExtractionMetadata } from './canonical-extraction';
 
 /**
@@ -50,7 +49,7 @@ export interface AttemptSummary {
 /**
  * DOM-free facts consumed by retry policy evaluation.
  *
- * This is deliberately narrower than the retained `ExtractionResult`: policy
+ * This is deliberately narrower than the canonical extraction result: policy
  * decisions do not depend on legacy response assembly fields such as
  * `content`, `wordCount` or `schemaOrgData` being present on a response
  * object. The application boundary derives these facts from the canonical
@@ -85,15 +84,6 @@ export function isCanonicalAttemptFacts(value: unknown): value is CanonicalAttem
 	]).has(key))) return false;
 	return ['title', 'description', 'author', 'published', 'site']
 		.every((key) => typeof metadataRecord[key] === 'string');
-}
-
-/**
- * Extraction result: the public response plus optional migration-period
- * attempt diagnostics. Extra fields are additive and never required.
- */
-export interface ExtractionResult extends DefuddleResponse {
-	/** Attempt summaries, present when profile/debug machinery runs. */
-	readonly attempts?: readonly AttemptSummary[];
 }
 
 /**

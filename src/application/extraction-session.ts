@@ -21,10 +21,8 @@ import { MetadataExtractor } from '../metadata';
 import { DefuddleMetadata, DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
-import type { LegacyProjectionContext } from './canonical-projection';
 import {
 	runAsyncExtractor,
-	runPreferredAsyncExtractor,
 	runSyncExtractor,
 	type SourceExtractorOptions,
 	type ExtractorRunner
@@ -63,7 +61,7 @@ interface StyleChange {
 	styles: string;
 }
 
-/** Keys from extractor variables that map to top-level DefuddleResponse fields */
+	/** Keys from extractor variables that map into canonical metadata. */
 const STANDARD_VARIABLE_KEYS = new Set(['title', 'author', 'published', 'site', 'description', 'image', 'language']);
 
 // CSS-special characters that make class names invalid in selectors (Tailwind utilities like sm:pt-[131px])
@@ -374,9 +372,9 @@ export class ExtractionSession {
 			// removals, same fallback paths — so the public output is unchanged;
 			// only the sequencing is owned by the core orchestrator.
 			// RFC-6201 Story C: the stages consume a canonical, closed-set metadata
-			// view; the legacy `DefuddleMetadata` object stays at the facade/projection
-			// boundary. Cover-image upgrades are threaded through the mutable bridge
-			// and written back to the cached legacy metadata below, preserving the
+			// view; the internal metadata cache stays outside the canonical stage
+			// contract. Cover-image upgrades are threaded through the mutable bridge
+			// and written back to the cached metadata below, preserving the
 			// historical in-place upgrade (including across retries).
 			const coverImage: CoverImageUpgradeBridge = { current: metadata.image };
 			const input: PipelineAttemptInput = {
@@ -428,30 +426,6 @@ export class ExtractionSession {
 		}
 	}
 
-	/**
-	 * RFC-6201 Story D: legacy projection data accessor. The session performs
-	 * no legacy projection itself; the application boundary
-	 * (src/application/extract.ts) reads this context while the retained
-	 * `ExtractionResult` transition is being removed.
-	 */
-	getLegacyProjectionContext(): LegacyProjectionContext {
-		const url = this.options.url || this.doc.URL || '';
-		const metadata: DefuddleMetadata = this._metadata ?? {
-			title: '',
-			description: '',
-			domain: url ? new URL(url).hostname : '',
-			favicon: '',
-			image: '',
-			language: '',
-			parseTime: 0,
-			published: '',
-			author: '',
-			site: '',
-			schemaOrgData: null,
-			wordCount: 0,
-		};
-		return { metadata, pageMetaTags: this._metaTags ?? [] };
-	}
 
 	/**
 	 * Schema.org special fallback (historically the schema retry block of
@@ -497,33 +471,9 @@ export class ExtractionSession {
 	}
 
 	/**
-	 * Fetch only async variables (e.g. transcript) without re-parsing.
-	 * Safe to call after an extraction — uses cached schema.org data since
-	 * the pipeline strips script tags from the working document.
-	 */
-	async fetchAsyncVariables(): Promise<{ [key: string]: string } | null> {
-		if (this.options.useAsync === false) return null;
-
-		try {
-			const url = this.options.url || this.doc.URL;
-			const schemaOrgData = this.getSchemaOrgData();
-			const extractorOpts: SourceExtractorOptions = { includeReplies: this.options.includeReplies ?? 'extractors', language: this.options.language, fetch: this.options.fetch };
-			const execution = await runPreferredAsyncExtractor(this.doc, url, schemaOrgData, extractorOpts);
-
-			if (execution) {
-				return this.getExtractorVariables(execution.variables) || null;
-			}
-		} catch (error) {
-			console.error('Defuddle', 'Error fetching async variables:', error);
-		}
-
-		return null;
-	}
-
-	/**
 	 * Canonical async extractor path. Extractor HTML and metadata stay in the
-	 * canonical stage contract; the retained `Defuddle` facade projects at the
-	 * application boundary (RFC-6201 Story D).
+	 * canonical stage contract and are returned through the application
+	 * canonical boundary (RFC-6201 Story D).
 	 */
 	async tryAsyncSourceExtractorCanonical(
 		runner: ExtractorRunner

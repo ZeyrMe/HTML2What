@@ -6,7 +6,7 @@
 
 公共 package surface 已完成硬分叉切换：当前 exports 为 `.`、`./browser`、`./node`、`./hardfork`，公共入口为 `read` 与 `exportDocument`。内部生产管线仍有部分 legacy DOM 算法与测试 helper 迁移未收口，因此 P6.1 和 RFC-6101 不能继续标记为整体 `implemented`。
 
-下一阶段由 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 负责收口。它不恢复旧兼容目标，而是把剩余工作重新定义为四个新 contract 和一条内部迁移路径。Story A 已验收；Story B/C 的 canonical 子步骤持续推进：五阶段输入已迁移到 canonical stage metadata、canonical attempt 的空文档与异常分支直接构造 `CanonicalStageExport`、ConversationExtractor、公共 `read`、CLI 与 website worker/playground 生产路径均已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse`。Story D 第 1、2、3、5 批已完成：ExtractionSession 的 session-level legacy projection、`runAttempt()` facade 与 async compatibility wrapper 已删除，website worker/playground 已迁移，`src/defuddle.ts` 已从生产删除，旧 compatibility/migration/legacy-new rollback 材料已退役；第 4 批本轮又完成了 canonical media Profile、五种 exporter 的 media degradation 及独立契约测试，剩余仅为其他 legacy tests/fixtures 迁移。
+下一阶段由 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 负责收口。它不恢复旧兼容目标，而是把剩余工作重新定义为四个新 contract 和一条内部迁移路径。Story A 已验收；Story B/C 的 canonical 子步骤持续推进：五阶段输入已迁移到 canonical stage metadata、canonical attempt 的空文档与异常分支直接构造 `CanonicalStageExport`、ConversationExtractor、公共 `read`、CLI 与 website worker/playground 生产路径均已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse`。Story D 第 1、2、3、5 批已完成：ExtractionSession 的 session-level legacy projection、`runAttempt()` facade、async compatibility wrapper、application projection 与历史测试 helper 已删除，website worker/playground 已迁移，`src/defuddle.ts` 已从生产删除，旧 compatibility/migration/legacy-new rollback 材料已退役；第 4 批本轮又完成了 canonical media Profile、五种 exporter 的 media degradation 及独立契约测试，剩余是 source/runtime adapter、五阶段内部 legacy DOM 算法、standardize，以及尚未迁移的 legacy tests/fixtures。
 
 ## 现役状态矩阵
 
@@ -14,9 +14,9 @@
 | --- | --- | --- |
 | 公共 API | `changed-and-verified` | `read` / `exportDocument` 已是现役入口；旧 `compat` / `full` 不在 exports map |
 | Profile / exporter | `changed-and-verified` | RFC-6201 Story A 的闭集契约、fail-closed 输入和 golden 已验收；media（video/source/poster）语义已完成 Profile、validator、adapter、exporter capability 和独立契约回归；subscript/superscript 的代码路径已补齐，但其 fixture/golden、行为矩阵和 capability report 尚未验收，旧 fixture/golden 仍不作为基线 |
-| Source contract | `in-progress` | hard-fork `read` 与公共 `read` 均已把 `SourceDocument` 的 owned document 交给 application extraction；ConversationExtractor 的临时文档也已直接走 canonical `ExtractionSession.runAttemptCanonical()`，不再重入 legacy facade。session 内部仍以 DOM/legacy extractor helper 为主 |
+| Source contract | `in-progress` | hard-fork `read` 与公共 `read` 均已把 `SourceDocument` 的 owned document 交给 application extraction；ConversationExtractor 的临时文档也已直接走 canonical `ExtractionSession.runAttemptCanonical()`，不再重入 legacy facade。session 内部仍依赖 legacy extractor/runtime 与 DOM helper |
 | Orchestrator | `in-progress` | export port 已输出 `CanonicalStageExport`，五阶段输入已迁移到 DOM-free `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`）；但 find/recover/filter/normalize 仍包装 legacy DOM 算法，属于 Story B/C 的未收口内部迁移 |
-| Legacy retirement | `in-progress` | 生产 `src/public/read.ts`、`src/cli.ts`、ConversationExtractor、`website/src/convert.ts` 与 website client 已不 import `src/defuddle.ts` 或 `DefuddleResponse`；第 5 批已删除旧 compatibility/migration/legacy-new rollback 材料并保留正常 release rollback，当前只剩第 4 批 legacy tests/fixtures 与历史 helper 引用 |
+| Legacy retirement | `in-progress` | 生产 `src/public/read.ts`、`src/cli.ts`、ConversationExtractor、`website/src/convert.ts` 与 website client 已不 import `src/defuddle.ts` 或 `DefuddleResponse`；第 5 批已删除旧 compatibility/migration/legacy-new rollback 材料并保留正常 release rollback，application projection 与历史 helper 本体也已删除，当前仍剩 source/runtime、stage/standardize legacy 实现及未迁移 tests/fixtures |
 | 文档 | `changed-and-verified` | 活跃索引、README、CLAUDE 和状态快照已按本文件对齐 |
 | 规则 | `verified-current` | 工程硬约束仍以 `docs/engineering-constraints.zh-CN.md` 为准 |
 | 记忆 | `not-applicable` | 没有获准写入的长期 Agent memory |
@@ -104,11 +104,11 @@ public adapter / CLI / website
 
 以下结论由 `rg -n "helpers/legacy-(facade|defuddle)" tests --glob '*.ts'` 复核，并逐项排除了只在注释或静态自检样例中出现的文本：
 
-- **现役 legacy helper import 已清零**：机械搜索当前只命中 `tests/contract/no-legacy-test-helpers.test.ts` 的拒绝样例、`tests/full-bundle.test.ts` 的历史说明和 `tests/integration/extractor-stage-contracts.test.ts` 的迁移说明；均不是运行时依赖。`tests/helpers/legacy-facade.ts` / `legacy-defuddle.ts` 待其他未迁移 legacy fixture 清零后删除。
-- **历史 helper 本体，待上述引用清零后删除**：`tests/helpers/legacy-facade.ts`、`tests/helpers/legacy-defuddle.ts`。
+- **现役 legacy helper import 已清零**：机械搜索当前只命中 `tests/contract/no-legacy-test-helpers.test.ts` 的拒绝样例、`tests/full-bundle.test.ts` 的历史说明和 `tests/integration/extractor-stage-contracts.test.ts` 的迁移说明；均不是运行时依赖。
+- **历史 helper 本体已删除**：`tests/helpers/legacy-facade.ts`、`tests/helpers/legacy-defuddle.ts` 的路径由静态契约锁定为不存在。
 - **有意保留的静态守护/历史说明，不构成现役依赖**：`tests/contract/no-legacy-test-helpers.test.ts`、`tests/full-bundle.test.ts` 以及各 contract 测试中的拒绝断言。它们必须继续验证“生产代码和现役 contract tests 不得重新导入 helper”，不能因文本命中而删除。
 
-在这份清单清零前，不把 RFC-6201、P6.1 或五阶段 legacy runtime 标记为完成；也不得通过更新旧 compatibility expected/golden 来掩盖漂移。下一轮实现按 extractor/options、平台 adapter、fixture/intermediate golden、性能/schema fallback 四组顺序迁移，并在每组 canonical contract 验收后删除对应旧 helper 依赖。
+在 source/runtime、stage/standardize 和剩余 legacy fixtures 清零前，不把 RFC-6201、P6.1 或五阶段 legacy runtime 标记为完成；也不得通过更新旧 compatibility expected/golden 来掩盖漂移。下一轮实现按 extractor/runtime source contract、stage ports、standardize 与 fixture/intermediate golden 顺序迁移，并在每组 canonical contract 验收后删除对应旧依赖。
 
 ## 验收证据
 
