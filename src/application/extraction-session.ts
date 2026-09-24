@@ -33,7 +33,7 @@ import {
 	HIDDEN_EXACT_SKIP_SELECTOR,
 	ENTRY_POINT_ELEMENTS
 } from '../constants';
-import { standardizeExtractorOutput } from '../standardize';
+import { standardizeContent, standardizeExtractorOutput } from '../standardize';
 import { FOOTNOTE_SECTION_RE } from '../elements/footnotes';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { ContentScorer, ContentScore } from '../removals/scoring';
@@ -956,6 +956,22 @@ export class ExtractionSession {
 		} catch {
 			return docUrl;
 		}
+	}
+
+	/**
+	 * StageHost capability (five-stage boundary migration): thin wrapper that
+	 * forwards to the standardize implementation so src/stages/ports.ts no
+	 * longer imports ../standardize directly. Parameters and behavior are
+	 * unchanged.
+	 */
+	standardizeContent(
+		element: Element,
+		metadata: { readonly title: string },
+		doc: Document,
+		debug: boolean = false,
+		subProfile?: Record<string, number>
+	): void {
+		standardizeContent(element, metadata, doc, debug, subProfile);
 	}
 
 	/**

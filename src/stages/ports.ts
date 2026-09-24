@@ -48,7 +48,6 @@ import {
 	type StageSourceReference
 } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
-import { standardizeContent } from '../standardize';
 import { standardizeFootnotes } from '../elements/footnotes';
 import { recoverMathFamily } from './recover/math';
 import { recoverCodeFamily } from './recover/code';
@@ -141,6 +140,13 @@ export interface StageHost {
 	_findElementBySchemaText(root: Element, schemaText: string): Element | null;
 	mediaRecoverBaseUrl(): string | null;
 	resolveRelativeUrls(element: Element): void;
+	standardizeContent(
+		element: Element,
+		metadata: { readonly title: string },
+		doc: Document,
+		debug?: boolean,
+		subProfile?: Record<string, number>
+	): void;
 	_removeCoverImage(body: Element, metadataImage: string): string | undefined;
 	_stripUnsafeElements(body: HTMLElement | null): boolean;
 	getElementSelector(element: Element): string;
@@ -440,7 +446,7 @@ export function createStagePorts(
 			// Element factories accept either document.
 			input.profileStep('standardizeContent', () => {
 				if (input.options.standardize) {
-					standardizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
+					host.standardizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
 				}
 			});
 
