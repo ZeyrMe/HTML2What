@@ -297,20 +297,12 @@ export class ExtractionSession {
 			}
 			if (extractorRun.kind === 'stage') {
 				const stageInput = extractorRun.stage;
-				// RFC-2201 Story C: arm the selector-path metadata merge for any
-				// non-html stage (the extractor supplied a contentSelector); the
-				// html path never arms it and returns below untouched.
-				if (stageInput.kind !== 'html') {
-					extractorStage = {
-						variables: extractorRun.variables,
-						extractorType: extractorRun.extractorId
-					};
-				}
-				// The html stage keeps the direct source response path; selector
-				// and fallback stages stay in this invocation and flow through the
-				// shared cleanup pipeline below — no recursive re-entry, and the
-				// top-level retry strategy (now the application use case) is
-				// untouched.
+				// The html stage keeps the direct source response path; the selector
+				// stage (hit or recoverable miss — the pipeline that owns the document
+				// resolves the selector and falls back to automatic content location on
+				// a miss) stays in this invocation and flows through the shared cleanup
+				// pipeline below — no recursive re-entry, and the top-level retry
+				// strategy (now the application use case) is untouched.
 				if (stageInput.kind === 'html') {
 					return this.buildSourceExtractorCanonical(
 						stageInput.contentHtml,
@@ -321,13 +313,18 @@ export class ExtractionSession {
 					);
 				}
 
-				// kind === 'selector' | 'fallback'. Historical semantics: the
+				// kind === 'selector' (RFC-2201 Story C). Historical semantics: the
 				// extractor-owned selector enters the cleanup pipeline with scoring
 				// and hidden-element removal disabled, and all retry overrides are
 				// dropped — the recursive call used to rebuild its options from
-				// this.options plus exactly these keys. On a selector miss the
-				// lookup below finds nothing and automatic content location takes
-				// over with the same forced options.
+				// this.options plus exactly these keys. On a selector miss the find
+				// stage lookup finds nothing and automatic content location takes
+				// over with the same forced options. Extractor metadata merges into
+				// whatever this invocation returns.
+				extractorStage = {
+					variables: extractorRun.variables,
+					extractorType: extractorRun.extractorId
+				};
 				options = {
 					...this.options,
 					contentSelector: stageInput.contentSelector,

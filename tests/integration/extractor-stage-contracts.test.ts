@@ -84,8 +84,13 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-describe('RFC-2201 Story C legacy extractor source adapter', () => {
-	test('adapts a matching contentSelector into a selector stage input', () => {
+describe('RFC-6201 extractor source stage classification', () => {
+	// RFC-6201: the historical three-way legacy classification
+	// (selector / selector-miss fallback / html) is collapsed to a two-value
+	// source stage contract — `selector` (carrying a `matched` flag for the
+	// recoverable miss) and `html`. The dead legacy diagnostics array was
+	// removed with it; runtime behavior in the session is unchanged.
+	test('adapts a matching contentSelector into a selector stage input with matched true', () => {
 		const document = parseDocument('<html><body><article id="target">Selected</article></body></html>', URL_);
 		const input = adaptExtractorSource(document, {
 			content: '',
@@ -96,11 +101,8 @@ describe('RFC-2201 Story C legacy extractor source adapter', () => {
 		expect(input.kind).toBe('selector');
 		if (input.kind !== 'selector') throw new Error('expected selector stage input');
 		expect(input.contentSelector).toBe('#target');
+		expect(input.matched).toBe(true);
 		expect(Object.isFrozen(input)).toBe(true);
-		expect(input.diagnostics.map(diagnostic => diagnostic.code)).toEqual([
-			'legacy-extractor-selector'
-		]);
-		expect(Object.isFrozen(input.diagnostics)).toBe(true);
 	});
 
 	test('adapts contentHtml into a direct HTML stage input', () => {
@@ -115,13 +117,9 @@ describe('RFC-2201 Story C legacy extractor source adapter', () => {
 		if (input.kind !== 'html') throw new Error('expected HTML stage input');
 		expect(input.contentHtml).toBe(contentHtml);
 		expect(Object.isFrozen(input)).toBe(true);
-		expect(input.diagnostics.map(diagnostic => diagnostic.code)).toEqual([
-			'legacy-extractor-html'
-		]);
-		expect(Object.isFrozen(input.diagnostics)).toBe(true);
 	});
 
-	test('records a recoverable fallback when contentSelector does not match', () => {
+	test('records a recoverable selector miss as matched false, not a distinct stage', () => {
 		const document = parseDocument('<html><body><article>Automatic fallback</article></body></html>', URL_);
 		const input = adaptExtractorSource(document, {
 			content: '',
@@ -129,15 +127,22 @@ describe('RFC-2201 Story C legacy extractor source adapter', () => {
 			contentSelector: '#missing'
 		});
 
-		expect(input.kind).toBe('fallback');
-		if (input.kind !== 'fallback') throw new Error('expected fallback stage input');
+		expect(input.kind).toBe('selector');
+		if (input.kind !== 'selector') throw new Error('expected selector stage input');
 		expect(input.contentSelector).toBe('#missing');
+		expect(input.matched).toBe(false);
 		expect(Object.isFrozen(input)).toBe(true);
-		expect(input.diagnostics.map(diagnostic => diagnostic.code)).toEqual([
-			'legacy-extractor-selector',
-			'legacy-extractor-selector-miss'
-		]);
-		expect(input.diagnostics.at(-1)?.recoverable).toBe(true);
+	});
+
+	test('propagates a structurally invalid selector to the caller', () => {
+		const document = parseDocument('<html><body><article>Content</article></body></html>', URL_);
+		expect(() =>
+			adaptExtractorSource(document, {
+				content: '',
+				contentHtml: '<article>Ignored HTML</article>',
+				contentSelector: '['
+			})
+		).toThrow();
 	});
 });
 
