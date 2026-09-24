@@ -18,7 +18,7 @@ import { headingRules, removePermalinkAnchors, removeTrailingHeadings, standardi
 import { imageRules } from './stages/normalize/images';
 import { blockRules, type StandardizationRule } from './stages/normalize/blocks';
 import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './stages/normalize/cleanup';
-import { standardizeSpaces } from './stages/normalize/whitespace';
+import { removeEmptyLines, standardizeSpaces } from './stages/normalize/whitespace';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
@@ -129,7 +129,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 		step('flattenWrapperElements[2]', () => flattenWrapperElements(element, doc));
 		step('removeOrphanedDividers[2]', () => removeOrphanedDividers(element));
 		step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
-		step('removeEmptyLines', () => removeEmptyLines(element, doc));
+		step('removeEmptyLines', () => removeEmptyLines(element, doc, debug));
 	} else {
 		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
 		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
@@ -143,9 +143,10 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 // handler (`src/stages/recover/code.ts`); its `codeLooksBlockLevel` guard
 // reads the same inline-style evidence.
 
-// RFC-6201 Story C: `standardizeSpaces` now lives in
-// ./stages/normalize/whitespace (normalize-stage boundary migration);
-// the algorithm body is unchanged by the move. Likewise `removeTrailingHeadings`
+// RFC-6201 Story C: `standardizeSpaces` and `removeEmptyLines` (with its
+// private helpers) now live in ./stages/normalize/whitespace
+// (normalize-stage boundary migration); the algorithm bodies are unchanged
+// by the move, and debug is passed explicitly. Likewise `removeTrailingHeadings`
 // now lives in ./stages/normalize/headings (debug passed explicitly).
 
 // Keep the extractor's own class tokens and drop the page's. Returns the new
@@ -655,198 +656,6 @@ function resolveTailwindClasses(el: Element): void {
 		const sep = existing && !existing.endsWith(';') ? ';' : '';
 		el.setAttribute('style', existing + sep + styles.join(';'));
 	}
-}
-
-function moveWhitespaceOutside(node: Element, doc: Document, direction: 'leading' | 'trailing'): number {
-	const child = direction === 'leading' ? node.firstChild : node.lastChild;
-	if (!child || !isTextNode(child)) return 0;
-
-	const text = child.textContent || '';
-	const trimmed = direction === 'leading' ? text.replace(/^\s+/, '') : text.replace(/\s+$/, '');
-	if (trimmed === text || !node.parentNode) return 0;
-
-	child.textContent = trimmed;
-
-	// Ensure a space exists on the outside
-	const neighbor = direction === 'leading' ? node.previousSibling : node.nextSibling;
-	const neighborHasSpace = neighbor && isTextNode(neighbor) && (
-		direction === 'leading'
-			? (neighbor.textContent || '').endsWith(' ')
-			: (neighbor.textContent || '').startsWith(' ')
-	);
-
-	if (!neighborHasSpace) {
-		const insertBefore = direction === 'leading' ? node : node.nextSibling;
-		node.parentNode.insertBefore(doc.createTextNode(' '), insertBefore);
-	}
-
-	return 1;
-}
-
-// Standardized footnote reference (<sup id="fnref:N">) produced by standardizeFootnotes,
-// which runs earlier in the pipeline. These markers attach to the preceding word.
-function isFootnoteRef(node: Node): boolean {
-	return isElement(node) &&
-		(node as Element).tagName.toLowerCase() === 'sup' &&
-		((node as Element).getAttribute('id') || '').startsWith('fnref:');
-}
-
-// sub/sup/code sit tight against neighbours (H<sub>2</sub>O, 10<sup>n</sup>, inline code).
-// The space-insertion pass below recovers gaps lost when spans are stripped; these tags
-// never wanted that separator. Footnote <sup id="fnref:N"> is not tight: those hug the
-// preceding word via isFootnoteRef, but following prose still needs a separator.
-const TIGHT_INLINE = new Set(['sub', 'sup', 'code']);
-
-function isTightInline(node: Node): boolean {
-	return isElement(node) && TIGHT_INLINE.has(node.tagName.toLowerCase()) && !isFootnoteRef(node);
-}
-
-function removeEmptyLines(element: Element, doc: Document): void {
-	let removedCount = 0;
-	const startTime = Date.now();
-
-	// First pass: remove empty text nodes
-	const removeEmptyTextNodes = (node: Node) => {
-		// Skip if inside pre or code
-		if (isElement(node)) {
-			const tag = (node as Element).tagName.toLowerCase();
-			if (tag === 'pre' || tag === 'code') {
-				return;
-			}
-		}
-
-		// Process children first (depth-first)
-		const children = Array.from(node.childNodes);
-		children.forEach(removeEmptyTextNodes);
-
-		// Then handle this node
-		if (isTextNode(node)) {
-			const text = node.textContent || '';
-			// If it's completely empty or just zero-width/invisible characters, remove it
-			// Preserve nodes with regular spaces or &nbsp; as they may separate words
-			if (!text || /^[\u200C\u200B\u200D\u200E\u200F\uFEFF]*$/.test(text)) {
-				node.parentNode?.removeChild(node);
-				removedCount++;
-			} else {
-				// Clean up the text content while preserving important spaces
-				// Collapse newlines to spaces (CSS white-space: normal behavior)
-				const newText = text
-					.replace(/[\n\r]+/g, ' ') // Newlines -> spaces
-					.replace(/\t+/g, ' ') // Tabs -> spaces
-					.replace(/ {2,}/g, ' ') // 2+ spaces -> 1 space
-					.replace(/^[ ]+$/, ' ') // Multiple spaces between elements -> single space
-					.replace(/\s+([,.!?:;])/g, '$1') // Remove spaces before punctuation
-					// Clean up zero-width characters (except ZWNJ \u200C used in Farsi) and multiple non-breaking spaces
-					.replace(/[\u200B\u200D\u200E\u200F\uFEFF]+/g, '')
-					.replace(/(?:\xA0){2,}/g, '\xA0'); // Multiple &nbsp; -> single &nbsp;
-
-				if (newText !== text) {
-					node.textContent = newText;
-					removedCount += text.length - newText.length;
-				}
-			}
-		}
-	};
-
-	// Second pass: clean up empty elements and normalize spacing
-	const cleanupEmptyElements = (node: Node) => {
-		if (!isElement(node)) return;
-
-		// Skip pre and code elements
-		const tag = node.tagName.toLowerCase();
-		if (tag === 'pre' || tag === 'code') {
-			return;
-		}
-
-		// Process children first (depth-first)
-		Array.from(node.childNodes)
-			.filter(isElement)
-			.forEach(cleanupEmptyElements);
-
-		// Then normalize this element's whitespace
-		node.normalize(); // Combine adjacent text nodes
-
-		// Special handling for block elements
-		const isBlockElement = getComputedStyle(node)?.display === 'block';
-		
-		// Remove whitespace-only text nodes at start/end
-		const whitespacePattern = isBlockElement ? /^[\n\r\t \u200C\u200B\u200D\u200E\u200F\uFEFF\xA0]*$/ : /^[\n\r\t\u200C\u200B\u200D\u200E\u200F\uFEFF]*$/;
-
-		while (node.firstChild &&
-			   isTextNode(node.firstChild) &&
-			   (node.firstChild.textContent || '').match(whitespacePattern)) {
-			node.removeChild(node.firstChild);
-			removedCount++;
-		}
-
-		while (node.lastChild &&
-			   isTextNode(node.lastChild) &&
-			   (node.lastChild.textContent || '').match(whitespacePattern)) {
-			node.removeChild(node.lastChild);
-			removedCount++;
-		}
-
-		// For inline elements, move leading/trailing spaces outside the element
-		if (!isBlockElement && INLINE_ELEMENTS.has(tag) && node.parentNode) {
-			removedCount += moveWhitespaceOutside(node, doc, 'leading');
-			removedCount += moveWhitespaceOutside(node, doc, 'trailing');
-		}
-
-		// Ensure there's a space between inline elements if needed
-		if (!isBlockElement) {
-			const children = Array.from(node.childNodes);
-			for (let i = 0; i < children.length - 1; i++) {
-				const current = children[i];
-				const next = children[i + 1];
-				if (!current || !next) continue;
-
-				// Only add space between elements or between element and text
-				if (isElement(current) || isElement(next)) {
-					// sub/sup/code never take an inserted separator
-					if (isTightInline(current) || isTightInline(next)) {
-						continue;
-					}
-
-					// Get the text content
-					const nextContent = next.textContent || '';
-					const currentContent = current.textContent || '';
-					
-					// Don't add space if:
-					// 1. Next is a footnote reference — markers hug the preceding word
-					// 2. Next content starts with punctuation, a closing quote or bracket, or a dash
-					// 3. Current content ends with punctuation, an opening quote or bracket, or a dash
-					// 4. There's already a space
-					const nextIsFootnoteRef = isFootnoteRef(next);
-					const nextStartsWithPunctuation = nextContent.match(/^[,.!?:;)\]”’—–]/);
-					const currentEndsWithPunctuation = currentContent.match(/[,.!?:;(\[“‘—–]\s*$/);
-
-					const hasSpace = (isTextNode(current) &&
-									(current.textContent || '').endsWith(' ')) ||
-									(isTextNode(next) &&
-									(next.textContent || '').startsWith(' '));
-
-					// Only add space if none of the above conditions are true
-					if (!nextIsFootnoteRef &&
-						!nextStartsWithPunctuation &&
-						!currentEndsWithPunctuation &&
-						!hasSpace) {
-						const space = doc.createTextNode(' ');
-						node.insertBefore(space, next);
-					}
-				}
-			}
-		}
-	};
-
-	// Run both passes
-	removeEmptyTextNodes(element);
-	cleanupEmptyElements(element);
-
-	const endTime = Date.now();
-	logDebug(_debug, 'Removed empty lines:', {
-		charactersRemoved: removedCount,
-		processingTime: `${(endTime - startTime).toFixed(2)}ms`
-	});
 }
 
 function standardizeElements(element: Element, doc: Document, subProfile?: Record<string, number>): void {
