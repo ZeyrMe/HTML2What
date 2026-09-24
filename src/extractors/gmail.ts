@@ -1,5 +1,4 @@
-import { BaseExtractor } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML } from '../utils/dom';
 import { isElement } from '../utils';
 import { INLINE_ELEMENTS } from '../constants';
@@ -17,7 +16,16 @@ interface EmailMessage {
 // Gmail's class names are obfuscated but stable, and identical in every UI locale
 // (.adn.ads message row, h2.hP subject, .gD sender, .g3 date, .a3s body). Match on
 // them, never on visible text.
-export class GmailExtractor extends BaseExtractor {
+export class GmailExtractor {
+	private document: Document;
+	private options: SourceExtractorOptions;
+
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.options = options || {};
+	}
+
+	/** Synchronous extractability probe (registry sync lookup predicate). */
 	canExtract(): boolean {
 		return !!this.document.querySelector('.adn.ads');
 	}
@@ -230,5 +238,17 @@ export class GmailExtractor extends BaseExtractor {
 		// Fall back to the document title: "<subject> - <account> - Gmail"
 		const pageTitle = this.document.title?.trim() || '';
 		return pageTitle.replace(/ - [^-]+ - Gmail$/, '').trim() || 'Gmail thread';
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 }

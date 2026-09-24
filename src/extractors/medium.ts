@@ -1,14 +1,24 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 
-export class MediumExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document and the
+ * schema.org data. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+export class MediumExtractor {
+	private document: Document;
+	private schemaOrgData?: unknown;
 	private article: Element | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.schemaOrgData = schemaOrgData;
 		this.article = document.querySelector('article.meteredContent') || document.querySelector('article');
 	}
 
+	/** Synchronous extractability probe (registry sync lookup predicate). */
 	canExtract(): boolean {
 		if (!this.article) return false;
 
@@ -136,5 +146,17 @@ export class MediumExtractor extends BaseExtractor {
 			return text.slice(0, 140).replace(/\s+/g, ' ');
 		}
 		return '';
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
 	}
 }

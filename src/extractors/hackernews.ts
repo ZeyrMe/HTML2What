@@ -1,5 +1,4 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 import { buildComment, buildCommentTree, buildContentHtml, CommentData } from '../utils/comments';
 
@@ -15,14 +14,21 @@ interface StoryData {
 	commentsUrl: string;
 }
 
-export class HackerNewsExtractor extends BaseExtractor {
+export class HackerNewsExtractor {
+	private document: Document;
+	private url: string;
+	private schemaOrgData?: unknown;
+	private options: SourceExtractorOptions;
 	private mainPost: Element | null;
 	private isCommentPage: boolean;
 	private isListingPage: boolean;
 	private mainComment: Element | null;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.schemaOrgData = schemaOrgData;
+		this.options = options || {};
 		this.mainPost = document.querySelector('.fatitem');
 		this.isListingPage = this.detectListingPage();
 		this.isCommentPage = this.detectCommentPage();
@@ -47,6 +53,7 @@ export class HackerNewsExtractor extends BaseExtractor {
 		return this.mainPost?.querySelector('tr.athing') || null;
 	}
 
+	/** Synchronous extractability probe (registry sync lookup predicate). */
 	canExtract(): boolean {
 		return !!this.mainPost || this.isListingPage;
 	}
@@ -294,4 +301,25 @@ export class HackerNewsExtractor extends BaseExtractor {
 		const timestamp = timeElement?.getAttribute('title') || '';
 		return timestamp.split('T')[0] || '';
 	}
-} 
+
+	/** Runner-facing context getters kept for the constructor-forwarding regression test. */
+	get extractorOptions(): Readonly<SourceExtractorOptions> {
+		return this.options;
+	}
+
+	get schemaData(): unknown {
+		return this.schemaOrgData;
+	}
+
+	canExtractAsync(): boolean {
+		return false;
+	}
+
+	prefersAsync(): boolean {
+		return false;
+	}
+
+	async extractAsync(): Promise<SourceExtractorOutput> {
+		return this.extract();
+	}
+}
