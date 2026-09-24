@@ -102,9 +102,9 @@ public adapter / CLI / website
 
 ## 当前代码漂移清单
 
-以下清单由 `rg -l "helpers/legacy-(facade|defuddle)" tests --glob '*.ts'` 复核，并逐项排除了只在注释或静态自检样例中出现的文本：
+以下结论由 `rg -n "helpers/legacy-(facade|defuddle)" tests --glob '*.ts'` 复核，并逐项排除了只在注释或静态自检样例中出现的文本：
 
-- **仍有现役 legacy helper import，属于 RFC-6201 Story D 第 4 批**：`tests/extractor-options.test.ts`、`tests/fixtures.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、`tests/intermediate-golden.test.ts`、`tests/perf.test.ts`、`tests/schema-fallback.test.ts`、`tests/twitter-linkedom.test.ts`、`tests/x-oembed-surrogates.test.ts`。
+- **现役 legacy helper import 已清零**：机械搜索当前只命中 `tests/contract/no-legacy-test-helpers.test.ts` 的拒绝样例、`tests/full-bundle.test.ts` 的历史说明和 `tests/integration/extractor-stage-contracts.test.ts` 的迁移说明；均不是运行时依赖。`tests/helpers/legacy-facade.ts` / `legacy-defuddle.ts` 待其他未迁移 legacy fixture 清零后删除。
 - **历史 helper 本体，待上述引用清零后删除**：`tests/helpers/legacy-facade.ts`、`tests/helpers/legacy-defuddle.ts`。
 - **有意保留的静态守护/历史说明，不构成现役依赖**：`tests/contract/no-legacy-test-helpers.test.ts`、`tests/full-bundle.test.ts` 以及各 contract 测试中的拒绝断言。它们必须继续验证“生产代码和现役 contract tests 不得重新导入 helper”，不能因文本命中而删除。
 
@@ -119,4 +119,4 @@ npm run typecheck
 npm test  # 当前基线仍有 website playground/search 的既有失败；本轮定向 contract 与 typecheck 通过
 ```
 
-Story A 的新增专属 contract tests 与 hard-fork golden 已通过；Story B 的 canonical extraction/policy facts/async extractor/sync attempt/canonical 空文档与异常 fallback 子步骤，以及 Story C 的 stage input（canonical metadata）与 stage export 边界子步骤也已通过专属测试。Story D 第 1、2、3 批已分别删除 session legacy projection、迁移 website worker/playground、删除生产 `src/defuddle.ts`；第 4 批本轮新增并验收 media Profile contract（7/7）、media removal contract（1/1）、behavior coverage（18/18）和 capability report，修复了 canonicalizer block-kind 漏项、poster/source 串线与 HTML whitelist 漏项；第 5 批已删除旧 compatibility/migration/legacy-new rollback 材料，并以 `tests/contract/rfc-6201-legacy-compat-material.test.ts` 建立静态守护。`npm run typecheck`、类型/行为/DOM/module-boundary/innerHTML lint 与 `git diff --check` 通过；全量 `npm test` 的既有 website playground/search 与旧 fixture/golden 差异仍不改变本轮结论。剩余只有 Story D 第 4 批其他 legacy tests/fixtures 迁移及其 canonical/golden 等价门禁。
+Story A 的新增专属 contract tests 与 hard-fork golden 已通过；Story B 的 canonical extraction/policy facts/async extractor/sync attempt/canonical 空文档与异常 fallback 子步骤，以及 Story C 的 stage input（canonical metadata）与 stage export 边界子步骤也已通过专属测试。Story D 第 1、2、3、5 批已分别删除 session-level legacy projection、迁移 website worker/playground、删除生产 `src/defuddle.ts` 和旧 compatibility/migration/legacy-new rollback 材料；第 4 批已迁移 extractor options、平台 adapter、fixture/intermediate golden、性能/schema fallback 与本轮 extractor stage integration，新增并验收 media Profile contract（7/7）、media removal contract（1/1）、behavior coverage（18/18）和 capability report。`npm run typecheck`、相关类型/行为/DOM/module-boundary/innerHTML lint 与定向 canonical tests 通过；全量 `npm test` 仍有既有 website playground/search 与未迁移 legacy fixture/golden 差异。剩余只有其他 legacy tests/fixtures、`ExtractionResult` projection 以及五阶段内部 legacy DOM 算法迁移。

@@ -32,7 +32,7 @@
 - `src/elements/footnotes.ts`、`src/elements/images.ts`、`src/removals/content-patterns.ts` 仍是较大的语义/过滤模块；它们可以迁移为 handler 或 filter bounded context，但必须通过新 Profile contract 验收。
 - exporter 已拆到 `src/exporters/`，Profile 和 validator 已拆到 `src/profile/`；不要重新引入单一 `markdown.ts` 或 DOM-to-string 中间真相。
 - `src/extractor-registry.ts` 管理 28 个 `src/extractors/*` 实现，现有 `contentSelector`、`contentHtml` 与 async API 路径行为不同；因此先建立 SourceDocument，再分批迁移平台。
-- 现有 209 个 fixture/golden，以及 math、code、footnote、security、no-mutate、debug、async extractor、linkedom/JSDOM 测试，为 Story 提供可直接复用的回归门禁。
+- 现有 209 个 HTML fixture；canonical fixture/intermediate golden 与 math、code、footnote、security、no-mutate、debug、async extractor、linkedom/JSDOM 测试，为 Story 提供可直接复用的回归门禁。旧 Markdown expected 仅保留为历史比较材料，不是硬分叉验收基线。
 
 ## 目标模块边界
 

@@ -61,5 +61,5 @@ node scripts/release/release-drill.mjs --rollback-target 0.19.3   # 显式回滚
 ## 证据与审计
 
 - `docs/generated/release/drill-report.json` — Story C 演练报告（drill-only，非真实发布）。
-- `docs/generated/release/compatibility-report.json`、`sbom.json`、`dependencies.json`、`metadata-report.json` — Story A/B 发布工件。
+- `docs/generated/release/sbom.json`、`dependencies.json`、`metadata-report.json` — 当前发布工件；已删除的 `compatibility-report.json` 不再是发布门禁或审计输入。
 - 正式发布证据：tag workflow 的 pipeline-report 与 npm provenance attestation。

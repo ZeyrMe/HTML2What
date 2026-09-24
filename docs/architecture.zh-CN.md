@@ -310,13 +310,13 @@ Git 操作要求：
 
 | 入口 | 当前实现 | 现有验证 |
 | --- | --- | --- |
-| 普通 DOM 提取 | 公共 `src/public/read.ts` 经 `createApplicationExtraction` / `extractCanonicalAsync` 驱动 `ExtractionSession`（`src/application/extraction-session.ts`）与唯一 orchestrator；不再 import `src/defuddle.ts` facade 或 `DefuddleResponse`（RFC-6201 Story B/C） | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
-| `contentSelector` extractor | 每 attempt 以 `contentSelector` 覆盖选项先选定 DOM 根再走统一清理管线（历史 `parseInternal({ contentSelector })` 已退役） | `tests/debug.test.ts` 的 contentSelector 场景、template 安全测试 |
-| 直接 `contentHtml` extractor | `buildExtractorResponse()` 对 extractor 返回 HTML 做统一清理和 metadata 合并 | `tests/extractor-options.test.ts`、各平台 extractor fixture |
-| async/API extractor | `parseAsync()`、`ExtractorRegistry` 和 `extractAsync()`；网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
-| Markdown 转换 | `src/node.ts` 调用 `toMarkdown()`；独立转换器为 `src/markdown.ts` | `tests/markdown.test.ts`、209 个 fixture Markdown golden |
+| 普通 DOM 提取 | 公共 `src/public/read.ts` 经 `createApplicationExtraction` / `extractCanonicalAsync` 驱动 `ExtractionSession`（`src/application/extraction-session.ts`）与唯一 orchestrator；生产 `src/` 不再 import `src/defuddle.ts` facade，公共边界只接收 canonical extraction（RFC-6201 Story B/C） | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
+| `contentSelector` extractor | 每 attempt 以 `contentSelector` 覆盖选项先选定 DOM 根再走统一清理管线；结果经 `extractCanonicalAsync()` 以 `contentHtml` 和 canonical metadata 传递 | `tests/debug.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、template 安全测试 |
+| 直接 `contentHtml` extractor | extractor 返回 HTML 在 source/stage 边界统一清理并合并 canonical metadata；不再向公共 API 组装 legacy response | `tests/extractor-options.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、各平台 extractor fixture |
+| async/API extractor | `ExtractorRegistry` 和 source runtime 只在 application boundary 内运行；公共消费者接收 canonical extraction，网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
+| Profile/export | `src/node.ts` / `src/browser.ts` 暴露 `read` 与 `exportDocument`；exporter 只接收 validated Profile，不再由 `src/node.ts` 直接调用 legacy `toMarkdown()` | `tests/contract/public-read-canonical-boundary.test.ts`、exporter contract、canonical fixture golden |
 
-这些入口仍共享 legacy-compatible 管线语义：生产 `read`/CLI/ConversationExtractor/website worker 已在 canonical 边界上运行，但 `ExtractionSession` 仍保留 legacy projection、`runAttempt()` facade 和 async compatibility，`src/defuddle.ts` facade 本体仍作为内部历史路径保留，等待 RFC-6201 Story D 分批删除。表格用于冻结现状，不表示 P2/P3 的新 Profile 编排已经实现。
+这些入口已经共享 canonical extraction 与 Profile/exporter 边界：生产 `read`、CLI、ConversationExtractor、website worker/playground 均不再消费 `DefuddleResponse` 或 `src/defuddle.ts` facade。`src/application/extract.ts` 仍保留一次性的 legacy projection 作为内部过渡实现，五阶段 find/recover/filter/normalize 仍有 legacy DOM 算法待拆解；这两项是 RFC-6201 Story B/C 的剩余范围，不是公共兼容能力，也不应重新暴露为 API。
 
 ## 11. 当前基线事实
 
@@ -324,7 +324,7 @@ Git 操作要求：
 
 - 约 2.28 万行 TypeScript。
 - 28 个站点或平台 extractor。
-- 209 个真实 HTML fixture 和 209 个 Markdown golden。
+- 209 个真实 HTML fixture；canonical fixture 与 intermediate golden 已独立存放在 `tests/expected/canonical/` 和 `tests/expected/intermediate-canonical/`，旧 Markdown golden 只作为历史证据。
 - 支持 linkedom 与 JSDOM 两套测试后端。
 - 构建、类型生成、安全 lint 和 bundle size 门禁存在且可用。
 - 当前核心浏览器 bundle 为 92.1 KB gzip（94 KB 预算），full bundle 为 208.6 KB gzip（215 KB 预算）。
