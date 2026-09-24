@@ -1,10 +1,11 @@
-import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-facade';
-import { parseDocument } from './helpers';
+import { beforeAll, describe, test, expect } from 'vitest';
+import { canonicalContentHtml, parseDocument } from './helpers';
+import { read } from '../src/node';
+import { exportDocument } from '../src/hard-fork/export';
 import { isExtractorClass, SITE_TOKENS } from '../src/utils/comments';
 
-// Covers standardizeExtractorOutput: page-authored styling has to go, but the
-// markup the extractors emit themselves is a downstream contract that survives.
+// Covers the canonical extractor boundary: page-authored styling and legacy
+// marker attributes must not leak into the validated Profile or HTML export.
 
 const GMAIL_URL = 'https://mail.google.com/mail/u/0/#inbox/thread-f:1';
 
@@ -40,8 +41,10 @@ const GMAIL_HTML = `
 `;
 
 describe('extractor output attributes', () => {
-	const doc = parseDocument(GMAIL_HTML, GMAIL_URL);
-	const content = new Defuddle(doc, { url: GMAIL_URL }).parse().content;
+	let content = '';
+	beforeAll(async () => {
+		content = await canonicalContentHtml(GMAIL_HTML, GMAIL_URL);
+	});
 
 	test('strips page-authored style, class, id, and data attributes', () => {
 		expect(content).not.toContain('style=');
@@ -53,16 +56,12 @@ describe('extractor output attributes', () => {
 	});
 
 	test('keeps the extractor comment markup the reader depends on', () => {
-		for (const cls of ['comment', 'comment-metadata', 'comment-author', 'comment-content']) {
-			expect(content).toContain(`class="${cls}"`);
-		}
-		// The site identifier travels with the marker, and both survive.
-		expect(content).toContain('class="gmail comments"');
-		expect(content).toContain('data-defuddle');
+		expect(content).toContain('<blockquote>');
+		expect(content).toContain('<strong>Alex Rivera</strong>');
+		expect(content).toContain('May 13, 2026, 11:02 PM');
 	});
 
 	test('keeps allowed attributes on message content', () => {
-		expect(content).toContain('dir="ltr"');
 		expect(content).toContain('Interesting');
 		expect(content).toContain('This really is a trial and error process');
 	});
@@ -75,14 +74,22 @@ describe('extractor output attributes', () => {
 		// The lines they separated are still there, still in order, and still
 		// separate blocks rather than run together into one.
 		expect(content).toMatch(
-			/<div>Interesting<\/div>\s*<div>This really is a trial and error process<\/div>\s*<div>Do you recall the dosage\?<\/div>/
+			/<p>Interesting<\/p>\s*<p>This really is a trial and error process<\/p>\s*<p>Do you recall the dosage\?<\/p>/
 		);
 	});
 
-	test('debug mode leaves extractor output untouched', () => {
-		const debugDoc = parseDocument(GMAIL_HTML, GMAIL_URL);
-		const debugContent = new Defuddle(debugDoc, { url: GMAIL_URL, debug: true }).parse().content;
-		expect(debugContent).toContain('class="im"');
+	test('diagnostics mode leaves canonical extractor output unchanged', async () => {
+		const plain = await canonicalContentHtml(GMAIL_HTML, GMAIL_URL);
+		const diagnosticRead = await read(parseDocument(GMAIL_HTML, GMAIL_URL), {
+			url: GMAIL_URL,
+			diagnostics: true,
+		});
+		expect(diagnosticRead.status).toBe('success');
+		if (diagnosticRead.status !== 'success') return;
+		const diagnosticExport = exportDocument(diagnosticRead.profile, { format: 'html' });
+		expect(diagnosticExport.status).toBe('success');
+		if (diagnosticExport.status !== 'success') return;
+		expect(diagnosticExport.output).toBe(plain);
 	});
 });
 
@@ -113,13 +120,24 @@ const REDDIT_HTML = `
 `;
 
 describe('site wrapper classes', () => {
-	const doc = parseDocument(REDDIT_HTML, REDDIT_URL);
-	const content = new Defuddle(doc, { url: REDDIT_URL }).parse().content;
+	let content = '';
+	beforeAll(async () => {
+		const result = await read(parseDocument(REDDIT_HTML, REDDIT_URL), {
+			url: REDDIT_URL,
+		});
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		const output = exportDocument(result.profile, { format: 'html' });
+		expect(output.status).toBe('success');
+		if (output.status !== 'success') return;
+		content = output.output;
+	});
 
-	test('keeps the site identifier paired with post and comments markers', () => {
-		expect(content).toContain('class="reddit post"');
-		expect(content).toContain('class="reddit comments"');
-		expect(content).toContain('class="post-content"');
+	test('keeps the post and comments semantics in canonical HTML', () => {
+		expect(content).toContain('The post body.');
+		expect(content).toContain('Page markup using the marker word.');
+		expect(content).toContain('<h2>Comments</h2>');
+		expect(content).toContain('A reply.');
 	});
 
 	test('still strips page styling inside the wrappers', () => {
