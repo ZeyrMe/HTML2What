@@ -1,8 +1,10 @@
 # P2.3 exporter 兼容边界
 
-状态：`deferred`  | 依赖：P2.2  | 类型：新 exporter 边界重基线
+状态：`deferred`  | 依赖：P2.2  | 类型：历史 exporter 边界（新 contract 待重基线）
 
 子 RFC：[RFC-2301](../rfc/rfc-2301-exporter-port.zh-CN.md)、[RFC-2302](../rfc/rfc-2302-legacy-markdown-extraction.zh-CN.md)
+
+替代边界：[RFC-6201 新引擎四大契约](../rfc/rfc-6201-engine-contract-closeout.zh-CN.md)。本 PRD 保留 exporter port 的历史设计记录；其中 `legacy-markdown` flavor、旧 golden 零差异和兼容输出承诺已被硬分叉目标废弃，后续只按 Profile/Exporter contract 重新验收。
 
 ## 目标
 

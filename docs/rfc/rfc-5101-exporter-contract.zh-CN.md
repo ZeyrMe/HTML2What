@@ -1,10 +1,12 @@
 # RFC-5101：Exporter 配置、结果与诊断契约
 
-状态：`in-progress`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)  | 替代边界：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-3103、RFC-3303
+状态：`deferred`  | 父 PRD：[P5.1](../prd/p5-1-compatible-markdown.zh-CN.md)（`superseded`） | 新边界：[RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)  | 依赖：RFC-3103、RFC-3303
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5101-exporter-contract.zh-CN.md)
 
 ## 决策摘要
+
+> 状态说明：旧兼容 Markdown 产品目标已被硬分叉废弃。本 RFC 的纯 exporter port、结构化结果和诊断设计可作为历史基础，但尚未按 RFC-6201 的 `ValidatedDocumentProfile` / exporter capability contract 完成重新验收；不得将历史实现记录解释为当前 RFC 已完成。
 
 正式 exporter port 只接受已验证 `DocumentProfile` 与格式配置，返回 output、mediaType、diagnostics 和 capability summary。无效 Profile 在边界失败，不由 renderer 猜测修复。
 

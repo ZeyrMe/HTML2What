@@ -30,15 +30,15 @@
 3. Profile validator 拒绝的输入不会被 exporter 兜底接受。
 4. 失败与降级统计可按 kind 查询。
 
-## 实施验收（2026-09-22）
+## 历史实施证据（2026-09-22）
 
-- RFC-5101、RFC-5102、RFC-5103 均已实现并完成独立验收。
+- RFC-5101、RFC-5102、RFC-5103 曾按兼容目标实现并完成独立验收；这些记录不改变当前 `superseded` 状态。
 - 209 个 Markdown fixture golden 零 diff；compatibility baseline/report 已纳入 fail-closed 门禁。
 - exporter 可脱离 DOM 在 Node 中运行，Profile validator 拒绝的输入不会被 exporter 接受，失败与降级诊断保持结构化输出。
 
 ## 状态说明（2026-09-23）
 
-兼容 Markdown exporter 的代码、测试和 RFC-5101/5102/5103 证据已具备；但 P3.1 与 P4.4 仍处于 `planned`，因此本 PRD 不能越过依赖链标记为 `accepted`。当前状态表示产品化桥接已落地，阶段验收仍需待前置 PRD 正式收口后重审。
+兼容 Markdown exporter 的代码、测试和 RFC-5101/5102/5103 证据已具备，但只作为历史产品边界记录；P3.1 与 P4.4 的旧依赖链也已统一为 `deferred`，不再触发旧兼容目标的补验收。
 
 ## 硬分叉变更（2026-09-23）
 
