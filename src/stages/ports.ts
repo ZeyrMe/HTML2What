@@ -56,7 +56,7 @@ import { recoverCodeFamily } from './recover/code';
 import { mediaRecoverBaseUrl, recoverMediaFamily } from './recover/media';
 import { recoverCalloutFamily } from './recover/callouts';
 import { adoptExternalFootnotes, recoverFootnoteFamily } from './recover/footnotes';
-import { deduplicateMediaImages } from './normalize/media-resources';
+import { deduplicateMediaImages, removeCoverImage } from './normalize/media-resources';
 import { normalizeContent } from './normalize/pipeline';
 import { resolveRelativeUrls } from './normalize/urls';
 import { removeSmallImages } from '../removals/small-images';
@@ -139,7 +139,6 @@ export interface StageHost {
 	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 
 	_log(...args: unknown[]): void;
-	_removeCoverImage(body: Element, metadataImage: string): string | undefined;
 	_stripUnsafeElements(body: HTMLElement | null): boolean;
 	_serializeFallbackBody(): string;
 	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport;
@@ -439,8 +438,9 @@ export function createStagePorts(
 			// resource bridge into the frozen RFC-3102 resource registry.
 			deduplicateMediaImages(contentElement, input.mediaResourceBridge.inputs, host.context.source.url);
 			// Remove cover/hero image that duplicates the metadata image.
-			// If the content image has a higher-resolution srcset URL, upgrade metadata.
-			const bestCoverUrl = host._removeCoverImage(contentElement, input.coverImage.current);
+			// RFC-6201: the cover-removal policy now lives in the
+			// normalize-stage media-resources module.
+			const bestCoverUrl = removeCoverImage(contentElement, input.coverImage.current);
 			if (bestCoverUrl) {
 				input.coverImage.current = bestCoverUrl;
 			}

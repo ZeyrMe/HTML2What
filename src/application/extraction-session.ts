@@ -33,7 +33,6 @@ import {
 } from '../constants';
 import { normalizeExtractorOutput } from '../stages/normalize/pipeline';
 import { resolveRelativeUrls } from '../stages/normalize/urls';
-import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { getElementSelector } from '../stages/find/locate';
 import { findElementBySchemaText } from '../stages/find/schema';
 import { findSmallImages } from '../removals/small-images';
@@ -617,36 +616,6 @@ export class ExtractionSession {
 		const content = (el as HTMLTemplateElement).content;
 		if (content) {
 			while (content.firstChild) content.removeChild(content.firstChild);
-		}
-	}
-
-	/**
-	 * Remove the cover/hero image from content when it matches the page's
-	 * metadata image (og:image). The image is already captured as result.image;
-	 * keeping it inline duplicates information.
-	 * Only removes when the image is not inside a figure with a caption
-	 * (captioned figures are intentional content references).
-	 * Returns the highest-resolution URL from the image's srcset (if available)
-	 * so callers can upgrade the metadata image.
-	 */
-	_removeCoverImage(body: Element, metadataImage: string): string | undefined {
-		if (!metadataImage) return;
-
-		const metaNorm = normalizeMediaSrc(metadataImage);
-
-		for (const img of body.querySelectorAll('img')) {
-			const src = img.getAttribute('src') || '';
-			if (!src || src.startsWith('data:')) continue;
-			if (normalizeMediaSrc(src) !== metaNorm) continue;
-
-			const bestUrl = getLargestImageSrc(img);
-
-			// Don't remove if inside a figure with a caption (intentional content use)
-			const figure = img.closest('figure');
-			if (figure && figure.querySelector('figcaption')) return bestUrl;
-
-			img.remove();
-			return bestUrl;
 		}
 	}
 

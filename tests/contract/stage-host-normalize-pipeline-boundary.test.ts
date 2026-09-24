@@ -17,7 +17,6 @@ const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
 type _HostCapabilities = Pick<
 	StageHost,
 	| '_log'
-	| '_removeCoverImage'
 	| '_stripUnsafeElements'
 	| '_serializeFallbackBody'
 	| 'buildBodyFallbackCanonical'

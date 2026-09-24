@@ -140,6 +140,36 @@ function noVisibleContentBetween(a: Node, b: Node): boolean {
 }
 
 /**
+ * Remove the cover/hero image from content when it matches the page's
+ * metadata image (og:image). The image is already captured as the result
+ * image; keeping it inline duplicates information.
+ * Only removes when the image is not inside a figure with a caption
+ * (captioned figures are intentional content references).
+ * Returns the highest-resolution URL from the image's srcset (if available)
+ * so callers can upgrade the metadata image.
+ */
+export function removeCoverImage(body: Element, metadataImage: string): string | undefined {
+	if (!metadataImage) return;
+
+	const metaNorm = normalizeMediaSrc(metadataImage);
+
+	for (const img of body.querySelectorAll('img')) {
+		const src = img.getAttribute('src') || '';
+		if (!src || src.startsWith('data:')) continue;
+		if (normalizeMediaSrc(src) !== metaNorm) continue;
+
+		const bestUrl = getLargestImageSrc(img);
+
+		// Don't remove if inside a figure with a caption (intentional content use)
+		const figure = img.closest('figure');
+		if (figure && figure.querySelector('figcaption')) return bestUrl;
+
+		img.remove();
+		return bestUrl;
+	}
+}
+
+/**
  * Remove duplicate images within figures and adjacent elements, keeping the
  * highest resolution version. Handles Reader mode and lazy-load hydration
  * creating a second copy alongside the original. Runs in the normalize
