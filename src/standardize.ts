@@ -7,6 +7,7 @@ import { convertDataAsSpans, convertBlockSpans, unwrapBareSpans, standardizeDrop
 import { stripUnwantedAttributes } from './stages/normalize/attributes';
 import { resolveSvgColors } from './stages/normalize/svg';
 import { flattenWrapperElements } from './stages/normalize/flatten';
+import { unwrapSpecialLinks } from './stages/normalize/links';
 import { logDebug } from './utils';
 import { standardizeElements } from './stages/normalize/elements';
 
@@ -72,37 +73,7 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
 		step('unwrapBareSpans', () => unwrapBareSpans(element, debug));
 
-		step('unwrapSpecialLinks', () => {
-			// Unwrap links inside inline code — markdown can't render links in backtick code
-			Array.from(element.querySelectorAll('code a')).forEach(unwrapElement);
-			// Unwrap javascript: links — keep text, remove the link
-			Array.from(element.querySelectorAll('a[href^="javascript:"]')).forEach(unwrapElement);
-			// Restructure links that wrap block content containing a heading (e.g. article cards).
-			// <a href="/x"><h2>Title</h2><p>desc</p></a>
-			// → <h2><a href="/x">Title</a></h2><p>desc</p>
-			// This produces valid HTML that any markdown converter handles correctly.
-			Array.from(element.querySelectorAll('a')).forEach(link => {
-				const href = link.getAttribute('href');
-				if (!href || href.startsWith('#')) return;
-				const heading = Array.from(link.children).find(
-					c => /^H[1-6]$/.test(c.nodeName)
-				) as Element | undefined;
-				if (!heading) return;
-				// Move the href into the heading by wrapping its children in a new <a>
-				const innerLink = doc.createElement('a');
-				innerLink.setAttribute('href', href);
-				while (heading.firstChild) innerLink.appendChild(heading.firstChild);
-				heading.appendChild(innerLink);
-				// Unwrap the outer <a>, leaving the heading and siblings in place
-				unwrapElement(link);
-			});
-			// Unwrap anchor links that wrap headings (e.g. clickable section headers)
-			Array.from(element.querySelectorAll('a[href^="#"]')).forEach(link => {
-				if (link.querySelector('h1, h2, h3, h4, h5, h6')) {
-					unwrapElement(link);
-				}
-			});
-		});
+		step('unwrapSpecialLinks', () => unwrapSpecialLinks(element, doc));
 
 		step('removeObsoleteElements', () => element.querySelectorAll('object, embed, applet').forEach(el => el.remove()));
 		step('removeEmptyElements', () => removeEmptyElements(element, debug));
@@ -138,13 +109,6 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 // lives in ./stages/normalize/attributes (debug passed explicitly; boundary
 // move, algorithm unchanged).
 
-function unwrapElement(el: Element): void {
-	while (el.firstChild) {
-		el.parentNode?.insertBefore(el.firstChild, el);
-	}
-	el.remove();
-}
-
 // RFC-6201 Story C: `resolveSvgColors` and its SVG fallback helpers
 // (`hasStyleProp`, `applySvgFallbackStyles`, `resolveTailwindClasses`) now
 // live in ./stages/normalize/svg (normalize-stage boundary migration); the
@@ -162,3 +126,8 @@ function unwrapElement(el: Element): void {
 // (normalize-stage boundary migration); the algorithm body, DOM operations,
 // processing order, and Date.now timing semantics are unchanged by the move,
 // and debug is passed explicitly. No compatibility alias is kept here.
+// Likewise `unwrapSpecialLinks` (with its private `unwrapElement` helper) now
+// lives in ./stages/normalize/links (normalize-stage boundary migration); the
+// algorithm body, DOM operations, processing order, and link-restructure
+// semantics are unchanged by the move, and doc is passed explicitly. No
+// compatibility alias is kept here.
