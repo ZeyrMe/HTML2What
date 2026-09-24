@@ -164,8 +164,8 @@ export -> ExportResult
 
 分批删除顺序与剩余边界（详见 Story pack）：
 
-1. `website/src/convert.ts`、`website/src/client/parser.ts`、`website/src/client/playground.ts` 与 website docs 已改走公共 `read`/`exportDocument` canonical 边界，worker/playground 不再合成或消费 legacy 响应字段（已完成，专属证据见 `website/tests/convert-canonical.test.ts`、`website/tests/parser-canonical.test.ts`）。
-2. `ExtractionSession` 退役 legacy projection（`src/application/canonical-projection.ts`）、`runAttempt()` facade 与 async compatibility wrapper，只保留基础设施职责（已完成，专属证据见 `tests/contract/rfc-6201-canonical-attempt-fallbacks.test.ts`、`tests/contract/rfc-6201-stage-input.test.ts`）。
+1. `ExtractionSession` 退役 legacy projection（`src/application/canonical-projection.ts`）、`runAttempt()` facade 与 async compatibility wrapper，只保留基础设施职责（已完成，专属证据见 `tests/contract/rfc-6201-canonical-attempt-fallbacks.test.ts`、`tests/contract/rfc-6201-stage-input.test.ts`）。
+2. `website/src/convert.ts`、`website/src/client/parser.ts`、`website/src/client/playground.ts` 与 website docs 已改走公共 `read`/`exportDocument` canonical 边界，worker/playground 不再合成或消费 legacy 响应字段（已完成，专属证据见 `website/tests/convert-canonical.test.ts`、`website/tests/parser-canonical.test.ts`）。
 3. 删除 `src/defuddle.ts` legacy facade 本体及其在 `src/node.ts` 等处的导出残留（已完成；类保留在 `tests/helpers/legacy-facade.ts` 历史测试边界，package exports 契约测试新增静态断言锁定生产零可达）。
 4. 分批迁移/删除 legacy tests 与 fixtures（`tests/helpers/legacy-defuddle.ts`、`tests/schema-fallback.test.ts`、`tests/perf.test.ts`、`tests/integration/engine-takeover.test.ts`、`tests/contract/*-handler*.test.ts` 中的 publicEntry/publicFullEntry 断言等），改用 canonical/golden 等价门禁。
 5. 删除旧 compatibility harness、legacy Markdown compatibility gate、dual-run diff、rollback flag 与旧 release compatibility report（已完成；正常候选版本 release rollback drill 保留，专属证据为 `tests/contract/rfc-6201-legacy-compat-material.test.ts`、`scripts/release/clean-install-smoke.mjs` 与 release checks）。

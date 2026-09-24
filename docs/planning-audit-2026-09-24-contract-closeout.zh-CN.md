@@ -13,7 +13,7 @@
 | 事实面 | 状态 | 结论 |
 | --- | --- | --- |
 | 公共 API | `changed-and-verified` | `read` / `exportDocument` 已是现役入口；旧 `compat` / `full` 不在 exports map |
-| Profile / exporter | `changed-and-verified` | RFC-6201 Story A 的闭集契约、fail-closed 输入和 golden 已验收；`subscript/superscript` 与 `media(video/source/poster)` 语义已补齐 Profile、validator、adapter、exporter capability 和独立契约回归；旧 fixture/golden 仍不作为基线 |
+| Profile / exporter | `changed-and-verified` | RFC-6201 Story A 的闭集契约、fail-closed 输入和 golden 已验收；media（video/source/poster）语义已完成 Profile、validator、adapter、exporter capability 和独立契约回归；subscript/superscript 的代码路径已补齐，但其 fixture/golden、行为矩阵和 capability report 尚未验收，旧 fixture/golden 仍不作为基线 |
 | Source contract | `in-progress` | hard-fork `read` 与公共 `read` 均已把 `SourceDocument` 的 owned document 交给 application extraction；ConversationExtractor 的临时文档也已直接走 canonical `ExtractionSession.runAttemptCanonical()`，不再重入 legacy facade。session 内部仍以 DOM/legacy extractor helper 为主 |
 | Orchestrator | `in-progress` | export port 已输出 `CanonicalStageExport`，五阶段输入已迁移到 DOM-free `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`）；但 find/recover/filter/normalize 仍包装 legacy DOM 算法，属于 Story B/C 的未收口内部迁移 |
 | Legacy retirement | `in-progress` | 生产 `src/public/read.ts`、`src/cli.ts`、ConversationExtractor、`website/src/convert.ts` 与 website client 已不 import `src/defuddle.ts` 或 `DefuddleResponse`；第 5 批已删除旧 compatibility/migration/legacy-new rollback 材料并保留正常 release rollback，当前只剩第 4 批 legacy tests/fixtures 与历史 helper 引用 |

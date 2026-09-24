@@ -2,7 +2,7 @@
 
 > 状态：规划。历史 RFC Story pack 保留为依赖和证据索引；RFC-6201 是当前内部收口主线，拆为 A-D 四个可独立验证的最小执行单元。
 >
-> Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；A/B/C 全部验收后才能进入 RFC 的实现验收。
+> Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；RFC-6201 的 A/B/C/D 全部验收后才能进入 RFC 的实现验收，其他 RFC 按各自 Story pack 的完成条件执行。
 
 当前状态审计见 [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)。历史 Story 的实现记录与正式接受状态分开维护。
 
@@ -28,7 +28,7 @@
 
 本次拆分不是按理想目录凭空切割，而是依据当前职责聚集和测试资产：
 
-- `src/defuddle.ts` 约 95 行，是 legacy facade；主要编排职责已分布在 `src/application/extraction-session.ts`（约 1,549 行）、`src/stages/ports.ts`（约 540 行）和 `src/standardize.ts`（约 1,759 行）。这正是 RFC-6201 要消除的兼容编排分布。
+- 生产 legacy 编排职责已分布在 `src/application/extraction-session.ts`（约 1,549 行）、`src/stages/ports.ts`（约 540 行）和 `src/standardize.ts`（约 1,759 行）；已删除的 `src/defuddle.ts` facade 只以明确标记的历史测试 helper `tests/helpers/legacy-facade.ts` 保留。这正是 RFC-6201 要消除的兼容编排分布。
 - `src/elements/footnotes.ts`、`src/elements/images.ts`、`src/removals/content-patterns.ts` 仍是较大的语义/过滤模块；它们可以迁移为 handler 或 filter bounded context，但必须通过新 Profile contract 验收。
 - exporter 已拆到 `src/exporters/`，Profile 和 validator 已拆到 `src/profile/`；不要重新引入单一 `markdown.ts` 或 DOM-to-string 中间真相。
 - `src/extractor-registry.ts` 管理 28 个 `src/extractors/*` 实现，现有 `contentSelector`、`contentHtml` 与 async API 路径行为不同；因此先建立 SourceDocument，再分批迁移平台。
@@ -40,7 +40,7 @@
 
 | 目标模块 | 当前主要锚点 | 职责 | 禁止反向依赖 |
 | --- | --- | --- | --- |
-| `src/core/input/` | `src/defuddle.ts`、`src/node.ts` | 输入、context、所有权 | exporters、站点 extractor |
+| `src/core/input/` | `src/application/extraction-session.ts`、`src/node.ts` | 输入、context、所有权 | exporters、站点 extractor |
 | `src/core/pipeline/` | `Defuddle.parseInternal` | 阶段契约与 orchestrator | 具体 handler、站点规则 |
 | `src/dom/` | `src/utils/dom.ts`、`src/utils/linkedom-compat.ts` | DOM port 与 adapter | Profile、exporter |
 | `src/stages/find/` | `findMainContent`、`content-boundary.ts` | 正文定位 | exporter |
@@ -131,14 +131,15 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - [RFC-5303 Stories](stories-5303-version-compatibility-policy.zh-CN.md)
 - [RFC-5304 Stories](stories-5304-release-governance.zh-CN.md)
 
-### P6（1 pack / 4 Stories）
+### P6（2 packs / 8 Stories）
 
 - [RFC-6101 Stories](stories-6101-hard-fork-new-engine.zh-CN.md)
+- [RFC-6201 Stories](stories-6201-engine-contract-closeout.zh-CN.md)
 
 ## 完成门禁
 
 - Story A/B/C 分别合并并通过专属测试；禁止只在 RFC 结束时补测。
 - 新测试文件可以在实施时按现有 Vitest 布局微调名称，但测试意图和边界不得弱化。
 - 每个 DOM-facing Story 至少跑 `npm test` 与 `npm run test:jsdom` 的相关子集。
-- 每个行为保持型 Story 必须保持现有 209 个 Markdown golden 零 diff。
+- 对已迁移并纳入新 canonical 基线的行为保持型 Story，必须保持对应 golden 零 diff；尚未迁移的 legacy fixture/golden 在 Story D 第 4 批完成前不作为验收基线，禁止通过修改旧 expected 文件消除差异。
 - 所有 Story 均受禁止 `any`、`noUncheckedIndexedAccess` 和 import boundary 门禁约束。

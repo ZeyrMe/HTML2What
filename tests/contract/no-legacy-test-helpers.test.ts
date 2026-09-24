@@ -22,9 +22,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(__dirname, '../..');
 
 /** Contract tests still pending migration to the canonical contract. */
-const PENDING_CONTRACT_TESTS: readonly string[] = [
-	'math-family-switch.test.ts',
-];
+const PENDING_CONTRACT_TESTS: readonly string[] = [];
 
 function listFiles(dir: string, suffix: string): string[] {
 	const files: string[] = [];
