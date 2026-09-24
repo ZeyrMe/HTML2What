@@ -28,6 +28,17 @@
  *
  * Fail-closed: the handler is total and never throws; reader failures keep
  * the original subtree and report `PIPELINE_RECOVER_FAILED`.
+ *
+ * RFC-6201 incremental batch: the arXiv LaTeXML `ltx_note_outer` removal
+ * and `ltx_ref` link unwrap moved verbatim from the normalize stage
+ * (`src/stages/normalize/elements.ts`) into this footnote-family pass, as
+ * the private helper `recoverLatexmlFootnoteMarks` below. Both cleanup
+ * rules are footnote/cross-reference marks on arXiv LaTeXML output, so
+ * they belong to the footnote family boundary. Behavior is unchanged:
+ * `span.ltx_note_outer` is removed, `a.ltx_ref` is replaced by its full
+ * textContent only when it contains a `span.ltx_ref_tag` (or
+ * `span.ltx_text.ltx_ref_tag`), other `ltx_ref` links are preserved. Both
+ * rules are naturally idempotent (nothing left to match after one pass).
  */
 
 import type { HandlerContext } from '../../handlers/contracts';
@@ -38,6 +49,46 @@ import { StandardDomAdapter } from './standard-dom-adapter';
 export interface FootnoteRecoveryStats {
 	/** Whether the single root-wide handler run reported a change. */
 	readonly processedCount: number;
+}
+
+/**
+ * RFC-6201 batch — arXiv LaTeXML footnote/cross-reference mark cleanup,
+ * migrated verbatim from the normalize stage (`standardizeElements`):
+ *
+ * - Remove hidden `span.ltx_note_outer` spans (CSS display:none on
+ *   arxiv.org); they contain duplicated footnote marks and
+ *   "footnotemark:" text.
+ * - Unwrap `a.ltx_ref` links that contain a `span.ltx_ref_tag` (or
+ *   `span.ltx_text.ltx_ref_tag`) so cross-reference numbers survive:
+ *   the tag spans get stripped to bare spans during attribute stripping,
+ *   but their parent links would be removed by the exact selector
+ *   `a[href^="#"][class*="ref" i]`. Fix by replacing the link with its
+ *   full textContent. Links without a ref tag are preserved.
+ *
+ * Returns the number of LaTeXML marks removed/unwrapped. Naturally
+ * idempotent: after one pass no matching elements remain.
+ */
+function recoverLatexmlFootnoteMarks(root: Element, doc: Document): number {
+	let processedCount = 0;
+
+	const noteOuters = Array.from(root.querySelectorAll('span.ltx_note_outer'));
+	noteOuters.forEach(outer => {
+		outer.remove();
+		processedCount++;
+	});
+
+	const refLinks = Array.from(root.querySelectorAll('a.ltx_ref'));
+	refLinks.forEach(link => {
+		const refTag = link.querySelector('span.ltx_ref_tag, span.ltx_text.ltx_ref_tag');
+		if (refTag) {
+			// Replace the link with just the text content
+			const text = doc.createTextNode(link.textContent || '');
+			link.replaceWith(text);
+			processedCount++;
+		}
+	});
+
+	return processedCount;
 }
 
 /**
@@ -60,5 +111,10 @@ export function recoverFootnoteFamily(root: Element, doc: Document): FootnoteRec
 
 	const view = adapter.view(root);
 	const result = footnoteRecoverHandler.run(view, context);
-	return { processedCount: result.changed ? 1 : 0 };
+
+	// RFC-6201 batch: LaTeXML footnote/cross-reference mark cleanup runs in
+	// the same footnote-family pass (see recoverLatexmlFootnoteMarks).
+	const latexmlMarks = recoverLatexmlFootnoteMarks(root, doc);
+
+	return { processedCount: latexmlMarks + (result.changed ? 1 : 0) };
 }

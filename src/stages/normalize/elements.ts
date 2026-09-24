@@ -21,12 +21,13 @@ const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
  * `standardizeElements` migrated verbatim from `src/standardize.ts` as
  * part of the normalize-stage boundary move. Behavior and DOM operations
  * are unchanged: rule iteration over `ELEMENT_STANDARDIZATION_RULES`,
- * step names (`se:` sub-profile keys included): the LaTeXML equation-table
- * marker collapse, `ltx_note_outer` / `ltx_ref` cleanup, empty-table
+ * step names (`se:` sub-profile keys included): the empty-table
  * removal, single-column layout-table unwrap, video `controls`, and the
  * `lite-youtube` → `iframe` conversion keep their original order.
  * The `code > pre` nesting fix moved to the recover stage
- * (`src/stages/recover/code.ts`, RFC-6201 batch). The module-level `_debug`
+ * (`src/stages/recover/code.ts`) and the arXiv LaTeXML hidden-note removal
+ * and reference-link unwrap moved to the footnote family
+ * (`src/stages/recover/footnotes.ts`), all in RFC-6201 batches. The module-level `_debug`
  * flag was replaced by an explicit `debug` parameter at the move; the
  * algorithm itself is unchanged in this move; replacing it is left for
  * later RFC-6201 work.
@@ -82,32 +83,10 @@ export function standardizeElements(
 	});
 
 	// RFC-6201: the arXiv LaTeXML equation-table collapse moved to the
-	// recover stage (src/stages/recover/math.ts, `recoverMathFamily`);
-	// normalize must not re-own it.
-
-	// arXiv LaTeXML: Remove hidden ltx_note_outer spans (CSS display:none on arxiv.org)
-	// These contain duplicated footnote marks and "footnotemark:" text
-	const noteOuters = Array.from(element.querySelectorAll('span.ltx_note_outer'));
-	noteOuters.forEach(outer => {
-		outer.remove();
-		processedCount++;
-	});
-
-	// arXiv LaTeXML: Unwrap ltx_ref_tag spans so cross-reference numbers are preserved
-	// These spans (e.g. <span class="ltx_text ltx_ref_tag">1</span>) get stripped to bare
-	// spans during attribute stripping, then unwrapped — but their parent <a> links get
-	// removed by the exact selector `a[href^="#"][class*="ref" i]`. Fix by unwrapping the
-	// link and keeping the text inline.
-	const refLinks = Array.from(element.querySelectorAll('a.ltx_ref'));
-	refLinks.forEach(link => {
-		const refTag = link.querySelector('span.ltx_ref_tag, span.ltx_text.ltx_ref_tag');
-		if (refTag) {
-			// Replace the link with just the text content
-			const text = doc.createTextNode(link.textContent || '');
-			link.replaceWith(text);
-			processedCount++;
-		}
-	});
+	// recover stage (src/stages/recover/math.ts, `recoverMathFamily`), and
+	// the LaTeXML hidden-note removal and reference-link unwrap moved to
+	// the footnote family (src/stages/recover/footnotes.ts,
+	// `recoverFootnoteFamily`); normalize must not re-own either.
 
 	// Remove tables with no text and no media in any cell
 	for (const table of Array.from(element.querySelectorAll('table'))) {

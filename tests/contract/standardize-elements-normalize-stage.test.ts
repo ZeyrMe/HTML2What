@@ -45,6 +45,18 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		expect(recoverMathSource).toContain(
 			"'table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'"
 		);
+
+		// RFC-6201 batch: the LaTeXML `ltx_note_outer` removal and `ltx_ref`
+		// unwrap moved to the footnote family (src/stages/recover/footnotes.ts);
+		// normalize must not re-own them.
+		expect(elementsSource).not.toContain('ltx_note_outer');
+		expect(elementsSource).not.toContain('ltx_ref');
+		const recoverFootnotesSource = readFileSync(
+			join(srcRoot, 'stages/recover/footnotes.ts'),
+			'utf8'
+		);
+		expect(recoverFootnotesSource).toContain("span.ltx_note_outer");
+		expect(recoverFootnotesSource).toContain('a.ltx_ref');
 	});
 
 	test('fail-closed: no compatibility alias remains in the pipeline', () => {
@@ -105,15 +117,19 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		expect(root.querySelector('table.ltx_equation')).not.toBeNull();
 	});
 
-	test('behavior: ltx_note_outer spans are removed, ltx_ref links are unwrapped to text', () => {
+	// RFC-6201 batch: the LaTeXML footnote-mark cleanup (ltx_note_outer
+	// removal, ltx_ref unwrap) moved to the recover stage
+	// (src/stages/recover/footnotes.ts); behavior coverage lives in
+	// tests/contract/footnote-family-latexml-switch.test.ts.
+	test('behavior: ltx_note_outer spans and ltx_ref links are no longer touched by the normalize stage', () => {
 		const document = parseDocument(
 			'<div id="root"><span class="ltx_note_outer">footnotemark: 1</span>' +
 				'<a class="ltx_ref" href="#bib"><span class="ltx_text ltx_ref_tag">[1]</span></a></div>'
 		);
 		const root = document.getElementById('root')!;
 		standardizeElements(root, document);
-		expect(root.querySelector('span.ltx_note_outer')).toBeNull();
-		expect(root.querySelector('a.ltx_ref')).toBeNull();
+		expect(root.querySelector('span.ltx_note_outer')).not.toBeNull();
+		expect(root.querySelector('a.ltx_ref')).not.toBeNull();
 		expect(root.textContent).toContain('[1]');
 	});
 
