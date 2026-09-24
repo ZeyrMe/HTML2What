@@ -1,6 +1,15 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-facade';
 import { parseDocument } from './helpers';
+import { exportDocument, read } from '../src/hard-fork';
+
+async function canonicalHtml(html: string): Promise<string> {
+	const url = 'https://schema-fallback.example/article';
+	const result = await read(parseDocument(html, url), { url });
+	if (result.status !== 'success') throw new Error(`canonical read failed: ${result.error.code}`);
+	const exported = exportDocument(result.profile, { format: 'html' });
+	if (exported.status === 'failure') throw new Error(`canonical export failed: ${exported.error.code}`);
+	return exported.output;
+}
 
 /**
  * Tests for the schema.org text fallback path in parse().
@@ -10,7 +19,7 @@ import { parseDocument } from './helpers';
  * the DOM for the element matching the schema text and returns its HTML.
  */
 describe('Schema.org text fallback', () => {
-	test('uses schema text when it has more words than extracted content', () => {
+	test('uses schema text when it has more words than extracted content', async () => {
 		// Short visible article + longer schema.org text → fallback triggers
 		const html = `
 		<!DOCTYPE html>
@@ -37,15 +46,13 @@ describe('Schema.org text fallback', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const defuddle = new Defuddle(doc);
-		const result = defuddle.parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('This is a much longer post body');
-		expect(result.content).toContain('schema text fallback should kick in');
+		expect(output).toContain('This is a much longer post body');
+		expect(output).toContain('schema text fallback should kick in');
 	});
 
-	test('uses articleBody from schema.org data', () => {
+	test('uses articleBody from schema.org data', async () => {
 		const articleBody = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.';
 
 		const html = `
@@ -71,15 +78,13 @@ describe('Schema.org text fallback', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const defuddle = new Defuddle(doc);
-		const result = defuddle.parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('Lorem ipsum dolor sit amet');
-		expect(result.content).toContain('fugiat nulla pariatur');
+		expect(output).toContain('Lorem ipsum dolor sit amet');
+		expect(output).toContain('fugiat nulla pariatur');
 	});
 
-	test('does not use schema fallback when extracted content has more words', () => {
+	test('does not use schema fallback when extracted content has more words', async () => {
 		const html = `
 		<!DOCTYPE html>
 		<html>
@@ -102,16 +107,14 @@ describe('Schema.org text fallback', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const defuddle = new Defuddle(doc);
-		const result = defuddle.parse();
+		const output = await canonicalHtml(html);
 
 		// Should use the normally extracted content, not the short schema text
-		expect(result.content).toContain('Full Article');
-		expect(result.content).toContain('multiple paragraphs');
+		expect(output).toContain('Full Article');
+		expect(output).toContain('multiple paragraphs');
 	});
 
-	test('falls back to schema text string when no DOM element matches', () => {
+	test('falls back to schema text string when no DOM element matches', async () => {
 		// Schema text that does NOT appear in the DOM at all
 		const schemaText = 'This unique schema text does not appear anywhere in the visible DOM body content. It has enough words to trigger the fallback path. We need quite a few words here to exceed the extracted content word count. Adding more sentences to be safe and ensure we trigger the right code path.';
 
@@ -134,15 +137,13 @@ describe('Schema.org text fallback', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const defuddle = new Defuddle(doc);
-		const result = defuddle.parse();
+		const output = await canonicalHtml(html);
 
 		// When no DOM match, the raw schema text is used
-		expect(result.content).toContain('unique schema text does not appear');
+		expect(output).toContain('unique schema text does not appear');
 	});
 
-	test('schema fallback finds the smallest matching element', () => {
+	test('schema fallback finds the smallest matching element', async () => {
 		const postText = 'This is the target post content with enough words to trigger the schema text fallback mechanism. It needs to be long enough that its word count exceeds whatever the scorer extracted from the page. Adding more sentences here to pad the word count sufficiently.';
 
 		const html = `
@@ -174,18 +175,16 @@ describe('Schema.org text fallback', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const defuddle = new Defuddle(doc);
-		const result = defuddle.parse();
+		const output = await canonicalHtml(html);
 
 		// Should match the target post, not the larger wrapper
-		expect(result.content).toContain('target post content');
+		expect(output).toContain('target post content');
 		// Should NOT include other posts
-		expect(result.content).not.toContain('First post in the feed');
-		expect(result.content).not.toContain('Third post with yet more');
+		expect(output).not.toContain('First post in the feed');
+		expect(output).not.toContain('Third post with yet more');
 	});
 
-	test('schema fallback preserves inline formatting in matched element', () => {
+	test('schema fallback preserves inline formatting in matched element', async () => {
 		const plainText = 'This post has formatted content with bold text and italic text and a link to example site. It needs enough words to trigger the schema fallback path so we keep adding more content here.';
 
 		const html = `
@@ -210,13 +209,11 @@ describe('Schema.org text fallback', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const defuddle = new Defuddle(doc);
-		const result = defuddle.parse();
+		const output = await canonicalHtml(html);
 
 		// Should preserve HTML formatting
-		expect(result.content).toContain('<strong>formatted content</strong>');
-		expect(result.content).toContain('href="https://example.com');
+		expect(output).toContain('<strong>formatted content</strong>');
+		expect(output).toContain('href="https://example.com');
 	});
 });
 
@@ -259,103 +256,95 @@ describe('Schema.org text fallback sanitization', () => {
 		</html>`;
 	}
 
-	test('strips script tags from schema fallback content', () => {
+	test('strips script tags from schema fallback content', async () => {
 		const html = buildSchemaFallbackHtml('<script>alert("xss")</script>');
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('<script');
-		expect(result.content).not.toContain('alert');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('<script');
+		expect(output).not.toContain('alert');
 	});
 
-	test('strips event handlers from schema fallback content', () => {
+	test('strips event handlers from schema fallback content', async () => {
 		const html = buildSchemaFallbackHtml('<img src="x.jpg" onerror="alert(\'xss\')" onclick="steal()">');
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('onerror');
-		expect(result.content).not.toContain('onclick');
-		expect(result.content).not.toContain('alert');
-		expect(result.content).not.toContain('steal');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('onerror');
+		expect(output).not.toContain('onclick');
+		expect(output).not.toContain('alert');
+		expect(output).not.toContain('steal');
 	});
 
-	test('strips style elements from schema fallback content', () => {
+	test('strips style elements from schema fallback content', async () => {
 		const html = buildSchemaFallbackHtml('<style>.x { background: url("https://evil.com/steal") }</style>');
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('<style');
-		expect(result.content).not.toContain('evil.com');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('<style');
+		expect(output).not.toContain('evil.com');
 	});
 
-	test('strips noscript elements from schema fallback content', () => {
+	test('strips noscript elements from schema fallback content', async () => {
 		const html = buildSchemaFallbackHtml('<noscript><img src="https://evil.com/track"></noscript>');
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('<noscript');
-		expect(result.content).not.toContain('evil.com');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('<noscript');
+		expect(output).not.toContain('evil.com');
 	});
 
-	test('preserves iframes with src in schema fallback content', () => {
+	test('maps safe iframe media and drops unsupported embeds', async () => {
 		const html = buildSchemaFallbackHtml(
 			'<iframe src="https://www.youtube.com/embed/abc123" width="560" height="315"></iframe>' +
 			'<iframe src="https://open.spotify.com/embed/track/xyz"></iframe>'
 		);
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).toContain('youtube.com/embed/abc123');
-		expect(result.content).toContain('spotify.com/embed/track/xyz');
+		expect(output).toContain('full post body');
+		expect(output).toContain('youtube.com/watch?v=abc123');
+		expect(output).not.toContain('open.spotify.com/embed/track/xyz');
+		expect(output).not.toContain('<iframe');
 	});
 
-	test('strips srcdoc attribute from iframes in schema fallback content', () => {
+	test('strips srcdoc attribute from iframes in schema fallback content', async () => {
 		const html = buildSchemaFallbackHtml(
 			'<iframe srcdoc="<script>alert(\'xss\')</script>"></iframe>'
 		);
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('srcdoc');
-		expect(result.content).not.toContain('alert');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('srcdoc');
+		expect(output).not.toContain('alert');
 	});
 
-	test('strips object and embed elements from schema fallback content', () => {
+	test('strips object and embed elements from schema fallback content', async () => {
 		const html = buildSchemaFallbackHtml('<object data="https://evil.com/flash.swf"></object><embed src="https://evil.com/plugin">');
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('<object');
-		expect(result.content).not.toContain('<embed');
-		expect(result.content).not.toContain('evil.com');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('<object');
+		expect(output).not.toContain('<embed');
+		expect(output).not.toContain('evil.com');
 	});
 
-	test('strips javascript: URIs from schema fallback content', () => {
+	test('strips javascript: URIs from schema fallback content', async () => {
 		const html = buildSchemaFallbackHtml('<a href="javascript:alert(\'xss\')">click me</a><a href="  javascript:void(0)">spaced</a>');
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('javascript:');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('javascript:');
 	});
 
-	test('strips data:text/html URIs from schema fallback content', () => {
+	test('strips data:text/html URIs from schema fallback content', async () => {
 		const html = buildSchemaFallbackHtml('<img src="data:text/html,<script>alert(1)</script>">');
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('data:text/html');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('data:text/html');
 	});
 
-	test('strips base tag to prevent URL hijacking', () => {
+	test('strips base tag to prevent URL hijacking', async () => {
 		// base tag goes before the article, not inside the dangerous html helper
 		const schemaText = 'This is the full post body with enough words to exceed the short article summary that the content scorer will extract. Adding more sentences here to make sure the word count difference is large enough to reliably trigger the schema text fallback path in the parse method.';
 
@@ -383,14 +372,13 @@ describe('Schema.org text fallback sanitization', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('full post body');
-		expect(result.content).not.toContain('<base');
+		expect(output).toContain('full post body');
+		expect(output).not.toContain('<base');
 	});
 
-	test('schema text string fallback does not contain HTML injection', () => {
+	test('schema text string fallback does not contain HTML injection', async () => {
 		// Schema text that does NOT appear in the DOM → raw text fallback
 		const html = `
 		<!DOCTYPE html>
@@ -409,14 +397,13 @@ describe('Schema.org text fallback sanitization', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).toContain('Safe text');
-		expect(result.content).not.toMatch(/<script/i);
+		expect(output).toContain('Safe text');
+		expect(output).not.toMatch(/<script/i);
 	});
 
-	test('sanitizes markup in the raw schema text fallback', () => {
+	test('sanitizes markup in the raw schema text fallback', async () => {
 		const articleBody =
 			'<img src=x onerror="alert(document.cookie)">' +
 			'<a href="javascript:alert(1)">click</a>' +
@@ -440,12 +427,11 @@ describe('Schema.org text fallback sanitization', () => {
 		</body>
 		</html>`;
 
-		const doc = parseDocument(html);
-		const result = new Defuddle(doc).parse();
+		const output = await canonicalHtml(html);
 
-		expect(result.content).not.toMatch(/onerror/i);
-		expect(result.content).not.toMatch(/onbegin/i);
-		expect(result.content).not.toMatch(/javascript:/i);
-		expect(result.content).toContain('<strong>Real</strong>');
+		expect(output).not.toMatch(/onerror/i);
+		expect(output).not.toMatch(/onbegin/i);
+		expect(output).not.toMatch(/javascript:/i);
+		expect(output).toContain('<strong>Real</strong>');
 	});
 });
