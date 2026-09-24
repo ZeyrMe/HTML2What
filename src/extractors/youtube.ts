@@ -1,5 +1,7 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type {
+	SourceExtractorOptions,
+	SourceExtractorOutput,
+} from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { countWords, CJK_CHAR_RANGES } from '../utils';
 import { buildTranscript } from '../utils/transcript';
@@ -89,13 +91,45 @@ const MOBILE_TRANSCRIPT_SELECTORS: TranscriptSelectors = {
 	chapters: 'timeline-chapter-view-model h3',
 };
 
-export class YoutubeExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document, the effective
+ * URL, and the runner options. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+export class YoutubeExtractor {
+	private document: Document;
+	private url: string;
+	private schemaOrgData?: unknown;
+	private options: SourceExtractorOptions;
 	private videoElement: HTMLVideoElement | null;
 	private inlineJsonCache = new Map<string, unknown>();
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.schemaOrgData = schemaOrgData;
+		this.options = options || {};
 		this.videoElement = document.querySelector('video');
+	}
+
+	/** Fetch through caller-injected fetch or the platform default. */
+	private get fetch(): typeof globalThis.fetch {
+		const fn = this.options.fetch || globalThis.fetch;
+		return fn.bind(globalThis);
+	}
+
+	get sourceDocument(): Document {
+		return this.document;
+	}
+
+	get extractorOptions(): Readonly<SourceExtractorOptions> {
+		return this.options;
+	}
+
+	get schemaData(): unknown {
+		return this.schemaOrgData;
 	}
 
 	canExtract(): boolean {

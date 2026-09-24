@@ -1,12 +1,46 @@
-import { BaseExtractor } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type {
+	SourceExtractorOptions,
+	SourceExtractorOutput,
+} from '../sources/contracts';
 import { escapeHtml, isDangerousUrl } from '../utils/dom';
 import { getString } from '../utils/unknown';
 
 const C2_API = 'https://c2.com/wiki/remodel/pages/';
 
-export class C2WikiExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document, the effective
+ * URL, and the runner options. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+export class C2WikiExtractor {
+	private document: Document;
+	private url: string;
+	private schemaOrgData?: unknown;
+	private options: SourceExtractorOptions;
 	private pageTitle: string | null | undefined;
+
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.schemaOrgData = schemaOrgData;
+		this.options = options || {};
+	}
+
+	/** Fetch through caller-injected fetch or the platform default. */
+	private get fetch(): typeof globalThis.fetch {
+		const fn = this.options.fetch || globalThis.fetch;
+		return fn.bind(globalThis);
+	}
+
+	get extractorOptions(): Readonly<SourceExtractorOptions> {
+		return this.options;
+	}
+
+	get schemaData(): unknown {
+		return this.schemaOrgData;
+	}
 
 	canExtract(): boolean {
 		return false;

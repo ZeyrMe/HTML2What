@@ -1,5 +1,7 @@
-import { BaseExtractor, ExtractorOptions } from './_base';
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type {
+	SourceExtractorOptions,
+	SourceExtractorOutput,
+} from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { buildTranscript, TranscriptSegment, TranscriptResult as BuiltTranscript } from '../utils/transcript';
 import { getArray, getBoolean, getNumber, getPath, getString, isRecord } from '../utils/unknown';
@@ -76,12 +78,40 @@ function parseViewApiData(value: unknown): ViewApiData | undefined {
 	};
 }
 
-export class BilibiliExtractor extends BaseExtractor {
+/**
+ * RFC-6201 incremental migration: this extractor implements the closed
+ * `SourceExtractor` structural contract (src/sources/contracts.ts) directly
+ * and owns only the context it needs — the working document, the effective
+ * URL, and the runner options. It is not a subclass of the legacy base
+ * (`src/extractors/_base.ts`), a base clone, or a compatibility adapter.
+ */
+export class BilibiliExtractor {
 	static transcriptCache = new Map<string, TranscriptResult | null>();
+	private document: Document;
+	private url: string;
+	private schemaOrgData?: unknown;
+	private options: SourceExtractorOptions;
 	private _bvid: string | undefined;
 
-	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) {
-		super(document, url, schemaOrgData, options);
+	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
+		this.document = document;
+		this.url = url;
+		this.schemaOrgData = schemaOrgData;
+		this.options = options || {};
+	}
+
+	/** Fetch through caller-injected fetch or the platform default. */
+	private get fetch(): typeof globalThis.fetch {
+		const fn = this.options.fetch || globalThis.fetch;
+		return fn.bind(globalThis);
+	}
+
+	get extractorOptions(): Readonly<SourceExtractorOptions> {
+		return this.options;
+	}
+
+	get schemaData(): unknown {
+		return this.schemaOrgData;
 	}
 
 	canExtract(): boolean {
