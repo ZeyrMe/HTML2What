@@ -129,8 +129,10 @@ public adapter / CLI / website
 
 ```text
 npm run typecheck
-npm test  # 190 个测试文件 / 1521 个测试全部通过
+npm test  # 191 个测试文件 / 1526 个测试全部通过
 ```
+
+- **`standardize` 兼容门禁已删除（RFC-6201 Story B/C/D 增量，本轮完成）**：公共 `DefuddleOptions`、阶段专用 `CanonicalStageOptions`（`src/stages/canonical-input.ts`）与 `DEFAULT_PARSE_OPTIONS`（`src/application/extraction-session.ts`）均不再声明/播种 `standardize`，`src/stages/ports.ts` 中全部八处 `input.options.standardize` 条件分支（adoptExternalFootnotes、recoverFootnotes、standardizeFootnotes、recoverCallouts、recoverMath、recoverCode、recoverMedia、normalizeContent）已移除，canonical recover/normalize 路径固定执行、步骤名与顺序不变，无兼容 alias。fail-closed 证据 `tests/contract/standardize-option-retirement.test.ts`（锁定公共与 canonical 选项闭集不含该字段、生产 `src` 零读该选项、默认值不再播种，并以空选项运行验证 footnote 标准化仍执行）；release drill 证据因 tarball 变更已用 `npm run release:drill` 重建。typecheck、全量 `npm test`（191 文件 / 1526 测试）与全部 lint 门禁、`npm run release:check` 通过。
 
 - **legacy standardize 编排壳已删除（RFC-6201 Story C/D 增量，本轮完成）**：`src/standardize.ts` 的两个编排函数已逐字迁入 `src/stages/normalize/pipeline.ts` 并更名为 `normalizeContent`/`normalizeExtractorOutput`（步骤、顺序、debug/profile 语义与输出不变，无兼容别名，normalize 模块只向内依赖）；`ExtractionSession` 与 stage ports 改从 normalize/pipeline 接线，`StageHost` 能力与 profile step 名改为 `normalizeContent`；旧文件已删除，生产 `src` 零反向引用，normalize/pipeline 成为唯一 normalize 编排边界——但其算法本体仍是后续替换项。专属验收：`tests/contract/stage-host-normalize-pipeline-boundary.test.ts`（锁定旧文件不存在、pipeline 归属与向内依赖、零生产反向引用、步骤顺序与 extractor cleanup 行为），全量 `npm test`（190 文件 / 1521 测试）与全部 lint 门禁、`npm run release:check`、release drill 证据再生成均通过。
 ```

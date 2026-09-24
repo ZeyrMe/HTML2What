@@ -123,12 +123,6 @@ export interface DefuddleOptions {
 	removeSmallImages?: boolean;
 
 	/**
-	 * Toggle HTML standardization (footnotes, headings, code blocks, etc.)
-	 * Defaults to true
-	 */
-	standardize?: boolean;
-
-	/**
 	 * Toggle content-based pattern removal (read time, boilerplate, article cards)
 	 * Defaults to true
 	 */

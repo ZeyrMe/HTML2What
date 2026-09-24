@@ -40,8 +40,8 @@ export interface CanonicalStageOptions {
 	readonly removeLowScoring?: boolean;
 	readonly removeSmallImages?: boolean;
 	readonly removeContentPatterns?: boolean;
-	readonly standardize?: boolean;
 	readonly profile?: boolean;
+
 }
 
 /** Mutable holder for the cover-image upgrade written by the normalize stage. */

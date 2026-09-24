@@ -92,7 +92,6 @@ const DEFAULT_PARSE_OPTIONS: DefuddleOptions = {
 	removeLowScoring: true,
 	removeSmallImages: true,
 	removeContentPatterns: true,
-	standardize: true,
 	includeReplies: 'extractors'
 };
 

@@ -261,10 +261,8 @@ export function createStagePorts(
 
 			// Pull in footnote sections that live outside the main content element
 			input.profileStep('adoptExternalFootnotes', () => {
-				if (input.options.standardize) {
-					host.adoptExternalFootnotes(contentElement, input.clone);
-					changes.push('external-footnotes');
-				}
+				host.adoptExternalFootnotes(contentElement, input.clone);
+				changes.push('external-footnotes');
 			});
 
 			// RFC-4405 Story C: run the Story B `footnote.recover` handler as an
@@ -274,10 +272,8 @@ export function createStagePorts(
 			// never moves definitions — so the normalize-stage footnote pass below
 			// neither double-runs nor changes existing output.
 			input.profileStep('recoverFootnotes', () => {
-				if (input.options.standardize) {
-					recoverFootnoteFamily(contentElement, input.clone);
-					changes.push('footnotes-recover');
-				}
+				recoverFootnoteFamily(contentElement, input.clone);
+				changes.push('footnotes-recover');
 			});
 
 			// Normalize-stage footnote pass (module: stages/normalize/footnotes.ts):
@@ -286,10 +282,8 @@ export function createStagePorts(
 			// with the hidden-element removal order; only the module ownership moved
 			// to the normalize-stage boundary — output is unchanged.
 			input.profileStep('standardizeFootnotes', () => {
-				if (input.options.standardize) {
-					standardizeFootnotes(contentElement);
-					changes.push('footnotes');
-				}
+				standardizeFootnotes(contentElement);
+				changes.push('footnotes');
 			});
 
 			// RFC-4405 Story C: recover the callout family through the unified
@@ -299,10 +293,8 @@ export function createStagePorts(
 			// still observable and collapsed content has not been deleted by the
 			// hidden filter. This replaces the legacy callout pass.
 			input.profileStep('recoverCallouts', () => {
-				if (input.options.standardize) {
-					recoverCalloutFamily(contentElement, input.clone);
-					changes.push('callouts');
-				}
+				recoverCalloutFamily(contentElement, input.clone);
+				changes.push('callouts');
 			});
 
 			// RFC-4402 Story C: recover the math family through the unified
@@ -310,10 +302,8 @@ export function createStagePorts(
 			// semantic copies are read while they still exist. This replaces the
 			// legacy math branches that used to run in standardizeElements.
 			input.profileStep('recoverMath', () => {
-				if (input.options.standardize) {
-					recoverMathFamily(contentElement, input.clone);
-					changes.push('math');
-				}
+				recoverMathFamily(contentElement, input.clone);
+				changes.push('math');
 			});
 
 			// RFC-4403 Story C: recover the code family through the unified
@@ -324,10 +314,8 @@ export function createStagePorts(
 			// standardizeElements (codeBlockRules, wrapPreformattedCode, the
 			// code > pre nesting fix and mergeAdjacentVersoCodeBlocks).
 			input.profileStep('recoverCode', () => {
-				if (input.options.standardize) {
-					recoverCodeFamily(contentElement, input.clone);
-					changes.push('code');
-				}
+				recoverCodeFamily(contentElement, input.clone);
+				changes.push('code');
 			});
 
 			// RFC-4404 Story C: recover the media family through the unified
@@ -337,20 +325,18 @@ export function createStagePorts(
 			// observable. This replaces the legacy body-level
 			// `_resolveNoscriptImages` pass that used to run in parse().
 			input.profileStep('recoverMedia', () => {
-				if (input.options.standardize) {
-					// RFC-4404 Story C regression fix: resolve recovered URLs against
+				// RFC-4404 Story C regression fix: resolve recovered URLs against
 					// the document `<base href>` when present (same policy as
 					// `resolveRelativeUrls`), not against the raw document URL —
 					// otherwise a lazy/noscript `x1.png` gets frozen against the
 					// page URL instead of the base.
-					const stats = recoverMediaFamily(
-						contentElement,
-						input.clone,
-						host.mediaRecoverBaseUrl(),
-					);
-					input.mediaResourceBridge.inputs = stats.resourceInputs;
-					changes.push('media');
-				}
+				const stats = recoverMediaFamily(
+					contentElement,
+					input.clone,
+					host.mediaRecoverBaseUrl(),
+				);
+				input.mediaResourceBridge.inputs = stats.resourceInputs;
+				changes.push('media');
 			});
 
 			return createRecoveredContent({ root: contentElement, changes }, previous);
@@ -446,9 +432,7 @@ export function createStagePorts(
 			// CSS var() colors through the live window, which working clones lack.
 			// Element factories accept either document.
 			input.profileStep('normalizeContent', () => {
-				if (input.options.standardize) {
-					host.normalizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
-				}
+				host.normalizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
 			});
 
 			// Resolve relative URLs to absolute
