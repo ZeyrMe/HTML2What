@@ -1,6 +1,11 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
+// Load the application extraction chain before the extractors: importing
+// `ConversationExtractor` first would enter the module cycle
+// (_conversation -> extraction-session -> extractor-runtime -> registry ->
+// chatgpt -> _conversation) at the wrong entry and hit a TDZ `extends`.
+import '../src/application/extract';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
+import { canonicalContentHtml } from './helpers';
 import { ConversationExtractor } from '../src/extractors/_conversation';
 import { C2WikiExtractor } from '../src/extractors/c2-wiki';
 import type { ConversationMessage, ConversationMetadata, Footnote } from '../src/types/extractors';
@@ -51,17 +56,17 @@ describe('Extractor output XSS sanitization (GHSA-jg4p-g6xj-4qmf)', () => {
 		// and turn the rest into a real onerror handler.
 		const html = makeXArticleHTML('src="https://example.com/img.jpg" alt=\'x" onerror="alert(1)\'');
 		const doc = parseLinkedomHTML(html, X_URL);
-		const response = await Defuddle(doc, X_URL);
+		const content = await canonicalContentHtml(doc, X_URL);
 
-		assertNoExecutableAttributes(response.content);
+		assertNoExecutableAttributes(content);
 	});
 
 	test('strips javascript: URL injected via X header image src', async () => {
 		const html = makeXArticleHTML('src="javascript:alert(1)" alt="ok"');
 		const doc = parseLinkedomHTML(html, X_URL);
-		const response = await Defuddle(doc, X_URL);
+		const content = await canonicalContentHtml(doc, X_URL);
 
-		assertNoExecutableAttributes(response.content);
+		assertNoExecutableAttributes(content);
 	});
 });
 

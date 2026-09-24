@@ -1,6 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
-import { parseDocument } from './helpers';
+import { parseDocument, canonicalContentHtml } from './helpers';
 
 describe('SVG sanitization', () => {
 	test('strips <style> inside SVG to prevent CSS-based external fetches', async () => {
@@ -21,14 +20,14 @@ describe('SVG sanitization', () => {
 </body>
 </html>`;
 
-		const result = await Defuddle(
+		const result = await canonicalContentHtml(
 			parseDocument(html, 'https://example.com/svg-style'),
 			'https://example.com/svg-style'
 		);
 
-		expect(result.content).not.toContain('@import');
-		expect(result.content).not.toContain('attacker.example');
-		expect(result.content).not.toMatch(/<style\b/i);
+		expect(result).not.toContain('@import');
+		expect(result).not.toContain('attacker.example');
+		expect(result).not.toMatch(/<style\b/i);
 	});
 
 	const SMIL_PAYLOADS: Array<[string, string]> = [
@@ -46,13 +45,13 @@ describe('SVG sanitization', () => {
 			const html = `<!DOCTYPE html><html><head><title>SMIL</title></head>
 <body><article><h1>SMIL</h1>${PARA}${payload}${PARA}</article></body></html>`;
 
-			const result = await Defuddle(
+			const result = await canonicalContentHtml(
 				parseDocument(html, 'https://example.com/smil'),
 				'https://example.com/smil'
 			);
 
-			expect(result.content).not.toMatch(/javascript:/i);
-			expect(result.content).not.toMatch(/<animate|<set\b/i);
+			expect(result).not.toMatch(/javascript:/i);
+			expect(result).not.toMatch(/<animate|<set\b/i);
 		});
 
 		test(`strips SMIL animation from schema.org text fallback: ${name}`, async () => {
@@ -66,13 +65,13 @@ describe('SVG sanitization', () => {
 			})}</script></head>
 <body><main><p>hi</p></main></body></html>`;
 
-			const result = await Defuddle(
+			const result = await canonicalContentHtml(
 				parseDocument(html, 'https://example.com/smil-schema'),
 				'https://example.com/smil-schema'
 			);
 
-			expect(result.content).not.toMatch(/javascript:/i);
-			expect(result.content).not.toMatch(/<animate|<set\b/i);
+			expect(result).not.toMatch(/javascript:/i);
+			expect(result).not.toMatch(/<animate|<set\b/i);
 		});
 	}
 });

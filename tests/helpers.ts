@@ -28,6 +28,29 @@ function parseWithJSDOM(html: string, url?: string): Document {
 
 export const parseDocument = USE_JSDOM ? parseWithJSDOM : parseLinkedomHTML;
 
+/**
+ * RFC-6201 Story D batch 4 — canonical content claim for migrated tests.
+ *
+ * The canonical equivalent of the legacy `DefuddleResponse.content` HTML
+ * string is the hard-fork `read` Profile exported through `exportDocument`
+ * with the `html` format. Failures throw (test-only helper).
+ */
+export async function canonicalContentHtml(
+	input: string | Document,
+	url?: string
+): Promise<string> {
+	const { read, exportDocument } = await import('../src/node');
+	const result = await read(input, url === undefined ? undefined : { url });
+	if (result.status !== 'success') {
+		throw new Error(`canonical read failed: ${result.error.message}`);
+	}
+	const exported = exportDocument(result.profile, { format: 'html' });
+	if (exported.status === 'failure') {
+		throw new Error(`canonical html export failed: ${exported.error.message}`);
+	}
+	return exported.output;
+}
+
 // Attribute insertion order varies across DOM implementations. Parse both
 // sides with the same DOM and sort attributes without dropping their values.
 export function normalizeHtmlAttributes(html: string): string {
