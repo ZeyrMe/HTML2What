@@ -1,0 +1,205 @@
+/**
+ * RFC-6201 find-stage location family (migrated from the extraction
+ * session, src/application/extraction-session.ts).
+ *
+ * Owns the four find-family helpers that historically lived as session
+ * methods — `findMainContent`, `findTableBasedContent`,
+ * `findContentByScoring`, `getElementSelector` — moved verbatim: same
+ * candidate scoring, same table-layout detection, same block-element
+ * fallback, same selector stringification. The only change is ownership and
+ * injection: the DOM-facing inputs (working document, debug/log ports,
+ * selector boundary document) are explicit parameters instead of session
+ * state, so the find stage (src/stages/ports.ts) no longer depends on the
+ * StageHost session surface for location.
+ *
+ * Module constraints:
+ * - Depends only on shared constants, the content scorer, and DOM utility
+ *   helpers; no session, orchestrator, extractor, or exporter imports.
+ * - No host globals (`window`, `document`); every document is injected.
+ */
+
+import {
+	BLOCK_ELEMENTS_SELECTOR,
+	ENTRY_POINT_ELEMENTS
+} from '../../constants';
+import { ContentScorer, type ContentScore } from '../../removals/scoring';
+import { countWords, getComputedStyle } from '../../utils';
+import { getClassName } from '../../utils/dom';
+
+// CSS-special characters that make class names invalid in selectors (Tailwind utilities like sm:pt-[131px])
+const UNSAFE_CSS_CLASS_RE = /[:\[\]()#>~+,]/;
+
+/** Injected find-stage ports: debug gate and structured log sink. */
+export interface FindStageOptions {
+	/** Whether debug logging is enabled (mirrors `session.debug`). */
+	readonly debug: boolean;
+	/** Structured log sink (mirrors `session._log`). */
+	readonly log: (...args: unknown[]) => void;
+}
+
+/**
+ * Locate the main content element: score every entry-point candidate,
+ * fall back to table-based detection or block-element scoring. Returns
+ * `null` when nothing qualifies — the pipeline then takes the sanitized
+ * body fallback (fail-closed, no guessed root).
+ */
+export function findMainContent(doc: Document, options: FindStageOptions): Element | null {
+	// Find all potential content containers
+	const candidates: { element: Element; score: number; selectorIndex: number }[] = [];
+
+	ENTRY_POINT_ELEMENTS.forEach((selector, index) => {
+		const elements = doc.querySelectorAll(selector);
+		elements.forEach(element => {
+			// Base score from selector priority (earlier = higher)
+			let score = (ENTRY_POINT_ELEMENTS.length - index) * 40;
+
+			// Add score based on content analysis
+			score += ContentScorer.scoreElement(element);
+
+			candidates.push({ element, score, selectorIndex: index });
+		});
+	});
+
+	if (candidates.length === 0) {
+		// Fall back to scoring block elements
+		return findContentByScoring(doc);
+	}
+
+	// Sort by score descending
+	candidates.sort((a, b) => b.score - a.score);
+
+	if (options.debug) {
+		options.log('Content candidates:', candidates.map(c => ({
+			element: c.element.tagName,
+			selector: getElementSelector(c.element, doc),
+			score: c.score
+		})));
+	}
+
+	// If we only matched body, try table-based detection
+	const top = candidates[0];
+	if (!top) return findContentByScoring(doc);
+	if (candidates.length === 1 && top.element.tagName.toLowerCase() === 'body') {
+		const tableContent = findTableBasedContent(doc);
+		if (tableContent) {
+			return tableContent;
+		}
+	}
+
+	// If the top candidate contains a child candidate that matched a
+	// higher-priority selector, prefer the most specific (deepest) child.
+	// This prevents e.g. <main> from winning over a contained <article>
+	// just because sibling noise inflates the parent's content score.
+	// Only prefer the child if it has meaningful content (>50 words),
+	// otherwise it may be an empty card element (e.g. related article cards).
+	// Skip this when the parent contains multiple children matching the
+	// same selector — that indicates a listing/portfolio page where the
+	// parent is the real content container.
+	let best = top;
+	for (let i = 1; i < candidates.length; i++) {
+		const child = candidates[i];
+		if (!child) continue;
+		const childWords = countWords(child.element.textContent || '');
+		if (child.selectorIndex < best.selectorIndex && best.element.contains(child.element) && childWords > 50) {
+			// Count how many candidates share this selector index inside
+			// the top element. Use top (not best) as the stable reference
+			// so the check isn't affected by earlier iterations.
+			let siblingsAtIndex = 0;
+			for (const c of candidates) {
+				if (c.selectorIndex === child.selectorIndex && top.element.contains(c.element)) {
+					if (++siblingsAtIndex > 1) break;
+				}
+			}
+			if (siblingsAtIndex > 1) {
+				// Multiple articles/cards inside the parent — it's a listing page
+				continue;
+			}
+			best = child;
+		}
+	}
+	if (best !== top) {
+		return best.element;
+	}
+
+	return top.element;
+}
+
+function findTableBasedContent(doc: Document): Element | null {
+	// First check if this looks like an old-style table-based layout
+	const tables = Array.from(doc.getElementsByTagName('table'));
+	const hasTableLayout = tables.some(table => {
+		const width = parseInt(table.getAttribute('width') || '0');
+		const style = getComputedStyle(table);
+		const tableClass = getClassName(table).toLowerCase();
+		return width > 400 ||
+			(style?.width?.includes('px') && parseInt(style.width) > 400) ||
+			table.getAttribute('align') === 'center' ||
+			tableClass.includes('content') ||
+			tableClass.includes('article') ||
+			// Multi-column layout: a row with 2+ cells where at least one has an explicit width
+			Array.from(table.getElementsByTagName('tr')).some(row => {
+				const cells = Array.from(row.children).filter(c => c.tagName === 'TD');
+				return cells.length >= 2 && cells.some(c => c.getAttribute('width'));
+			});
+	});
+
+	if (!hasTableLayout) {
+		return null; // Don't try table-based extraction for modern layouts
+	}
+
+	const cells = Array.from(doc.getElementsByTagName('td'));
+	const bestCell = ContentScorer.findBestElement(cells);
+	if (!bestCell) return null;
+
+	// If there's more text outside the best cell than inside it,
+	// tables are peripheral (TOC, intro boxes, data tables) — not the
+	// main content container. Fall back to body.
+	const bestCellWords = countWords(bestCell.textContent || '');
+	const bodyWords = countWords((doc.body || doc.documentElement).textContent || '');
+	if (bestCellWords * 2 < bodyWords) {
+		return null;
+	}
+
+	return bestCell;
+}
+
+function findContentByScoring(doc: Document): Element | null {
+	const candidates: ContentScore[] = [];
+
+	doc.querySelectorAll(BLOCK_ELEMENTS_SELECTOR).forEach((element: Element) => {
+		const score = ContentScorer.scoreElement(element);
+		if (score > 0) {
+			candidates.push({ score, element });
+		}
+	});
+
+	if (candidates.length === 0) return null;
+	return candidates.sort((a, b) => b.score - a.score)[0]?.element || null;
+}
+
+/**
+ * Build a descriptive CSS selector for an element, walking up to (but not
+ * including) the boundary document's root element. Class names containing
+ * CSS-special characters are filtered out so the selector stays valid.
+ */
+export function getElementSelector(element: Element, doc: Document): string {
+	const parts: string[] = [];
+	let current: Element | null = element;
+
+	while (current && current !== doc.documentElement) {
+		let selector = current.tagName.toLowerCase();
+		if (current.id) {
+			selector += '#' + current.id;
+		} else if (getClassName(current)) {
+			const safe = getClassName(current).trim().split(/\s+/)
+				.filter(cls => !UNSAFE_CSS_CLASS_RE.test(cls));
+			if (safe.length) {
+				selector += '.' + safe.join('.');
+			}
+		}
+		parts.unshift(selector);
+		current = current.parentElement;
+	}
+
+	return parts.join(' > ');
+}

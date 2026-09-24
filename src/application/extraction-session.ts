@@ -29,16 +29,14 @@ import {
 } from '../sources/extractor-runner';
 import {
 	MOBILE_WIDTH,
-	BLOCK_ELEMENTS_SELECTOR,
-	HIDDEN_EXACT_SKIP_SELECTOR,
-	ENTRY_POINT_ELEMENTS
+	HIDDEN_EXACT_SKIP_SELECTOR
 } from '../constants';
 import { normalizeContent, normalizeExtractorOutput } from '../stages/normalize/pipeline';
 import { FOOTNOTE_SECTION_RE } from '../stages/normalize/footnotes';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
-import { ContentScorer, ContentScore } from '../removals/scoring';
+import { getElementSelector } from '../stages/find/locate';
 import { findSmallImages } from '../removals/small-images';
-import { countWords, countHtmlWords, getComputedStyle } from '../utils';
+import { countWords, countHtmlWords } from '../utils';
 import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassName } from '../utils/dom';
 import { isRecord } from '../utils/unknown';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
@@ -74,9 +72,6 @@ interface ExtractionMetadataSnapshot {
 
 	/** Keys from extractor variables that map into canonical metadata. */
 const STANDARD_VARIABLE_KEYS = new Set(['title', 'author', 'published', 'site', 'description', 'image', 'language']);
-
-// CSS-special characters that make class names invalid in selectors (Tailwind utilities like sm:pt-[131px])
-const UNSAFE_CSS_CLASS_RE = /[:\[\]()#>~+,]/;
 
 // Mirrors the descendant removal list for unsafe-root checks.
 const UNSAFE_ELEMENT_TAGS = new Set([
@@ -457,7 +452,7 @@ export class ExtractionSession {
 			if (bestMatch) {
 				// Re-run the full pipeline with the schema-identified element as the
 				// content root so it benefits from the same cleanup as normal extraction.
-				const selector = this.getElementSelector(bestMatch);
+				const selector = getElementSelector(bestMatch, this.doc);
 				this._log('Schema.org suggests a better content element, retrying with selector:', selector);
 				return this.runAttemptCanonical({ contentSelector: selector });
 			} else {
@@ -754,167 +749,7 @@ export class ExtractionSession {
 		}
 
 		if (!best || bestWords < 30) return undefined;
-		return this.getElementSelector(best);
-	}
-
-	findMainContent(doc: Document): Element | null {
-		// Find all potential content containers
-		const candidates: { element: Element; score: number; selectorIndex: number }[] = [];
-
-		ENTRY_POINT_ELEMENTS.forEach((selector, index) => {
-			const elements = doc.querySelectorAll(selector);
-			elements.forEach(element => {
-				// Base score from selector priority (earlier = higher)
-				let score = (ENTRY_POINT_ELEMENTS.length - index) * 40;
-
-				// Add score based on content analysis
-				score += ContentScorer.scoreElement(element);
-
-				candidates.push({ element, score, selectorIndex: index });
-			});
-		});
-
-		if (candidates.length === 0) {
-			// Fall back to scoring block elements
-			return this.findContentByScoring(doc);
-		}
-
-		// Sort by score descending
-		candidates.sort((a, b) => b.score - a.score);
-
-		if (this.debug) {
-			this._log('Content candidates:', candidates.map(c => ({
-				element: c.element.tagName,
-				selector: this.getElementSelector(c.element),
-				score: c.score
-			})));
-		}
-
-		// If we only matched body, try table-based detection
-		const top = candidates[0];
-		if (!top) return this.findContentByScoring(doc);
-		if (candidates.length === 1 && top.element.tagName.toLowerCase() === 'body') {
-			const tableContent = this.findTableBasedContent(doc);
-			if (tableContent) {
-				return tableContent;
-			}
-		}
-
-		// If the top candidate contains a child candidate that matched a
-		// higher-priority selector, prefer the most specific (deepest) child.
-		// This prevents e.g. <main> from winning over a contained <article>
-		// just because sibling noise inflates the parent's content score.
-		// Only prefer the child if it has meaningful content (>50 words),
-		// otherwise it may be an empty card element (e.g. related article cards).
-		// Skip this when the parent contains multiple children matching the
-		// same selector — that indicates a listing/portfolio page where the
-		// parent is the real content container.
-		let best = top;
-		for (let i = 1; i < candidates.length; i++) {
-			const child = candidates[i];
-			if (!child) continue;
-			const childWords = countWords(child.element.textContent || '');
-			if (child.selectorIndex < best.selectorIndex && best.element.contains(child.element) && childWords > 50) {
-				// Count how many candidates share this selector index inside
-				// the top element. Use top (not best) as the stable reference
-				// so the check isn't affected by earlier iterations.
-				let siblingsAtIndex = 0;
-				for (const c of candidates) {
-					if (c.selectorIndex === child.selectorIndex && top.element.contains(c.element)) {
-						if (++siblingsAtIndex > 1) break;
-					}
-				}
-				if (siblingsAtIndex > 1) {
-					// Multiple articles/cards inside the parent — it's a listing page
-					continue;
-				}
-				best = child;
-			}
-		}
-		if (best !== top) {
-			return best.element;
-		}
-
-		return top.element;
-	}
-
-	private findTableBasedContent(doc: Document): Element | null {
-		// First check if this looks like an old-style table-based layout
-		const tables = Array.from(doc.getElementsByTagName('table'));
-		const hasTableLayout = tables.some(table => {
-			const width = parseInt(table.getAttribute('width') || '0');
-			const style = this.getComputedStyle(table);
-			const tableClass = getClassName(table).toLowerCase();
-			return width > 400 ||
-				(style?.width?.includes('px') && parseInt(style.width) > 400) ||
-				table.getAttribute('align') === 'center' ||
-				tableClass.includes('content') ||
-				tableClass.includes('article') ||
-				// Multi-column layout: a row with 2+ cells where at least one has an explicit width
-				Array.from(table.getElementsByTagName('tr')).some(row => {
-					const cells = Array.from(row.children).filter(c => c.tagName === 'TD');
-					return cells.length >= 2 && cells.some(c => c.getAttribute('width'));
-				});
-		});
-
-		if (!hasTableLayout) {
-			return null; // Don't try table-based extraction for modern layouts
-		}
-
-		const cells = Array.from(doc.getElementsByTagName('td'));
-		const bestCell = ContentScorer.findBestElement(cells);
-		if (!bestCell) return null;
-
-		// If there's more text outside the best cell than inside it,
-		// tables are peripheral (TOC, intro boxes, data tables) — not the
-		// main content container. Fall back to body.
-		const bestCellWords = countWords(bestCell.textContent || '');
-		const bodyWords = countWords((doc.body || doc.documentElement).textContent || '');
-		if (bestCellWords * 2 < bodyWords) {
-			return null;
-		}
-
-		return bestCell;
-	}
-
-	private findContentByScoring(doc: Document): Element | null {
-		const candidates: ContentScore[] = [];
-
-		doc.querySelectorAll(BLOCK_ELEMENTS_SELECTOR).forEach((element: Element) => {
-			const score = ContentScorer.scoreElement(element);
-			if (score > 0) {
-				candidates.push({ score, element });
-			}
-		});
-
-		if (candidates.length === 0) return null;
-		return candidates.sort((a, b) => b.score - a.score)[0]?.element || null;
-	}
-
-	getElementSelector(element: Element): string {
-		const parts: string[] = [];
-		let current: Element | null = element;
-
-		while (current && current !== this.doc.documentElement) {
-			let selector = current.tagName.toLowerCase();
-			if (current.id) {
-				selector += '#' + current.id;
-			} else if (getClassName(current)) {
-				const safe = getClassName(current).trim().split(/\s+/)
-					.filter(cls => !UNSAFE_CSS_CLASS_RE.test(cls));
-				if (safe.length) {
-					selector += '.' + safe.join('.');
-				}
-			}
-			parts.unshift(selector);
-			current = current.parentElement;
-		}
-
-		return parts.join(' > ');
-	}
-
-	private getComputedStyle(element: Element): CSSStyleDeclaration | null {
-		return getComputedStyle(element);
+		return getElementSelector(best, this.doc);
 	}
 
 	// Move footnote sections that live outside the main content element into it.

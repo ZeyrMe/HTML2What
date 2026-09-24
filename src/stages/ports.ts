@@ -48,6 +48,7 @@ import {
 	type StageSourceReference
 } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
+import { findMainContent, getElementSelector } from './find/locate';
 import { standardizeFootnotes } from './normalize/footnotes';
 import { recoverMathFamily } from './recover/math';
 import { recoverCodeFamily } from './recover/code';
@@ -135,7 +136,6 @@ export interface StageHost {
 
 	_log(...args: unknown[]): void;
 	adoptExternalFootnotes(mainContent: Element, root: Document | Element): void;
-	findMainContent(doc: Document): Element | null;
 	_getSchemaText(schemaOrgData: unknown, depth?: number): string;
 	_findElementBySchemaText(root: Element, schemaText: string): Element | null;
 	mediaRecoverBaseUrl(): string | null;
@@ -149,7 +149,6 @@ export interface StageHost {
 	): void;
 	_removeCoverImage(body: Element, metadataImage: string): string | undefined;
 	_stripUnsafeElements(body: HTMLElement | null): boolean;
-	getElementSelector(element: Element): string;
 	countHtmlWords(content: string): number;
 	_serializeFallbackBody(): string;
 	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport;
@@ -185,7 +184,10 @@ export function createStagePorts(
 					host._log('Using contentSelector:', pipeline.options.contentSelector, found ? 'found' : 'not found');
 				}
 				if (!found) {
-					found = host.findMainContent(pipeline.clone);
+					found = findMainContent(pipeline.clone, {
+						debug: host.debug,
+						log: (...args) => host._log(...args)
+					});
 				}
 
 				// If the selected element is inside defuddle extractor output,
@@ -473,7 +475,7 @@ export function createStagePorts(
 			}
 
 			// Neutralizing an unsafe root strips the selector's id/class.
-			const debugSelector = host.debug ? host.getElementSelector(mainContent) : '';
+			const debugSelector = host.debug ? getElementSelector(mainContent, host.doc) : '';
 
 			// Strip dangerous elements and URI attributes from the final output.
 			// Runs unconditionally — the pipeline steps above are all optional, so
