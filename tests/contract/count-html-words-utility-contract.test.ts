@@ -29,9 +29,17 @@ type CountHtmlWordsAbsent = 'countHtmlWords' extends keyof StageHost ? never : t
 const _countHtmlWordsAbsent: CountHtmlWordsAbsent = true;
 void _countHtmlWordsAbsent;
 
+// Compile-time lock (fail-closed): the normalizeContent capability key no
+// longer exists on StageHost either — ports call the normalize-stage
+// pipeline function directly. If the key reappears, this annotation stops
+// compiling because `true` is not assignable to `never`.
+type NormalizeContentAbsent = 'normalizeContent' extends keyof StageHost ? never : true;
+const _normalizeContentAbsent: NormalizeContentAbsent = true;
+void _normalizeContentAbsent;
+
 // Compile-time lock: the StageHost surface is exactly the historical
-// capability set minus countHtmlWords. Any missing, renamed, or added
-// member breaks this annotation.
+// capability set minus countHtmlWords and normalizeContent. Any missing,
+// renamed, or added member breaks this annotation.
 type StageHostKeySet = keyof StageHost;
 type ExpectedStageHostKeys =
 	| 'debug'
@@ -40,7 +48,6 @@ type ExpectedStageHostKeys =
 	| 'context'
 	| 'options'
 	| '_log'
-	| 'normalizeContent'
 	| '_removeCoverImage'
 	| '_stripUnsafeElements'
 	| '_serializeFallbackBody'
@@ -183,7 +190,6 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 			'context',
 			'options',
 			'_log(',
-			'normalizeContent(',
 			'_removeCoverImage(',
 			'_stripUnsafeElements(',
 			'_serializeFallbackBody(',

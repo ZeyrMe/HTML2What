@@ -57,6 +57,7 @@ import { mediaRecoverBaseUrl, recoverMediaFamily } from './recover/media';
 import { recoverCalloutFamily } from './recover/callouts';
 import { adoptExternalFootnotes, recoverFootnoteFamily } from './recover/footnotes';
 import { deduplicateMediaImages } from './normalize/media-resources';
+import { normalizeContent } from './normalize/pipeline';
 import { resolveRelativeUrls } from './normalize/urls';
 import { removeSmallImages } from '../removals/small-images';
 import { removeHiddenElements } from '../removals/hidden';
@@ -138,13 +139,6 @@ export interface StageHost {
 	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 
 	_log(...args: unknown[]): void;
-	normalizeContent(
-		element: Element,
-		metadata: { readonly title: string },
-		doc: Document,
-		debug?: boolean,
-		subProfile?: Record<string, number>
-	): void;
 	_removeCoverImage(body: Element, metadataImage: string): string | undefined;
 	_stripUnsafeElements(body: HTMLElement | null): boolean;
 	_serializeFallbackBody(): string;
@@ -431,7 +425,7 @@ export function createStagePorts(
 			// CSS var() colors through the live window, which working clones lack.
 			// Element factories accept either document.
 			input.profileStep('normalizeContent', () => {
-				host.normalizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
+				normalizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
 			});
 
 			// Resolve relative URLs to absolute

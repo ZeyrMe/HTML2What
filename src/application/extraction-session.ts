@@ -31,7 +31,7 @@ import {
 	MOBILE_WIDTH,
 	HIDDEN_EXACT_SKIP_SELECTOR
 } from '../constants';
-import { normalizeContent, normalizeExtractorOutput } from '../stages/normalize/pipeline';
+import { normalizeExtractorOutput } from '../stages/normalize/pipeline';
 import { resolveRelativeUrls } from '../stages/normalize/urls';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { getElementSelector } from '../stages/find/locate';
@@ -692,22 +692,6 @@ export class ExtractionSession {
 
 		if (!best || bestWords < 30) return undefined;
 		return getElementSelector(best, this.doc);
-	}
-
-	/**
-	 * StageHost capability (five-stage boundary migration): thin wrapper that
-	 * forwards to the normalize-stage pipeline implementation so
-	 * src/stages/ports.ts never imports the application layer or any legacy
-	 * orchestration module directly. Parameters and behavior are unchanged.
-	 */
-	normalizeContent(
-		element: Element,
-		metadata: { readonly title: string },
-		doc: Document,
-		debug: boolean = false,
-		subProfile?: Record<string, number>
-	): void {
-		normalizeContent(element, metadata, doc, debug, subProfile);
 	}
 
 	/**

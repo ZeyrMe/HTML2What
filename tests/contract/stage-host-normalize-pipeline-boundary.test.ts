@@ -8,23 +8,23 @@ import { parseDocument } from '../helpers';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
 const pipelinePath = `${repoRoot}/src/stages/normalize/pipeline.ts`;
+const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
 const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
 
-// Compile-time lock: StageHost must expose a normalizeContent capability with
-// the historical standardizeContent parameter semantics (RFC-6201 Story D
-// rename; no compatibility alias keeps the old name).
-type HostNormalize = StageHost['normalizeContent'];
-type MatchesPipelineSignature = HostNormalize extends (
-	element: Element,
-	metadata: { readonly title: string },
-	doc: Document,
-	debug?: boolean,
-	subProfile?: Record<string, number>
-) => void
-	? true
-	: never;
-const _signatureLock: MatchesPipelineSignature = true;
-void _signatureLock;
+// Compile-time lock: the remaining StageHost capabilities stay in place
+// after the normalizeContent forwarding capability was retired (ports now
+// call the normalize-stage pipeline function directly).
+type _HostCapabilities = Pick<
+	StageHost,
+	| '_log'
+	| '_removeCoverImage'
+	| '_stripUnsafeElements'
+	| '_serializeFallbackBody'
+	| 'buildBodyFallbackCanonical'
+	| 'withExtractorStageCanonical'
+>;
+const _hostCapabilities: _HostCapabilities | undefined = undefined;
+void _hostCapabilities;
 
 describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () => {
 	test('fail-closed: the legacy src/standardize.ts orchestration shell no longer exists', () => {
@@ -71,13 +71,28 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		}
 	});
 
-	test('fail-closed: normalize stage routes through host.normalizeContent with profileStep name normalizeContent', () => {
+	test('fail-closed: StageHost no longer exposes a normalizeContent capability', () => {
+		const portsSource = readFileSync(portsPath, 'utf8');
+		expect(portsSource).not.toMatch(/^\tnormalizeContent\(/m);
+		expect(portsSource).not.toContain('host.normalizeContent');
+	});
+
+	test('fail-closed: normalize stage calls the pipeline function directly with unchanged parameter wiring', () => {
 		const source = readFileSync(portsPath, 'utf8');
-		expect(source).toContain('host.normalizeContent(');
+		expect(source).toMatch(/import\s*\{\s*normalizeContent\s*\}\s*from\s*'\.\/normalize\/pipeline'/);
+		expect(source).toContain(
+			"normalizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined)"
+		);
 		expect(source).toContain("input.profileStep('normalizeContent'");
 		expect(source).not.toContain('host.standardizeContent');
 		expect(source).not.toContain("profileStep('standardizeContent'");
 		expect(source).not.toMatch(/from\s+'\.\.\/standardize'/);
+	});
+
+	test('fail-closed: the extraction session no longer defines a normalizeContent forwarding method', () => {
+		const source = readFileSync(sessionPath, 'utf8');
+		expect(source).not.toMatch(/\tnormalizeContent\(/);
+		expect(source).not.toMatch(/normalizeContent\(element, metadata/);
 	});
 
 	test('behavior: normalizeContent runs the steps in the locked order (non-debug)', () => {
@@ -114,6 +129,49 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 				expect(position, `${expected[index]} must come after ${expected[index - 1]}`).toBeGreaterThan(positions[index - 1]!);
 			}
 		}
+	});
+
+	test('behavior: normalizeContent normalizes markup and honors debug mode', () => {
+		const document = parseDocument(
+			'<body><div id="x"><p><!-- c -->a<object></object></p><h2>End</h2></div></body>'
+		);
+		const root = document.getElementById('x')!;
+		normalizeContent(root, { title: 'T' }, document);
+		expect(root.querySelector('object')).toBeNull();
+		expect(root.querySelector('h2')).toBeNull();
+
+		const debugDoc = parseDocument(
+			'<body><div id="y"><p>b</p><object></object></div></body>'
+		);
+		const debugRoot = debugDoc.getElementById('y')!;
+		normalizeContent(debugRoot, { title: 'T' }, debugDoc, true);
+		// Debug mode keeps the destructive passes (obsolete-element removal,
+		// div flattening) off so the structure stays inspectable.
+		expect(debugRoot.querySelector('object')).not.toBeNull();
+	});
+
+	test('behavior: normalizeContent wires subProfile into its internal step names', () => {
+		const document = parseDocument(
+			'<body><div id="x"><p>a</p><object></object></div></body>'
+		);
+		const root = document.getElementById('x')!;
+		const subProfile: Record<string, number> = {};
+		normalizeContent(root, { title: 'T' }, document, false, subProfile);
+		expect(Object.keys(subProfile).length).toBeGreaterThan(0);
+		expect(Object.keys(subProfile)).toContain('standardizeDropCaps');
+		expect(Object.keys(subProfile)).toContain('removeObsoleteElements');
+		for (const duration of Object.values(subProfile)) {
+			expect(duration).toBeGreaterThanOrEqual(0);
+		}
+	});
+
+	test('behavior: ports normalize stage keeps profileStep names and order (normalizeContent before resolveRelativeUrls)', () => {
+		const source = readFileSync(portsPath, 'utf8');
+		const normalizeIdx = source.indexOf("input.profileStep('normalizeContent'");
+		const resolveIdx = source.indexOf("input.profileStep('resolveRelativeUrls'");
+		expect(normalizeIdx).toBeGreaterThanOrEqual(0);
+		expect(resolveIdx).toBeGreaterThanOrEqual(0);
+		expect(normalizeIdx).toBeLessThan(resolveIdx);
 	});
 
 	test('behavior: normalizeExtractorOutput strips extractor attributes, skips empty removal in debug', () => {
