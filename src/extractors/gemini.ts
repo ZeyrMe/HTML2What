@@ -1,6 +1,6 @@
 import { ConversationExtractor } from './_conversation';
 import { ExtractorOptions } from './_base';
-import { ConversationMessage, ConversationMetadata, Footnote } from '../types/extractors';
+import { ConversationMessage, ConversationMetadata, Footnote } from './conversation-contracts';
 import { parseHTML, serializeHTML, escapeHtml } from '../utils/dom';
 
 export class GeminiExtractor extends ConversationExtractor {

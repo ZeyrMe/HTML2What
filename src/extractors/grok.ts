@@ -1,6 +1,6 @@
 import { ConversationExtractor } from './_conversation';
 import { ExtractorOptions } from './_base';
-import { ConversationMessage, ConversationMetadata, Footnote } from '../types/extractors';
+import { ConversationMessage, ConversationMetadata, Footnote } from './conversation-contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 
 export class GrokExtractor extends ConversationExtractor {

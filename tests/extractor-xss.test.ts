@@ -8,7 +8,7 @@ import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
 import { canonicalContentHtml } from './helpers';
 import { ConversationExtractor } from '../src/extractors/_conversation';
 import { C2WikiExtractor } from '../src/extractors/c2-wiki';
-import type { ConversationMessage, ConversationMetadata, Footnote } from '../src/types/extractors';
+import type { ConversationMessage, ConversationMetadata, Footnote } from '../src/extractors/conversation-contracts';
 
 // Regression test for GHSA-jg4p-g6xj-4qmf: XSS via unescaped attribute
 // interpolation in site extractors. Extractor output is built from template

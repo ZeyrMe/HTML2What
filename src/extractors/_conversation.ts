@@ -1,6 +1,6 @@
 import { BaseExtractor } from './_base';
 import { ExtractionSession } from '../application/extraction-session';
-import { ConversationMessage, ConversationMetadata, Footnote } from '../types/extractors';
+import { ConversationMessage, ConversationMetadata, Footnote } from './conversation-contracts';
 import type { SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, escapeHtml } from '../utils/dom';
 

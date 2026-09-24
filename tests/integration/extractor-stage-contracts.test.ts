@@ -3,7 +3,7 @@ import { createApplicationExtraction } from '../../src/application/extract';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
 import { adaptExtractorSource } from '../../src/sources/extractor-stage';
-import type { ExtractorResult } from '../../src/types/extractors';
+import type { SourceExtractorOutput } from '../../src/sources/contracts';
 import { parseDocument } from '../helpers';
 
 const URL_ = 'https://stage-contract.example/article';
@@ -14,7 +14,7 @@ class SelectorFixtureExtractor extends BaseExtractor {
 		return true;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return {
 			content: '',
 			contentHtml: '<article>HTML path must not win</article>',
@@ -32,7 +32,7 @@ class HtmlFixtureExtractor extends BaseExtractor {
 		return true;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return {
 			content: '',
 			contentHtml: `<article data-defuddle><p>${LONG_TEXT}</p><img src="javascript:alert(1)" onerror="alert(1)"></article>`,
@@ -49,7 +49,7 @@ class MissingSelectorFixtureExtractor extends BaseExtractor {
 		return true;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return {
 			content: '',
 			contentHtml: '<article>HTML fallback must not win</article>',
@@ -67,7 +67,7 @@ class InvalidSelectorFixtureExtractor extends BaseExtractor {
 		return true;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return {
 			content: '',
 			contentHtml: '<article>HTML fallback must not win</article>',

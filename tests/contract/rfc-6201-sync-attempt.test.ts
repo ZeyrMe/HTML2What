@@ -8,14 +8,14 @@ import { ExtractionSession } from '../../src/application/extraction-session';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
-import type { ExtractorResult } from '../../src/types/extractors';
+import type { SourceExtractorOutput } from '../../src/sources/contracts';
 
 class CanonicalHtmlExtractor extends BaseExtractor {
 	canExtract(): boolean {
 		return true;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return {
 			content: '',
 			contentHtml: '<article><p>Extractor canonical body</p></article>',

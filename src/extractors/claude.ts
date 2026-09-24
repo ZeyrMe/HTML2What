@@ -1,6 +1,6 @@
 import { ConversationExtractor } from './_conversation';
 import { ExtractorOptions } from './_base';
-import { ConversationMessage, ConversationMetadata } from '../types/extractors';
+import { ConversationMessage, ConversationMetadata } from './conversation-contracts';
 import { serializeHTML } from '../utils/dom';
 
 export class ClaudeExtractor extends ConversationExtractor {

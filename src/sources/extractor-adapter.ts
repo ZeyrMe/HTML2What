@@ -1,8 +1,8 @@
 /**
  * RFC-4101 Story C — legacy extractor source adapter.
  *
- * Maps a legacy site extractor's `ExtractorResult` into the unified
- * `SourceDocument` boundary:
+ * Maps a legacy site extractor's `SourceExtractorOutput` (the legacy result
+ * shape) into the unified `SourceDocument` boundary:
  *
  * - `contentHtml` output: the HTML string is parsed through an *injected*
  *   safe parse port into a fresh, privately owned working document, which
@@ -80,7 +80,8 @@ const MAX_SELECTOR_PROVENANCE_LENGTH = 256;
 
 /**
  * Input for the legacy extractor source adapter.
- * - `extracted`: the legacy `ExtractorResult`-shaped object.
+ * - `extracted`: the legacy extractor-output-shaped object
+ *   (`SourceExtractorOutput`).
  * - `effectiveUrl`/`urlSource`: from the entry processing context, verbatim.
  * - `parseHtml`: injected inert parse port (see `SafeHtmlParsePort`).
  * - `extractorId`: optional stable extractor name for provenance.
@@ -241,7 +242,7 @@ function createExtractorSourceUnchecked(
 	// Extractor result shape.
 	const rawExtracted = record['extracted'];
 	if (!isRecord(rawExtracted)) {
-		return failure('wrong-type', 'extracted must be an ExtractorResult-shaped object', 'extracted');
+		return failure('wrong-type', 'extracted must be an extractor-output-shaped object', 'extracted');
 	}
 	const rawContentSelector = rawExtracted['contentSelector'];
 	if (

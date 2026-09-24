@@ -16,13 +16,13 @@ import { isCanonicalStageExport } from '../../src/application/contracts/canonica
 import { createApplicationExtraction } from '../../src/application/extract';
 import { ExtractorRegistry } from '../../src/extractor-registry';
 import { BaseExtractor } from '../../src/extractors/_base';
-import type { ExtractorResult } from '../../src/types/extractors';
+import type { SourceExtractorOutput } from '../../src/sources/contracts';
 
 class BrokenExtractor extends BaseExtractor {
 	canExtract(): boolean {
 		return true;
 	}
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		throw new Error('boom');
 	}
 }

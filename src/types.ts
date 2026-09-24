@@ -168,16 +168,3 @@ export interface DefuddleOptions {
 	 */
 	fetch?: typeof globalThis.fetch;
 }
-
-export interface ExtractorVariables {
-	[key: string]: string;
-}
-
-export interface ExtractedContent {
-	title?: string;
-	author?: string;
-	published?: string;
-	content?: string;
-	contentHtml?: string;
-	variables?: ExtractorVariables;
-} 

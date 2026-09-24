@@ -1,41 +1,20 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { SourceExtractorOutput } from '../../src/sources/contracts';
+import type {
+	ConversationMessage,
+	ConversationMetadata,
+	Footnote
+} from '../../src/extractors/conversation-contracts';
 
-/** Legacy result-shape types that only the source layer contract carries now. */
-const FORBIDDEN_LEGACY_RESULT_TYPES = new Set([
-	'ExtractorResult',
-	'ExtractorVariables',
-	'ExtractedContent'
-]);
+const LEGACY_MODULE_PATH = 'src/types/extractors.ts';
 
-/** Business types concrete extractors may still import from the legacy module. */
-const ALLOWED_LEGACY_BUSINESS_TYPES = new Set([
-	'ConversationMessage',
-	'ConversationMetadata',
-	'Footnote'
-]);
-
-function listExtractorFiles(dir: string): string[] {
+function listTsFiles(dir: string): string[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
 		const full = `${dir}/${entry.name}`;
-		if (entry.isDirectory()) return listExtractorFiles(full);
+		if (entry.isDirectory()) return listTsFiles(full);
 		return entry.isFile() && entry.name.endsWith('.ts') ? [full] : [];
 	});
-}
-
-/** Named bindings imported from `../types/extractors` in a source file. */
-function legacyTypeImports(source: string): string[] {
-	const imported: string[] = [];
-	const importPattern = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*['"]\.\.\/types\/extractors['"]/g;
-	let match: RegExpExecArray | null;
-	while ((match = importPattern.exec(source)) !== null) {
-		for (const raw of (match[1] ?? '').split(',')) {
-			const name = raw.trim().replace(/^type\s+/, '');
-			if (name) imported.push(name);
-		}
-	}
-	return imported;
 }
 
 describe('BaseExtractor source-contract dependency narrowing', () => {
@@ -71,30 +50,66 @@ describe('BaseExtractor source-contract dependency narrowing', () => {
 	});
 });
 
-describe('Concrete extractor source-contract dependency narrowing', () => {
-	test('no concrete extractor imports legacy result types from ../types/extractors', () => {
+describe('Legacy extractor types module deletion (RFC-6201)', () => {
+	test('src/types/extractors.ts no longer exists', () => {
+		expect(existsSync(new URL(`../../${LEGACY_MODULE_PATH}`, import.meta.url))).toBe(false);
+	});
+
+	test('no production source file imports the legacy module path', () => {
 		const violations: string[] = [];
-		for (const file of listExtractorFiles(new URL('../../src/extractors', import.meta.url).pathname)) {
+		for (const file of listTsFiles(new URL('../../src', import.meta.url).pathname)) {
 			const source = readFileSync(file, 'utf8');
-			for (const name of legacyTypeImports(source)) {
-				if (FORBIDDEN_LEGACY_RESULT_TYPES.has(name)) {
-					violations.push(`${file} imports legacy result type ${name}`);
-				}
+			if (/from\s+['"][^'"]*types\/extractors['"]/.test(source)) {
+				violations.push(`${file} imports the legacy module path`);
+			}
+			if (/\bExtractorResult\b|\bExtractorVariables\b|\bExtractedContent\b/.test(source)) {
+				violations.push(`${file} references a deleted legacy result type`);
 			}
 		}
 		expect(violations).toEqual([]);
 	});
 
-	test('concrete extractors only import business types from ../types/extractors', () => {
+	test('no concrete extractor references the legacy module path or deleted types', () => {
 		const violations: string[] = [];
-		for (const file of listExtractorFiles(new URL('../../src/extractors', import.meta.url).pathname)) {
+		for (const file of listTsFiles(new URL('../../src/extractors', import.meta.url).pathname)) {
 			const source = readFileSync(file, 'utf8');
-			for (const name of legacyTypeImports(source)) {
-				if (!ALLOWED_LEGACY_BUSINESS_TYPES.has(name)) {
-					violations.push(`${file} imports unexpected binding ${name}`);
-				}
+			if (source.includes('types/extractors')) {
+				violations.push(`${file} references the legacy module path`);
+			}
+			if (/\bExtractorResult\b|\bExtractorVariables\b|\bExtractedContent\b/.test(source)) {
+				violations.push(`${file} references a deleted legacy result type`);
 			}
 		}
 		expect(violations).toEqual([]);
+	});
+});
+
+describe('Conversation extractor-local contracts', () => {
+	test('conversation business types are importable from the extractor-local contract module', async () => {
+		const contracts = await import('../../src/extractors/conversation-contracts');
+		expect(typeof contracts).toBe('object');
+		const message: ConversationMessage = {
+			author: 'user',
+			content: 'hello',
+			metadata: { role: 'user' }
+		};
+		const metadata: ConversationMetadata = {
+			title: 't',
+			site: 's',
+			url: 'https://example.com/c',
+			messageCount: 1
+		};
+		const footnote: Footnote = { url: 'https://example.com', text: 'note' };
+		expect(message.author).toBe('user');
+		expect(metadata.messageCount).toBe(1);
+		expect(footnote.text).toBe('note');
+	});
+
+	test('conversation extractors import business types from the local contract module', () => {
+		const conversationExtractors = ['_conversation.ts', 'chatgpt.ts', 'claude.ts', 'gemini.ts', 'grok.ts'];
+		for (const name of conversationExtractors) {
+			const source = readFileSync(new URL(`../../src/extractors/${name}`, import.meta.url), 'utf8');
+			expect(source).toContain("from './conversation-contracts'");
+		}
 	});
 });
