@@ -344,6 +344,7 @@ export const PROFILE_NODE_KINDS = Object.freeze([
 	"mathBlock",
 	"table",
 	"figure",
+	"media",
 	"callout",
 	"thematicBreak",
 	"emphasis",

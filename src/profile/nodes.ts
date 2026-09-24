@@ -272,6 +272,7 @@ export type ProfileBlockNode =
 	| ProfileMathBlockNode
 	| ProfileTableNode
 	| ProfileFigureNode
+	| ProfileMediaNode
 	| ProfileCalloutNode
 	| ProfileThematicBreakNode
 	| ProfileUnknownBlockNode;
@@ -415,6 +416,33 @@ export interface ProfileThematicBreakNode extends ProfileNodeBase {
 }
 
 /**
+ * One media source candidate (the `<video src>` attribute or one nested
+ * `<source>` element). `src` is the adapter-provided safe semantic string,
+ * stored verbatim; `type` is MIME-type evidence from the source element,
+ * omitted when the source carries none.
+ */
+export interface ProfileMediaSource {
+	readonly src: string;
+	readonly type?: string;
+}
+
+/**
+ * A block-level media element (RFC-6201 canonical media contract). The
+ * initial closed set covers exactly `video`; `sources` is the fail-closed
+ * ordered candidate list (a media element with zero admissible sources is
+ * never built), `poster` is the sanitized poster-frame URL (omitted when
+ * absent or rejected), and `controls` is the boolean controls-evidence
+ * flag. No arbitrary DOM attributes ever cross into the node.
+ */
+export interface ProfileMediaNode extends ProfileNodeBase {
+	readonly kind: "media";
+	readonly mediaKind: "video";
+	readonly sources: readonly ProfileMediaSource[];
+	readonly poster?: string;
+	readonly controls: boolean;
+}
+
+/**
  * The Profile node algebra. Story A shipped the primitives, Story B the
  * block kinds and Story C the inline kinds, so this union is now the
  * complete RFC-3101 initial closed set. Exhaustive switches over it must
@@ -436,6 +464,7 @@ export type ProfileNode =
 	| ProfileMathBlockNode
 	| ProfileTableNode
 	| ProfileFigureNode
+	| ProfileMediaNode
 	| ProfileCalloutNode
 	| ProfileThematicBreakNode
 	| ProfileEmphasisNode
@@ -465,6 +494,7 @@ export type ProfileNodeKind =
 	| "mathBlock"
 	| "table"
 	| "figure"
+	| "media"
 	| "callout"
 	| "thematicBreak"
 	| "emphasis"
@@ -976,6 +1006,33 @@ export function createThematicBreakNode(
 }
 
 /**
+ * Create a frozen media node. `sources` is copied and frozen entry-by-entry;
+ * callers must not pass an empty list (the canonicalizer drops a media
+ * element with no admissible source instead of building an empty node).
+ * `poster` is omitted when unknown.
+ */
+export function createMediaNode(
+	id: NodeId,
+	mediaKind: "video",
+	sources: readonly ProfileMediaSource[],
+	controls: boolean,
+	poster?: string,
+	location?: ProfileSourceLocation,
+): ProfileMediaNode {
+	const node: ProfileMediaNode = {
+		kind: "media",
+		id,
+		mediaKind,
+		controls,
+		sources: Object.freeze(sources.map((source) => Object.freeze({ ...source }))),
+	};
+	const withPoster = poster === undefined ? node : { ...node, poster };
+	return Object.freeze(
+		location === undefined ? withPoster : { ...withPoster, location },
+	);
+}
+
+/**
  * Exhaustiveness gate for Profile node switches. In a switch that covers
  * every {@link ProfileNodeKind} member, the `default` branch sees `never`, so
  * calling this helper there type-checks. Adding a kind without handling it
@@ -1013,6 +1070,7 @@ export function normalizeProfileNodeKind(
 		case "mathBlock":
 		case "table":
 		case "figure":
+		case "media":
 		case "callout":
 		case "thematicBreak":
 		case "emphasis":
@@ -1052,6 +1110,7 @@ const PROFILE_NODE_KIND_LIST = [
 	"mathBlock",
 	"table",
 	"figure",
+	"media",
 	"callout",
 	"thematicBreak",
 	"emphasis",
@@ -1096,6 +1155,7 @@ export function isProfileNodeKind(value: string): value is ProfileNodeKind {
 		case "mathBlock":
 		case "table":
 		case "figure":
+		case "media":
 		case "callout":
 		case "thematicBreak":
 		case "emphasis":

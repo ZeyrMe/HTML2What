@@ -629,6 +629,7 @@ const BLOCK_SLOT_KINDS: ReadonlySet<string> = new Set([
 	"mathBlock",
 	"table",
 	"figure",
+	"media",
 	"callout",
 	"thematicBreak",
 	"unknownBlock",
@@ -730,6 +731,16 @@ const KIND_PROPERTIES: Readonly<Record<ProfileNodeKind, readonly string[]>> = {
 	mathBlock: ["kind", "id", "location", "value", "provenanceRefs"],
 	table: ["kind", "id", "location", "header", "rows", "provenanceRefs"],
 	figure: ["kind", "id", "location", "children", "caption", "provenanceRefs"],
+	media: [
+		"kind",
+		"id",
+		"location",
+		"mediaKind",
+		"sources",
+		"poster",
+		"controls",
+		"provenanceRefs",
+	],
 	callout: [
 		"kind",
 		"id",
@@ -1054,6 +1065,77 @@ function validateNodeByKind(
 			checkOptionalString(record, "alt", path, issues);
 			checkOptionalString(record, "title", path, issues);
 			break;
+		case "media": {
+			const mediaKind = propertyOf(record, "mediaKind");
+			if (mediaKind !== "video") {
+				issues.push(
+					issue(
+						"invalid-field-type",
+						`${path}/mediaKind`,
+						"field 'mediaKind' must be the closed value 'video'",
+					),
+				);
+			}
+			const sources = propertyOf(record, "sources");
+			if (!Array.isArray(sources) || sources.length === 0) {
+				issues.push(
+					issue(
+						"invalid-field-type",
+						`${path}/sources`,
+						"field 'sources' must be a non-empty array of media source objects",
+					),
+				);
+			} else {
+				for (const [index, source] of sources.entries()) {
+					const sourcePath = `${path}/sources/${index}`;
+					const sourceRecord = asRecord(source);
+					if (sourceRecord === undefined) {
+						issues.push(
+							issue(
+								"invalid-field-type",
+								sourcePath,
+								"media source must be an object",
+							),
+						);
+						continue;
+					}
+					checkClosedProperties(
+						sourceRecord,
+						["src", "type"],
+						sourcePath,
+						"a media source",
+						issues,
+					);
+					checkUrlField(sourceRecord, "src", sourcePath, issues);
+					checkOptionalString(sourceRecord, "type", sourcePath, issues);
+				}
+			}
+			const poster = propertyOf(record, "poster");
+			if (poster !== undefined) {
+				if (typeof poster === "string") {
+					checkUrlField(record, "poster", path, issues);
+				} else {
+					issues.push(
+						issue(
+							"invalid-field-type",
+							`${path}/poster`,
+							"field 'poster' must be a string",
+						),
+					);
+				}
+			}
+			const controls = propertyOf(record, "controls");
+			if (typeof controls !== "boolean") {
+				issues.push(
+					issue(
+						"invalid-field-type",
+						`${path}/controls`,
+						"field 'controls' must be a boolean",
+					),
+				);
+			}
+			break;
+		}
 		case "footnoteRef": {
 			const reference = propertyOf(record, "reference");
 			if (reference === undefined) {
@@ -1099,6 +1181,7 @@ const ALL_NODE_KINDS: ReadonlySet<string> = new Set<string>([
 	"mathBlock",
 	"table",
 	"figure",
+	"media",
 	"callout",
 	"thematicBreak",
 	"emphasis",

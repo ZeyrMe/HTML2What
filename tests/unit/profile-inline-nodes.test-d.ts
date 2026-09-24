@@ -35,6 +35,7 @@ if (result.ok) {
 			case 'mathBlock':
 			case 'table':
 			case 'figure':
+			case 'media':
 			case 'callout':
 			case 'thematicBreak':
 			case 'emphasis':

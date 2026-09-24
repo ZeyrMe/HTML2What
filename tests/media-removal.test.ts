@@ -1,13 +1,11 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
+import { read } from '../src/hard-fork/node';
+import { exportDocument } from '../src/hard-fork/export';
 import { parseDocument } from './helpers';
 
 /**
- * RFC-6201 Story D batch 4 audit: NOT migrated. The canonical Profile
- * canonicalizer treats `video`/`source` as a transparent passthrough (no
- * inline children survive), so the "media source is preserved" assertion has
- * no faithful `read` -> `exportDocument` equivalent yet. Stays on the legacy
- * helper until the canonical media-preservation contract lands.
+ * RFC-6201 canonical media contract: video/source evidence is represented by
+ * a closed Profile media node and rendered only through exporters.
  */
 
 describe('Media removal', () => {
@@ -18,7 +16,7 @@ describe('Media removal', () => {
 <body>
 <article>
 <h1>Video With Source</h1>
-<p>This article includes a real video element that uses nested source tags instead of a src attribute on the video element itself.</p>
+<p>This article includes a real video element that uses nested source tags instead of a src attribute on the video element itself. The surrounding prose is intentionally substantial so the player is part of the article body rather than a short pre-content widget.</p>
 <video controls poster="https://example.com/poster.jpg">
 	<source src="https://example.com/video.mp4" type="video/mp4">
 </video>
@@ -27,14 +25,18 @@ describe('Media removal', () => {
 </body>
 </html>`;
 
-		const result = await Defuddle(
+		const result = await read(
 			parseDocument(html, 'https://example.com/video-with-source'),
-			'https://example.com/video-with-source',
-			{ separateMarkdown: true }
+			{ url: 'https://example.com/video-with-source' }
 		);
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		const exported = exportDocument(result.profile, { format: 'html' });
+		expect(exported.status).toBe('success');
+		if (exported.status === 'failure') return;
 
-		expect(result.content).toContain('<video');
-		expect(result.content).toContain('<source');
-		expect(result.content).toContain('https://example.com/video.mp4');
+		expect(exported.output).toContain('<video');
+		expect(exported.output).toContain('<source');
+		expect(exported.output).toContain('https://example.com/video.mp4');
 	});
 });

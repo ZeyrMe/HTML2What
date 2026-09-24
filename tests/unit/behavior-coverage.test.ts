@@ -23,6 +23,7 @@ const EXPECTED_KINDS: readonly ProfileNodeKind[] = [
 	'mathBlock',
 	'table',
 	'figure',
+	'media',
 	'callout',
 	'thematicBreak',
 	'emphasis',

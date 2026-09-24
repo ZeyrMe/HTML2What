@@ -43,6 +43,7 @@ import type {
 	ProfileImageNode,
 	ProfileInlineNode,
 	ProfileLinkNode,
+	ProfileMediaNode,
 	ProfileNode,
 	ProfileTableNode
 } from '../../profile/nodes';
@@ -126,7 +127,7 @@ function isAdmissibleUrl(url: string): boolean {
 }
 
 /** Elements serialized as void tags (no closing tag, no children). */
-const VOID_ELEMENTS: ReadonlySet<string> = new Set(['br', 'hr', 'img']);
+const VOID_ELEMENTS: ReadonlySet<string> = new Set(['br', 'hr', 'img', 'source']);
 
 /** Exhaustiveness gate; `profile/nodes` cannot be imported at runtime. */
 function assertNeverHtml(value: never): never {
@@ -376,6 +377,8 @@ class ProfileHtmlSerializer {
 				return this.renderLink(node, path);
 			case 'image':
 				return this.renderImage(node, path);
+			case 'media':
+				return this.renderMedia(node, path);
 			case 'break':
 				return this.openTag('br', []);
 			case 'footnoteRef':
@@ -612,5 +615,45 @@ class ProfileHtmlSerializer {
 			attributes.push(this.attribute('img', 'title', node.title));
 		}
 		return this.openTag('img', attributes);
+	}
+
+	/**
+	 * A media node as `<video …><source …/></video>`: the closed evidence set
+	 * only. Every URL (each source `src`, the optional `poster`) is
+	 * re-validated against the Profile admission policy at emission time; a
+	 * rejected URL drops only its attribute with the stable `html/url-rejected`
+	 * diagnostic, and a video left with no admissible source is dropped
+	 * entirely (fail closed, never an empty player).
+	 */
+	private renderMedia(node: ProfileMediaNode, path: string): string {
+		const attributes: string[] = [];
+		if (node.controls) {
+			attributes.push(this.attribute('video', 'controls', ''));
+		}
+		if (node.poster !== undefined) {
+			if (isAdmissibleUrl(node.poster)) {
+				attributes.push(this.attribute('video', 'poster', node.poster));
+			} else {
+				this.report(DIAGNOSTIC_CODES.urlRejected, `${path}/poster`);
+				this.degrade('media');
+			}
+		}
+		const sources: string[] = [];
+		for (const [index, source] of node.sources.entries()) {
+			if (isAdmissibleUrl(source.src)) {
+				const sourceAttributes: string[] = [this.attribute('source', 'src', source.src)];
+				if (source.type !== undefined) {
+					sourceAttributes.push(this.attribute('source', 'type', source.type));
+				}
+				sources.push(this.openTag('source', sourceAttributes));
+			} else {
+				this.report(DIAGNOSTIC_CODES.urlRejected, `${path}/sources/${index}/src`);
+				this.degrade('media');
+			}
+		}
+		if (sources.length === 0) {
+			return '';
+		}
+		return this.renderElement('video', attributes, sources.join(''));
 	}
 }

@@ -1115,6 +1115,7 @@ export const ALLOWED_ATTRIBUTES = new Set([
 	'src',
 	'srclang',
 	'srcset',
+	'poster',
 	'start',
 	'title',
 	'type',

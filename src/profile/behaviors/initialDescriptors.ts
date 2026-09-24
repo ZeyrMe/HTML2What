@@ -211,6 +211,25 @@ export const INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS: readonly BehaviorDescripto
 		fixtureRefs: ['tests/fixtures/elements--figure-content-wrapper.html'],
 	},
 	{
+		id: 'behavior.media.default',
+		profileKind: 'media',
+		inputEvidence: { evidence: ['element:video'] },
+		allowedFields: ['controls', 'mediaKind', 'poster', 'sources'],
+		htmlProjection: {
+			elements: ['video', 'source'],
+			summary: 'Block-level video with a closed source candidate list, optional poster and controls evidence.',
+		},
+		astProjection: {
+			roles: ['blockLeaf'],
+			summary: 'Media block node carrying only the sanitized source/poster URLs and the boolean controls flag.',
+		},
+		fallback: {
+			strategy: 'plain-text',
+			summary: 'Exporters without native media support emit a link to the first admissible source URL.',
+		},
+		fixtureRefs: ['tests/fixtures/elements--embedded-videos.html'],
+	},
+	{
 		id: 'behavior.callout.default',
 		profileKind: 'callout',
 		inputEvidence: { evidence: ['class:callout', 'element:aside'] },

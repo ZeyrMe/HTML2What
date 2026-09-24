@@ -239,7 +239,9 @@ const DIAGNOSTIC_CODES = Object.freeze({
 	/** An `unknownInline` degradation node was rendered via its children. */
 	unknownInline: 'obsidian-md/unknown-inline-fallback',
 	/** A `listItem` reached a block slot outside a list (validator-rejected shape). */
-	unsupportedKind: 'obsidian-md/unsupported-kind'
+	unsupportedKind: 'obsidian-md/unsupported-kind',
+	/** A video degraded to a reachable source link. */
+	mediaLinkFallback: 'obsidian-md/media-link-fallback'
 } as const);
 
 /** Aggregate result of one render call; consumed by the Story C exporter. */
@@ -523,6 +525,11 @@ class ObsidianSemanticRenderer {
 					)
 				);
 				return this.prefixQuoteLines(body.length > 0 ? `${header}\n${body}` : header);
+			}
+			case 'media': {
+				const first = node.sources[0];
+				this.degrade(node.kind, DIAGNOSTIC_CODES.mediaLinkFallback, path);
+				return first === undefined ? '[video]' : `[video](${first.src})`;
 			}
 			case 'unknownBlock':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.unknownBlock, path);

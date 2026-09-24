@@ -71,6 +71,7 @@ export const HTML_ELEMENT_WHITELIST: readonly string[] = Object.freeze([
 	'ol',
 	'p',
 	'pre',
+	'source',
 	'span',
 	'strong',
 	'sub',
@@ -81,7 +82,8 @@ export const HTML_ELEMENT_WHITELIST: readonly string[] = Object.freeze([
 	'th',
 	'thead',
 	'tr',
-	'ul'
+	'ul',
+	'video'
 ]);
 
 const ELEMENT_INDEX: ReadonlySet<string> = new Set(HTML_ELEMENT_WHITELIST);
@@ -111,6 +113,7 @@ const PROFILE_NODE_KINDS = Object.freeze([
 	'table',
 	'figure',
 	'callout',
+	'media',
 	'thematicBreak',
 	'emphasis',
 	'strong',
@@ -165,6 +168,7 @@ const BLOCK_ELEMENT_BY_KIND: Readonly<Record<ProfileNodeKind, string | null>> =
 		mathBlock: 'math',
 		table: 'table',
 		figure: 'figure',
+		media: 'video',
 		callout: 'aside',
 		thematicBreak: 'hr',
 		emphasis: 'em',
@@ -207,7 +211,9 @@ const ELEMENT_ATTRIBUTES: Readonly<Record<string, readonly string[]>> =
 		img: Object.freeze(['alt', 'src', 'title']),
 		aside: Object.freeze(['data-callout']),
 		code: Object.freeze(['data-language']),
-		math: Object.freeze(['display'])
+		math: Object.freeze(['display']),
+		video: Object.freeze(['controls', 'poster', 'src']),
+		source: Object.freeze(['src', 'type'])
 	});
 
 const EMPTY_ATTRIBUTES: readonly string[] = Object.freeze([]);
@@ -219,14 +225,20 @@ export function whitelistedAttributesFor(element: string): readonly string[] {
 
 /**
  * Closed set of elements that carry a URL attribute and its Profile field:
- * `a` re-validates `link.href`, `img` re-validates `image.src` through the
- * engine-wide Profile URL admission policy (`profile/security/url-policy`)
- * at emission time. No other element may carry a URL of any kind.
+ * `a` re-validates `link.href`, `img` re-validates `image.src`, `video`
+ * re-validates its `src` and each nested `source` re-validates its own
+ * `src` through the engine-wide Profile URL admission policy
+ * (`profile/security/url-policy`) at emission time. The `video` `poster`
+ * URL is re-validated at emission as well (it is the element's second URL
+ * attribute, so it is checked in the serializer next to the mapping).
+ * No other element may carry a URL of any kind.
  */
 const ELEMENT_URL_ATTRIBUTES: Readonly<Record<string, 'href' | 'src'>> =
 	Object.freeze({
 		a: 'href',
-		img: 'src'
+		img: 'src',
+		video: 'src',
+		source: 'src'
 	});
 
 /** The URL attribute one element carries, or `null` when it carries none. */

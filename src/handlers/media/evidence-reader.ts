@@ -132,8 +132,6 @@ const MEDIA_ROOT_TAGS: ReadonlySet<string> = new Set([
 	'noscript',
 ]);
 
-/** `poster` on video/audio carries a verified image URL. */
-const POSTER_ATTRIBUTES: readonly string[] = ['poster'];
 
 // ---------------------------------------------------------------------------
 // Structural helpers (pure, budget-guarded)
@@ -436,13 +434,6 @@ function readDirectAttributes(
 		if (found === undefined) continue;
 		for (const entry of parseSrcset(found.value)) {
 			recordCandidate(sink, entry.url, source, kind, found.name, options, entry.descriptor);
-		}
-	}
-	// `poster` on video/audio carries a verified image URL.
-	for (const name of POSTER_ATTRIBUTES) {
-		const value = attr(element, name);
-		if (value !== undefined) {
-			recordCandidate(sink, value, 'src', kind, name, options);
 		}
 	}
 }

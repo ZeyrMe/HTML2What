@@ -20,7 +20,7 @@
  *   canonicalizer observed.
  */
 
-import type { ProfileCalloutFold, ProfileCalloutKind, ProfileSourceLocation } from '../../profile/nodes';
+import type { ProfileCalloutFold, ProfileCalloutKind, ProfileMediaSource, ProfileSourceLocation } from '../../profile/nodes';
 
 /**
  * Structural node kinds the port can express. Mirrors the DOM node type
@@ -107,6 +107,21 @@ export type CanonicalElementSemantics =
 	| {
 			/** Inline typographic superscript (`<sup>` that is not a footnote marker). */
 			readonly role: 'superscript';
+		}
+	| {
+			/**
+			 * Block-level video evidence (RFC-6201 canonical media contract).
+			 * `sources` is the ordered candidate list built from the `<video src>`
+			 * attribute (first, when present) plus each nested `<source src>`;
+			 * adapters must not emit the role with an empty list. `type` carries
+			 * verbatim MIME-type evidence from the `<source>` element only. `poster`
+			 * is the sanitized poster-frame URL (omitted when absent) and
+			 * `controls` is the boolean controls-evidence flag.
+			 */
+			readonly role: 'video';
+			readonly sources: readonly ProfileMediaSource[];
+			readonly poster?: string;
+			readonly controls: boolean;
 		}
 	| {
 			/** Callout kind mapped from safe evidence (e.g. `data-callout`) onto the closed Profile set. */

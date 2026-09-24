@@ -119,7 +119,9 @@ const DIAGNOSTIC_CODES = Object.freeze({
 	/** A figure degraded to children plus a caption paragraph. */
 	figurePlainText: 'gfm/figure-plain-text',
 	/** A callout became a GFM alert; folding state and titles are lost. */
-	calloutAlertApproximation: 'gfm/callout-alert-approximation'
+	calloutAlertApproximation: 'gfm/callout-alert-approximation',
+	/** A video degraded to a link to its first admissible source URL. */
+	mediaLinkFallback: 'gfm/media-link-fallback'
 } as const);
 
 /** Capability level per degraded kind, pinned to the matrix `gfm` column. */
@@ -134,7 +136,8 @@ const DEGRADED_KIND_LEVEL: Readonly<Record<string, 'approximate' | 'unsupported'
 	footnoteRef: 'approximate',
 	figure: 'approximate',
 	callout: 'approximate',
-	listItem: 'approximate'
+	listItem: 'approximate',
+	media: 'approximate'
 } as const);
 
 /** Fallback strategy recorded per degraded kind (closed RFC-3201 set). */
@@ -151,7 +154,8 @@ const DEGRADED_KIND_STRATEGY: Readonly<
 	footnoteRef: 'plain-text',
 	figure: 'plain-text',
 	callout: 'plain-text',
-	listItem: 'plain-text'
+	listItem: 'plain-text',
+	media: 'plain-text'
 } as const);
 
 /** Aggregate result of one render call; consumed by the exporter wrapper. */
@@ -319,6 +323,11 @@ class GfmProfileRenderer {
 			case 'figure':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.figurePlainText, path);
 				return this.visitFigure(node, path);
+			case 'media':
+				// No GFM video syntax: the player degrades to a link to the
+				// first source URL so the media stays reachable.
+				this.degrade(node.kind, DIAGNOSTIC_CODES.mediaLinkFallback, path);
+				return this.visitMedia(node, path);
 			case 'callout':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.calloutAlertApproximation, path);
 				return this.visitCallout(node, path);
@@ -405,6 +414,19 @@ class GfmProfileRenderer {
 						normalizeInline(this.visitInlineChildren(node.caption, `${path}/caption`))
 					);
 		return joinBlocks([...blocks, caption]);
+	}
+
+	/** A video as a link to its first source URL (GFM has no media syntax). */
+	private visitMedia(
+		node: Extract<ProfileNode, { kind: 'media' }>,
+		path: string
+	): string {
+		const first = node.sources[0];
+		if (first === undefined) {
+			return '[video]';
+		}
+		const destination = formatLinkDestination(first.src);
+		return `[video](${destination})`;
 	}
 
 	/** A callout as a GFM alert: `> [!KIND]` then the body, quoted. */

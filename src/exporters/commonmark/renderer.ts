@@ -147,7 +147,9 @@ const DIAGNOSTIC_CODES = Object.freeze({
 	/** A figure degraded to children plus a caption paragraph. */
 	figurePlainText: 'commonmark/figure-plain-text',
 	/** A callout degraded to a blockquote with a bold title. */
-	calloutBlockquote: 'commonmark/callout-blockquote'
+	calloutBlockquote: 'commonmark/callout-blockquote',
+	/** A video degraded to a link to its first admissible source URL. */
+	mediaLinkFallback: 'commonmark/media-link-fallback'
 } as const);
 
 /**
@@ -168,7 +170,8 @@ const DEGRADED_KIND_LEVEL: Readonly<Record<string, 'approximate' | 'unsupported'
 	footnoteRef: 'unsupported',
 	figure: 'approximate',
 	callout: 'approximate',
-	listItem: 'approximate'
+	listItem: 'approximate',
+	media: 'approximate'
 } as const);
 
 /** Fallback strategy recorded per degraded kind, matching the matrix claims. */
@@ -186,7 +189,8 @@ const DEGRADED_KIND_STRATEGY: Readonly<
 	footnoteRef: 'plain-text',
 	figure: 'plain-text',
 	callout: 'plain-text',
-	listItem: 'plain-text'
+	listItem: 'plain-text',
+	media: 'plain-text'
 } as const);
 
 /** Aggregate result of one render call; consumed by the exporter wrapper. */
@@ -347,6 +351,11 @@ class CommonMarkProfileRenderer {
 			case 'figure':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.figurePlainText, path);
 				return this.visitFigure(node, path);
+			case 'media':
+				// No CommonMark video syntax: the player degrades to a link to
+				// the first source URL so the media stays reachable.
+				this.degrade(node.kind, DIAGNOSTIC_CODES.mediaLinkFallback, path);
+				return this.visitMedia(node, path);
 			case 'callout':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.calloutBlockquote, path);
 				return this.visitCallout(node, path);
@@ -434,6 +443,19 @@ class CommonMarkProfileRenderer {
 						normalizeInline(this.visitInlineChildren(node.caption, `${path}/caption`))
 					);
 		return joinBlocks([...blocks, caption]);
+	}
+
+	/** A video as a link to its first source URL (CommonMark has no media). */
+	private visitMedia(
+		node: Extract<ProfileNode, { kind: 'media' }>,
+		path: string
+	): string {
+		const first = node.sources[0];
+		if (first === undefined) {
+			return '[video]';
+		}
+		const destination = formatLinkDestination(first.src);
+		return `[video](${destination})`;
 	}
 
 	/** A callout as a blockquote whose first line is the bold kind title. */
@@ -653,6 +675,10 @@ class CommonMarkProfileRenderer {
 				return this.plainInlineChildren(node.children, path);
 			case 'callout':
 				return this.plainInlineChildren(node.children, path);
+			case 'media': {
+				const first = node.sources[0];
+				return first === undefined ? '' : `[video: ${first.src}]`;
+			}
 			case 'paragraph':
 			case 'heading':
 				return this.plainInlineChildren(node.children, path);

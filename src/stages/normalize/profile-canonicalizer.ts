@@ -61,6 +61,7 @@ import {
 	createListNode,
 	createMathBlockNode,
 	createMathInlineNode,
+	createMediaNode,
 	createNodeId,
 	createParagraphNode,
 	createSubscriptNode,
@@ -75,6 +76,7 @@ import {
 	type ProfileHeadingLevel,
 	type ProfileInlineNode,
 	type ProfileListItemNode,
+	type ProfileMediaSource,
 	type ProfileNode,
 	type ProfileTableCell,
 	type ProfileTableRow
@@ -348,6 +350,7 @@ const BLOCK_KINDS: ReadonlySet<string> = new Set([
 	'mathBlock',
 	'table',
 	'figure',
+	'media',
 	'callout',
 	'thematicBreak',
 	'unknownBlock'
@@ -415,7 +418,8 @@ const BLOCK_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
 	'list',
 	'code-block',
 	'math-block',
-	'callout'
+	'callout',
+	'video'
 ]);
 
 /** Semantic roles legal in inline slots. */
@@ -735,6 +739,66 @@ class Canonicalizer {
 					return undefined;
 				}
 				break;
+			case 'video': {
+				// RFC-6201 canonical media contract: validate the closed evidence
+				// shape, then fail closed per URL — source candidates rejected by
+				// the Profile URL policy are dropped one by one, and a video whose
+				// candidates are all rejected (or whose list was empty) is dropped
+				// entirely rather than built as an empty media node.
+				const rawSources = semantics.sources;
+				if (!Array.isArray(rawSources) || rawSources.length === 0 ||
+					typeof semantics.controls !== 'boolean' ||
+					(semantics.poster !== undefined && typeof semantics.poster !== 'string')) {
+					break; // invalid-adapter-semantics below
+				}
+				const sources: ProfileMediaSource[] = [];
+				let rejected = 0;
+				for (const candidate of rawSources) {
+					if (typeof candidate !== 'object' || candidate === null) continue;
+					const record = candidate as { readonly src?: unknown; readonly type?: unknown };
+					if (typeof record.src !== 'string' || record.src === '') continue;
+					if (!isProfileAcceptableUrl(record.src, 'src')) {
+						rejected += 1;
+						continue;
+					}
+					sources.push(typeof record.type === 'string' && record.type !== ''
+					? { src: record.src, type: record.type }
+					: { src: record.src });
+				}
+				if (sources.length === 0) {
+					this.report(
+						'unsafe-adapter-url',
+						'block',
+						tag,
+						`adapter provided video sources on <${tag ?? '?'}> that the Profile URL policy rejects and the element was dropped`
+					);
+					return undefined;
+				}
+				let poster: string | undefined = semantics.poster;
+				if (poster !== undefined && !isProfileAcceptableUrl(poster, 'src')) {
+					this.report(
+						'unsafe-adapter-url',
+						'block',
+						tag,
+						`adapter provided a poster URL on <${tag ?? '?'}> that the Profile URL policy rejects and the field was dropped`
+					);
+					poster = undefined;
+				}
+				if (rejected > 0) {
+					this.report(
+						'unsafe-adapter-url',
+						'block',
+						tag,
+						`adapter provided ${rejected} video source URL(s) on <${tag ?? '?'}> outside the Profile URL policy; they were dropped`
+					);
+				}
+				return {
+					role: 'video',
+					sources,
+					controls: semantics.controls,
+					...(poster === undefined ? {} : { poster })
+				};
+			}
 			case 'table-cell':
 				valid = typeof semantics.header === 'boolean';
 				break;
@@ -1134,6 +1198,16 @@ class Canonicalizer {
 			return [Canonicalizer.attach(
 				createCalloutNode(calloutId, semantics.calloutKind, children, element.location, safeTitle, safeFold),
 				this.domRef(element, 'callout')
+			)];
+		}
+		// RFC-6201 canonical media contract: readSemantics already sanitized
+		// the closed evidence set (non-empty admissible sources, optional
+		// poster, controls), so the node is built verbatim here — no raw
+		// attribute is re-read and no URL is parsed.
+		if (semantics?.role === 'video') {
+			return [Canonicalizer.attach(
+				createMediaNode(this.mintNodeId(), 'video', semantics.sources, semantics.controls, semantics.poster, element.location),
+				this.domRef(element, 'video')
 			)];
 		}
 

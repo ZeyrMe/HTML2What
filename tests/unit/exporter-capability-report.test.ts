@@ -19,9 +19,9 @@ describe('RFC-5201 Story C capability reports', () => {
 		for (const format of ['markdown', 'commonmark', 'gfm', 'obsidian', 'html', 'plain']) {
 			expect(first).toContain(`## ${format}\n`);
 		}
-		expect((first.match(/^- `behavior\./gm) ?? []).length).toBe(156);
-		expect(first).toContain('exact: 23 · approximate: 3 · unsupported: 0 · total: 26');
-		expect(first).toContain('exact: 15 · approximate: 4 · unsupported: 7 · total: 26');
+		expect((first.match(/^- `behavior\./gm) ?? []).length).toBe(162);
+		expect(first).toContain('exact: 23 · approximate: 4 · unsupported: 0 · total: 27');
+		expect(first).toContain('exact: 15 · approximate: 5 · unsupported: 7 · total: 27');
 		expect(first).not.toMatch(/\/(?:Users|Volumes|tmp)\//);
 		expect(first).not.toMatch(/\b20\d\d-\d\d-\d\d[T ]/);
 	});

@@ -60,6 +60,8 @@ const DIAGNOSTIC_CODES = Object.freeze({
 	imageFallback: 'plain-text/image-fallback',
 	/** A node kind reached a slot it cannot occupy (e.g. bare `listItem`). */
 	unsupportedKind: 'plain-text/unsupported-kind',
+	/** A video was reduced to a readable source reference. */
+	mediaFallback: 'plain-text/media-fallback',
 } as const);
 
 /**
@@ -242,6 +244,11 @@ class PlainTextRenderer {
 				return this.renderFigure(node, path);
 			case 'callout':
 				return this.renderCallout(node, path);
+			case 'media': {
+				this.report(DIAGNOSTIC_CODES.mediaFallback, path);
+				const first = node.sources[0];
+				return first === undefined ? '[video]' : `[video: ${first.src}]`;
+			}
 			case 'thematicBreak':
 				return '---';
 			case 'listItem':

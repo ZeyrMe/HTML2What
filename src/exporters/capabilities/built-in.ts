@@ -120,6 +120,7 @@ export const BUILTIN_CAPABILITY_CLAIMS: Readonly<Record<CapabilityFormat, KindCl
 		image: exact('plain-text', 'Images degrade to their alt text, or the title text if alt is empty.'),
 		break: exact('plain-text', 'Line breaks degrade to a literal newline inside the paragraph text.'),
 		footnoteRef: exact('plain-text', 'If the native `[^reference]` output cannot be emitted, the reference degrades to bracketed plain text; an unresolved reference still emits the raw reference plus a stable diagnostic.'),
+		media: degraded('approximate', 'plain-text', 'Videos degrade to a link to the first admissible source URL.', ['The video player, alternative sources, poster and controls evidence are lost.']),
 	},
 
 	// --- CommonMark ---------------------------------------------------------
@@ -150,6 +151,7 @@ export const BUILTIN_CAPABILITY_CLAIMS: Readonly<Record<CapabilityFormat, KindCl
 		image: exact('plain-text', 'Images degrade to their alt text, or the title text if alt is empty.'),
 		break: exact('plain-text', 'Line breaks degrade to a literal newline inside the paragraph text.'),
 		footnoteRef: degraded('unsupported', 'plain-text', 'CommonMark has no footnote syntax, so references degrade to bracketed plain text.', ['The reference/definition link is lost and the bracketed number becomes ordinary text.']),
+		media: degraded('approximate', 'plain-text', 'Videos degrade to a link to the first admissible source URL.', ['The video player, alternative sources, poster and controls evidence are lost.']),
 	},
 
 	// --- GitHub Flavored Markdown -------------------------------------------
@@ -180,6 +182,7 @@ export const BUILTIN_CAPABILITY_CLAIMS: Readonly<Record<CapabilityFormat, KindCl
 		image: exact('plain-text', 'Images degrade to their alt text, or the title text if alt is empty.'),
 		break: exact('plain-text', 'Line breaks degrade to a literal newline inside the paragraph text.'),
 		footnoteRef: degraded('approximate', 'plain-text', 'Footnote references degrade to bracketed numbers in plain text.', ['Footnotes are a GitHub extension beyond the GFM spec, so rendering and numbering vary across consumers.']),
+		media: degraded('approximate', 'plain-text', 'Videos degrade to a link to the first admissible source URL.', ['The video player, alternative sources, poster and controls evidence are lost.']),
 	},
 
 	// --- Obsidian Markdown ---------------------------------------------------
@@ -210,6 +213,7 @@ export const BUILTIN_CAPABILITY_CLAIMS: Readonly<Record<CapabilityFormat, KindCl
 		image: exact('plain-text', 'Images degrade to their alt text, or the note-embedded filename if alt is empty.'),
 		break: exact('plain-text', 'Line breaks degrade to a literal newline inside the paragraph text.'),
 		footnoteRef: degraded('approximate', 'plain-text', 'Footnote references degrade to bracketed numbers in plain text.', ['Inline and repeated footnote forms collapse to numbered references, which can renumber the definitions.']),
+		media: degraded('approximate', 'plain-text', 'Videos degrade to a link to the first admissible source URL.', ['The video player, alternative sources, poster and controls evidence are lost.']),
 	},
 
 	// --- HTML ----------------------------------------------------------------
@@ -240,6 +244,7 @@ export const BUILTIN_CAPABILITY_CLAIMS: Readonly<Record<CapabilityFormat, KindCl
 		image: exact('plain-text', 'Images degrade to their alt text, or the title text if alt is empty.'),
 		break: exact('plain-text', 'Line breaks degrade to a literal newline inside the paragraph text.'),
 		footnoteRef: exact('plain-text', 'Footnote references degrade to a bracketed number in plain text.'),
+		media: exact('html-passthrough', 'Videos are re-emitted as a sanitized <video> element with whitelisted source, poster and controls attributes.'),
 	},
 
 	// --- plain text ----------------------------------------------------------
@@ -270,6 +275,7 @@ export const BUILTIN_CAPABILITY_CLAIMS: Readonly<Record<CapabilityFormat, KindCl
 		image: degraded('unsupported', 'plain-text', 'Plain text cannot embed images, so images degrade to their alt text.', ['The image itself is lost; only the alt text (if any) survives.']),
 		break: exact('plain-text', 'Line breaks degrade to a literal newline inside the paragraph text.'),
 		footnoteRef: degraded('approximate', 'plain-text', 'Footnote references degrade to a bracketed number in plain text.', ['The reference/definition link is lost and the bracketed number becomes ordinary text.']),
+		media: degraded('unsupported', 'plain-text', 'Plain text cannot embed video, so media degrades to a bracketed reference to the first source URL.', ['The video itself, alternative sources, poster and controls are lost; only the first source URL survives.']),
 	},
 };
 

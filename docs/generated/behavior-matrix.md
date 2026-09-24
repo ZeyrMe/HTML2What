@@ -21,6 +21,7 @@ Generated from the registered behavior descriptors. Stable column order, sorted 
 | behavior.listItem.default | listItem | childOfList | children | li | blockContainer, listItem | plain-text | tests/fixtures/footnotes--aside-ol-start.html |
 | behavior.mathBlock.default | mathBlock | displayMath, element:math | value | math | blockLeaf | plain-text | tests/fixtures/math--katex.html |
 | behavior.mathInline.default | mathInline | element:math, inlineMath | value | math | inlineLeaf | plain-text | tests/fixtures/math--katex-data-math.html |
+| behavior.media.default | media | element:video | controls, mediaKind, poster, sources | video, source | blockLeaf | plain-text | tests/fixtures/elements--embedded-videos.html |
 | behavior.paragraph.default | paragraph | element:p | children | p | blockContainer | plain-text | tests/fixtures/issues--263-buttons-in-paragraphs.html |
 | behavior.strong.default | strong | element:strong | children | b, strong | inlineContainer | plain-text | tests/fixtures/general--wikipedia-ipa-pronunciation.html |
 | behavior.subscript.default | subscript | element:sub | children | sub | inlineContainer | plain-text | tests/fixtures/footnotes--maggieappleton.com-xanadu-patterns.html |

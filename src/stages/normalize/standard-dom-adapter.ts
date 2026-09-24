@@ -49,7 +49,8 @@ import {
 	createStrongNode,
 	createThematicBreakNode,
 	type ProfileCalloutFold,
-	type ProfileCalloutKind
+	type ProfileCalloutKind,
+	type ProfileMediaSource
 } from '../../profile/nodes';
 import {
 	freezeCanonicalDomNode,
@@ -471,6 +472,36 @@ function semanticsOf(
 			const url = embedImageUrl(src);
 			return url === undefined ? undefined : { role: 'image', src: url };
 		}
+		case 'video': {
+			// RFC-6201 canonical media contract: collect the closed evidence
+			// set — the `<video src>` attribute (when non-empty) followed by
+			// each nested `<source src>` — plus poster and controls evidence.
+			// Videos with no source candidates are dropped (no semantics),
+			// so the canonicalizer never builds an empty media node.
+			const sources: ProfileMediaSource[] = [];
+			const src = el.getAttribute('src');
+			if (src !== null && src !== '') sources.push({ src });
+			for (let index = 0; index < el.childNodes.length; index += 1) {
+				const child = el.childNodes[index];
+				if (typeof child !== 'object' || child === null) continue;
+				const candidate = child as HostNodeLike;
+				if (candidate.nodeType !== 1) continue;
+				if ((candidate.nodeName ?? '').toLowerCase() !== 'source') continue;
+				const sourceEl = child as HostElementLike;
+				const sourceSrc = sourceEl.getAttribute('src');
+				if (sourceSrc === null || sourceSrc === '') continue;
+				const type = sourceEl.getAttribute('type');
+				sources.push(type === null || type === '' ? { src: sourceSrc } : { src: sourceSrc, type });
+			}
+			if (sources.length === 0) return undefined;
+			const poster = el.getAttribute('poster');
+			return {
+				role: 'video',
+				sources,
+				controls: el.getAttribute('controls') !== null,
+				...(poster === null || poster === '' ? {} : { poster })
+			};
+		}
 		case 'pre': {
 			const code = findCodeDescendant(el);
 			if (code === undefined) return undefined;
@@ -634,7 +665,8 @@ const BLOCK_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
 	'code-block',
 	'math-block',
 	'callout',
-	'table-cell'
+	'table-cell',
+	'video'
 ]);
 
 /** Does this canonical subtree contain any block-producing child? */

@@ -601,8 +601,12 @@ export const mediaRecoverHandler: HandlerDefinition = {
 					name =>
 						node.attributes[name] !== undefined || target.attributes[name] !== undefined,
 				) ||
-				currentSrc === undefined ||
-				/^data:/i.test(currentSrc);
+				(currentSrc === undefined &&
+					!(node.tagName === 'video' &&
+						node.childNodes.some(child =>
+							isElement(child) && child.tagName === 'source' && attr(child, 'src') !== undefined,
+						))) ||
+				/^data:/i.test(currentSrc ?? '');
 			if (!needsRecovery) {
 				return { changed: false, status: 'skipped', diagnostics: [], provenance: [] };
 			}
