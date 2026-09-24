@@ -33,7 +33,7 @@ import {
 	HIDDEN_EXACT_SKIP_SELECTOR,
 	ENTRY_POINT_ELEMENTS
 } from '../constants';
-import { standardizeContent, standardizeExtractorOutput } from '../standardize';
+import { normalizeContent, normalizeExtractorOutput } from '../stages/normalize/pipeline';
 import { FOOTNOTE_SECTION_RE } from '../stages/normalize/footnotes';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { ContentScorer, ContentScore } from '../removals/scoring';
@@ -957,18 +957,18 @@ export class ExtractionSession {
 
 	/**
 	 * StageHost capability (five-stage boundary migration): thin wrapper that
-	 * forwards to the standardize implementation so src/stages/ports.ts no
-	 * longer imports ../standardize directly. Parameters and behavior are
-	 * unchanged.
+	 * forwards to the normalize-stage pipeline implementation so
+	 * src/stages/ports.ts never imports the application layer or any legacy
+	 * orchestration module directly. Parameters and behavior are unchanged.
 	 */
-	standardizeContent(
+	normalizeContent(
 		element: Element,
 		metadata: { readonly title: string },
 		doc: Document,
 		debug: boolean = false,
 		subProfile?: Record<string, number>
 	): void {
-		standardizeContent(element, metadata, doc, debug, subProfile);
+		normalizeContent(element, metadata, doc, debug, subProfile);
 	}
 
 	/**
@@ -1352,8 +1352,8 @@ export class ExtractionSession {
 	 * parsed and serialized only once (resolveRelativeUrls no-ops without a URL).
 	 *
 	 * Extractors lift message and comment bodies straight out of the page, so the
-	 * result also needs the cleanup the main pipeline gets from standardizeContent
-	 * (attribute stripping and empty-spacer removal). standardizeExtractorOutput
+	 * result also needs the cleanup the main pipeline gets from normalizeContent
+	 * (attribute stripping and empty-spacer removal). normalizeExtractorOutput
 	 * applies the subset of those steps that fits already-built markup.
 	 *
 	 * It runs after the passes above so they still see `href`/`src`/`srcdoc` intact,
@@ -1366,7 +1366,7 @@ export class ExtractionSession {
 		container.appendChild(parseHTML(this.doc, html));
 		this._stripUnsafeElements(container);
 		this.resolveRelativeUrls(container);
-		standardizeExtractorOutput(container, this.debug);
+		normalizeExtractorOutput(container, this.debug);
 		return serializeHTML(container);
 	}
 

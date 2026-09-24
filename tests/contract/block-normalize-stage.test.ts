@@ -3,10 +3,10 @@ import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import { blockRules } from '../../src/stages/normalize/blocks';
-import { standardizeContent } from '../../src/standardize';
+import { normalizeContent } from '../../src/stages/normalize/pipeline';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 
 function listSrcFiles(dir: string): string[] {
 	const out: string[] = [];
@@ -30,15 +30,15 @@ const BLOCK_SELECTORS = [
 function standardize(html: string): string {
 	const document = parseDocument(`<body><div id="block-root">${html}</div></body>`);
 	const root = document.getElementById('block-root')!;
-	standardizeContent(root, { title: 'test' }, document, false);
+	normalizeContent(root, { title: 'test' }, document, false);
 	return root.innerHTML;
 }
 
 describe('RFC-6201 Story C — block/list normalize-stage contract', () => {
-	test('fail-closed: src/standardize.ts no longer defines the block/list selectors or rules', () => {
+	test('fail-closed: normalize/pipeline.ts no longer defines the block/list selectors or rules', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		for (const selector of BLOCK_SELECTORS) {
-			expect(source, `standardize.ts still contains ${selector}`).not.toContain(selector);
+			expect(source, `normalize/pipeline.ts still contains `).not.toContain(selector);
 		}
 		const elementsSource = readFileSync(join(srcRoot, 'stages/normalize/elements.ts'), 'utf8');
 		expect(elementsSource).toContain("from './blocks'");

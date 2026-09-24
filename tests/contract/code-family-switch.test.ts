@@ -55,7 +55,7 @@ describe('RFC-4403 Story C code family switch', () => {
 	});
 
 	test('removes the deleted legacy code rule module and keeps the public runtime surface closed', () => {
-		const standardize = readFileSync(`${ROOT}/src/standardize.ts`, 'utf8');
+		const standardize = readFileSync(`${ROOT}/src/stages/normalize/pipeline.ts`, 'utf8');
 		expect(standardize).not.toContain('...codeBlockRules');
 		expect(standardize).not.toContain('mergeAdjacentVersoCodeBlocks(element');
 		expect(existsSync(`${ROOT}/src/elements/code.ts`)).toBe(false);

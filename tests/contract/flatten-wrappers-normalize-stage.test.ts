@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { flattenWrapperElements } from '../../src/stages/normalize/flatten';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 const flattenPath = join(srcRoot, 'stages/normalize/flatten.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -19,17 +19,17 @@ function listSrcFiles(dir: string): string[] {
 }
 
 describe('RFC-6201 Story C — normalize wrapper-flatten boundary contract', () => {
-	test('fail-closed: function ownership lives in the flatten module, not standardize.ts', () => {
+	test('fail-closed: function ownership lives in the flatten module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'standardize.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
 			'function flattenWrapperElements'
 		);
-		expect(standardizeSource, 'standardize.ts still defines the helper bodies').not.toContain(
+		expect(standardizeSource, 'normalize/pipeline.ts still defines the helper bodies').not.toContain(
 			'function hasDirectInlineContent'
 		);
 		expect(standardizeSource).not.toMatch(/const (shouldPreserveElement|isWrapperElement|processElement|processTopLevelElements|processRemainingElements|finalCleanup)\s*=/);
 		expect(standardizeSource).toContain(
-			"import { flattenWrapperElements } from './stages/normalize/flatten'"
+			"import { flattenWrapperElements } from './flatten'"
 		);
 
 		const flattenSource = readFileSync(flattenPath, 'utf8');
@@ -45,7 +45,7 @@ describe('RFC-6201 Story C — normalize wrapper-flatten boundary contract', () 
 		expect(flattenSource).not.toMatch(/export (const|function) (hasDirectInlineContent|shouldPreserveElement|isWrapperElement|processElement|processTopLevelElements|processRemainingElements|finalCleanup)/);
 	});
 
-	test('fail-closed: no compatibility alias remains in standardize.ts', () => {
+	test('fail-closed: no compatibility alias remains in the pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toMatch(/const flattenWrapperElements\s*=/);
 		expect(standardizeSource).not.toMatch(/const \w+\s*=\s*flattenWrapperElements/);
@@ -100,7 +100,7 @@ describe('RFC-6201 Story C — normalize wrapper-flatten boundary contract', () 
 		expect(first).toBeLessThan(second);
 	});
 
-	test('fail-closed: debug is an explicit parameter, not the standardize.ts module-level _debug flag', () => {
+	test('fail-closed: debug is an explicit parameter, not the pipeline module-level _debug flag', () => {
 		const flattenSource = readFileSync(flattenPath, 'utf8');
 		expect(flattenSource).not.toMatch(/logDebug\(_debug/);
 		expect(flattenSource).not.toMatch(/\b_debug\s*=/);

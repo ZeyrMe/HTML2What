@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { standardizeSpaces } from '../../src/stages/normalize/whitespace';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 const whitespacePath = join(srcRoot, 'stages/normalize/whitespace.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -19,17 +19,17 @@ function listSrcFiles(dir: string): string[] {
 }
 
 describe('RFC-6201 Story C — normalize whitespace boundary contract', () => {
-	test('fail-closed: src/standardize.ts no longer defines standardizeSpaces', () => {
+	test('fail-closed: normalize/pipeline.ts no longer defines standardizeSpaces', () => {
 		const source = readFileSync(standardizePath, 'utf8');
-		expect(source, 'standardize.ts still defines the function body').not.toContain(
+		expect(source, 'normalize/pipeline.ts still defines the function body').not.toContain(
 			'function standardizeSpaces'
 		);
-		expect(source).toContain("from './stages/normalize/whitespace'");
+		expect(source).toContain("from './whitespace'");
 	});
 
 	test('fail-closed: the nbsp-replacement body is only owned by the whitespace module', () => {
 		// The recursive text-node pass is the algorithm body; make sure it did
-		// not stay behind in standardize.ts in any form.
+		// not stay behind in the pipeline in any form.
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toContain(/\\xA0/g.source);
 		expect(readFileSync(whitespacePath, 'utf8')).toContain(

@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { removeEmptyElements } from '../../src/stages/normalize/cleanup';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 const cleanupPath = join(srcRoot, 'stages/normalize/cleanup.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -23,19 +23,19 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 		vi.restoreAllMocks();
 	});
 
-	test('fail-closed: function ownership lives in the cleanup module, not standardize.ts', () => {
+	test('fail-closed: function ownership lives in the cleanup module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'standardize.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
 			'function removeEmptyElements'
 		);
 		expect(standardizeSource).toContain(
-			"import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './stages/normalize/cleanup'"
+			"import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './cleanup'"
 		);
 		const cleanupSource = readFileSync(cleanupPath, 'utf8');
 		expect(cleanupSource).toContain('export function removeEmptyElements');
 	});
 
-	test('fail-closed: no compatibility alias remains in standardize.ts', () => {
+	test('fail-closed: no compatibility alias remains in the pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toMatch(/const removeEmptyElements\s*=/);
 		expect(standardizeSource).not.toContain('removeEmptyElements = removeEmptyElements');
@@ -52,7 +52,7 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 		expect(offenders).toEqual([]);
 	});
 
-	test('fail-closed: both standardize.ts call sites pass debug explicitly, step name and order unchanged', () => {
+	test('fail-closed: both pipeline call sites pass debug explicitly, step name and order unchanged', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		// extractor-output call site
 		expect(source).toContain('if (!debug) removeEmptyElements(element, debug);');
@@ -145,7 +145,7 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 
 	test('call ordering: extractor-output path keeps strip → removeEmptyElements → stripExtraBrElements', () => {
 		const source = readFileSync(standardizePath, 'utf8');
-		const fn = source.indexOf('export function standardizeExtractorOutput');
+		const fn = source.indexOf('export function normalizeExtractorOutput');
 		const body = source.slice(fn, source.indexOf('}', source.indexOf('stripExtraBrElements(element, debug);', fn)));
 		const stripIdx = body.indexOf('stripUnwantedAttributes(element, debug, true);');
 		const emptyIdx = body.indexOf('removeEmptyElements(element, debug);');

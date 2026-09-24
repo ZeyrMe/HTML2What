@@ -6,7 +6,7 @@ import { serializeHTML } from '../../src/utils/dom';
 import { removeEmptyLines } from '../../src/stages/normalize/whitespace';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 const whitespacePath = join(srcRoot, 'stages/normalize/whitespace.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -31,16 +31,16 @@ afterEach(() => {
 });
 
 describe('RFC-6201 Story C — removeEmptyLines normalize boundary contract', () => {
-	test('fail-closed: src/standardize.ts no longer defines removeEmptyLines or its helpers', () => {
+	test('fail-closed: normalize/pipeline.ts no longer defines removeEmptyLines or its helpers', () => {
 		const source = readFileSync(standardizePath, 'utf8');
-		expect(source, 'standardize.ts still defines the function body').not.toContain(
+		expect(source, 'normalize/pipeline.ts still defines the function body').not.toContain(
 			'function removeEmptyLines'
 		);
 		expect(source).not.toContain('function moveWhitespaceOutside');
 		expect(source).not.toContain('function isFootnoteRef');
 		expect(source).not.toContain('function isTightInline');
 		expect(source).not.toContain('TIGHT_INLINE');
-		expect(source).toContain("from './stages/normalize/whitespace'");
+		expect(source).toContain("from './whitespace'");
 	});
 
 	test('fail-closed: helpers stay private to the whitespace module', () => {
@@ -63,7 +63,7 @@ describe('RFC-6201 Story C — removeEmptyLines normalize boundary contract', ()
 		expect(offenders).toEqual([]);
 	});
 
-	test('fail-closed: standardize.ts calls the migrated function with an explicit debug flag', () => {
+	test('fail-closed: pipeline calls the migrated function with an explicit debug flag', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		expect(source).toContain('removeEmptyLines(element, doc, debug)');
 	});

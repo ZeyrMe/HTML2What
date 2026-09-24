@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { stripUnwantedAttributes } from '../../src/stages/normalize/attributes';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 const attributesPath = join(srcRoot, 'stages/normalize/attributes.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -23,23 +23,23 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 		vi.restoreAllMocks();
 	});
 
-	test('fail-closed: function and helper ownership lives in the attributes module, not standardize.ts', () => {
+	test('fail-closed: function and helper ownership lives in the attributes module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'standardize.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
 			'function stripUnwantedAttributes'
 		);
-		expect(standardizeSource, 'standardize.ts still defines the helper body').not.toContain(
+		expect(standardizeSource, 'normalize/pipeline.ts still defines the helper body').not.toContain(
 			'function filterExtractorClasses'
 		);
 		expect(standardizeSource).toContain(
-			"import { stripUnwantedAttributes } from './stages/normalize/attributes'"
+			"import { stripUnwantedAttributes } from './attributes'"
 		);
 		const attributesSource = readFileSync(attributesPath, 'utf8');
 		expect(attributesSource).toContain('export function stripUnwantedAttributes');
 		expect(attributesSource).toContain('function filterExtractorClasses');
 	});
 
-	test('fail-closed: no compatibility alias remains in standardize.ts', () => {
+	test('fail-closed: no compatibility alias remains in the pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toMatch(/const stripUnwantedAttributes\s*=/);
 		expect(standardizeSource).not.toMatch(/const filterExtractorClasses\s*=/);
@@ -57,7 +57,7 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 		expect(offenders).toEqual([]);
 	});
 
-	test('fail-closed: debug is an explicit parameter, not the standardize.ts module-level _debug flag', () => {
+	test('fail-closed: debug is an explicit parameter, not the pipeline module-level _debug flag', () => {
 		const attributesSource = readFileSync(attributesPath, 'utf8');
 		expect(attributesSource).not.toMatch(/logDebug\(_debug/);
 		expect(attributesSource).not.toMatch(/\b_debug\s*=/);

@@ -140,7 +140,7 @@ export interface StageHost {
 	_findElementBySchemaText(root: Element, schemaText: string): Element | null;
 	mediaRecoverBaseUrl(): string | null;
 	resolveRelativeUrls(element: Element): void;
-	standardizeContent(
+	normalizeContent(
 		element: Element,
 		metadata: { readonly title: string },
 		doc: Document,
@@ -445,9 +445,9 @@ export function createStagePorts(
 			// value — the caller's live document — because resolveSvgColors measures
 			// CSS var() colors through the live window, which working clones lack.
 			// Element factories accept either document.
-			input.profileStep('standardizeContent', () => {
+			input.profileStep('normalizeContent', () => {
 				if (input.options.standardize) {
-					host.standardizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
+					host.normalizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
 				}
 			});
 

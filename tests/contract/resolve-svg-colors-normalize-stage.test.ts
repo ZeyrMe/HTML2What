@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { resolveSvgColors } from '../../src/stages/normalize/svg';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 const modulePath = join(srcRoot, 'stages/normalize/svg.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -19,13 +19,13 @@ function listSrcFiles(dir: string): string[] {
 }
 
 describe('RFC-6201 Story C — normalize svg boundary contract (boundary migration, algorithm unchanged)', () => {
-	test('fail-closed: SVG color resolution lives in the normalize svg module, not standardize.ts', () => {
+	test('fail-closed: SVG color resolution lives in the normalize svg module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'standardize.ts still defines resolveSvgColors').not.toContain(
+		expect(standardizeSource, 'normalize/pipeline.ts still defines resolveSvgColors').not.toContain(
 			'function resolveSvgColors'
 		);
 		expect(standardizeSource).toContain(
-			"import { resolveSvgColors } from './stages/normalize/svg'"
+			"import { resolveSvgColors } from './svg'"
 		);
 		const moduleSource = readFileSync(modulePath, 'utf8');
 		expect(moduleSource).toContain('export function resolveSvgColors');
@@ -34,11 +34,10 @@ describe('RFC-6201 Story C — normalize svg boundary contract (boundary migrati
 	test('fail-closed: SVG fallback helpers moved with the flow and stay private to the svg module', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		for (const helper of ['hasStyleProp', 'applySvgFallbackStyles', 'resolveTailwindClasses']) {
-			// the only mention left in standardize.ts is the migration comment
+			// no pipeline mention of the svg-private helpers remains at all
 			expect(
-				standardizeSource.match(new RegExp(`\\b${helper}\\b`, 'g'))?.length,
-				`${helper} referenced outside the migration comment`
-			).toBe(1);
+				standardizeSource.match(new RegExp(`\\b${helper}\\b`, 'g'))?.length ?? 0
+			).toBe(0);
 			expect(standardizeSource).not.toContain(`function ${helper}`);
 		}
 		const moduleSource = readFileSync(modulePath, 'utf8');
@@ -49,7 +48,7 @@ describe('RFC-6201 Story C — normalize svg boundary contract (boundary migrati
 		expect(moduleSource).not.toMatch(/export (?:function|const) (?:hasStyleProp|applySvgFallbackStyles|resolveTailwindClasses)/);
 	});
 
-	test('fail-closed: no compatibility alias remains in standardize.ts', () => {
+	test('fail-closed: no compatibility alias remains in the pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toMatch(/const resolveSvgColors\s*=/);
 		expect(standardizeSource).not.toContain('resolveSvgColors = resolveSvgColors');

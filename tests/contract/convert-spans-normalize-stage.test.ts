@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { convertDataAsSpans, convertBlockSpans } from '../../src/stages/normalize/spans';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 const spansPath = join(srcRoot, 'stages/normalize/spans.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -23,16 +23,16 @@ describe('RFC-6201 Story C — normalize span conversion boundary contract', () 
 		vi.restoreAllMocks();
 	});
 
-	test('fail-closed: function ownership lives in the spans module, not standardize.ts', () => {
+	test('fail-closed: function ownership lives in the spans module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'standardize.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
 			'function convertDataAsSpans'
 		);
-		expect(standardizeSource, 'standardize.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
 			'function convertBlockSpans'
 		);
 		expect(standardizeSource).not.toContain('DATA_AS_ALLOWED');
-		expect(standardizeSource).toContain("} from './stages/normalize/spans'");
+		expect(standardizeSource).toContain("} from './spans'");
 		expect(standardizeSource).toContain('convertDataAsSpans');
 		expect(standardizeSource).toContain('convertBlockSpans');
 		const spansSource = readFileSync(spansPath, 'utf8');
@@ -41,7 +41,7 @@ describe('RFC-6201 Story C — normalize span conversion boundary contract', () 
 		expect(spansSource).toContain("DATA_AS_ALLOWED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote'])");
 	});
 
-	test('fail-closed: no compatibility alias remains in standardize.ts', () => {
+	test('fail-closed: no compatibility alias remains in the pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toMatch(/const convertDataAsSpans\s*=/);
 		expect(standardizeSource).not.toMatch(/const convertBlockSpans\s*=/);

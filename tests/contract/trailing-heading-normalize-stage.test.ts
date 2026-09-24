@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { removeTrailingHeadings } from '../../src/stages/normalize/headings';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'standardize.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
 const headingsPath = join(srcRoot, 'stages/normalize/headings.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -23,17 +23,17 @@ describe('RFC-6201 Story C — normalize trailing-heading boundary contract', ()
 		vi.restoreAllMocks();
 	});
 
-	test('fail-closed: src/standardize.ts no longer defines removeTrailingHeadings', () => {
+	test('fail-closed: normalize/pipeline.ts no longer defines removeTrailingHeadings', () => {
 		const source = readFileSync(standardizePath, 'utf8');
-		expect(source, 'standardize.ts still defines the function body').not.toContain(
+		expect(source, 'normalize/pipeline.ts still defines the function body').not.toContain(
 			'function removeTrailingHeadings'
 		);
-		expect(source).toContain("from './stages/normalize/headings'");
+		expect(source).toContain("from './headings'");
 	});
 
 	test('fail-closed: the trailing-heading body is only owned by the headings module', () => {
 		// The sibling-walk + parent recursion is the algorithm body; make sure
-		// it did not stay behind in standardize.ts in any form.
+		// it did not stay behind in the pipeline in any form.
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toContain('hasContentAfter');
 		expect(standardizeSource).not.toContain('Removed trailing headings');
