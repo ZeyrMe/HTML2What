@@ -1,4 +1,4 @@
-import { ExtractorResult, ExtractorVariables, ExtractedContent } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 
 export interface ExtractorOptions {
 	includeReplies?: boolean | 'extractors';
@@ -37,7 +37,7 @@ export abstract class BaseExtractor {
 	}
 
 	abstract canExtract(): boolean;
-	abstract extract(): ExtractorResult;
+	abstract extract(): SourceExtractorOutput;
 
 	/**
 	 * Generate a title from the post description text, falling back to
@@ -60,7 +60,7 @@ export abstract class BaseExtractor {
 		return false;
 	}
 
-	async extractAsync(): Promise<ExtractorResult> {
+	async extractAsync(): Promise<SourceExtractorOutput> {
 		return this.extract();
 	}
 }
