@@ -2,7 +2,7 @@
 
 父 RFC：[RFC-4402](../rfc/rfc-4402-math-family.zh-CN.md) | 顺序：A -> B -> C
 
-当前锚点：`elements/math.base.ts`、`math.core.ts`、`math.full.ts`、`standardizeElements`、Markdown math 分支。目标边界：`src/handlers/math/`。
+当前锚点（历史）：`elements/math.base.ts`、`math.core.ts`、`math.full.ts`、`standardizeElements`、Markdown math 分支（其中 `math.base.ts` 已于 RFC-6201 后续批次删除：raw delimiter wrapping 迁入 `src/stages/recover/raw-latex.ts`，LaTeX alt 常量收回 `src/removals/small-images.ts`）。目标边界：`src/handlers/math/`。
 
 ## Story A：提取数学 evidence reader
 

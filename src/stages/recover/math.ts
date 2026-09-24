@@ -23,9 +23,9 @@
  * Profile/diagnostics stages, not by the legacy DOM pipeline.
  */
 
-import { wrapRawLatexDelimiters } from '../../elements/math.base';
 import type { HandlerContext } from '../../handlers/contracts';
 import { mathRecoverHandler } from '../../handlers/math/recover-handler';
+import { wrapRawLatexDelimiters } from './raw-latex';
 import { StandardDomAdapter } from './standard-dom-adapter';
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,12 @@
 import { hasBrowserLayout, logDebug } from '../utils';
 import { getClassName } from '../utils/dom';
 import { isBase64Placeholder } from '../elements/images';
-import { LOOKS_LIKE_LATEX_RE } from '../elements/math.base';
+
+// Removal-local heuristic (RFC-6201): an alt text containing a LaTeX
+// command (e.g. `\frac`) marks a math/equation image, which must survive
+// small-image removal. Local copy of the retired `math.base` export —
+// same shape as the one in `src/handlers/math/evidence-reader.ts`.
+const LOOKS_LIKE_LATEX_RE = /\\[a-zA-Z]{2,}/;
 
 const STYLE_WIDTH_PATTERN = /width\s*:\s*(\d+)/;
 const STYLE_HEIGHT_PATTERN = /height\s*:\s*(\d+)/;

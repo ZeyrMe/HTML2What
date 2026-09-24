@@ -33,7 +33,8 @@ describe('RFC-6201 legacy math facade retirement', () => {
 				/elements\/math['"]/.test(text) ||
 				/from\s+['"]\.\/math(\.full|\.core)?['"]/.test(text) ||
 				/\bcreateCleanMathEl\b/.test(text) ||
-				/\bmathRules\b/.test(text)
+				/\bmathRules\b/.test(text) ||
+				/elements\/math\.base/.test(text)
 			) {
 				offenders.push(file);
 			}
@@ -51,17 +52,38 @@ describe('RFC-6201 legacy math facade retirement', () => {
 		}
 	});
 
-	test('boundary: src/elements/math.base.ts remains the active module for its two production consumers', () => {
-		expect(existsSync(join(srcRoot, 'elements/math.base.ts'))).toBe(true);
-		const consumers = listSrcFiles(srcRoot).filter((file) => {
-			if (file.endsWith(join('elements', 'math.base.ts'))) return false;
-			return /elements\/math\.base|from\s+['"]\.\.\/(\.\.\/)?elements\/math\.base['"]/.test(
-				readFileSync(file, 'utf8')
-			);
-		});
-		expect(consumers.map((f) => f.slice(srcRoot.length + 1)).sort()).toEqual([
-			'removals/small-images.ts',
-			'stages/recover/math.ts'
-		]);
+	test('fail-closed: retired src/elements/math.base.ts no longer exists and has zero production references', () => {
+		for (const name of ['math.base.ts', 'math.base.js']) {
+			expect(existsSync(join(srcRoot, 'elements', name)), `${name} must be deleted`).toBe(false);
+		}
+
+		const offenders: string[] = [];
+		for (const file of listSrcFiles(srcRoot)) {
+			const text = readFileSync(file, 'utf8')
+				.replace(/\/\*[\s\S]*?\*\//g, '')
+				.replace(/^\s*\/\/.*$/gm, '');
+			if (/elements\/math\.base|from\s+['"].*math\.base['"]/.test(text)) {
+				offenders.push(file);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	test('fail-closed: raw LaTeX wrapping lives in the recover stage and small-images owns its LaTeX alt heuristic', () => {
+		// Raw delimiter wrapping migrated verbatim into the recover stage.
+		expect(existsSync(join(srcRoot, 'stages/recover/raw-latex.ts'))).toBe(true);
+		const recoverMath = readFileSync(join(srcRoot, 'stages/recover/math.ts'), 'utf8');
+		expect(recoverMath.includes("from './raw-latex'")).toBe(true);
+		expect(recoverMath.includes('math.base')).toBe(false);
+
+		// Small-image removal keeps skipping math/equation images via a
+		// removal-local regex, not an import from the deleted module.
+		const smallImages = readFileSync(join(srcRoot, 'removals/small-images.ts'), 'utf8');
+		expect(smallImages.includes('math.base')).toBe(true); // only in the historical prose comment
+		const smallImagesCode = smallImages
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
+		expect(smallImagesCode.includes('math.base')).toBe(false);
+		expect(/const LOOKS_LIKE_LATEX_RE\s*=\s*\/\\\\\[a-zA-Z\]\{2,\}\//.test(smallImages)).toBe(true);
 	});
 });
