@@ -1,10 +1,13 @@
-import type { SourceExtractorOutput } from '../sources/contracts';
+import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 
-export interface ExtractorOptions {
-	includeReplies?: boolean | 'extractors';
-	language?: string;
-	fetch?: typeof globalThis.fetch;
-}
+/**
+ * Controlled re-export of the source-owned options contract
+ * (RFC-6201 Story B/D registry structural boundary increment): there is a
+ * single options contract, owned by `src/sources/contracts.ts`. The legacy
+ * name stays importable by concrete extractors only; new code must use
+ * `SourceExtractorOptions` from the source contract module.
+ */
+export type ExtractorOptions = SourceExtractorOptions;
 
 export abstract class BaseExtractor {
 	protected document: Document;

@@ -147,6 +147,46 @@ export interface SourceExtractorOptions {
 	readonly fetch?: typeof globalThis.fetch;
 }
 
+/**
+ * Structural, source-owned view of a concrete site extractor instance
+ * (RFC-6201 Story B/D registry structural boundary increment).
+ *
+ * This is the exact runtime surface the registry and the runner actually
+ * need: the two extractability probes, the async-preference flag, the two
+ * extraction entry points, and the class name (for the stable extractor id
+ * derivation). Concrete extractors may still be implemented by extending
+ * the legacy `BaseExtractor`; this interface only fixes the structural
+ * contract the registry returns and the runner consumes, so no concrete
+ * extractor class ever crosses the registry boundary by name.
+ */
+export interface SourceExtractor {
+	/** Synchronous extractability probe (registry sync lookup predicate). */
+	canExtract(): boolean;
+	/** Async extractability probe (registry async lookup predicate). */
+	canExtractAsync(): boolean;
+	/** Whether the async path is strictly preferred over sync. */
+	prefersAsync(): boolean;
+	/** Synchronous extraction. */
+	extract(): SourceExtractorOutput;
+	/** Async extraction; defaults to the sync path in the base contract. */
+	extractAsync(): Promise<SourceExtractorOutput>;
+	/** Class identity, exposed only as a name for the stable id derivation. */
+	readonly constructor: { readonly name: string };
+}
+
+/**
+ * Constructor of a structural `SourceExtractor`, mirroring the historical
+ * registry construction arguments exactly. `BaseExtractor` subclasses are
+ * structurally assignable to this shape, so registered concrete extractors
+ * keep compiling unchanged.
+ */
+export type SourceExtractorConstructor = new (
+	document: Document,
+	url: string,
+	schemaOrgData?: unknown,
+	options?: SourceExtractorOptions
+) => SourceExtractor;
+
 // ---------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------

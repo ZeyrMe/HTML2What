@@ -1,4 +1,8 @@
-import { BaseExtractor, ExtractorOptions } from './extractors/_base';
+import type {
+	SourceExtractor,
+	SourceExtractorConstructor,
+	SourceExtractorOptions
+} from './sources/contracts';
 
 // Extractors
 import { RedditExtractor } from './extractors/reddit';
@@ -28,7 +32,7 @@ import { LwnExtractor } from './extractors/lwn';
 import { MastodonExtractor } from './extractors/mastodon';
 import { GmailExtractor } from './extractors/gmail';
 
-type ExtractorConstructor = new (document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions) => BaseExtractor;
+type ExtractorConstructor = SourceExtractorConstructor;
 
 interface ExtractorMapping {
 	patterns: (string | RegExp)[];
@@ -282,23 +286,23 @@ export class ExtractorRegistry {
 		return Object.freeze(Array.from(seen.values()));
 	}
 
-	static findExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions): BaseExtractor | null {
+	static findExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions): SourceExtractor | null {
 		return this.findByPredicate(document, url, schemaOrgData, e => e.canExtract(), options);
 	}
 
-	static findAsyncExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions): BaseExtractor | null {
+	static findAsyncExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions): SourceExtractor | null {
 		return this.findByPredicate(document, url, schemaOrgData, e => e.canExtractAsync(), options);
 	}
 
-	static findPreferredAsyncExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: ExtractorOptions): BaseExtractor | null {
+	static findPreferredAsyncExtractor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions): SourceExtractor | null {
 		return this.findByPredicate(document, url, schemaOrgData, e => e.canExtractAsync() && e.prefersAsync(), options);
 	}
 
 	private static findByPredicate(
 		document: Document, url: string, schemaOrgData: unknown,
-		predicate: (instance: BaseExtractor) => boolean,
-		options?: ExtractorOptions
-	): BaseExtractor | null {
+		predicate: (instance: SourceExtractor) => boolean,
+		options?: SourceExtractorOptions
+	): SourceExtractor | null {
 		try {
 			const domain = new URL(url).hostname;
 

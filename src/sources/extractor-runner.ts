@@ -60,7 +60,11 @@
  *   (tests and the migration inventory still use them).
  */
 
-import type { SourceExtractorOptions, SourceExtractorOutput, SourceExtractorVariables } from './contracts';
+import type {
+	SourceExtractor,
+	SourceExtractorOptions,
+	SourceExtractorVariables
+} from './contracts';
 import { extractorRegistryProvider } from './extractor-registry-provider';
 import { adaptExtractorSource } from './extractor-stage';
 import type { ExtractorStageInput } from './extractor-stage';
@@ -75,28 +79,13 @@ export type { ExtractorStageInput };
 // ---------------------------------------------------------------------------
 
 /**
- * Structural view of a located legacy extractor instance.
- *
- * `BaseExtractor` satisfies this interface (every member is part of the
- * legacy base contract; the `constructor` requirement is met by every class
- * instance), so registry results are assignable to this handle without any
- * cast. The core may only rely on these members; anything richer stays
- * inside the legacy runtime.
+ * Structural view of a located extractor instance, re-exported from the
+ * source-owned contract module (RFC-6201 Story B/D registry structural
+ * boundary increment). The core may only rely on the closed member set of
+ * `SourceExtractor`; anything richer stays inside the extractor runtime.
  */
-export interface ExtractorHandle {
-	/** Synchronous extractability probe (registry sync lookup predicate). */
-	canExtract(): boolean;
-	/** Async extractability probe (registry async lookup predicate). */
-	canExtractAsync(): boolean;
-	/** Whether the async path is strictly preferred over sync. */
-	prefersAsync(): boolean;
-	/** Synchronous extraction. */
-	extract(): SourceExtractorOutput;
-	/** Async extraction; defaults to the sync path in the base contract. */
-	extractAsync(): Promise<SourceExtractorOutput>;
-	/** Class identity, exposed only as a name for the stable id derivation. */
-	readonly constructor: { readonly name: string };
-}
+export type { SourceExtractor };
+export type ExtractorHandle = SourceExtractor;
 
 /**
  * Derive the stable extractor id from the instance's class name, mirroring
