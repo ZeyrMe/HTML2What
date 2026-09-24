@@ -20,6 +20,7 @@ import { blockRules, type StandardizationRule } from './stages/normalize/blocks'
 import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './stages/normalize/cleanup';
 import { removeEmptyLines, standardizeSpaces } from './stages/normalize/whitespace';
 import { replaceCustomElements } from './stages/normalize/custom-elements';
+import { convertDataAsSpans, convertBlockSpans } from './stages/normalize/spans';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, hasBrowserLayout, logDebug } from './utils';
 import { transferContent, isDirectTableChild, getClassName } from './utils/dom';
 import { isExtractorClass } from './utils/comments';
@@ -83,8 +84,8 @@ export function standardizeContent(element: Element, metadata: { readonly title:
 
 	if (!debug) {
 		step('replaceCustomElements', () => replaceCustomElements(element, doc, debug));
-		step('convertDataAsSpans', () => convertDataAsSpans(element, doc));
-		step('convertBlockSpans', () => convertBlockSpans(element, doc));
+		step('convertDataAsSpans', () => convertDataAsSpans(element, doc, debug));
+		step('convertBlockSpans', () => convertBlockSpans(element, doc, debug));
 		step('unwrapLayoutTables', () => unwrapLayoutTables(element));
 		step('flattenWrapperElements[1]', () => flattenWrapperElements(element, doc));
 		step('removePermalinkAnchors', () => removePermalinkAnchors(element));
@@ -288,11 +289,6 @@ function unwrapLayoutTables(element: Element): void {
 	logDebug(_debug, 'Unwrapped layout tables:', count);
 }
 
-const TW_BLOCK_RE = /(?:^|\s)block(?:\s|$)/;
-const DISPLAY_BLOCK_RE = /display\s*:\s*block/i;
-
-const DATA_AS_ALLOWED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote']);
-
 /**
  * Merge drop cap elements into their surrounding text.
  * Sites like The Economist use <span data-caps="initial">T</span><small>HE REST</small>
@@ -321,54 +317,6 @@ function standardizeDropCaps(element: Element): void {
 
 	if (count > 0) element.normalize();
 	logDebug(_debug, 'Standardized drop caps:', count);
-}
-
-/**
- * Convert <span data-as="<tag>"> to a real element of that tag.
- * Mintlify/MDX emits these when a logical paragraph contains block-level
- * components, to sidestep HTML's content model. Must run before attribute
- * stripping so data-as is still present.
- */
-function convertDataAsSpans(element: Element, doc: Document): void {
-	let convertedCount = 0;
-	const spans = Array.from(element.querySelectorAll('span[data-as]'));
-	for (const span of spans) {
-		if (!span.parentNode) continue;
-		const target = span.getAttribute('data-as')?.toLowerCase();
-		if (!target) continue;
-		if (!DATA_AS_ALLOWED.has(target)) continue;
-
-		const replacement = doc.createElement(target);
-		transferContent(span, replacement);
-		span.replaceWith(replacement);
-		convertedCount++;
-	}
-	logDebug(_debug, 'Converted data-as spans:', convertedCount);
-}
-
-/**
- * Convert spans styled as block-level paragraphs to <p> elements.
- * Some sites (e.g. Grokipedia) use <span class="block ..."> with Tailwind
- * to render paragraph-like blocks. These lose structure after attribute
- * stripping and bare-span unwrapping.
- */
-function convertBlockSpans(element: Element, doc: Document): void {
-	let convertedCount = 0;
-	const spans = Array.from(element.querySelectorAll('span[class*="block"], span[style*="block"]'));
-	for (const span of spans) {
-		if (!span.parentNode) continue;
-
-		const isBlock = TW_BLOCK_RE.test(getClassName(span)) ||
-			DISPLAY_BLOCK_RE.test(span.getAttribute('style') || '');
-		if (!isBlock) continue;
-		if (!span.textContent?.trim()) continue;
-
-		const p = doc.createElement('p');
-		transferContent(span, p);
-		span.replaceWith(p);
-		convertedCount++;
-	}
-	logDebug(_debug, 'Converted block spans to paragraphs:', convertedCount);
 }
 
 function unwrapBareSpans(element: Element): void {
