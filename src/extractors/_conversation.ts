@@ -1,6 +1,6 @@
 import { BaseExtractor } from './_base';
+import { ExtractionSession } from '../application/extraction-session';
 import { ConversationMessage, ConversationMetadata, Footnote, ExtractorResult } from '../types/extractors';
-import { Defuddle } from '../defuddle';
 import { parseHTML, escapeHtml } from '../utils/dom';
 
 export abstract class ConversationExtractor extends BaseExtractor {
@@ -22,9 +22,14 @@ export abstract class ConversationExtractor extends BaseExtractor {
 		container.appendChild(parseHTML(tempDoc, rawContentHtml));
 		tempDoc.body.appendChild(container);
 
-		// Run Defuddle on our formatted content
-		const defuddled = new Defuddle(tempDoc, { url: 'about:blank' }).parse();
-		const contentHtml = defuddled.content;
+		// Re-clean the formatted content through the canonical extraction session
+		// (RFC-6201 Story B/C): the conversation extractor no longer re-enters the
+		// legacy Defuddle facade on a scratch document.
+		const session = new ExtractionSession(tempDoc, { url: 'about:blank', useAsync: false });
+		session.begin();
+		const stage = session.runAttemptCanonical();
+		const contentHtml = stage.contentHtml;
+		const wordCount = stage.observability.wordCount;
 
 		return {
 			content: contentHtml,
@@ -36,7 +41,7 @@ export abstract class ConversationExtractor extends BaseExtractor {
 				title: metadata.title || 'Conversation',
 				site: metadata.site,
 				description: metadata.description || `${metadata.site} conversation with ${messages.length} messages`,
-				wordCount: defuddled.wordCount?.toString() || '',
+				wordCount: wordCount > 0 ? wordCount.toString() : '',
 			}
 		};
 	}
