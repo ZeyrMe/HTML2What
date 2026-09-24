@@ -56,17 +56,19 @@
  */
 
 import { ExtractorRegistry } from '../extractor-registry';
-import type { BaseExtractor, ExtractorOptions } from '../extractors/_base';
-import type { SourceExtractorOutput, SourceExtractorVariables } from './contracts';
+import type {
+	SourceExtractorOptions,
+	SourceExtractorOutput,
+	SourceExtractorVariables,
+} from './contracts';
 import { adaptExtractorSource } from './extractor-stage';
 import type { ExtractorStageInput } from './extractor-stage';
+
+export type { SourceExtractorOptions } from './contracts';
 
 // ---------------------------------------------------------------------------
 // Stable legacy contracts (re-exported, never redefined)
 // ---------------------------------------------------------------------------
-
-/** Legacy runner options; the core programs against this, not `_base`. */
-export type SourceExtractorOptions = ExtractorOptions;
 
 /** Source-boundary extractor output; legacy implementations are structural inputs. */
 export type SourceExtractorResult = SourceExtractorOutput;
@@ -174,7 +176,7 @@ export function findExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found: BaseExtractor | null = ExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
+	const found = ExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 
@@ -188,7 +190,7 @@ export function findAsyncExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found: BaseExtractor | null = ExtractorRegistry.findAsyncExtractor(document, url, schemaOrgData, options);
+	const found = ExtractorRegistry.findAsyncExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 
@@ -203,7 +205,7 @@ export function findPreferredAsyncExtractor(
 	schemaOrgData?: unknown,
 	options?: SourceExtractorOptions
 ): ExtractorHandle | null {
-	const found: BaseExtractor | null = ExtractorRegistry.findPreferredAsyncExtractor(document, url, schemaOrgData, options);
+	const found = ExtractorRegistry.findPreferredAsyncExtractor(document, url, schemaOrgData, options);
 	return found;
 }
 

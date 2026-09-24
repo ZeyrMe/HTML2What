@@ -140,6 +140,13 @@ export interface SourceExtractorOutput {
 	readonly variables?: SourceExtractorVariables;
 }
 
+/** Runner capabilities accepted by the source boundary. */
+export interface SourceExtractorOptions {
+	readonly includeReplies?: boolean | 'extractors';
+	readonly language?: string;
+	readonly fetch?: typeof globalThis.fetch;
+}
+
 // ---------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------
