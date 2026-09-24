@@ -753,24 +753,6 @@ export class ExtractionSession {
 	}
 
 	/**
-	 * Effective base URL for the media recover stage: the document
-	 * `<base href>` resolved against the effective page URL, falling back to
-	 * the page URL — identical policy to `resolveRelativeUrls`.
-	 */
-	mediaRecoverBaseUrl(): string | null {
-		const docUrl = this.context.source.url;
-		if (!docUrl) return null;
-		const baseEl = this.doc.querySelector('base[href]');
-		const baseHref = baseEl?.getAttribute('href');
-		if (!baseHref) return docUrl;
-		try {
-			return new URL(baseHref, docUrl).href;
-		} catch {
-			return docUrl;
-		}
-	}
-
-	/**
 	 * StageHost capability (five-stage boundary migration): thin wrapper that
 	 * forwards to the normalize-stage pipeline implementation so
 	 * src/stages/ports.ts never imports the application layer or any legacy

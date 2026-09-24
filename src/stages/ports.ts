@@ -52,7 +52,7 @@ import { findMainContent, getElementSelector } from './find/locate';
 import { standardizeFootnotes } from './normalize/footnotes';
 import { recoverMathFamily } from './recover/math';
 import { recoverCodeFamily } from './recover/code';
-import { recoverMediaFamily } from './recover/media';
+import { mediaRecoverBaseUrl, recoverMediaFamily } from './recover/media';
 import { recoverCalloutFamily } from './recover/callouts';
 import { adoptExternalFootnotes, recoverFootnoteFamily } from './recover/footnotes';
 import { deduplicateMediaImages } from './normalize/media-resources';
@@ -138,7 +138,6 @@ export interface StageHost {
 	_log(...args: unknown[]): void;
 	_getSchemaText(schemaOrgData: unknown, depth?: number): string;
 	_findElementBySchemaText(root: Element, schemaText: string): Element | null;
-	mediaRecoverBaseUrl(): string | null;
 	normalizeContent(
 		element: Element,
 		metadata: { readonly title: string },
@@ -334,7 +333,7 @@ export function createStagePorts(
 				const stats = recoverMediaFamily(
 					contentElement,
 					input.clone,
-					host.mediaRecoverBaseUrl(),
+					mediaRecoverBaseUrl(input.clone, host.context.source.url),
 				);
 				input.mediaResourceBridge.inputs = stats.resourceInputs;
 				changes.push('media');

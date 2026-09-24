@@ -211,3 +211,30 @@ export function recoverMediaFamily(
 
 	return { processedCount: handlerCount + legacyCount, resourceInputs };
 }
+
+/**
+ * Effective base URL for the media recover stage (RFC-6201 migration of the
+ * legacy `ExtractionSession.mediaRecoverBaseUrl` StageHost capability):
+ * the document `<base href>` resolved against the effective page URL,
+ * falling back to the page URL — identical policy to `resolveRelativeUrls`.
+ *
+ * Pure and fail-closed: no session, no host, no globals. Without an
+ * effective page URL the answer is `null` (the media recover handler then
+ * fails closed and keeps relative URLs for the later normalize-stage
+ * `resolveRelativeUrls` pass); an invalid `<base href>` falls back to the
+ * page URL instead of throwing.
+ */
+export function mediaRecoverBaseUrl(
+	doc: Document,
+	docUrl: string | null | undefined,
+): string | null {
+	if (!docUrl) return null;
+	const baseEl = doc.querySelector('base[href]');
+	const baseHref = baseEl?.getAttribute('href');
+	if (!baseHref) return docUrl;
+	try {
+		return new URL(baseHref, docUrl).href;
+	} catch {
+		return docUrl;
+	}
+}
