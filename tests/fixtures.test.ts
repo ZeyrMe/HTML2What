@@ -1,59 +1,56 @@
 import { describe, test, expect } from 'vitest';
 import { getString, isRecord } from '../src/utils/unknown';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
-import { join, basename, extname } from 'path';
-import { Defuddle } from './helpers/legacy-defuddle';
-import type { DefuddleResponse } from '../src/types';
-import { getFixtures, parseDocument, normalizeHtmlAttributes, normalizeMarkdownHtml } from './helpers';
+import { join, basename } from 'path';
+import { createApplicationExtraction } from '../src/application/extract';
+import { buildValidatedContentProfile } from '../src/stages/normalize/build-content';
+import { exportDocument } from '../src/hard-fork';
+import { getFixtures, parseDocument, normalizeHtmlAttributes } from './helpers';
 
 /**
- * Fixtures-based testing for Defuddle extractors
+ * Fixtures-based testing for the canonical extraction/Profile/exporter path.
  * 
  * This test suite automatically discovers HTML fixtures in the tests/fixtures directory
- * and runs comprehensive tests against them. It saves expected results as markdown files
- * in tests/expected/ with JSON metadata as a preamble for easy comparison and review.
+ * and runs comprehensive tests against them. Canonical HTML goldens live in a
+ * separate directory so the historical Markdown compatibility expected files
+ * are never used as the successor engine's acceptance baseline.
  * 
  * How it works:
- * 1. Processes all .html files in tests/fixtures/ with Defuddle
- * 2. Compares against saved expected results in tests/expected/
+ * 1. Processes all .html files in tests/fixtures/ through canonical extraction
+ * 2. Compares against saved expected results in tests/expected/canonical/
  * 3. Fails if no expected result exists
  * 4. If results differ, fails the test
  * 
- * Output format:
- * Each expected result is saved as a single .md file with:
- * - JSON metadata (excluding content) as a code block preamble
- * - Followed by the markdown content
+ * Output format: one canonical HTML fragment per fixture.
  * 
  * To add new fixtures:
  * 1. Add .html files to tests/fixtures/
- * 2. Run `npm run test:update-fixtures` to create baseline expected results
- * 3. Review the generated files in tests/expected/
+ * 2. Run `npm run test:update-canonical-fixtures` to create canonical baseline results
+ * 3. Review the generated files in tests/expected/canonical/
  * 
  * To update expected results:
- * 1. Run `npm run test:update-fixtures`
- * 2. Review the updated files in tests/expected/
+ * 1. Run `npm run test:update-canonical-fixtures`
+ * 2. Review the updated files in tests/expected/canonical/
  */
 
 // Helper function to save/load expected results
-function getExpectedMarkdownPath(fixtureName: string): string {
-  return join(__dirname, 'expected', `${fixtureName}.md`);
+const canonicalExpectedDirectory = join(__dirname, 'expected', 'canonical');
+
+function getCanonicalExpectedPath(fixtureName: string): string {
+  return join(canonicalExpectedDirectory, `${fixtureName}.html`);
 }
 
-function getExpectedHtmlPath(fixtureName: string): string {
-  return join(__dirname, 'expected', `${fixtureName}.html`);
-}
-
-function saveExpectedResult(fixtureName: string, result: string): void {
-  const expectedDir = join(__dirname, 'expected');
+function saveCanonicalExpected(fixtureName: string, result: string): void {
+  const expectedDir = canonicalExpectedDirectory;
   if (!existsSync(expectedDir)) {
     mkdirSync(expectedDir, { recursive: true });
   }
 
-  writeFileSync(getExpectedMarkdownPath(fixtureName), result, 'utf-8');
+  writeFileSync(getCanonicalExpectedPath(fixtureName), `${result.trim()}\n`, 'utf-8');
 }
 
-function loadExpectedResult(fixtureName: string): string | null {
-  const expectedPath = getExpectedMarkdownPath(fixtureName);
+function loadCanonicalExpected(fixtureName: string): string | null {
+  const expectedPath = getCanonicalExpectedPath(fixtureName);
   if (!existsSync(expectedPath)) {
     return null;
   }
@@ -61,28 +58,33 @@ function loadExpectedResult(fixtureName: string): string | null {
   return readFileSync(expectedPath, 'utf-8');
 }
 
-function loadExpectedHtml(fixtureName: string): string | null {
-  const expectedPath = getExpectedHtmlPath(fixtureName);
-  if (!existsSync(expectedPath)) {
-    return null;
-  }
-  return readFileSync(expectedPath, 'utf-8');
-}
-
-function createComparableResult(response: DefuddleResponse): string {
-  const metadataOnly = {
-    title: response.title,
-    author: response.author,
-    site: response.site,
-    published: response.published,
+async function extractCanonicalHtml(document: Document, url: string): Promise<string> {
+  const offlineFetch: typeof fetch = async () => {
+    throw new Error('network disabled in fixture tests');
   };
-  const jsonPreamble = '```json\n' + JSON.stringify(metadataOnly, null, 2) + '\n```\n\n';
-  return jsonPreamble + response.contentMarkdown;
+  const extraction = createApplicationExtraction({
+    document,
+    url,
+    options: { url, useAsync: false, fetch: offlineFetch },
+  });
+  const canonical = await extraction.extractCanonicalAsync();
+  if (canonical.status === 'failure') {
+    throw new Error(`canonical extraction failed: ${canonical.message}`);
+  }
+  const profile = buildValidatedContentProfile(document, canonical.contentHtml, canonical.metadata);
+  if (profile.status === 'failure') {
+    throw new Error('canonical Profile validation failed');
+  }
+  const exported = exportDocument(profile.profile, { format: 'html' });
+  if (exported.status === 'failure') {
+    throw new Error(`canonical HTML export failed: ${exported.error.message}`);
+  }
+  return exported.output;
 }
 
 describe('Fixtures Tests', () => {
   const fixtures = getFixtures();
-  const shouldUpdateFixtures = process.env.UPDATE_FIXTURES === '1';
+  const shouldUpdateFixtures = process.env.UPDATE_CANONICAL_FIXTURES === '1';
   
   test('should have fixtures to test', () => {
     expect(fixtures.length).toBeGreaterThan(0);
@@ -94,41 +96,26 @@ describe('Fixtures Tests', () => {
     
     // Extract test URL from JSON frontmatter comment, fall back to filename
     const frontmatterMatch = html.match(/<!--\s*(\{"url":.*?\})\s*-->/);
-	    const frontmatterJson = frontmatterMatch?.[1];
-	    const parsedFrontmatter: unknown = frontmatterJson ? JSON.parse(frontmatterJson) : {};
-	    const frontmatter = isRecord(parsedFrontmatter) ? parsedFrontmatter : {};
-	    const urlName = basename(path, '.html').replace(/^[a-z]+--/, '');
-	    const url = getString(frontmatter, 'url') || `https://${urlName}`;
+    const frontmatterJson = frontmatterMatch?.[1];
+    const parsedFrontmatter: unknown = frontmatterJson ? JSON.parse(frontmatterJson) : {};
+    const frontmatter = isRecord(parsedFrontmatter) ? parsedFrontmatter : {};
+    const urlName = basename(path, '.html').replace(/^[a-z]+--/, '');
+    const url = getString(frontmatter, 'url') || `https://${urlName}`;
     const doc = parseDocument(html, url);
-    // Keep fixtures hermetic: extractors for /status/<id> URLs (e.g. X) otherwise
-    // hit publish.twitter.com/api.fxtwitter.com over the live network, which is slow
-    // and nondeterministic — a placeholder id can collide with a real tweet (see #272,
-    // where 1234567890 resolved to a real account). Failing the fetch forces the
-    // deterministic DOM-extraction path the fixtures are written to exercise.
-	    const offlineFetch: typeof fetch = async () => {
-	      throw new Error('network disabled in fixture tests');
-	    };
-    const response = await Defuddle(doc, url, { separateMarkdown: true, fetch: offlineFetch });
-    const result = createComparableResult(response);
-    const expected = loadExpectedResult(name);
+    const result = await extractCanonicalHtml(doc, url);
+    const expected = loadCanonicalExpected(name);
     
     // Basic validation to ensure the extraction worked
-    expect(response.content.length).toBeGreaterThan(0);
-    expect(response.contentMarkdown?.length).toBeGreaterThan(0);
+    expect(result.length).toBeGreaterThan(0);
 
     if (shouldUpdateFixtures) {
-      saveExpectedResult(name, result);
+      saveCanonicalExpected(name, result);
     } else {
-      expect(expected, `Missing expected result for ${name}; run npm run test:update-fixtures`).not.toBeNull();
+      expect(expected, `Missing canonical expected result for ${name}; run npm run test:update-canonical-fixtures`).not.toBeNull();
     }
 
     if (expected && !shouldUpdateFixtures) {
-      expect(normalizeMarkdownHtml(result.trim())).toEqual(normalizeMarkdownHtml(expected.trim()));
-    }
-
-    const expectedHtml = loadExpectedHtml(name);
-    if (expectedHtml) {
-      expect(normalizeHtmlAttributes(response.content.trim())).toEqual(normalizeHtmlAttributes(expectedHtml.trim()));
+      expect(normalizeHtmlAttributes(result.trim())).toEqual(normalizeHtmlAttributes(expected.trim()));
     }
   });
 });
