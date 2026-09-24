@@ -18,7 +18,7 @@
  */
 
 import { MetadataExtractor } from '../metadata';
-import { DefuddleMetadata, DefuddleOptions, MetaTagItem } from '../types';
+import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
 import {
@@ -59,6 +59,17 @@ import { DefuddleCloneError, DefuddleInputError } from './errors';
 interface StyleChange {
 	selector: string;
 	styles: string;
+}
+
+/** Metadata fields retained by the session for canonical stage assembly. */
+interface ExtractionMetadataSnapshot {
+	title: string;
+	description: string;
+	author: string;
+	published: string;
+	site: string;
+	language: string;
+	image: string;
 }
 
 	/** Keys from extractor variables that map into canonical metadata. */
@@ -108,7 +119,7 @@ export class ExtractionSession {
 	private _schemaOrgData: unknown;
 	private _schemaOrgExtracted = false;
 	private _metaTags: MetaTagItem[] | undefined;
-	private _metadata: DefuddleMetadata | undefined;
+	private _metadata: ExtractionMetadataSnapshot | undefined;
 	private _mobileStyles: StyleChange[] | undefined;
 	private _smallImages: Set<string> | undefined;
 	// RFC-2102 Story C: duration (ms) of the entry ownership clone performed
@@ -1289,7 +1300,7 @@ export class ExtractionSession {
 		contentHtml: string,
 		variables: { [key: string]: string } | undefined,
 		extractorId: string,
-		metadata: ReturnType<typeof MetadataExtractor.extract>,
+		metadata: ExtractionMetadataSnapshot,
 		startTime: number,
 	): CanonicalStageExport {
 		const sanitizedContentHtml = this._sanitizeExtractorHtml(contentHtml);

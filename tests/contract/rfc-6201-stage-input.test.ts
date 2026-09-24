@@ -54,11 +54,12 @@ describe('RFC-6201 canonical stage input metadata', () => {
 		expect(source).not.toMatch(/import[^\n]*MetaTagItem/);
 		expect(source).not.toContain('pageMetaTags');
 		expect(source).not.toContain('buildBodyFallbackResponse');
-		// Legacy response assembly is no longer part of the session boundary.
 		const sessionSource = readFileSync(
 			new URL('../../src/application/extraction-session.ts', import.meta.url),
 			'utf8',
 		);
+		expect(sessionSource).not.toMatch(/import[^\n]*DefuddleMetadata/);
+		// Legacy response assembly is no longer part of the session boundary.
 		expect(sessionSource).not.toContain('buildBodyFallbackResponse');
 		expect(sessionSource).not.toContain('getLegacyProjectionContext');
 	});
