@@ -5,6 +5,7 @@ import {
 	createExtractorSourceDocument,
 	EXTRACTOR_SOURCE_ADAPTER_ID
 } from '../../src/sources/extractor-adapter';
+import type { SourceExtractorOutput } from '../../src/sources/contracts';
 import { parseDocument } from '../helpers';
 
 function parseHtml(html: string): unknown {
@@ -12,6 +13,19 @@ function parseHtml(html: string): unknown {
 }
 
 describe.each(['linkedom', 'jsdom'])('RFC-4101 Story C legacy extractor source adapter (%s)', () => {
+	test('source runtime consumes a structural output contract, not the legacy result module', () => {
+		const output: SourceExtractorOutput = {
+			content: '<p>source</p>',
+			contentHtml: '<p>source</p>',
+			variables: { title: 'Source contract' },
+		};
+		expect(output.contentHtml).toContain('source');
+		const runtime = readFileSync(new URL('../../src/sources/extractor-runtime.ts', import.meta.url), 'utf8');
+		const stage = readFileSync(new URL('../../src/sources/extractor-stage.ts', import.meta.url), 'utf8');
+		expect(runtime).not.toContain("../types/extractors");
+		expect(stage).not.toContain("../types/extractors");
+	});
+
 	test('parses HTML into an owned SourceDocument and strips active content', () => {
 		const result = createExtractorSourceDocument({
 			extracted: {

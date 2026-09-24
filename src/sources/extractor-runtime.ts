@@ -23,10 +23,9 @@
  *   `BaseExtractor` class.
  * - `extractorId`: the stable extractor id derivation the core used to
  *   inline (`constructor.name` minus the `Extractor` suffix, lowercased).
- * - `SourceExtractorOptions` / `SourceExtractorResult`: the legacy option and
- *   result shapes, re-exported as the stable contracts the core programs
- *   against instead of importing `src/extractors/_base` or
- *   `src/types/extractors` extractor plumbing.
+ * - `SourceExtractorOptions` / `SourceExtractorResult`: the source-boundary
+ *   option and structural output contracts the core programs against;
+ *   concrete registry and extractor types stay behind this module.
  * - `adaptExtractorSource` (RFC-2201 Story C): the legacy
  *   `contentSelector`/`contentHtml` compatibility conversion. The conversion
  *   itself lives in `src/sources/extractor-stage.ts` and is
@@ -58,7 +57,7 @@
 
 import { ExtractorRegistry } from '../extractor-registry';
 import type { BaseExtractor, ExtractorOptions } from '../extractors/_base';
-import type { ExtractorResult, ExtractorVariables } from '../types/extractors';
+import type { SourceExtractorOutput, SourceExtractorVariables } from './contracts';
 import { adaptExtractorSource } from './extractor-stage';
 import type { ExtractorStageInput } from './extractor-stage';
 
@@ -69,8 +68,8 @@ import type { ExtractorStageInput } from './extractor-stage';
 /** Legacy runner options; the core programs against this, not `_base`. */
 export type SourceExtractorOptions = ExtractorOptions;
 
-/** Legacy extractor result shape (content, contentHtml, selector, variables). */
-export type SourceExtractorResult = ExtractorResult;
+/** Source-boundary extractor output; legacy implementations are structural inputs. */
+export type SourceExtractorResult = SourceExtractorOutput;
 
 /** Frozen content-source classification from the legacy source adapter. */
 export type { ExtractorStageInput };
@@ -162,7 +161,7 @@ export type ExtractorRunner = (
 export interface AsyncExtractorExecution {
 	readonly extractorId: string;
 	readonly contentHtml: string;
-	readonly variables: ExtractorVariables | undefined;
+	readonly variables: SourceExtractorVariables | undefined;
 }
 
 /**
@@ -237,13 +236,13 @@ export type ExtractorSyncRun =
 	| {
 			readonly kind: 'stage';
 			readonly extractorId: string;
-			readonly variables: ExtractorVariables | undefined;
+			readonly variables: SourceExtractorVariables | undefined;
 			readonly stage: ExtractorStageInput;
 	  }
 	| {
 			readonly kind: 'selector-adapt-error';
 			readonly extractorId: string;
-			readonly variables: ExtractorVariables | undefined;
+			readonly variables: SourceExtractorVariables | undefined;
 			readonly error: unknown;
 	  };
 
@@ -271,7 +270,7 @@ export function runSyncExtractor(
 
 	const result = extractor.extract();
 	const extractorId = getExtractorId(extractor);
-	const variables: ExtractorVariables | undefined =
+	const variables: SourceExtractorVariables | undefined =
 		result.variables === undefined ? undefined : Object.freeze({ ...result.variables });
 
 	let stage: ExtractorStageInput;

@@ -26,7 +26,7 @@
  */
 
 import type { StageDiagnostic } from '../core/pipeline/contracts';
-import type { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from './contracts';
 
 /**
  * Frozen stage input produced from a legacy extractor result.
@@ -70,11 +70,13 @@ function freezeDiagnostic(code: string, message: string, recoverable?: boolean):
  * mutates anything, and never reads extractor variables — metadata merging
  * stays with the caller so the stage input stays a pure content-source
  * decision. Both the returned input and its `diagnostics` array are frozen,
- * as are the diagnostic objects themselves.
+ * as are the diagnostic objects themselves. The input is the DOM-free
+ * structural `SourceExtractorOutput` contract, so callers pass any
+ * legacy-shaped result structurally.
  */
 export function adaptExtractorSource(
 	document: Document,
-	extracted: ExtractorResult
+	extracted: SourceExtractorOutput
 ): ExtractorStageInput {
 	const contentSelector = extracted.contentSelector;
 
