@@ -1,6 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
-import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
+import { parseDocument, canonicalContentHtml } from './helpers';
 
 /**
  * Regression test for #298.
@@ -22,11 +21,11 @@ describe('ConversationExtractor on linkedom (#298)', () => {
 			</div></div>
 		</body></html>`;
 
-		const doc = parseLinkedomHTML(html, 'https://claude.ai/share/abc');
+		const doc = parseDocument(html, 'https://claude.ai/share/abc');
 
 		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		try {
-			const result = await Defuddle(doc, 'https://claude.ai/share/abc', { markdown: false });
+			const content = await canonicalContentHtml(doc, 'https://claude.ai/share/abc');
 
 			// The extractor must not log a createHTMLDocument crash.
 			const loggedCrash = errorSpy.mock.calls
@@ -35,10 +34,10 @@ describe('ConversationExtractor on linkedom (#298)', () => {
 			expect(loggedCrash).toBe(false);
 
 			// Conversation extractor output: both turns present, in order.
-			expect(result.content).toContain('You');
-			expect(result.content).toContain('Claude');
-			expect(result.content).toContain('What is RAG?');
-			expect(result.content).toContain('Retrieval augmented generation');
+			expect(content).toContain('You');
+			expect(content).toContain('Claude');
+			expect(content).toContain('What is RAG?');
+			expect(content).toContain('Retrieval augmented generation');
 		} finally {
 			errorSpy.mockRestore();
 		}
