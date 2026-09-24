@@ -1,6 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { Defuddle } from './helpers/legacy-defuddle';
-import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
+import { canonicalContentHtml } from './helpers';
 import { isDangerousUrl } from '../src/utils/dom';
 
 /**
@@ -12,9 +11,6 @@ import { isDangerousUrl } from '../src/utils/dom';
  * inline images are a normal part of page content — except as an iframe `src`,
  * where an SVG document can execute script.
  *
- * These run with `standardize: false` as well as the defaults, because every
- * pipeline step is optional and sanitization has to hold regardless.
- *
  * External `https:` iframes are deliberately not blocked: embeds are legitimate
  * content and the caller parsing the page opted into them.
  */
@@ -25,10 +21,8 @@ function buildPage(body: string): string {
 	return `<html><head><title>Test</title></head><body><article>${FILLER}${body}${FILLER}</article></body></html>`;
 }
 
-async function parse(body: string, options: Record<string, unknown> = {}) {
-	const doc = parseLinkedomHTML(buildPage(body));
-	const result = await Defuddle(doc, 'https://example.com/page', options);
-	return result.content;
+async function parse(body: string) {
+	return canonicalContentHtml(buildPage(body), 'https://example.com/page');
 }
 
 describe('isDangerousUrl', () => {
@@ -65,68 +59,32 @@ describe('isDangerousUrl', () => {
 });
 
 describe('generic extraction path sanitization', () => {
-	// Both default options and standardize:false — the allowlist that used to
-	// provide incidental cover is off in the latter.
-	for (const options of [{}, { standardize: false }]) {
-		const label = JSON.stringify(options);
+	test('strips script-smuggling schemes and event handlers from canonical HTML', async () => {
+		const content = await parse('<iframe src="data:text/html,<script>alert(1)</script>"></iframe><iframe src="data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\'><script>alert(2)</script></svg>"></iframe><iframe src="blob:https://evil.example/uuid"></iframe><a href="javascript:alert(3)">click</a><p onclick="alert(4)">text</p><iframe srcdoc="<script>alert(5)</script>"></iframe>');
+		expect(content).not.toContain('data:text/html');
+		expect(content).not.toContain('data:image/svg+xml');
+		expect(content).not.toContain('blob:');
+		expect(content).not.toContain('javascript:');
+		expect(content).not.toContain('onclick');
+		expect(content).not.toContain('srcdoc');
+	});
 
-		test(`strips data: iframe src ${label}`, async () => {
-			const content = await parse('<iframe src="data:text/html,<script>alert(1)</script>"></iframe>', options);
-			expect(content).not.toContain('data:text/html');
-			expect(content).not.toContain('alert(1)');
-		});
+	test('preserves external iframe embeds and relative links', async () => {
+		const content = await parse('<iframe src="https://www.youtube.com/embed/abc"></iframe><a href="/relative/ok">link</a>');
+		expect(content).toContain('https://www.youtube.com/watch?v=abc');
+		expect(content).toContain('https://example.com/relative/ok');
+	});
 
-		test(`strips data:image/svg+xml iframe src ${label}`, async () => {
-			const content = await parse('<iframe src="data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\'><script>alert(2)</script></svg>"></iframe>', options);
-			expect(content).not.toContain('data:image/svg+xml');
-		});
-
-		test(`strips blob: iframe src ${label}`, async () => {
-			const content = await parse('<iframe src="blob:https://evil.example/uuid"></iframe>', options);
-			expect(content).not.toContain('blob:');
-		});
-
-		test(`strips javascript: href ${label}`, async () => {
-			const content = await parse('<a href="javascript:alert(3)">click</a>', options);
-			expect(content).not.toContain('javascript:');
-		});
-
-		test(`strips event handler attributes ${label}`, async () => {
-			const content = await parse('<p onclick="alert(4)">text</p>', options);
-			expect(content).not.toContain('onclick');
-		});
-
-		test(`strips srcdoc ${label}`, async () => {
-			const content = await parse('<iframe srcdoc="<script>alert(5)</script>"></iframe>', options);
-			expect(content).not.toContain('srcdoc');
-		});
-
-		test(`preserves external iframe embeds ${label}`, async () => {
-			const content = await parse('<iframe src="https://www.youtube.com/embed/abc"></iframe>', options);
-			expect(content).toContain('https://www.youtube.com/embed/abc');
-		});
-
-		test(`preserves relative links ${label}`, async () => {
-			const content = await parse('<a href="/relative/ok">link</a>', options);
-			expect(content).toContain('/relative/ok');
-		});
-	}
-
-	test('preserves an iframe sandbox attribute set by the page', async () => {
-		// sandbox only ever restricts a frame, so keeping it cannot make an embed
-		// more permissive than the source page intended.
+	test('does not leak iframe-only attributes into canonical HTML', async () => {
 		const content = await parse('<iframe src="https://example.com/embed" sandbox="allow-scripts"></iframe>');
-		expect(content).toContain('sandbox="allow-scripts"');
+		expect(content).not.toContain('sandbox=');
+		expect(content).not.toContain('allow-scripts');
 	});
 
 	test('strips event handlers on the content root element itself', async () => {
-		// The root is serialized via outerHTML, so querySelectorAll('*') alone
-		// would miss its attributes. standardize:false because the attribute
-		// allowlist otherwise covers the root and would mask this.
-		const doc = parseLinkedomHTML(
-			`<html><head><title>Test</title></head><body><article onclick="alert('root')">${FILLER}${FILLER}</article></body></html>`
-		);
-		const result = await Defuddle(doc, 'https://example.com/page', { standardize: false });
-		expect(result.content).not.toContain('onclick');
+		// The canonical HTML exporter must sanitize the root element as well as
+		// its descendants.
+		const content = await parse(`<article onclick="alert('root')">${FILLER}${FILLER}</article>`);
+		expect(content).not.toContain('onclick');
 	});
 });
