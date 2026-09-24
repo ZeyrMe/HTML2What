@@ -1,8 +1,8 @@
 import { BaseExtractor } from './_base';
-import { ExtractionSession } from '../application/extraction-session';
 import { ConversationMessage, ConversationMetadata, Footnote } from './conversation-contracts';
 import type { SourceExtractorOutput } from '../sources/contracts';
-import { parseHTML, escapeHtml } from '../utils/dom';
+import { escapeHtml } from '../utils/dom';
+import { countHtmlWords } from '../utils';
 
 export abstract class ConversationExtractor extends BaseExtractor {
 	protected abstract extractMessages(): ConversationMessage[];
@@ -17,24 +17,16 @@ export abstract class ConversationExtractor extends BaseExtractor {
 		const footnotes = this.getFootnotes();
 		const rawContentHtml = this.createContentHtml(messages, footnotes);
 
-		// Create a temporary document to run Defuddle on our content
-		const tempDoc = this.createTemporaryDocument();
-		const container = tempDoc.createElement('article');
-		container.appendChild(parseHTML(tempDoc, rawContentHtml));
-		tempDoc.body.appendChild(container);
-
-		// Re-clean the formatted content through the canonical extraction session
-		// (RFC-6201 Story B/C): the conversation extractor no longer re-enters the
-		// legacy Defuddle facade on a scratch document.
-		const session = new ExtractionSession(tempDoc, { url: 'about:blank', useAsync: false });
-		session.begin();
-		const stage = session.runAttemptCanonical();
-		const contentHtml = stage.contentHtml;
-		const wordCount = stage.observability.wordCount;
+		// RFC-6201: the conversation extractor no longer re-enters the application
+		// extraction session on a scratch document. It returns the generated HTML
+		// directly; sanitization/normalization stays owned by the main application
+		// extraction path (extractor HTML sanitization and the canonical
+		// source-extractor export).
+		const wordCount = countHtmlWords(rawContentHtml);
 
 		return {
-			content: contentHtml,
-			contentHtml: contentHtml,
+			content: rawContentHtml,
+			contentHtml: rawContentHtml,
 			extractedContent: {
 				messageCount: messages.length.toString(),
 			},
@@ -45,20 +37,6 @@ export abstract class ConversationExtractor extends BaseExtractor {
 				wordCount: wordCount > 0 ? wordCount.toString() : '',
 			}
 		};
-	}
-
-	private createTemporaryDocument(): Document {
-		const implementation = this.document.implementation;
-		if (implementation?.createHTMLDocument) {
-			return implementation.createHTMLDocument();
-		}
-
-		const DOMParserCtor = this.document.defaultView?.DOMParser;
-		if (DOMParserCtor) {
-			return new DOMParserCtor().parseFromString('<!doctype html><html><body></body></html>', 'text/html');
-		}
-
-		throw new Error('Unable to create a temporary document for conversation extraction');
 	}
 
 	protected createContentHtml(messages: ConversationMessage[], footnotes: Footnote[]): string {

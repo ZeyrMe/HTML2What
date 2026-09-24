@@ -1,17 +1,15 @@
 import { describe, test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-// Load a production entry first to settle the module evaluation order
-// (extractor modules and the extraction session are mutually referenced).
-import '../src/node';
 import { ChatGPTExtractor } from '../src/extractors/chatgpt';
 import { ConversationExtractor } from '../src/extractors/_conversation';
 import { parseLinkedomHTML } from '../src/utils/linkedom-compat';
+import { countHtmlWords } from '../src/utils';
 
 /**
- * RFC-6201 Story B/C: ConversationExtractor runs its scratch-document cleanup
- * through the canonical ExtractionSession instead of re-entering the legacy
- * Defuddle facade.
+ * RFC-6201: ConversationExtractor returns its generated HTML directly as
+ * SourceExtractorOutput. It no longer re-enters ExtractionSession on a scratch
+ * document; sanitization stays owned by the main application extraction path.
  */
 
 const extractorSource = readFileSync(
@@ -19,13 +17,18 @@ const extractorSource = readFileSync(
 	'utf8'
 );
 
-describe('ConversationExtractor canonical session migration', () => {
-	test('source no longer imports the legacy Defuddle facade', () => {
-		expect(extractorSource).not.toContain(`from '../defuddle'`);
-		expect(extractorSource).toContain("from '../application/extraction-session'");
+describe('ConversationExtractor direct-output migration', () => {
+	test('source has zero ExtractionSession import or re-entry', () => {
+		expect(extractorSource).not.toContain("from '../defuddle'");
+		expect(extractorSource).not.toContain('extraction-session');
+		expect(extractorSource).not.toContain('ExtractionSession');
+		expect(extractorSource).not.toContain('runAttemptCanonical');
+		expect(extractorSource).not.toContain('createTemporaryDocument');
+		expect(extractorSource).not.toContain('createHTMLDocument');
+		expect(extractorSource).not.toContain('DOMParser');
 	});
 
-	test('ChatGPT extractor assembles ExtractorResult from the canonical stage export', () => {
+	test('ChatGPT extractor returns canonical fields with raw conversation HTML', () => {
 		const html = `<!doctype html><html><body>
 			<div data-testid="conversation-turn-1">
 				<h4 class="sr-only">You said:</h4>
@@ -49,12 +52,16 @@ describe('ConversationExtractor canonical session migration', () => {
 		expect(result.extractedContent?.messageCount).toBe('2');
 		expect(result.variables?.wordCount).toMatch(/^\d+$/);
 		expect(Number(result.variables?.wordCount)).toBeGreaterThan(0);
+		// Word count comes from the shared HTML word-count utility
+		expect(result.variables?.wordCount).toBe(
+			String(countHtmlWords(result.content as string))
+		);
 		expect(result.variables?.title).toBeTruthy();
 		expect(result.variables?.site).toBeTruthy();
 		expect(result.variables?.description).toContain('2 messages');
 	});
 
-	test('a scratch document without implementation or DOMParser throws instead of degrading', () => {
+	test('a stub document with no implementation or DOMParser needs no scratch document', () => {
 		// A minimal stub document: linkedom-like, but with no
 		// implementation.createHTMLDocument and no defaultView.DOMParser.
 		const asDocument = (value: object): Document => value as Document;
@@ -65,14 +72,15 @@ describe('ConversationExtractor canonical session migration', () => {
 
 		class StubExtractor extends ConversationExtractor {
 			canExtract(): boolean { return true; }
-			protected extractMessages() { return []; }
-			protected getMetadata() { return { title: 't', site: 's', description: 'd', url: '', messageCount: 0 }; }
+			protected extractMessages() {
+				return [{ author: 'You', content: 'Hello from a stub' }];
+			}
+			protected getMetadata() { return { title: 't', site: 's', description: 'd', url: '', messageCount: 1 }; }
 		}
 
-		const extractor = new StubExtractor(stubDoc, 'https://example.com/c');
-		expect(() => extractor.extract()).toThrow(
-			'Unable to create a temporary document for conversation extraction'
-		);
+		const result = new StubExtractor(stubDoc, 'https://example.com/c').extract();
+		expect(result.content).toContain('Hello from a stub');
+		expect(Number(result.variables?.wordCount)).toBeGreaterThan(0);
 	});
 
 	test('empty conversations still produce a canonical result shape', () => {

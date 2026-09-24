@@ -38,7 +38,7 @@ import { FOOTNOTE_SECTION_RE } from '../stages/normalize/footnotes';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { ContentScorer, ContentScore } from '../removals/scoring';
 import { findSmallImages } from '../removals/small-images';
-import { countWords, getComputedStyle } from '../utils';
+import { countWords, countHtmlWords, getComputedStyle } from '../utils';
 import { parseHTML, serializeHTML, decodeHTMLEntities, isDangerousUrl, getClassName } from '../utils/dom';
 import { isRecord } from '../utils/unknown';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
@@ -1185,18 +1185,7 @@ export class ExtractionSession {
 	}
 
 	countHtmlWords(content: string): number {
-		// Strip HTML tags and decode common entities without DOM parsing
-		const text = content
-			.replace(/<[^>]*>/g, ' ')
-			.replace(/&nbsp;/gi, ' ')
-			.replace(/&amp;/gi, '&')
-			.replace(/&lt;/gi, '<')
-			.replace(/&gt;/gi, '>')
-			.replace(/&quot;/gi, '"')
-			.replace(/&#\d+;/g, ' ')
-			.replace(/&\w+;/g, ' ');
-
-		return countWords(text);
+		return countHtmlWords(content);
 	}
 
 	_log(...args: unknown[]): void {

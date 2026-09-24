@@ -40,6 +40,9 @@
 		},
 		"tests/expected/general--obsidian.md-blog-verify-obsidian-sync-encryption.md": {
 			"reason": "RFC-4403 Story C: JavaScript aliases normalize to `javascript`, and recovered source preserves literal tab indentation."
+		},
+		"tests/expected/canonical/extractor--chatgpt-citations.html": {
+			"reason": "RFC-6201 conversation extractor no longer re-enters the extraction session on a scratch document; the main path keeps heading <strong> wrappers and does not collapse whitespace the scratch session removed."
 		}
 	}
 }

@@ -74,6 +74,24 @@ export function normalizeText(text: string): string {
 }
 
 /**
+ * Count words in an HTML string without DOM parsing. Strips tags and
+ * decodes common entities before counting with `countWords`.
+ */
+export function countHtmlWords(content: string): number {
+	const text = content
+		.replace(/<[^>]*>/g, ' ')
+		.replace(/&nbsp;/gi, ' ')
+		.replace(/&amp;/gi, '&')
+		.replace(/&lt;/gi, '<')
+		.replace(/&gt;/gi, '>')
+		.replace(/&quot;/gi, '"')
+		.replace(/&#\d+;/g, ' ')
+		.replace(/&\w+;/g, ' ');
+
+	return countWords(text);
+}
+
+/**
  * Count words in text, handling CJK characters (Chinese, Japanese, Korean).
  * CJK characters are counted individually since they don't use spaces between words.
  * Non-CJK text is counted by splitting on whitespace.
