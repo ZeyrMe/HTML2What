@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 
 const SELECTORS = {
@@ -32,7 +32,7 @@ export class XArticleExtractor extends BaseExtractor {
 		return !!this.articleContainer;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const title = this.extractTitle();
 		const author = this.extractAuthor();
 		const contentHtml = this.extractContent();

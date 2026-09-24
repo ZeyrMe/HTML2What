@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
 
@@ -21,7 +21,7 @@ export class BlueskyExtractor extends BaseExtractor {
 		return this.postItems.length > 0;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const mainItem = this.postItems[0];
 		if (!mainItem) return { content: '', contentHtml: '' };
 		const mainHandle = this.getHandle(mainItem);

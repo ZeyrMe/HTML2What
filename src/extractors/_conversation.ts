@@ -1,6 +1,7 @@
 import { BaseExtractor } from './_base';
 import { ExtractionSession } from '../application/extraction-session';
-import { ConversationMessage, ConversationMetadata, Footnote, ExtractorResult } from '../types/extractors';
+import { ConversationMessage, ConversationMetadata, Footnote } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, escapeHtml } from '../utils/dom';
 
 export abstract class ConversationExtractor extends BaseExtractor {
@@ -10,7 +11,7 @@ export abstract class ConversationExtractor extends BaseExtractor {
 		return [];
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const messages = this.extractMessages();
 		const metadata = this.getMetadata();
 		const footnotes = this.getFootnotes();

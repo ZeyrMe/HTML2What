@@ -1,12 +1,12 @@
 import { BaseExtractor } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 
 export class LeetCodeExtractor extends BaseExtractor {
 	canExtract(): boolean {
 		return this.document.querySelector('[data-track-load="description_content"]') !== null;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const ogTitle = this.document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
 		const title = ogTitle.replace(/\s*[-–—]\s*LeetCode\s*$/, '') || ogTitle;
 

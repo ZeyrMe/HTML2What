@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, serializeHTML } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 
@@ -45,7 +45,7 @@ export class GitHubExtractor extends BaseExtractor {
 		return false;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const repoInfo = this.extractRepoInfo();
 		const number = this.extractNumber();
 		const type = this.isPR ? 'pull' : 'issue';

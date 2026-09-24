@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML } from '../utils/dom';
 import { getPath, isRecord } from '../utils/unknown';
 
@@ -155,7 +155,7 @@ export class NytimesExtractor extends BaseExtractor {
 		return this.contentSelector !== null;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const article = this.preloadedData;
 		const contentSelector = this.contentSelector;
 		if (!article || !contentSelector) {

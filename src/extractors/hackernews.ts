@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 import { buildComment, buildCommentTree, buildContentHtml, CommentData } from '../utils/comments';
 
@@ -51,7 +51,7 @@ export class HackerNewsExtractor extends BaseExtractor {
 		return !!this.mainPost || this.isListingPage;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		if (this.isListingPage) {
 			return this.extractListing();
 		}
@@ -89,7 +89,7 @@ export class HackerNewsExtractor extends BaseExtractor {
 		return { url: href, text: moreLink.textContent?.trim() || 'More' };
 	}
 
-	private extractListing(): ExtractorResult {
+	private extractListing(): SourceExtractorOutput {
 		const stories = this.extractStories();
 		const moreLink = this.getMoreLink();
 		const contentHtml = this.buildListingHtml(stories, moreLink);

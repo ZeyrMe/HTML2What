@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { countWords, CJK_CHAR_RANGES } from '../utils';
 import { buildTranscript } from '../utils/transcript';
@@ -110,11 +110,11 @@ export class YoutubeExtractor extends BaseExtractor {
 		return true;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return this.buildResult(this.extractTranscriptFromExistingDom());
 	}
 
-	async extractAsync(): Promise<ExtractorResult> {
+	async extractAsync(): Promise<SourceExtractorOutput> {
 		const existingTranscript = this.extractTranscriptFromExistingDom();
 
 		if (this.shouldUseExistingDomTranscript(existingTranscript)) {
@@ -402,7 +402,7 @@ export class YoutubeExtractor extends BaseExtractor {
 		return typeof this.document.defaultView?.MutationObserver === 'function';
 	}
 
-	private buildResult(transcript?: TranscriptResult): ExtractorResult {
+	private buildResult(transcript?: TranscriptResult): SourceExtractorOutput {
 		const videoData = this.getVideoData();
 		const channelName = this.getChannelName(videoData);
 		const description = videoData.description || '';

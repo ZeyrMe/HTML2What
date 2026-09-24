@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, escapeHtml } from '../utils/dom';
 import { getArray, getPath, getString, isRecord } from '../utils/unknown';
 
@@ -87,14 +87,14 @@ export class SubstackExtractor extends BaseExtractor {
 		return this.postContentSelector !== null || this.noteText !== null;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		if (this.postContentSelector) {
 			return this.extractPost();
 		}
 		return this.extractNote();
 	}
 
-	private extractPost(): ExtractorResult {
+	private extractPost(): SourceExtractorOutput {
 		const contentSelector = this.postContentSelector;
 		if (!contentSelector) {
 			throw new Error('Substack extractor is missing post content');
@@ -122,7 +122,7 @@ export class SubstackExtractor extends BaseExtractor {
 		};
 	}
 
-	private extractNote(): ExtractorResult {
+	private extractNote(): SourceExtractorOutput {
 		const noteText = this.noteText;
 		if (!noteText) {
 			throw new Error('Substack extractor is missing note content');

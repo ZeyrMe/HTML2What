@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { buildTranscript, TranscriptSegment, TranscriptResult as BuiltTranscript } from '../utils/transcript';
 import { getArray, getBoolean, getNumber, getPath, getString, isRecord } from '../utils/unknown';
@@ -96,11 +96,11 @@ export class BilibiliExtractor extends BaseExtractor {
 		return true;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return this.buildResult();
 	}
 
-	async extractAsync(): Promise<ExtractorResult> {
+	async extractAsync(): Promise<SourceExtractorOutput> {
 		const bvid = this.getBvid();
 		if (!bvid) return this.buildResult();
 
@@ -171,7 +171,7 @@ export class BilibiliExtractor extends BaseExtractor {
 		view?: ViewApiData,
 		pageInfo?: ViewApiPage,
 		pageNumber?: number,
-	): ExtractorResult {
+	): SourceExtractorOutput {
 		const bvid = this.getBvid();
 		const title = view?.title || this.document.title || '';
 		const author = view?.owner?.name || '';

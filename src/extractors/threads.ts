@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
 import { getArray, getRecord, getString, isRecord } from '../utils/unknown';
@@ -36,7 +36,7 @@ export class ThreadsExtractor extends BaseExtractor {
 		return this.pagelets.length > 0 || !!this.regionContainer;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		// Fallback: server-rendered HTML without pagelets
 		if (this.pagelets.length === 0 && this.regionContainer) {
 			return this.extractFromRegion(this.regionContainer);
@@ -98,7 +98,7 @@ export class ThreadsExtractor extends BaseExtractor {
 	 * Extract from server-rendered HTML where the post content is inside
 	 * a div[role="region"] without pagelet wrappers.
 	 */
-	private extractFromRegion(region: Element): ExtractorResult {
+	private extractFromRegion(region: Element): SourceExtractorOutput {
 		const mainAuthor = this.getUsername(region);
 		if (!mainAuthor) return { content: '', contentHtml: '' };
 		const author = `@${mainAuthor}`;

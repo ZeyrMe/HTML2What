@@ -1,5 +1,5 @@
 import { BaseExtractor } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 
@@ -9,7 +9,7 @@ export class LwnExtractor extends BaseExtractor {
 			!!this.document.querySelector('.ArticleText');
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const main = this.document.querySelector('.ArticleText main');
 		const articleContent = main ? this.getArticleContent(main) : '';
 		const comments = this.options.includeReplies !== false && main ? this.extractComments(main) : '';

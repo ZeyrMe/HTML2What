@@ -1,12 +1,12 @@
 import { BaseExtractor } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 
 export class WikipediaExtractor extends BaseExtractor {
 	canExtract(): boolean {
 		return this.document.querySelector('#mw-content-text') !== null;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const ogTitle = this.document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
 		const title = ogTitle.replace(/\s*[-–—]\s*Wikipedia\s*$/, '') || ogTitle;
 

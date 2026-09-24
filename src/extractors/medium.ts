@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 
 export class MediumExtractor extends BaseExtractor {
 	private article: Element | null;
@@ -19,7 +19,7 @@ export class MediumExtractor extends BaseExtractor {
 		return siteName === 'Medium' || appName === 'Medium';
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const title = this.getTitle();
 		const subtitle = this.getSubtitle();
 		const author = this.getAuthor();

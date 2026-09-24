@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, serializeHTML } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 import { hasBrowserLayout } from '../utils';
@@ -106,7 +106,7 @@ export class RedditExtractor extends BaseExtractor {
 		return /\/r\/.+\/comments\//.test(this.url);
 	}
 
-	async extractAsync(): Promise<ExtractorResult> {
+	async extractAsync(): Promise<SourceExtractorOutput> {
 		// old.reddit.com carries scores and reply nesting that the public feed
 		// does not, so it stays the preferred source. Anonymous clients now get
 		// a login wall there instead of content, but a caller injecting
@@ -118,7 +118,7 @@ export class RedditExtractor extends BaseExtractor {
 		return this.extractFromFeed();
 	}
 
-	private async tryOldReddit(): Promise<ExtractorResult | null> {
+	private async tryOldReddit(): Promise<SourceExtractorOutput | null> {
 		const oldUrl = new URL(this.url);
 		oldUrl.hostname = 'old.reddit.com';
 
@@ -136,7 +136,7 @@ export class RedditExtractor extends BaseExtractor {
 	 * content. It is flat and score-less, so the output is thinner than the
 	 * old.reddit DOM, but it is the difference between a post and an error.
 	 */
-	private async extractFromFeed(): Promise<ExtractorResult> {
+	private async extractFromFeed(): Promise<SourceExtractorOutput> {
 		const feedUrl = new URL(this.url);
 		feedUrl.hostname = 'www.reddit.com';
 		feedUrl.pathname = `${feedUrl.pathname.replace(/\/+$/, '')}/.rss`;
@@ -220,7 +220,7 @@ export class RedditExtractor extends BaseExtractor {
 		return new Parser().parseFromString(html, 'text/html');
 	}
 
-	private extractFeed(xml: string): ExtractorResult {
+	private extractFeed(xml: string): SourceExtractorOutput {
 		const includeReplies = this.options.includeReplies !== false;
 		// Building an entry parses and reserializes its body, so discard the
 		// ones this parse does not want before paying for them.
@@ -280,7 +280,7 @@ export class RedditExtractor extends BaseExtractor {
 		return body ? serializeHTML(body) : serializeHTML(container);
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		if (this.isOldReddit) {
 			return this.extractOldReddit(this.document);
 		}
@@ -311,7 +311,7 @@ export class RedditExtractor extends BaseExtractor {
 		comments: string,
 		meta: { title: string; author: string; subreddit: string },
 		description = this.createDescription(postBody),
-	): ExtractorResult {
+	): SourceExtractorOutput {
 		const contentHtml = this.createContentHtml(postBody, comments);
 
 		return {
@@ -331,7 +331,7 @@ export class RedditExtractor extends BaseExtractor {
 		};
 	}
 
-	private extractOldReddit(root: Document | Element): ExtractorResult {
+	private extractOldReddit(root: Document | Element): SourceExtractorOutput {
 		const thingLink = root.querySelector('.thing.link');
 		const postTitle = thingLink?.querySelector('a.title')?.textContent?.trim() || '';
 		const postAuthor = thingLink?.getAttribute('data-author') || '';

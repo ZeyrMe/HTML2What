@@ -1,5 +1,5 @@
 import { BaseExtractor } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML } from '../utils/dom';
 import { isElement } from '../utils';
 import { INLINE_ELEMENTS } from '../constants';
@@ -22,7 +22,7 @@ export class GmailExtractor extends BaseExtractor {
 		return !!this.document.querySelector('.adn.ads');
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const messages = this.extractMessages();
 		const rows = this.options.includeReplies === false ? messages.slice(0, 1) : messages;
 

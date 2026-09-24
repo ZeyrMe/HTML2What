@@ -1,5 +1,5 @@
 import { BaseExtractor } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { bbcodeToHtml } from '../utils/bbcode';
 import { getNumber, getRecord, getString, isRecord } from '../utils/unknown';
 
@@ -19,7 +19,7 @@ export class BbcodeDataExtractor extends BaseExtractor {
 		return !!this.getEventData()?.announcementBody.body;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const event = this.getEventData();
 		if (!event) return { content: '', contentHtml: '' };
 		const body = event.announcementBody;

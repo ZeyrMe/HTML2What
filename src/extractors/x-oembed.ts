@@ -1,5 +1,5 @@
 import { BaseExtractor } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, serializeHTML, escapeHtml } from '../utils/dom';
 import { buildContentHtml } from '../utils/comments';
 import { hasBrowserLayout } from '../utils';
@@ -254,7 +254,7 @@ export class XOembedExtractor extends BaseExtractor {
 		return false;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return {
 			content: '',
 			contentHtml: '',
@@ -282,7 +282,7 @@ export class XOembedExtractor extends BaseExtractor {
 		return !hasBrowserLayout(this.document);
 	}
 
-	async extractAsync(): Promise<ExtractorResult> {
+	async extractAsync(): Promise<SourceExtractorOutput> {
 		// Try FxTwitter first — it has full tweet text and media
 		const fxResult = await this.tryExtractFxTwitter();
 		if (fxResult) {
@@ -293,7 +293,7 @@ export class XOembedExtractor extends BaseExtractor {
 		return this.extractOembed();
 	}
 
-	private async extractOembed(): Promise<ExtractorResult> {
+	private async extractOembed(): Promise<SourceExtractorOutput> {
 		const oembedUrl = `https://publish.twitter.com/oembed?url=${encodeURIComponent(this.url)}&omit_script=true`;
 		const response = await this.fetch(oembedUrl);
 
@@ -337,7 +337,7 @@ export class XOembedExtractor extends BaseExtractor {
 		};
 	}
 
-	private async tryExtractFxTwitter(): Promise<ExtractorResult | null> {
+	private async tryExtractFxTwitter(): Promise<SourceExtractorOutput | null> {
 		const match = this.url.match(/\/([a-zA-Z0-9_][a-zA-Z0-9_]{0,14})\/(status|article)\/(\d+)/);
 		const username = match?.[1];
 		const statusId = match?.[3];
@@ -385,7 +385,7 @@ export class XOembedExtractor extends BaseExtractor {
 		}
 	}
 
-	private buildArticleResult(data: FxTwitterResponse, article: FxTwitterArticle): ExtractorResult {
+	private buildArticleResult(data: FxTwitterResponse, article: FxTwitterArticle): SourceExtractorOutput {
 		const { blocks, entityMap } = article.content;
 		const mediaEntities = article.media_entities || [];
 		const contentHtml = this.renderArticle(blocks, entityMap, article.cover_media, mediaEntities);
@@ -405,7 +405,7 @@ export class XOembedExtractor extends BaseExtractor {
 		};
 	}
 
-	private buildTweetResult(data: FxTwitterResponse): ExtractorResult {
+	private buildTweetResult(data: FxTwitterResponse): SourceExtractorOutput {
 		const tweet = data.tweet;
 		const handle = `@${tweet.author.screen_name}`;
 		const postContent = this.renderTweet(tweet);

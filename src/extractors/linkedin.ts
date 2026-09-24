@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML, escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
 
@@ -15,7 +15,7 @@ export class LinkedInExtractor extends BaseExtractor {
 		return !!this.postArticle;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const postContent = this.getPostContent();
 		const comments = this.options.includeReplies !== false ? this.extractComments() : '';
 		const contentHtml = buildContentHtml('linkedin', postContent, comments);

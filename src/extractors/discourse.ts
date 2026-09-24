@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { serializeHTML } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 
@@ -16,7 +16,7 @@ export class DiscourseExtractor extends BaseExtractor {
 		return this.isDiscourse && !!this.document.querySelector('.topic-post');
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const title = this.getTopicTitle();
 		const siteName = this.document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') || '';
 		const category = this.document.querySelector('.badge-category__name')?.textContent?.trim() || '';

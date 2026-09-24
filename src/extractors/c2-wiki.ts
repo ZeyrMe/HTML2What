@@ -1,5 +1,5 @@
 import { BaseExtractor } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml, isDangerousUrl } from '../utils/dom';
 import { getString } from '../utils/unknown';
 
@@ -20,11 +20,11 @@ export class C2WikiExtractor extends BaseExtractor {
 		return true;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		return { content: '', contentHtml: '' };
 	}
 
-	async extractAsync(): Promise<ExtractorResult> {
+	async extractAsync(): Promise<SourceExtractorOutput> {
 		const title = this.getPageTitle();
 		if (!title) return { content: '', contentHtml: '' };
 

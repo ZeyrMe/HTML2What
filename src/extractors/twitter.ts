@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, serializeHTML, escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, buildQuotedPost, type CommentData } from '../utils/comments';
 
@@ -103,7 +103,7 @@ export class TwitterExtractor extends BaseExtractor {
 		return !!this.mainTweet;
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const mainTweet = this.mainTweet;
 		if (!mainTweet) {
 			throw new Error('Twitter extractor is missing the main tweet');

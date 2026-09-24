@@ -1,5 +1,5 @@
 import { BaseExtractor, ExtractorOptions } from './_base';
-import { ExtractorResult } from '../types/extractors';
+import type { SourceExtractorOutput } from '../sources/contracts';
 import { escapeHtml } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
 
@@ -33,7 +33,7 @@ export class MastodonExtractor extends BaseExtractor {
 		return links.some(link => (link.getAttribute('href') || '').includes('mastodon'));
 	}
 
-	extract(): ExtractorResult {
+	extract(): SourceExtractorOutput {
 		const mainPost = this.mainPost;
 		if (!mainPost) {
 			throw new Error('Mastodon extractor is missing the main post');
