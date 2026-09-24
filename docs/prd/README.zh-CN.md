@@ -39,11 +39,11 @@ P0 基线加固
 | P3.3 | [诊断、来源与恢复状态](p3-3-diagnostics-provenance.zh-CN.md) | P3.1 | provenance、diagnostics、`exact/reconstructed/failed` |
 | P4.1 | [统一 source document 契约](p4-1-source-contract.zh-CN.md) | P2.2、P3.1 | DOM/API/extractor 统一输入 |
 | P4.2 | [handler registry 与生命周期](p4-2-handler-registry.zh-CN.md) | P3.1、P3.3 | handler ABI、注册表、阶段调度 |
-| P4.3 | [规则 schema、编译器与运行时索引](p4-3-rule-compiler.zh-CN.md) | P4.2 | 声明式规则、绑定校验、冲突检查 |
-| P4.4 | [官方规则与 handler 家族迁移](p4-4-rule-handler-migration.zh-CN.md) | P4.1、P4.3 | 数学、代码、图片、脚注、callout、平台迁移 |
+| P4.3 | [规则 schema、编译器与运行时索引](p4-3-rule-compiler.zh-CN.md)（`deferred`，等待新 handler/source contract） | P4.2 | 声明式规则、绑定校验、冲突检查 |
+| P4.4 | [官方规则与 handler 家族迁移](p4-4-rule-handler-migration.zh-CN.md)（`deferred`，旧 migration harness 已废弃） | P4.1、P4.3 | 数学、代码、图片、脚注、callout、平台迁移 |
 | P5.1 | [兼容 Markdown exporter](p5-1-compatible-markdown.zh-CN.md)（`superseded`，由 P6.1 替代；仅 RFC-5101 exporter contract 作为新基础延续） | P3.1、P4.4 | 与当前输出兼容的独立 exporter |
-| P5.2 | [exporter 能力矩阵与更多格式](p5-2-exporter-matrix.zh-CN.md) | P5.1 | CommonMark/GFM/Obsidian/HTML/Plain Text |
-| P5.3 | [NPM 引擎产品化](p5-3-npm-productization.zh-CN.md) | P5.1、P5.2 | `read`/`export` 公共 API、构建、类型、发布 |
+| P5.2 | [exporter 能力矩阵与更多格式](p5-2-exporter-matrix.zh-CN.md)（`deferred`，由 RFC-6201 exporter contract 重验收） | RFC-6201 | CommonMark/GFM/Obsidian/HTML/Plain Text |
+| P5.3 | [NPM 引擎产品化](p5-3-npm-productization.zh-CN.md)（`deferred`，等待 RFC-6201 完成） | RFC-6201、RFC-5304 | `read`/`export` 公共 API、构建、类型、发布 |
 
 ## P6：独立硬分叉
 

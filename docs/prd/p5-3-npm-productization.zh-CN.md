@@ -1,6 +1,6 @@
 # P5.3 NPM 引擎产品化
 
-状态：`in-progress`  | 依赖：P5.1、P5.2  | 类型：新产品发布准备
+状态：`deferred`  | 依赖：RFC-6201 Public API/Exporter contract；P5.1 已 superseded，P5.2 暂停  | 类型：新产品发布准备
 
 子 RFC：[RFC-5301](../rfc/rfc-5301-public-api-error-model.zh-CN.md)、[RFC-5302](../rfc/rfc-5302-package-layout-build-targets.zh-CN.md)、[RFC-5303](../rfc/rfc-5303-version-compatibility-policy.zh-CN.md)、[RFC-5304](../rfc/rfc-5304-release-governance.zh-CN.md)
 
@@ -43,6 +43,6 @@ const output = exportDocument(document, { format: 'gfm' })
 - 发布门禁覆盖 attribution、MIT license、生产依赖许可证、SPDX SBOM、固定 Node toolchain、双 DOM 回归、fixture/golden diff、bundle size、tarball 内容、clean-install、compatibility report 与离线 release drill。
 - 主线程独立验收：RFC-5304 专属测试、Node/JSDOM 全量 `166 files / 1368 tests`，构建、typecheck、全部类型/行为/边界 lint、pack、clean-install smoke、pipeline dry-run 和 release drill 均通过；正式发布仅允许由 tag workflow 执行并生成 provenance attestation。
 
-## 状态说明（2026-09-23）
+## 状态说明（2026-09-24）
 
-公共 API、构建、外部 rule-package loader 和发布工具均已可运行并完成独立验收，但 P5.1/P5.2 仍未完成依赖链验收。因此本 PRD 保持 `in-progress`；局部 RFC 完成和发布演练通过不等于产品阶段已 `accepted`。
+公共 API、构建、外部 rule-package loader 和发布工具均已可运行并有独立证据，但旧 P5.1/P5.2 依赖链已漂移。发布和 package 事实保留，父级验收暂缓，待 RFC-6201 完成后再以 hard-fork exports、canonical Profile 和 release smoke 重新收口。

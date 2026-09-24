@@ -1,6 +1,6 @@
 # P5.2 exporter 能力矩阵与更多格式
 
-状态：`in-progress`  | 依赖：P5.1  | 类型：新 exporter 能力扩展
+状态：`deferred`  | 依赖：RFC-6201 exporter contract（旧 P5.1 已 superseded）  | 类型：新 exporter 能力扩展
 
 子 RFC：[RFC-5201](../rfc/rfc-5201-exporter-capability-matrix.zh-CN.md)、[RFC-5202](../rfc/rfc-5202-commonmark-gfm-exporters.zh-CN.md)、[RFC-5203](../rfc/rfc-5203-obsidian-exporter.zh-CN.md)、[RFC-5204](../rfc/rfc-5204-html-plain-exporters.zh-CN.md)
 
@@ -26,6 +26,6 @@
 3. 不支持结构仍保留可读文本，并产生可查询诊断。
 4. 增加 exporter 不会增加 core 对具体输出格式的反向依赖。
 
-## 状态说明（2026-09-23）
+## 状态说明（2026-09-24）
 
-现有 exporter 实现和专项测试已落地，但父 PRD P5.1 尚未完成依赖链验收；本 PRD 保持 `in-progress`，不得把局部 exporter 交付解释为 P5 阶段整体完成。
+现有 exporter、能力矩阵和专项测试保留，但旧 P5.1 兼容依赖已 superseded。当前验收以 RFC-6201 Story A/C 的 validated Profile、capability/degradation 和新 golden 为准；在该 RFC 完成前，本 PRD 不作为独立执行线。

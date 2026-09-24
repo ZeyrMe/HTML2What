@@ -1,6 +1,6 @@
 # RFC-5203：Obsidian exporter
 
-状态：`in-progress`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 替代边界：[RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)  | 依赖：RFC-5201
+状态：`deferred`  | 父 PRD：[P5.2](../prd/p5-2-exporter-matrix.zh-CN.md)  | 新边界：[RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)  | 依赖：RFC-5201
 
 Story 拆分：[A/B/C 与测试计划](../stories/stories-5203-obsidian-exporter.zh-CN.md)
 

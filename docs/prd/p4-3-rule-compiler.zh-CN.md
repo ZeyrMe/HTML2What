@@ -1,8 +1,10 @@
 # P4.3 规则 schema、编译器与运行时索引
 
-状态：`in-progress`  | 依赖：P4.2  | 类型：规则基础设施
+状态：`deferred`  | 依赖：P4.2（当前 deferred）  | 类型：规则基础设施
 
 子 RFC：[RFC-4301](../rfc/rfc-4301-rule-schema-packaging.zh-CN.md)、[RFC-4302](../rfc/rfc-4302-rule-compiler-validation.zh-CN.md)、[RFC-4303](../rfc/rfc-4303-runtime-rule-index.zh-CN.md)
+
+> 2026-09-24 状态说明：规则 compiler/index 的实现和局部测试保留，但旧 handler ABI 依赖链尚未按 RFC-6201 的硬分叉 Source/Profile contract 重验收。本 PRD 暂停父级验收，不阻塞当前四大核心契约收口。
 
 ## 目标
 

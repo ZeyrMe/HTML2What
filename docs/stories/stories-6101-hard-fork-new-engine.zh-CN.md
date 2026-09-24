@@ -44,7 +44,9 @@
 
 ## Story D：删除旧 source/runtime、版本 gate 和迁移材料
 
-状态：`implemented`
+状态：`superseded`
+
+> 原 Story D 的“legacy source/runtime 已全部删除”目标已由 RFC-6201 重新定义；旧 dual-run/rollback/compatibility 材料的退役证据仍有效，但生产内部零 legacy 和测试 helper 清理不再由本 Story 声称完成。
 
 交付：删除 `legacy-extractor-runtime`、旧 platform adapter modes、旧 Profile/handler/rule compatibility gates、RFC-4401 harness、rollback flags、dual-run diff 和旧 projection gate。
 

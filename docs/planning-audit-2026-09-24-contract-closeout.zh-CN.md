@@ -13,7 +13,7 @@
 | 事实面 | 状态 | 结论 |
 | --- | --- | --- |
 | 公共 API | `changed-and-verified` | `read` / `exportDocument` 已是现役入口；旧 `compat` / `full` 不在 exports map |
-| Profile / exporter | `story-a-verified` | RFC-6201 Story A 已完成闭集契约、fail-closed 输入和 golden 验收；内部 legacy 管线仍待 Story B-D 迁移 |
+| Profile / exporter | `changed-and-verified` | RFC-6201 Story A 的既有闭集契约、fail-closed 输入和 golden 已验收；本工作树新增 `subscript/superscript` 语义已补齐闭集和回归，fixture/capability 生成物仍待独立验收 |
 | Source contract | `in-progress` | hard-fork `read` 与公共 `read` 均已把 `SourceDocument` 的 owned document 交给 application extraction；ConversationExtractor 的临时文档也已直接走 canonical `ExtractionSession.runAttemptCanonical()`，不再重入 legacy facade。session 内部仍以 DOM/legacy extractor helper 为主 |
 | Orchestrator | `in-progress` | export port 已输出 `CanonicalStageExport`，五阶段输入已迁移到 DOM-free `CanonicalStageInputMetadata`（`src/stages/canonical-input.ts`）；但 find/recover/filter/normalize 仍包装 legacy DOM 算法，属于 Story B/C 的未收口内部迁移 |
 | Legacy retirement | `in-progress` | 生产 `src/public/read.ts`、`src/cli.ts`、ConversationExtractor、`website/src/convert.ts` 与 website client 已不 import `src/defuddle.ts` 或 `DefuddleResponse`；第 5 批已删除旧 compatibility/migration/legacy-new rollback 材料并保留正常 release rollback，当前只剩第 4 批 legacy tests/fixtures 与历史 helper 引用 |
@@ -25,14 +25,16 @@
 
 ### PRD
 
-- `in-progress`：P6.1（公共边界切换已完成，等待 RFC-6201 收口内部运行时）、P4.3、P4.4、P5.2、P5.3。
+- `in-progress`：P6.1（公共边界切换已完成，等待 RFC-6201 收口内部运行时）。
+- `deferred`：P4.3、P4.4、P5.2、P5.3。它们保留已实现代码和测试证据，但旧依赖链分别指向 deferred/superseded 的 handler、兼容 exporter 或产品化边界；在 RFC-6201 完成前不接受父级状态，后续按新 Source/Profile/Exporter contract 重新验收。
 - `deferred`：P2.1、P2.1 input notes、P2.2、P2.3、P3.1、P3.2、P3.3、P4.1、P4.2。
 - `superseded`：P2.4、P5.1。
 
 ### RFC
 
-- `implemented`：RFC-4405、RFC-5304。
-- `in-progress`：RFC-4301 至 RFC-4303、RFC-4402 至 RFC-4404、RFC-5101、RFC-5201 至 RFC-5204、RFC-5301 至 RFC-5302、RFC-6101、RFC-6201。
+- `implemented`：RFC-5304。
+- `in-progress`：RFC-6101、RFC-6201。
+- `deferred`：RFC-4301 至 RFC-4303、RFC-4402 至 RFC-4405、RFC-5101、RFC-5201 至 RFC-5204、RFC-5301 至 RFC-5302。代码或局部 Story 已存在，但旧验收边界依赖已延期/废弃目标；不得把局部实现当作当前 RFC 完成。
 - `deferred`：RFC-2101 至 RFC-2103、RFC-2201 至 RFC-2203、RFC-2301 至 RFC-2302、RFC-3101 至 RFC-3103、RFC-3201 至 RFC-3203、RFC-3301 至 RFC-3303、RFC-4101 至 RFC-4103、RFC-4201 至 RFC-4203（与 P2.1-P2.3、P3.1-P3.3、P4.1、P4.2 的 deferred 状态一致）。
 - `superseded`：RFC-2401、RFC-4401、RFC-4406、RFC-5102、RFC-5103、RFC-5303。
 
@@ -40,7 +42,54 @@
 
 ### Story
 
-旧 Story pack 继续继承父 RFC 状态。RFC-6101 的 A-D 仅保留为公共边界切换和历史删除证据，不再声称内部 legacy runtime 已经零可达。RFC-6201 新增少量 Story A-D，分别负责四大 contract、canonical IR、五阶段接线和最终退役验收。
+旧 Story pack 继续继承父 RFC 状态。RFC-6101 的 A-D 仅保留为公共边界切换和历史删除证据，不再声称内部 legacy runtime 已经零可达。RFC-6201 新增少量 Story A-D，分别负责四大 contract、canonical IR、五阶段接线和最终退役验收。旧 Story 的“已实现”段落只代表历史证据，不改变这里的继承状态。
+
+## 未完成原因矩阵
+
+| 类别 | 现存条目 | 没有标记完成的原因 | 处理方式 |
+|---|---|---|---|
+| 前置契约未闭合 | P2.1-P4.2 及其 RFC | 局部代码存在，但未形成当前硬分叉所需的唯一公共契约，且部分依赖已被 RFC-6101 替代 | 保留历史设计，统一 `deferred`，不继续补旧验收 |
+| 目标已废弃 | P2.4、P5.1、RFC-2401、RFC-4401、RFC-4406、RFC-5102、RFC-5103、RFC-5303 | 目标要求保留旧 facade、旧 Markdown 或兼容 gate，与硬分叉产品边界冲突 | `superseded`，只保留历史证据和替代链接 |
+| 实现存在但边界漂移 | P4.3、P4.4、P5.2、P5.3 及对应 RFC | 代码/测试已经有局部交付，但父级依赖仍引用 deferred/superseded contract，缺少 RFC-6201 重新验收 | `deferred`，待新 contract 完成后按能力重新验收 |
+| 当前主线未收口 | P6.1、RFC-6101、RFC-6201、RFC-6201 Story B-D | 公共入口已切换，但内部 legacy stage/extractor adapter、旧测试 helper 和部分生成基线仍未完成迁移 | 保持 `in-progress`，每批用专属 contract/golden/security 测试验收 |
+
+## 外部输入输出与内部管线
+
+### 外部输入
+
+| 输入 | 进入边界 | 是否可扩展 | 说明 |
+|---|---|---|---|
+| HTML 字符串 | `read` 的 Node/hard-fork adapter | 基础入口 | 通过注入或 Node parser 变成 engine-owned Document |
+| 标准 DOM `Document` | `read` 的 browser/node adapter | 基础入口 | 不取得宿主全局；先 clone/ownership，再交给 source contract |
+| `url` 与解析器端口 | `ReadOptions` | 基础设施参数 | 只用于 URL 解析、source 选择和相对资源归一化 |
+| CLI 文件、stdin、HTTP(S) 响应 | CLI 输入层 | CLI 扩展 | CLI 负责读取，管线只接收字符串/Document；网络失败转结构化 source failure |
+| extractor/API 结果 | Source adapter | 可增减扩展 | 必须先归一成 `SourceDocument`，不得把旧 response 传入 application |
+| rules/handlers 注册数据 | rule compiler / handler registry | 可增减扩展 | 只能引用已发布 handler，不允许远程可执行代码 |
+
+### 外部输出
+
+| 输出 | 产生边界 | 是否可扩展 | 说明 |
+|---|---|---|---|
+| `ReadResult` | `read` | 基础公共契约 | `success` 携带 validated Profile；`failure` 只携带结构化错误/issues |
+| `ExportDocumentResult` | `exportDocument` | exporter 扩展点 | `commonmark/gfm/obsidian/html/plain`，结果为 `success/lossy/failure` |
+| CLI stdout/文件 | CLI adapter | CLI 扩展 | 只投影 canonical Profile 或 exporter 结果，不定义第二套 renderer |
+| website worker/playground 输出 | website adapter | 宿主扩展 | 复用公共 `read/exportDocument`，不消费 legacy response |
+| diagnostics/provenance | read/export result 内 | 基础设施输出 | 可查询但不改变 Profile 语义；不得携带原始敏感页面内容 |
+
+### 内部管线分层
+
+```text
+public adapter / CLI / website
+  -> ReadInput + ownership/clone
+  -> SourceDocument + source failure
+  -> find -> recover -> filter -> normalize
+  -> ValidatedDocumentProfile
+  -> exporter registry -> ExportDocumentResult
+```
+
+**基础设施管线**：输入所有权与 clone、五阶段顺序、attempt lifecycle、cancellation、diagnostics/provenance、validator、sanitizer、确定性、资源限制和安全门禁。这些不能由站点或格式扩展改变。
+
+**可增减扩展区域**：Source adapter、规则包、已发布 handler 家族、Profile 行为登记、exporter 格式和各自 capability/degradation。扩展只能通过四大 contract 接入，不能新增 legacy alias、DOM-to-string 中间真相或第二套 orchestrator。
 
 ## 文档漂移修复范围
 
