@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'fs';
 import { basename } from 'path';
-import { Defuddle as DefuddleClass } from './helpers/legacy-facade';
 import { getFixtures, parseDocument } from './helpers';
+import { createApplicationExtraction } from '../src/application/extract';
+import { buildValidatedContentProfile } from '../src/stages/normalize/build-content';
+import { countWords } from '../src/utils';
 
 describe('Performance', () => {
 	const fixtures = getFixtures();
@@ -10,7 +12,7 @@ describe('Performance', () => {
 	// This benchmark parses every fixture in one test; JSDOM on CI needs more
 	// time than the default timeout intended for an individual test.
 	test('parse time per fixture (total including DOM parsing)', async () => {
-		const results: { name: string; parseTime: number; domTime: number; totalTime: number; size: number; cloneTime: number; heapDeltaMB: number; profile: Record<string, number> }[] = [];
+		const results: { name: string; parseTime: number; domTime: number; totalTime: number; size: number; contentLength: number; wordCount: number; diagnostics: number; heapDeltaMB: number }[] = [];
 		// Measure local parsing only, without live API requests from async extractors.
 		const offlineFetch: typeof fetch = async () => {
 			throw new Error('network disabled in performance tests');
@@ -28,14 +30,20 @@ describe('Performance', () => {
 			const doc = parseDocument(html, url);
 			const domTime = performance.now() - domStart;
 
-			// Measure Defuddle parsing
+			// Measure canonical extraction and Profile validation
 			const defuddleStart = performance.now();
 			const heapBefore = typeof process !== 'undefined' ? process.memoryUsage().heapUsed : 0;
-			const defuddle = new DefuddleClass(doc, { url, profile: true, fetch: offlineFetch });
-			const result = await defuddle.parseAsync();
+			const extraction = createApplicationExtraction({
+				document: doc,
+				url,
+				options: { url, useAsync: false, fetch: offlineFetch },
+			});
+			const canonical = await extraction.extractCanonicalAsync();
+			if (canonical.status === 'failure') throw new Error(`canonical extraction failed: ${canonical.message}`);
+			const built = buildValidatedContentProfile(doc, canonical.contentHtml, canonical.metadata);
+			if (built.status === 'failure') throw new Error('canonical Profile validation failed');
 			const defuddleTime = performance.now() - defuddleStart;
 			const heapAfter = typeof process !== 'undefined' ? process.memoryUsage().heapUsed : heapBefore;
-			const cloneTime = result.profile?.cloneDocument ?? 0;
 
 			const totalTime = performance.now() - totalStart;
 
@@ -45,9 +53,10 @@ describe('Performance', () => {
 				domTime: Math.round(domTime),
 				totalTime: Math.round(totalTime),
 				size: html.length,
-				cloneTime,
+				contentLength: canonical.contentHtml.length,
+				wordCount: countWords(canonical.contentHtml.replace(/<[^>]*>/g, ' ')),
+				diagnostics: canonical.diagnostics?.length ?? 0,
 				heapDeltaMB: Math.round(((heapAfter - heapBefore) / 1024 / 1024) * 100) / 100,
-				profile: result.profile ?? {}
 			});
 		}
 
@@ -55,16 +64,18 @@ describe('Performance', () => {
 		results.sort((a, b) => b.totalTime - a.totalTime);
 
 		console.log('\n=== Performance Breakdown (ms) ===');
-		console.log('  Total    DOM  Parse  Clone  HeapMB  Size    Fixture');
-		console.log('  -----  -----  -----  -----  ------  -----   -------');
+		console.log('  Total    DOM  Parse  Content  Words  Diag  HeapMB  Size    Fixture');
+		console.log('  -----  -----  -----  -------  -----  ----  ------  -----   -------');
 		for (const r of results) {
 			const sizeKB = (r.size / 1024).toFixed(0);
 			console.log(
-				`  ${r.totalTime.toString().padStart(5)}  ${r.domTime.toString().padStart(5)}  ${r.parseTime.toString().padStart(5)}  ${r.cloneTime.toString().padStart(5)}  ${r.heapDeltaMB.toFixed(2).padStart(6)}  ${sizeKB.padStart(5)}KB  ${r.name}`
+				`  ${r.totalTime.toString().padStart(5)}  ${r.domTime.toString().padStart(5)}  ${r.parseTime.toString().padStart(5)}  ${r.contentLength.toString().padStart(7)}  ${r.wordCount.toString().padStart(5)}  ${r.diagnostics.toString().padStart(4)}  ${r.heapDeltaMB.toFixed(2).padStart(6)}  ${sizeKB.padStart(5)}KB  ${r.name}`
 			);
 		}
 		for (const result of results) {
-			expect(result.cloneTime).toBeGreaterThanOrEqual(0);
+			expect(result.contentLength).toBeGreaterThan(0);
+			expect(result.wordCount).toBeGreaterThanOrEqual(0);
+			expect(result.diagnostics).toBeGreaterThanOrEqual(0);
 			expect(result.heapDeltaMB).toBeTypeOf('number');
 		}
 
@@ -74,24 +85,9 @@ describe('Performance', () => {
 		console.log(`\n  Total:  ${totalAll}ms (DOM: ${totalDom}ms, Parse: ${totalParse}ms)  Count: ${results.length}`);
 		console.log(`  DOM is ${((totalDom / totalAll) * 100).toFixed(0)}% of total time`);
 
-		// Aggregate per-step totals across all fixtures
-		const stepTotals: Record<string, number> = {};
-		for (const r of results) {
-			for (const [step, ms] of Object.entries(r.profile)) {
-				stepTotals[step] = (stepTotals[step] ?? 0) + ms;
-			}
-		}
-
-		const steps = Object.entries(stepTotals).sort((a, b) => b[1] - a[1]);
-		const profileTotal = steps.reduce((sum, [, ms]) => sum + ms, 0);
-
-		console.log('\n=== Per-Step Totals (across all fixtures) ===');
-		console.log('    ms    %   Step');
-		console.log('  ----  ---   ----');
-		for (const [step, ms] of steps) {
-			const pct = profileTotal > 0 ? ((ms / profileTotal) * 100).toFixed(0) : '0';
-			console.log(`  ${ms.toString().padStart(4)}  ${pct.toString().padStart(3)}%  ${step}`);
-		}
-		console.log(`  ${profileTotal.toString().padStart(4)}       total`);
+		const totalContent = results.reduce((sum, result) => sum + result.contentLength, 0);
+		const totalWords = results.reduce((sum, result) => sum + result.wordCount, 0);
+		const totalDiagnostics = results.reduce((sum, result) => sum + result.diagnostics, 0);
+		console.log(`\n  Canonical totals: ${totalContent} content bytes, ${totalWords} words, ${totalDiagnostics} diagnostics`);
 	}, 120_000);
 });
