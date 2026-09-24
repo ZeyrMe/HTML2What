@@ -32,6 +32,7 @@ import {
 	HIDDEN_EXACT_SKIP_SELECTOR
 } from '../constants';
 import { normalizeContent, normalizeExtractorOutput } from '../stages/normalize/pipeline';
+import { resolveRelativeUrls } from '../stages/normalize/urls';
 import { normalizeMediaSrc, getLargestImageSrc } from '../stages/normalize/media-resources';
 import { getElementSelector } from '../stages/find/locate';
 import { findSmallImages } from '../removals/small-images';
@@ -786,95 +787,6 @@ export class ExtractionSession {
 	}
 
 	/**
-	 * Resolve relative URLs to absolute within a DOM element
-	 */
-	resolveRelativeUrls(element: Element): void {
-		const docUrl = this.options.url || this.doc.URL;
-		if (!docUrl) return;
-
-		// Respect <base href> for relative URL resolution, matching browser behavior
-		let baseUrl = docUrl;
-		const baseEl = this.doc.querySelector('base[href]');
-		if (baseEl) {
-			const baseHref = baseEl.getAttribute('href');
-			if (baseHref) {
-				try {
-					baseUrl = new URL(baseHref, docUrl).href;
-				} catch {
-					// Invalid base href, fall back to document URL
-				}
-			}
-		}
-
-		const resolve = (url: string): string => {
-			// Some pages ship escaped quoted hrefs like \"mailto:...\" in server templates.
-			// Normalize these before URL resolution.
-			const normalized = url
-				.trim()
-				.replace(/^\\?["']+/, '')
-				.replace(/\\?["']+$/, '');
-			// Fragment-only hrefs reference anchors within the same document — keep them relative.
-			if (normalized.startsWith('#')) return normalized;
-			try {
-				return new URL(normalized, baseUrl).href;
-			} catch {
-				return normalized || url;
-			}
-		};
-
-		element.querySelectorAll('[href]').forEach(el => {
-			const href = el.getAttribute('href');
-			if (href) el.setAttribute('href', resolve(href));
-		});
-
-		element.querySelectorAll('[src]').forEach(el => {
-			const src = el.getAttribute('src');
-			if (src) el.setAttribute('src', resolve(src));
-		});
-
-		element.querySelectorAll('[srcset]').forEach(el => {
-			const srcset = el.getAttribute('srcset');
-			if (srcset) {
-				// Parse srcset using width/density descriptors as delimiters,
-				// not commas — URLs may contain commas (e.g. CDN transform params)
-				const entryPattern = /(.+?)\s+(\d+(?:\.\d+)?[wx])/g;
-				const entries: string[] = [];
-				let match;
-				let lastIdx = 0;
-
-				while ((match = entryPattern.exec(srcset)) !== null) {
-					const rawUrl = match[1];
-					const descriptor = match[2];
-					if (!rawUrl || !descriptor) continue;
-					let url = rawUrl.trim();
-					if (lastIdx > 0) {
-						url = url.replace(/^,\s*/, '');
-					}
-					lastIdx = entryPattern.lastIndex;
-					entries.push(`${resolve(url)} ${descriptor}`);
-				}
-
-				if (entries.length > 0) {
-					el.setAttribute('srcset', entries.join(', '));
-				} else {
-					// Fallback: simple comma split for srcsets without descriptors
-					const resolved = srcset.split(',').map(entry => {
-						const parts = entry.trim().split(/\s+/);
-						if (parts[0]) parts[0] = resolve(parts[0]);
-						return parts.join(' ');
-					}).join(', ');
-					el.setAttribute('srcset', resolved);
-				}
-			}
-		});
-
-		element.querySelectorAll('[poster]').forEach(el => {
-			const poster = el.getAttribute('poster');
-			if (poster) el.setAttribute('poster', resolve(poster));
-		});
-	}
-
-	/**
 	 * Resolve relative URLs in an HTML string
 	 */
 	private resolveContentUrls(html: string): string {
@@ -883,7 +795,7 @@ export class ExtractionSession {
 
 		const container = this.doc.createElement('div');
 		container.appendChild(parseHTML(this.doc, html));
-		this.resolveRelativeUrls(container);
+		resolveRelativeUrls(container, this.doc, baseUrl);
 		return serializeHTML(container);
 	}
 
@@ -1168,7 +1080,7 @@ export class ExtractionSession {
 		const container = this.doc.createElement('div');
 		container.appendChild(parseHTML(this.doc, html));
 		this._stripUnsafeElements(container);
-		this.resolveRelativeUrls(container);
+		resolveRelativeUrls(container, this.doc, this.options.url || this.doc.URL);
 		normalizeExtractorOutput(container, this.debug);
 		return serializeHTML(container);
 	}

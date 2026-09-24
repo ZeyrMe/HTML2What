@@ -56,6 +56,7 @@ import { recoverMediaFamily } from './recover/media';
 import { recoverCalloutFamily } from './recover/callouts';
 import { adoptExternalFootnotes, recoverFootnoteFamily } from './recover/footnotes';
 import { deduplicateMediaImages } from './normalize/media-resources';
+import { resolveRelativeUrls } from './normalize/urls';
 import { removeSmallImages } from '../removals/small-images';
 import { removeHiddenElements } from '../removals/hidden';
 import { removeBySelector } from '../removals/selectors';
@@ -138,7 +139,6 @@ export interface StageHost {
 	_getSchemaText(schemaOrgData: unknown, depth?: number): string;
 	_findElementBySchemaText(root: Element, schemaText: string): Element | null;
 	mediaRecoverBaseUrl(): string | null;
-	resolveRelativeUrls(element: Element): void;
 	normalizeContent(
 		element: Element,
 		metadata: { readonly title: string },
@@ -437,7 +437,8 @@ export function createStagePorts(
 			});
 
 			// Resolve relative URLs to absolute
-			input.profileStep('resolveRelativeUrls', () => host.resolveRelativeUrls(contentElement));
+			input.profileStep('resolveRelativeUrls', () =>
+				resolveRelativeUrls(contentElement, host.doc, host.options.url || host.doc.URL));
 
 			// Remove duplicate images (same alt, different resolution)
 			// after all image processing and URL resolution is complete.
