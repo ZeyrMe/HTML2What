@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../../src/core/pipeline/orchestrator', async (importOriginal) => {
@@ -9,11 +8,10 @@ vi.mock('../../src/core/pipeline/orchestrator', async (importOriginal) => {
 	};
 });
 
-import { Defuddle } from '../helpers/legacy-facade';
 import { createApplicationExtraction } from '../../src/application/extract';
-import { ATTEMPT_POLICY_RULES } from '../../src/core/pipeline/attempt-policy';
-import { OrchestratorAbortError, runOrchestrator } from '../../src/core/pipeline/orchestrator';
+import { runOrchestrator } from '../../src/core/pipeline/orchestrator';
 import { parseDocument } from '../helpers';
+import { read } from '../../src/node';
 
 const orchestratorSpy = vi.mocked(runOrchestrator);
 
@@ -30,44 +28,34 @@ describe('RFC-2401 Story B engine takeover', () => {
 		orchestratorSpy.mockClear();
 	});
 
-	test('public Defuddle entry routes through the application use case and orchestrator', () => {
-		const document = parseDocument(
+	test('public canonical read routes through the application use case and orchestrator', async () => {
+		const result = await read(
 			'<html><body><article><h1>Takeover</h1><p>This article has enough words to exercise the new production path without quality retries.</p></article></body></html>',
-			'https://takeover.example/route'
+			{ url: 'https://takeover.example/route' },
 		);
 
-		new Defuddle(document, { useAsync: false }).parse();
-
+		expect(result.status).toBe('success');
 		expect(orchestratorSpy).toHaveBeenCalled();
 	});
 
-	test('facade has no concrete pipeline, extractor, handler, or markdown imports', () => {
-		const source = readFileSync(new URL('../helpers/legacy-facade.ts', import.meta.url), 'utf8');
-
-		expect(source).not.toMatch(/from\s+['"][^'"]*(?:stages|handlers|extractors|markdown|removals|elements)\//);
-		expect(source).not.toMatch(/\b(?:parseInternal|runOrchestratedPipeline)\s*\(/);
-		expect(source).not.toMatch(/if\s*\(\s*result\.wordCount/);
-	});
-
-	test('use case applies the frozen AttemptPolicy and records triggered rules', () => {
+	test('canonical extraction applies retry policy on independent attempts', async () => {
 		const extraction = createApplicationExtraction({
 			document: shortDocument(),
 			options: { debug: true, useAsync: false }
 		});
 
-		const result = extraction.extract();
-		const ruleIds = new Set(ATTEMPT_POLICY_RULES.map((rule) => rule.id));
+		const result = await extraction.extractCanonicalAsync();
 
-		expect(result.attempts?.length).toBeGreaterThan(0);
-		expect(result.attempts?.every((attempt) => ruleIds.has(attempt.rule as typeof ATTEMPT_POLICY_RULES[number]['id']))).toBe(true);
-		expect(result.attempts?.[0]?.rule).toBe('partial-selector');
+		expect(result.status).toBe('success');
+		expect(orchestratorSpy.mock.calls.length).toBeGreaterThan(1);
 	});
 
-	test('quality attempts use independent working documents and leave the source untouched', () => {
+	test('quality attempts use independent working documents and leave the source untouched', async () => {
 		const document = shortDocument();
 		const before = document.documentElement.outerHTML;
 
-		new Defuddle(document, { useAsync: false }).parse();
+		const result = await read(document.documentElement.outerHTML, { url: 'https://takeover.example/article' });
+		expect(result.status).toBe('success');
 
 		const clones = orchestratorSpy.mock.calls
 			.map(([input]) => (input as { clone?: Document }).clone)
@@ -78,7 +66,7 @@ describe('RFC-2401 Story B engine takeover', () => {
 		expect(document.documentElement.outerHTML).toBe(before);
 	});
 
-	test('application request URL overrides options and an aborted request never starts extraction', () => {
+	test('application request URL overrides options and an aborted request never starts extraction', async () => {
 		const document = parseDocument('<html><body><p>request</p></body></html>', 'https://document.example/page');
 		const controller = new AbortController();
 		const extraction = createApplicationExtraction({
@@ -90,7 +78,12 @@ describe('RFC-2401 Story B engine takeover', () => {
 
 		expect(extraction.effectiveUrl).toBe('https://request.example/page');
 		controller.abort();
-		expect(() => extraction.extract()).toThrow(OrchestratorAbortError);
+		const result = await extraction.extractCanonicalAsync();
+		expect(result).toEqual({
+			status: 'failure',
+			code: 'aborted',
+			message: 'extraction was aborted before completion',
+		});
 		expect(orchestratorSpy).not.toHaveBeenCalled();
 	});
 });
