@@ -423,6 +423,15 @@ function readDirectAttributes(
 	options: ReadMediaEvidenceOptions,
 ): void {
 	const kind = elementKindFor(element.tagName);
+	// A video poster is a verified primary media URL. Keep it in the same
+	// `src` trust class while preserving `poster` in provenance for exporters
+	// and diagnostics.
+	if (kind === 'video') {
+		const poster = attr(element, 'poster');
+		if (poster !== undefined) {
+			recordCandidate(sink, poster, 'src', kind, 'poster', options);
+		}
+	}
 	for (const { name, source } of VERIFIED_URL_ATTRIBUTES) {
 		const value = attr(element, name);
 		if (value !== undefined) {
