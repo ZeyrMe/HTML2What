@@ -22,7 +22,7 @@
 - 生产路径不再依赖 `Defuddle` facade、`compat`/`full` 入口、旧 extractor base/adapter、migration harness 或 legacy/new rollback material；CLI、website 与 package exports 已统一消费 `src/hard-fork/*`，`useAsync` 也已从 website host/docs 移除。
 - 五阶段顺序仍为 `find -> recover -> filter -> normalize -> export`；当前若干阶段仍由 legacy DOM 算法通过新边界接线，不能称为完整新引擎。
 - media carrier local-walk 批次已由主 Agent 在 Node/JSDOM 双环境独立验收：4 个相关文件、17 个测试通过，并已提交 `9b14684`。
-- schema.org fallback 执行契约已收口（提交 `795e540`）：审计确认无 session 决策/递归/状态泄漏，唯一残留漂移——`AttemptSummary.override` 误报冻结空 override——已由 DOM-free `SchemaOrgFallbackOutcome`（仅携带实际 `retryOverride`）修复，并由 `tests/contract/schema-org-fallback-host.test.ts` 与 `tests/contract/rfc-6201-canonical-attempt-policy.test.ts` 锁定。
+- schema.org fallback 执行契约已完全收口（提交 `adde9a9`）：`AttemptSummary.override` 误报冻结空 override 已由 DOM-free `SchemaOrgFallbackOutcome` 修复；本轮进一步删除 session working-document swap/restore，sanitized clone 只通过显式 `Document` 参数传入 retry/sanitize，live document identity 在成功和异常路径均保持不变。`tests/contract/schema-org-fallback-host.test.ts` 与 `tests/contract/rfc-6201-canonical-attempt-policy.test.ts` 在 Node/JSDOM 各 15/15 通过。
 - normalize URL resolution family（`src/stages/normalize/urls.ts` 的 href/src/srcset/poster 收集与 `<base href>` 查找）已由 root-scoped 局部遍历替换 selector 扫描并提交 `3ae6a4e`，行为逐项保持，由 `tests/contract/normalize-url-resolution.test.ts`（14/14）锁定。
 - normalize SVG family（`src/stages/normalize/svg.ts`）已将 SVG root、descendant、style 和 non-rendered ancestor 扫描改为显式局部遍历，保留 SVG/defs/clipPath/mask/pattern/marker 隔离和 fallback 行为，由 `tests/contract/resolve-svg-colors-normalize-stage.test.ts` Node/JSDOM 14/14 锁定。
 - normalize tables family（`src/stages/normalize/tables.ts`）已将 table/cell/media/structure 扫描改为显式 root-scoped 局部遍历，保留 root exclusion、document order、nested-table 隔离、remove-before-unwrap、processedCount 和幂等语义；`standardize-tables-normalize-stage.test.ts` 与 `unwrap-layout-tables-normalize-stage.test.ts` 在 Node/JSDOM 独立验收 25/25。
@@ -49,7 +49,7 @@
 | RFC-5303；`stories-5303-*` | `superseded` | SemVer/Profile/handler backward-compatibility manifest 和 gate 不再属于硬分叉产品 | 由 RFC-6101 的 fail-closed 规则替代；保留历史证据 |
 | RFC-5304；`stories-5304-*` | `implemented` / `keep` | 发布治理本身仍是基础设施；不依赖旧兼容输出 | 继续用于新硬分叉 release check、pack smoke 和正常 rollback drill |
 | P6.1；RFC-6101；`stories-6101-*` | `in-progress` / `keep` | 公共边界已切换，但内部 legacy 编排、算法本体、最终 golden 和双后端基线仍未闭合 | RFC-6201 是唯一执行 RFC；6101 的 A/B/C 是历史边界证据，D 的内部零 legacy 目标已转交 |
-| RFC-6201；`stories-6201-*` | `in-progress` / `keep` | Story B/C/D 仍有 session policy、recover/normalize 算法、golden/rebaseline 和 JSDOM 9 项既有失败 | 按 A -> B -> C -> D 执行；每轮独立验收后提交 |
+| RFC-6201；`stories-6201-*` | `in-progress` / `keep` | Story B 已完成；Story C/D 仍有 recover/normalize 算法、golden/rebaseline 和 JSDOM 9 项既有失败 | 按 A -> B -> C -> D 执行；B 已验收，继续 C -> D |
 | RFC-6301；`stories-6301-*` | `implemented` / `keep`（治理性） | 不产生代码；完成条件只包括状态矩阵、链接和交接快照同步 | 作为文档治理证据，不改变 RFC-6201 的代码状态 |
 
 因此，“未完成”分为三类，不能混写：`deferred/merge` 是等待新 contract 的历史设计，`superseded` 是明确废弃的兼容目标，`in-progress` 是当前执行线仍有可验证缺口；只有 `implemented` 且未被替代的条目才是现役完成项。
@@ -114,7 +114,7 @@ input adapter / SourceDocument
 
 | 事项 | 状态 | 原因 | 当前处理 |
 |---|---|---|---|
-| ExtractionSession retry/fallback policy | pending | synchronous attempt chain 已由 `AttemptPolicy` 固定，source async-first / zero-word fallback 已由 `SourceFallbackPolicy` 固定，schema.org fallback 已审计并收口 override 误报（提交 `795e540`）；session 内 document exchange 等剩余历史 policy 语义仍需 DOM-free contract | RFC-6201 Story B |
+| ExtractionSession retry/fallback policy | implemented | synchronous attempt chain 由 `AttemptPolicy` 固定，source async-first / zero-word fallback 由 `SourceFallbackPolicy` 固定；`adde9a9` 删除 schema.org fallback 的 session document exchange，显式 clone/document contract 与异常路径由 Node/JSDOM 15/15 contract 锁定 | RFC-6201 Story B 已完成 |
 | recover 其余 legacy 算法 | pending | 边界已迁移的 family 仍有算法本体/全树扫描未逐项替换 | RFC-6201 Story C，按 bounded context 分批 |
 | normalize 其余算法本体 | pending | 许多函数已 stage-owned；URL resolution family（`3ae6a4e`）与 SVG family 已完成算法替换，其余仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
 | legacy fixture/intermediate golden | pending | 旧 expected 不能直接当硬分叉基线，需新 Profile/exporter manifest | RFC-6201 Story D |
@@ -125,8 +125,8 @@ input adapter / SourceDocument
 
 ## 5. 完成顺序与终止条件
 
-1. 继续完成 Story B：把 session retry/fallback 语义写成显式 policy，并清除最后的 application legacy 语义；宿主入口统一已完成。
-2. 再完成 Story C：把剩余 recover/normalize 算法逐个迁入新 bounded context，并以 Node/JSDOM contract 验收。
+1. Story B 已完成：session retry/fallback 语义均通过显式 policy 或 document 输入 contract，且不再交换 working document。
+2. 继续完成 Story C：把剩余 recover/normalize 算法逐个迁入新 bounded context，并以 Node/JSDOM contract 验收。
 3. 最后完成 Story D：迁移所有新 golden、行为矩阵、capability report，确认旧 runtime/门禁/迁移材料零可达。
 4. 每轮由 Pi 执行生产代码和自测，主 Agent 编写/运行独立测试；验收通过后使用 `英文类型(英文作用域): 中文句子` 提交。
 

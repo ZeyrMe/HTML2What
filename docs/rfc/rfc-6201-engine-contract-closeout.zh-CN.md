@@ -136,11 +136,11 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 ### Story B：收口 canonical application/source 边界
 
-状态：`in-progress`
+状态：`implemented`
 
 完成 ExtractionSession 的剩余 attempt/retry 语义拆解；让 source/extractor 直接产出 SourceDocument/SourceExtractorOutput；删除 application projection、旧 response assembly、旧 runtime/adapter 和隐式重入。
 
-当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；本轮补齐 `readDocument` 的 source URL contract，explicit URL 可规范化无有效 `Document.URL` 的 linkedom 文档，无 URL 身份仍结构化 fail-closed；CLI/website 也已统一消费 `src/hard-fork/*`，website host/docs 不再转发 `useAsync`。专属证据为 `tests/contract/read-source-url-fail-closed.test.ts`（linkedom/JSDOM 9/9）和 `tests/contract/rfc-6201-host-entry-unification.test.ts`。本轮把最后一个隐式 source 层 fallback（async-first 与零词 async fallback）收口为 DOM-free `SourceFallbackPolicy`（`src/sources/fallback-policy.ts`），legacy `useAsync` 开关按 §2.1 在 Source policy 中重定义，application helper 只消费冻结 evaluator，由 `tests/contract/rfc-6201-source-fallback-policy.test.ts` 与更新后的 `tests/contract/rfc-6201-canonical-async-extraction.test.ts` 锁定。剩余仅包括 session 内 legacy policy。
+当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；`readDocument` source URL contract、CLI/website hard-fork host 统一和 DOM-free `SourceFallbackPolicy` 均有 linkedom/JSDOM contract。最后一个 session 隐式文档交换已在提交 `adde9a9` 收口：schema.org fallback 生成的 sanitized clone 只作为显式 `Document` 输入传给 retry/sanitize，`session.doc` 永不替换，`replaceWorkingDocument` 与 `finally` 恢复路径均已删除；schema fallback 与 canonical attempt policy contract 在 Node/JSDOM 各 15/15 通过。Story B 的 typecheck、静态 lint、Node 全量 264/2081 与 release-drill 6/6 均通过；全量 JSDOM 仍有 9 个既有跨 DOM pending 失败，列入独立缺陷，不阻塞本 Story 定向验收。
 
 ### Story C：让五阶段直接使用新 contract
 
@@ -167,13 +167,12 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-26：本轮主 Agent 独立验收新增 heading 与 special-links contracts 后，Node 全量为 **264 个测试文件 / 2080 个测试**；release-drill 集成测试单独复跑 6/6 通过。media carrier、host-entry-unification、SourceFallbackPolicy、schema-org override、normalize URL resolution、normalize SVG、normalize tables、normalize headings 与 special-links contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有同一组 9 个 pending 失败，早期批次数字只保留在历史快照。
+截至 2026-09-26：本轮主 Agent 独立验收 schema fallback 显式 document contract 后，Node 全量为 **264 个测试文件 / 2081 个测试**；release-drill 集成测试单独复跑 6/6 通过。media carrier、host-entry-unification、SourceFallbackPolicy、schema-org override/document identity、normalize URL resolution、normalize SVG、normalize tables、normalize headings 与 special-links contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有同一组 9 个 pending 失败，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
 | 未完成项 | 当前原因 | 完成证据 |
 | --- | --- | --- |
-| ExtractionSession 剩余 legacy policy | retry/fallback 仍需显式 policy contract | policy contract + session 零隐式兼容语义 |
 | 五阶段 residual DOM 算法 | find scoring fallback 已收紧并 fail closed；media、code、math、callout、footnote recover 的全树扫描已替换为局部遍历；recover 其余 family 及其他阶段算法仍是 legacy 实现 | stage contract + 行为矩阵 + 新 Profile golden |
 | normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor/heading collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal、heading title/nav processing、trailing-heading collection、URL resolution family（urls.ts root-scoped 子树遍历 + `<base href>` 显式 document 先序遍历）、SVG family（svg.ts 的 root/descendant/style/non-rendered ancestor 局部遍历）和 tables family（tables.ts 的 descendant/structural-cell 局部遍历）已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
