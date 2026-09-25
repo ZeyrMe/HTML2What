@@ -46,10 +46,22 @@ export function unwrapSpecialLinks(element: Element, doc: Document): void {
 	// Unwrap anchor links that wrap headings (e.g. clickable section headers)
 	collectDescendantAnchors(element).forEach(link => {
 		const href = link.getAttribute('href');
-		if (href?.startsWith('#') && link.querySelector('h1, h2, h3, h4, h5, h6')) {
+		if (href?.startsWith('#') && hasDescendantHeading(link)) {
 			unwrapElement(link);
 		}
 	});
+}
+
+/**
+ * True when any strict descendant of `link` is an h1–h6. Local traversal
+ * over `children`, excluding `link` itself, with no querySelector use.
+ */
+function hasDescendantHeading(link: Element): boolean {
+	for (const child of Array.from(link.children)) {
+		if (/^H[1-6]$/.test(child.nodeName)) return true;
+		if (child.childElementCount > 0 && hasDescendantHeading(child)) return true;
+	}
+	return false;
 }
 
 /**

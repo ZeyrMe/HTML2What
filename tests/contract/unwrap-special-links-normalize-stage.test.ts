@@ -53,6 +53,13 @@ describe('RFC-6201 Story C — normalize special-links boundary contract', () =>
 		expect(linksSource).toContain('collectDescendantAnchors');
 	});
 
+	test('fail-closed: links module has no executable selector traversal', () => {
+		const source = readFileSync(linksPath, 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/\/\/.*$/gm, '');
+		expect(source).not.toMatch(/\.\s*(?:querySelector(?:All)?|getElementsByTagName|closest)\s*\(/);
+	});
+
 	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
 		const offenders: string[] = [];
 		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {
@@ -132,6 +139,32 @@ describe('RFC-6201 Story C — normalize special-links boundary contract', () =>
 		unwrapSpecialLinks(root, document);
 		expect(root.querySelector('a')).toBeNull();
 		expect(root.querySelector('h3')!.textContent).toBe('Section');
+	});
+
+	test('behavior: hash-heading detection is descendant-only and respects the supplied root', () => {
+		const document = parseDocument(
+			'<div id="outer"><section id="scope">' +
+			'<a id="target" href="#inside"><div><h2>Inside</h2></div></a>' +
+			'</section><a id="sibling" href="#outside"><h3>Outside</h3></a></div>'
+		);
+		const scope = document.getElementById('scope')!;
+		const target = document.getElementById('target')!;
+		unwrapSpecialLinks(scope, document);
+		expect(document.getElementById('target')).toBeNull();
+		expect(scope.querySelector('h2')?.textContent).toBe('Inside');
+		// The matching sibling is outside the supplied root and stays wrapped.
+		expect(document.getElementById('sibling')).not.toBeNull();
+
+		// Passing the anchor itself as root does not make its own descendants a
+		// call-site candidate: the algorithm only processes strict descendants.
+		const isolated = document.createElement('a');
+		isolated.setAttribute('href', '#self');
+		isolated.innerHTML = '<h2>Self root</h2>';
+		const holder = document.createElement('div');
+		holder.appendChild(isolated);
+		unwrapSpecialLinks(isolated, document);
+		expect(isolated.parentNode).toBe(holder);
+		expect(isolated.querySelector('h2')).not.toBeNull();
 	});
 
 	test('behavior: heading nested below a direct child is not restructured; empty-href links are untouched', () => {
