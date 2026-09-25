@@ -100,3 +100,5 @@ media 不再是“暂无 canonical 等价”的 pending 项。`tests/media-remov
 随后一轮 Story C 接线批次已由 Pi 执行并由主 Agent 独立验收，尚未提交：`src/application/canonical-stage-execution.ts` 接管唯一 orchestrator/ports factory、一次性 cover-image commit 和 canonical payload projection；专属 contract 7/7，相关 stage contract 合计 20/20，全量回归 246 个测试文件 / 1950 个测试全部通过。该批次仍不关闭 Story C，因为 ports 内 legacy DOM 算法和 normalize 算法本体尚未替换。
 
 最新 filter stage 批次已由 Pi 执行、主 Agent 独立验收，尚未提交：新增 `src/stages/filter/pipeline.ts`，把六段 filter 编排从 `src/stages/ports.ts` 迁入 stage-owned helper；专属 filter contract 54/54，全量回归 247 个测试文件 / 1955 个测试全部通过。该批次不改变 filter 算法，只收口编排所有权；Story C 仍为 `in-progress`。
+
+最新 normalize stage 接线批次已由 Pi 执行、主 Agent 独立验收，尚未提交：新增 `src/stages/normalize/stage.ts`，把 `normalizeContent`、相对 URL 解析、媒体去重和 cover/hero 更新的固定顺序迁入 stage-owned helper；`src/stages/ports.ts` 只保留 null-root、canonical envelope、skip 和 helper 接线。专属 normalize contract 34/34，独立全量 `npm test` 为 **248 个测试文件 / 1965 个测试全部通过**；typecheck、五项 lint、`release:check`、release-drill 集成 6/6 均通过。该批次只完成 normalize 编排边界，Story C/D 继续保持 `in-progress`；normalize 算法本体、ExtractionSession 剩余拆解和 legacy fixture/golden 重基线仍 pending。
