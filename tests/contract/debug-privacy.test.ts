@@ -5,24 +5,16 @@ import { MAX_REMOVAL_EVENTS } from '../../src/core/pipeline/removal-events';
 import { createRemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink';
 import { parseDocument } from '../helpers';
 
-const removalsDirectory = join(__dirname, '../../src/removals');
-const removalModules = [
-	'scoring.ts'
-] as const;
-
-/** RFC-6201: hidden-element and selector removal moved to the filter stage. */
+/** RFC-6201: hidden-element, selector, content-pattern, and scoring removal moved to the filter stage. */
 const stageRemovalModules = [
 	join(__dirname, '../../src/stages/filter/hidden.ts'),
 	join(__dirname, '../../src/stages/filter/selectors.ts'),
-	join(__dirname, '../../src/stages/filter/content-patterns.ts')
+	join(__dirname, '../../src/stages/filter/content-patterns.ts'),
+	join(__dirname, '../../src/stages/filter/scoring.ts')
 ] as const;
 
 describe('RFC-2203 Story C debug privacy contract', () => {
 	test('removal functions emit through a diagnostics port instead of a shared debug array', () => {
-		for (const moduleName of removalModules) {
-			const source = readFileSync(join(removalsDirectory, moduleName), 'utf8');
-			expect(source).not.toMatch(/debugRemovals\.push\s*\(/);
-		}
 		for (const modulePath of stageRemovalModules) {
 			const source = readFileSync(modulePath, 'utf8');
 			expect(source).not.toMatch(/debugRemovals\.push\s*\(/);
@@ -30,7 +22,7 @@ describe('RFC-2203 Story C debug privacy contract', () => {
 	});
 
 	test('removal diagnostics contain bounded, credential-free summaries', () => {
-		const source = readFileSync(join(removalsDirectory, 'scoring.ts'), 'utf8');
+		const source = readFileSync(join(__dirname, '../../src/stages/filter/scoring.ts'), 'utf8');
 		expect(source).not.toMatch(/outerHTML/);
 		expect(source).not.toMatch(/href\s*:/);
 	});

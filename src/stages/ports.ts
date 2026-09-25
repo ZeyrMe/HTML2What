@@ -66,7 +66,7 @@ import { removeBySelector } from './filter/selectors';
 import { removeByContentPattern, removeEyebrowLabel } from './filter/content-patterns';
 import { recoverMetadataBlockFamily } from './recover/metadata-block';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
-import { ContentScorer } from '../removals/scoring';
+import { scoreAndRemove } from './filter/scoring';
 import { countHtmlWords } from '../utils';
 import { buildCanonicalFallback } from './canonical-fallback';
 
@@ -353,7 +353,7 @@ export function createStagePorts(
 			// on link density, text ratios, and navigation indicators.
 			input.profileStep('removeLowScoring', () => {
 				if (input.options.removeLowScoring) {
-					ContentScorer.scoreAndRemove(input.clone, host.debug, input.removalSink, contentElement);
+					scoreAndRemove(input.clone, host.debug, input.removalSink, contentElement);
 				}
 			});
 

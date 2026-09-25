@@ -13,8 +13,9 @@
  * StageHost session surface for location.
  *
  * Module constraints:
- * - Depends only on shared constants, the content scorer, and DOM utility
- *   helpers; no session, orchestrator, extractor, or exporter imports.
+ * - Depends only on shared constants, the find-owned candidate scoring
+ *   module (./scoring), and DOM utility helpers; no session,
+ *   orchestrator, extractor, exporter, or other stage imports.
  * - No host globals (`window`, `document`); every document is injected.
  */
 
@@ -22,7 +23,7 @@ import {
 	BLOCK_ELEMENTS_SELECTOR,
 	ENTRY_POINT_ELEMENTS
 } from '../../constants';
-import { ContentScorer, type ContentScore } from '../../removals/scoring';
+import { ContentScore, findBestElement, scoreElement } from './scoring';
 import { countWords, getComputedStyle } from '../../utils';
 import { getClassName } from '../../utils/dom';
 
@@ -54,7 +55,7 @@ export function findMainContent(doc: Document, options: FindStageOptions): Eleme
 			let score = (ENTRY_POINT_ELEMENTS.length - index) * 40;
 
 			// Add score based on content analysis
-			score += ContentScorer.scoreElement(element);
+			score += scoreElement(element);
 
 			candidates.push({ element, score, selectorIndex: index });
 		});
@@ -148,7 +149,7 @@ function findTableBasedContent(doc: Document): Element | null {
 	}
 
 	const cells = Array.from(doc.getElementsByTagName('td'));
-	const bestCell = ContentScorer.findBestElement(cells);
+	const bestCell = findBestElement(cells);
 	if (!bestCell) return null;
 
 	// If there's more text outside the best cell than inside it,
@@ -167,7 +168,7 @@ function findContentByScoring(doc: Document): Element | null {
 	const candidates: ContentScore[] = [];
 
 	doc.querySelectorAll(BLOCK_ELEMENTS_SELECTOR).forEach((element: Element) => {
-		const score = ContentScorer.scoreElement(element);
+		const score = scoreElement(element);
 		if (score > 0) {
 			candidates.push({ score, element });
 		}
