@@ -22,19 +22,15 @@ import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
-import {
-	runSyncExtractor,
-	type SourceExtractorOptions
-} from '../sources/execution';
-import { buildCanonicalExtractorOutput } from '../stages/canonical-extractor-output';
+import { type SourceExtractorOptions } from '../sources/execution';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
 import { extractSchemaOrgData } from '../stages/find/schema-org-data';
 import { findSmallImages } from '../removals/small-images';
 import { countHtmlWords } from '../utils';
 import { decodeHTMLEntities } from '../utils/dom';
 import { collectMetaTags } from './meta-tags';
-import { buildExtractorSelectorAttemptOptions } from './attempt-options';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
+import { routeSyncSourceExtraction } from './sync-source-recovery';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
 import { runOrchestrator } from '../core/pipeline/orchestrator';
 import type { CoverImageUpgradeBridge } from '../stages/canonical-input';
@@ -281,65 +277,53 @@ export class ExtractionSession {
 		} = { inputs: [] };
 
 		try {
-			// Use site-specific extractor first, if there is one
+			// RFC-6201 Story B: the synchronous source-extractor routing moved
+			// into the pure application helper (src/application/sync-source-recovery.ts).
+			// The host below is the minimal explicit surface: working document,
+			// resolved/explicit URL, schema.org data, extractor options (from the
+			// merged attempt options), incumbent metadata, debug flag, session
+			// base options for the selector-stage rebuild, and the attempt start.
 			const url = options.url || this.doc.URL;
-			const extractorOpts: SourceExtractorOptions = {
-				includeReplies: options.includeReplies as SourceExtractorOptions['includeReplies'],
-				language: options.language,
-				fetch: options.fetch
-			};
-			const extractorRun = runSyncExtractor(this.doc, url, schemaOrgData, extractorOpts);
-			if (extractorRun.kind === 'selector-adapt-error') {
-				// RFC-2201 Story C: a structurally invalid selector throws inside
-				// the source adaptation; historically the recursive pipeline attempt
-				// caught that failure and still merged extractor
-				// variables/extractorType onto its error result, so the merge is
-				// armed before the original error is rethrown into the catch below.
-				extractorStage = {
-					variables: extractorRun.variables,
-					extractorType: extractorRun.extractorId
-				};
-				throw extractorRun.error;
+			const routing = routeSyncSourceExtraction({
+				getWorkingDocument: () => this.doc,
+				getResolvedUrl: () => url,
+				getExplicitUrl: () => this.options.url,
+				getSchemaOrgData: () => schemaOrgData,
+				getSourceExtractorOptions: (): SourceExtractorOptions => ({
+					includeReplies: options.includeReplies as SourceExtractorOptions['includeReplies'],
+					language: options.language,
+					fetch: options.fetch
+				}),
+				getMetadata: () => metadata,
+				isDebug: () => this.debug,
+				getBaseOptions: () => this.options,
+				getStartTime: () => startTime
+			});
+			if (routing.kind === 'selector-adapt-error') {
+				// RFC-2201 Story C: the merge was armed before the original error
+				// was rethrown; the helper returns both, and this owner still
+				// performs the rethrow into the canonical error handling below
+				// (same semantics — no pipeline run on this branch).
+				extractorStage = routing.stage;
+				throw routing.error;
 			}
-			if (extractorRun.kind === 'stage') {
-				const stageInput = extractorRun.stage;
-				// The html stage keeps the direct source response path; the selector
-				// stage (hit or recoverable miss — the pipeline that owns the document
-				// resolves the selector and falls back to automatic content location on
-				// a miss) stays in this invocation and flows through the shared cleanup
-				// pipeline below — no recursive re-entry, and the top-level retry
-				// strategy (now the application use case) is untouched.
-				if (stageInput.kind === 'html') {
-					return buildCanonicalExtractorOutput({
-						doc: this.doc,
-						contentHtml: stageInput.contentHtml,
-						variables: extractorRun.variables,
-						extractorId: extractorRun.extractorId,
-						metadata,
-						startTime,
-						effectiveUrl: this.options.url,
-						debug: this.debug
-					});
-				}
-
-				// kind === 'selector' (RFC-2201 Story C). Historical semantics: the
-				// extractor-owned selector enters the cleanup pipeline with scoring
-				// and hidden-element removal disabled, and all retry overrides are
-				// dropped — the recursive call used to rebuild its options from
-				// this.options plus exactly these keys. On a selector miss the find
-				// stage lookup finds nothing and automatic content location takes
-				// over with the same forced options. Extractor metadata merges into
-				// whatever this invocation returns.
-				extractorStage = {
-					variables: extractorRun.variables,
-					extractorType: extractorRun.extractorId
-				};
-				// Legacy recursive-call adaptation now lives in the pure application
-				// helper: rebuild from the session base, keep only the extractor
-				// selector, disable scoring/hidden-element removal.
-				options = buildExtractorSelectorAttemptOptions(this.options, stageInput.contentSelector);
+			if (routing.kind === 'html-output') {
+				// The html stage keeps the direct source response path: the helper
+				// built the canonical output over the same host inputs and this
+				// invocation returns it directly — no pipeline, no recursive re-entry.
+				return routing.output;
 			}
-
+			if (routing.kind === 'selector') {
+				// RFC-2201 Story C: the extractor-owned selector enters the cleanup
+				// pipeline with scoring and hidden-element removal disabled and all
+				// retry overrides dropped (options rebuilt from the session base).
+				// Selector hits and recoverable misses flow through the shared
+				// pipeline below — the find stage resolves the selector and falls
+				// back to automatic content location on a miss — and extractor
+				// metadata merges into whatever this invocation returns.
+				extractorStage = routing.stage;
+				options = routing.options;
+			}
 			// Continue if there is no extractor...
 
 			// Evaluate mobile styles on the live source document: the working

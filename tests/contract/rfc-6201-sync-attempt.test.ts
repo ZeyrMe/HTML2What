@@ -65,8 +65,14 @@ describe('RFC-6201 canonical synchronous attempt', () => {
 		expect(source).not.toMatch(/session\.runAttempt\(/);
 		expect(source).toMatch(/session\.runAttemptCanonical\(/);
 		expect(sessionSource).not.toContain('buildSourceExtractorCanonical');
-		// The shared extractor-output assembly lives in the stage module.
-		expect(sessionSource).toContain("buildCanonicalExtractorOutput");
+		// RFC-6201 Story B: the sync extractor routing now lives in the pure
+		// application helper; the session delegates to it and the shared
+		// extractor-output assembly stays in the stage module.
+		expect(sessionSource).toContain('routeSyncSourceExtraction(');
+		expect(readFileSync(
+			fileURLToPath(new URL('../../src/application/sync-source-recovery.ts', import.meta.url)),
+			'utf8',
+		)).toContain('buildCanonicalExtractorOutput');
 	});
 
 	test('normal orchestrator output bypasses legacy response assembly', () => {
