@@ -46,7 +46,9 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 > **全量证据更正（2026-09-25）**：上一段在 content-boundary 批次提交时记录的 242/1921 是定向统计；独立全量 `npm test` 实际收集 242 个测试文件 / 1920 个测试，其中 1919 个通过，1 个 release-drill 确定性断言待独立治理。`tests/contract/content-boundary-filter-stage.test.ts` 已纳入当前 contract 证据。
 
-> **全量证据更新（2026-09-25）**：release-drill 已改为隔离 staging 构建，不再读写共享 `dist/`；独立全量 `npm test` 现为 242 个测试文件 / 1922 个测试全部通过。上一条 242/1920 记录属于修复前历史快照。
+> **历史批次证据（2026-09-25）**：release-drill 已改为隔离 staging 构建，不再读写共享 `dist/`；此前独立全量 `npm test` 的 242/1922 记录与上一条 242/1920 均保留为历史快照，当前数字以本文件下方的 245/1943 独立验收为准。
+
+> **当前独立验收（2026-09-25）**：本轮由 Pi 执行异步提取编排迁移，主 Agent 独立复核并提交 `42a389b`。`src/application/canonical-async-extraction.ts` 将 async-preferred、同步 canonical attempt chain 与 zero-word async fallback 收口为最小 host port；`tests/contract/rfc-6201-canonical-async-extraction.test.ts` 覆盖 async gate、顺序、fallback 单次执行、abort/普通错误传播及无 session/orchestrator 依赖。独立全量 `npm test` 为 **245 个测试文件 / 1943 个测试全部通过**；typecheck、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`release:check` 与 `release:drill -- --write` 均通过。该批次只完成应用层编排边界迁移，不代表 Story B/C/D 或 RFC-6201 完成；ExtractionSession 剩余拆解、五阶段 legacy DOM 算法、normalize 算法本体和 legacy fixture/golden 重基线仍 pending。
 
 > **Recover 接线收口（2026-09-25）**：recover port 内联的完整恢复序列已迁入 `src/stages/recover/pipeline.ts`（metadata-block、外部脚注接管、footnote/callout/math/code/media recover，以及 interleaved `standardizeFootnotes`），`src/stages/ports.ts` 现在只负责 canonical 输入输出接线、null-root 早退和 `runRecoverPipeline` 委托；profile step 名、步骤顺序、changes 顺序、media base URL 解析与 resource bridge 写回保持不变。专属证据为 `tests/contract/recover-stage-pipeline.test.ts`、更新后的 `metadata-block-recover-stage.test.ts`、`footnote-normalize-stage.test.ts`、`media-recover-base-url.test.ts` 与 `legacy-math-facade-retirement.test.ts`。本轮 JSDOM 定向回归 5 个文件 / 30 个测试通过，`npm run typecheck`、`git diff --check` 和独立全量 `npm test`（243 个测试文件 / 1925 个测试）通过；release drill 报告已由正式命令更新。该批次只完成 recover 编排边界迁移，不改变 Story C/RFC-6201 的 `in-progress` 状态；ExtractionSession policy、其他阶段算法替换和 legacy fixture/golden 重基线仍未收口。
 
@@ -90,3 +92,7 @@ media 不再是“暂无 canonical 等价”的 pending 项。`tests/media-remov
 - 每个 Story 的专属测试和共同回归通过。
 - RFC-6201 的四大 contract 在代码、测试和文档中只有一个定义。
 - 旧兼容材料只保留为明确标记的历史文档，不再进入生产或 release gate。
+
+## 当前状态收口（2026-09-25）
+
+本轮异步提取编排批次已由 Pi 执行、主 Agent 独立验收并以 `42a389b` 提交。它只完成 Story B 的应用层边界拆分；Story B、C、D 仍为 `in-progress`，P6.1 与 RFC-6201 也仍为 `in-progress`。当前未完成原因不是测试失败，而是目标契约尚未覆盖全部生产管线：ExtractionSession 的剩余 legacy 语义、五阶段 DOM 算法、normalize 算法本体和 legacy fixture/golden 重基线仍缺少独立替换与验收证据。

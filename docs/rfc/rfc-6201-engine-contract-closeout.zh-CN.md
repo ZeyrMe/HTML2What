@@ -216,6 +216,17 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 | 五阶段 ports 内 legacy DOM 算法（`src/stages/ports.ts` 及 find/recover/filter 内旧 DOM helper） | ports 仍包装 legacy DOM 算法，尚未直接操作 canonical IR/Profile 对象 | `src/stages/ports.ts`、各 stage 模块 | 各 stage contract tests（已有 `tests/contract/rfc-6201-stage-input.test.ts`、`tests/contract/rfc-6201-stage-export.test.ts` 扩展） | Story C 专属验收记录 |
 | normalize 算法本体与 legacy fixture 基线 | `src/stages/normalize/pipeline.ts` 仅为边界归属，算法本体仍是 legacy 实现；部分 legacy tests/fixtures 与旧 fixture/intermediate golden 基线未迁移 | `src/stages/normalize/pipeline.ts` 及各 normalize 模块 | normalize 各模块 contract tests（已有十余项）+ 新 fixture/intermediate golden | Story C/D 专属验收记录 + golden 基线切换记录 |
 
+## 4.1 当前独立验收证据（2026-09-25）
+
+本轮由 Pi 执行、主 Agent 独立验收并提交 `42a389b`：
+
+- `src/application/canonical-async-extraction.ts` 将 async-preferred、同步 canonical attempt chain、zero-word async fallback 收口为显式最小 host port。
+- `tests/contract/rfc-6201-canonical-async-extraction.test.ts` 覆盖 async gate、调用顺序、fallback 单次执行、abort/普通错误传播，以及 helper 不依赖 session/orchestrator/legacy response。
+- 独立全量 `npm test`：245 个测试文件 / 1943 个测试全部通过。
+- `npm run typecheck`、六项类型/行为/边界 lint、`npm run release:check`、`npm run release:drill -- --write` 全部通过。
+
+这只是 Story B 的应用层编排边界迁移，不改变四大 contract 的状态，也不关闭 Story B/C/D。剩余项仍是 ExtractionSession 内部 legacy 语义、五阶段 legacy DOM 算法、normalize 算法本体和 legacy fixture/golden 重基线。
+
 ## 5. 完成判定
 
 只有同时满足以下条件，本 RFC 才能标记 `implemented`：
