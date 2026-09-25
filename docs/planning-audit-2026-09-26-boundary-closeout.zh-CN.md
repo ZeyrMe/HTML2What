@@ -31,6 +31,7 @@
 - 本轮 Node 全量回归为 `264 个测试文件 / 2081 个测试`；JSDOM 全量仍有同一组 9 个既有失败；release-drill 集成测试 6/6、`release:check`、typecheck 与静态 lint 全部通过。
 - 2026-09-26 最新 callout recover 保护祖先局部遍历批次：`callout-recover-local-walk` 与 `callout-handler` 定向测试在 Node/JSDOM 各 14/14 通过；随后 Node 全量 2081/2081 通过。JSDOM 全量 9 项失败仍待独立修复。
 - 2026-09-26 隐藏元素 filter 批次：`removeHiddenElements` 已替换全树 `querySelectorAll('*')` 加逐元素后代查询，改为显式栈一次先序收集、逆序 MathML 子树标记和延迟批量删除；隐藏过滤/small-images/find-hidden-content 定向 contract Node 30/30 通过，JSDOM 29 通过并跳过 1 项 JSDOM 自身无法构造的 12,000 层深树 fixture。独立全量 Node 为 264 个测试文件/2085 个测试全通过；全量 JSDOM 为 2075 通过、1 跳过、同一组 9 项既有失败，没有新增失败。全量 release-drill 6/6、typecheck 与五项静态 lint 通过。RFC-6201 Story C 仍为 `in-progress`。
+- 2026-09-26 code recover selector 收口：`recoverCodeFamily` 已移除剩余 `closest` 与 `pre.querySelector('code')`，用局部祖先遍历和首个后代 `<code>` 先序遍历替代，并显式保留 strict-parent、detached-root skip 及模板保护语义。定向 code/recover tests Node/JSDOM 16/16；独立全量 Node 264 个测试文件/2087 个测试全通过；JSDOM 全量 2077 通过、1 跳过，仍是既有同一组 9 项失败。release-drill 6/6、typecheck、五项静态 lint、release:check 通过。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
 
 ### 1.2 规划命运归档
