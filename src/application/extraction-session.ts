@@ -22,7 +22,6 @@ import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
 import {
-	getCustomExtractorVariables,
 	mergeExtractorStageCanonical,
 	type ExtractorStageMerge,
 } from '../stages/canonical-extractor-merge';
@@ -37,6 +36,7 @@ import {
 	HIDDEN_EXACT_SKIP_SELECTOR
 } from '../constants';
 import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
+import { buildCanonicalExtractorOutput } from '../stages/canonical-extractor-output';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
 import { getElementSelector } from '../stages/find/locate';
 import { findElementBySchemaText } from '../stages/find/schema';
@@ -294,13 +294,16 @@ export class ExtractionSession {
 				// pipeline below — no recursive re-entry, and the top-level retry
 				// strategy (now the application use case) is untouched.
 				if (stageInput.kind === 'html') {
-					return this.buildSourceExtractorCanonical(
-						stageInput.contentHtml,
-						extractorRun.variables,
-						extractorRun.extractorId,
+					return buildCanonicalExtractorOutput({
+						doc: this.doc,
+						contentHtml: stageInput.contentHtml,
+						variables: extractorRun.variables,
+						extractorId: extractorRun.extractorId,
 						metadata,
 						startTime,
-					);
+						effectiveUrl: this.options.url,
+						debug: this.debug,
+					});
 				}
 
 				// kind === 'selector' (RFC-2201 Story C). Historical semantics: the
@@ -492,30 +495,16 @@ export class ExtractionSession {
 			this._metaTags = pageMetaTags;
 			const metadata = this._metadata ?? MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
 			this._metadata = metadata;
-			const contentHtml = sanitizeExtractorHtml(
-				this.doc,
-				execution.contentHtml,
-				this.options.url,
-				this.debug
-			);
-			const variables = getCustomExtractorVariables(execution.variables);
-			return {
-				contentHtml,
-				metadata: {
-					title: execution.variables?.title || metadata.title,
-					description: execution.variables?.description || metadata.description,
-					author: execution.variables?.author || metadata.author,
-					published: execution.variables?.published || metadata.published,
-					site: execution.variables?.site || metadata.site,
-					language: execution.variables?.language || metadata.language,
-				},
-				extractorType: execution.extractorId,
-				...(variables ? { variables } : {}),
-				observability: {
-					wordCount: countHtmlWords(contentHtml),
-					parseMs: Math.round(Date.now() - startTime),
-				},
-			};
+			return buildCanonicalExtractorOutput({
+				doc: this.doc,
+				contentHtml: execution.contentHtml,
+				variables: execution.variables,
+				extractorId: execution.extractorId,
+				metadata,
+				startTime,
+				effectiveUrl: this.options.url,
+				debug: this.debug,
+			});
 		} catch (error) {
 			console.error('Defuddle', 'Error in canonical async extraction:', error);
 			return null;
@@ -744,40 +733,6 @@ export class ExtractionSession {
 		Array.from(images).forEach(image => {
 			image.remove();
 		});
-	}
-
-	/** Build extractor output directly in the canonical stage contract. */
-	private buildSourceExtractorCanonical(
-		contentHtml: string,
-		variables: { [key: string]: string } | undefined,
-		extractorId: string,
-		metadata: ExtractionMetadataSnapshot,
-		startTime: number,
-	): CanonicalStageExport {
-		const sanitizedContentHtml = sanitizeExtractorHtml(
-			this.doc,
-			contentHtml,
-			this.options.url,
-			this.debug
-		);
-		const customVariables = getCustomExtractorVariables(variables);
-		return {
-			contentHtml: sanitizedContentHtml,
-			metadata: {
-				title: variables?.title || metadata.title,
-				description: variables?.description || metadata.description,
-				author: variables?.author || metadata.author,
-				published: variables?.published || metadata.published,
-				site: variables?.site || metadata.site,
-				language: variables?.language || metadata.language,
-			},
-			extractorType: extractorId,
-			...(customVariables ? { variables: customVariables } : {}),
-			observability: {
-				wordCount: countHtmlWords(sanitizedContentHtml),
-				parseMs: Math.round(Date.now() - startTime),
-			},
-		};
 	}
 
 }

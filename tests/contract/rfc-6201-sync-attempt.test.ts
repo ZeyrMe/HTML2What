@@ -64,7 +64,9 @@ describe('RFC-6201 canonical synchronous attempt', () => {
 		);
 		expect(source).not.toMatch(/session\.runAttempt\(/);
 		expect(source).toMatch(/session\.runAttemptCanonical\(/);
-		expect(sessionSource).toContain('buildSourceExtractorCanonical');
+		expect(sessionSource).not.toContain('buildSourceExtractorCanonical');
+		// The shared extractor-output assembly lives in the stage module.
+		expect(sessionSource).toContain("buildCanonicalExtractorOutput");
 	});
 
 	test('normal orchestrator output bypasses legacy response assembly', () => {
