@@ -169,9 +169,14 @@ describe('RFC-6201 find-stage schema.org text family', () => {
 		expect(helper).toContain('planSchemaOrgFallback(safeDoc, schemaText)');
 
 		const extract = src('../../src/application/extract.ts');
-		expect(extract).toContain("from '../stages/find/schema'");
-		expect(extract).toContain('getSchemaText(');
 		expect(extract).not.toContain('_getSchemaText');
+
+		// RFC-6201 Story B/D: the schema text consumption for the attempt
+		// retry policy now lives in the canonical attempt policy executor.
+		const policy = src('../../src/application/canonical-attempt-policy.ts');
+		expect(policy).toContain("from '../stages/find/schema'");
+		expect(policy).toContain('getSchemaText(');
+		expect(policy).not.toContain('_getSchemaText');
 	});
 
 	test('module boundary: schema.ts imports only shared utils', () => {

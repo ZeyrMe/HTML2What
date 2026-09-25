@@ -146,7 +146,13 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 	});
 
 	test('extract attempt policy calls the utility, not the session capability', () => {
-		const source = readFileSync(extractPath, 'utf8');
+		// RFC-6201 Story B/D: the retry-policy sequencing (schema word count
+		// included) moved from the use case to the canonical attempt policy
+		// executor helper.
+		const source = readFileSync(
+			`${repoRoot}/src/application/canonical-attempt-policy.ts`,
+			'utf8'
+		);
 		expect(source).not.toMatch(/session\.countHtmlWords\b/);
 		expect(source).toMatch(/import\s*{\s*countHtmlWords\s*}\s*from\s*'\.\.\/utils'/);
 		expect(source).toContain('countHtmlWords(schemaText)');

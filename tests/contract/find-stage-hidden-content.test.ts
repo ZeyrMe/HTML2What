@@ -113,11 +113,14 @@ describe('RFC-6201 hidden-content strategy migration locks (source)', () => {
 	const sessionPath = '../../src/application/extraction-session.ts';
 	const extractPath = '../../src/application/extract.ts';
 
-	test('the attempt policy calls the migrated strategy with the injected working document', () => {
+	test('the attempt policy executor calls the migrated strategy with the injected working document', () => {
+		const policySource = src('../../src/application/canonical-attempt-policy.ts');
+		expect(policySource).toContain("from '../stages/find/hidden-content'");
+		expect(policySource).toMatch(/findLargestHiddenContentSelector\(host\.getWorkingDocument\(\)\)/);
+		expect(policySource).not.toContain('session.findLargestHiddenContentSelector');
+		// The use case only binds the host; it no longer runs the strategy itself.
 		const extractSource = src(extractPath);
-		expect(extractSource).toContain("from '../stages/find/hidden-content'");
-		expect(extractSource).toMatch(/findLargestHiddenContentSelector\(session\.doc\)/);
-		expect(extractSource).not.toContain('session.findLargestHiddenContentSelector');
+		expect(extractSource).not.toContain('findLargestHiddenContentSelector');
 	});
 
 	test('the session no longer owns the hidden-content helper body', () => {
