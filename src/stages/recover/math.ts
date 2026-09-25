@@ -93,8 +93,10 @@ export function recoverMathFamily(root: Element, doc: Document): MathRecoverySta
 		// Skip nodes detached (with their whole subtree) by an earlier
 		// candidate recovery — they are gone from the document.
 		if (!root.contains(candidate)) continue;
-		// Never recover math inside protected verbatim containers.
-		if (candidate.closest('pre, code, template')) continue;
+		// Never recover math inside protected verbatim containers. Local
+		// self-inclusive stand-in for `candidate.closest('pre, code, template')`:
+		// check the candidate itself, then each ancestor up to the tree root.
+		if (inPreCodeTemplate(candidate)) continue;
 
 		const view = adapter.view(candidate);
 		if (!mathRecoverHandler.applies(view, context)) continue;
@@ -111,6 +113,14 @@ export function recoverMathFamily(root: Element, doc: Document): MathRecoverySta
 	processedCount += collapseLatexmlEquationTables(root, doc);
 
 	return { processedCount };
+}
+
+function inPreCodeTemplate(candidate: Element): boolean {
+	for (let el: Element | null = candidate; el; el = el.parentElement) {
+		const tag = el.tagName;
+		if (tag === 'PRE' || tag === 'CODE' || tag === 'TEMPLATE') return true;
+	}
+	return false;
 }
 
 /**

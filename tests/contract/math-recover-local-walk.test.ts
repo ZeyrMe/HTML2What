@@ -7,11 +7,32 @@ import { parseDocument } from '../helpers';
 const mathPath = join(__dirname, '../../src/stages/recover/math.ts');
 
 describe('RFC-6201 Story C - math recover local traversal contract', () => {
-	test('fail-closed: math recovery does not use whole-tree selector scans', () => {
-		const source = readFileSync(mathPath, 'utf8');
+	test('fail-closed: math recovery uses local traversal for selectors and guards', () => {
+		const source = readFileSync(mathPath, 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
 		expect(source).toContain('function descendantElements');
 		expect(source).toContain('childNodes');
-		expect(source).not.toMatch(/\.\s*querySelectorAll\s*\(/);
+		expect(source).not.toMatch(/\.\s*querySelector(?:All)?\s*\(/);
+		expect(source).not.toMatch(/\.\s*closest\s*\(/);
+	});
+
+	test('keeps math inside pre/code ancestors untouched while recovering a sibling', () => {
+		const document = parseDocument(
+			'<div id="root"><pre><math><mi>verbatim pre</mi></math></pre>' +
+				'<code><span><math><mi>verbatim code</mi></math></span></code>' +
+				'<p><math display="block"><annotation encoding="application/x-tex">x^2</annotation></math></p></div>',
+		);
+		const root = document.getElementById('root')!;
+
+		recoverMathFamily(root, document);
+
+		const protectedMath = root.querySelectorAll('pre math, code math');
+		expect(protectedMath).toHaveLength(2);
+		for (const math of protectedMath) {
+			expect(math.getAttribute('data-defuddle-math')).toBeNull();
+		}
+		expect(root.querySelector('p [data-defuddle-math="recovered"]')).not.toBeNull();
 	});
 
 	test('preserves root exclusion for equation-table collapse', () => {
