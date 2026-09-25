@@ -10,7 +10,7 @@
 import { CONTENT_ELEMENT_SELECTOR } from '../../constants';
 import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
 import { countWords, normalizeText } from '../../utils';
-import { findContentStart, isAboveContentStart } from '../../content-boundary';
+import { findContentStart, isAboveContentStart } from './content-boundary';
 import { isNodeBefore } from '../../utils/dom';
 
 const CONTENT_DATE_PATTERN = /(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}|\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*|\d{4}[-/]\d{1,2}[-/]\d{1,2})/i;

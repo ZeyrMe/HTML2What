@@ -1,5 +1,18 @@
-import { countWords, normalizeText } from './utils';
-import { isNodeBefore } from './utils/dom';
+/**
+ * RFC-6201 batch — content-start boundary detection, filter-stage owned.
+ *
+ * `findContentStart` / `isAboveContentStart` migrated verbatim from the
+ * root-level legacy module `src/content-boundary.ts` (deleted, no
+ * forwarder). The algorithm — title anchoring, single TreeWalker pass
+ * recording the first leaf/container prose candidate, container drill-down,
+ * and the anchored-retry fallback — is unchanged. Its only production
+ * consumer is the filter-stage content-pattern removal pass
+ * (`src/stages/filter/content-patterns.ts`), which uses the boundary as the
+ * authoritative above/below-prose check; hence the module lives inside the
+ * filter boundary. Dependencies point inward to shared utils only.
+ */
+import { countWords, normalizeText } from '../../utils';
+import { isNodeBefore } from '../../utils/dom';
 
 const DATE_PATTERN = /(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}|\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*|\d{4}[-/]\d{1,2}[-/]\d{1,2})/i;
 const BYLINE_PATTERN = /^by\s+\S/i;

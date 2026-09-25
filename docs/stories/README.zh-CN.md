@@ -44,9 +44,9 @@
 | `src/core/input/` | `src/application/extraction-session.ts`、`src/node.ts` | 输入、context、所有权 | exporters、站点 extractor |
 | `src/core/pipeline/` | `Defuddle.parseInternal` | 阶段契约与 orchestrator | 具体 handler、站点规则 |
 | `src/dom/` | `src/utils/dom.ts`、`src/utils/linkedom-compat.ts` | DOM port 与 adapter | Profile、exporter |
-| `src/stages/find/` | `findMainContent`、`content-boundary.ts` | 正文定位 | exporter |
+| `src/stages/find/` | `findMainContent` | 正文定位 | exporter |
 | `src/stages/recover/` | `src/elements/*` 部分逻辑 | 过滤前语义恢复 | exporter |
-| `src/stages/filter/` | `src/removals/*` | 杂讯过滤 | Profile renderer |
+| `src/stages/filter/` | `src/removals/*`、`content-boundary.ts` | 杂讯过滤 | Profile renderer |
 | `src/stages/normalize/` | 原 `src/standardize.ts`（已删除，编排归 `normalize/pipeline.ts`） | 最后一道 DOM-facing 边界，将过滤结果坍塌为 Profile | source、exporter |
 | `src/profile/` | `src/types.ts`、目标行为表 | DOM-free schema、validator、behavior 与纯安全策略 | DOM、source、exporter 具体格式 |
 | `src/diagnostics/` | debug/profile 零散逻辑 | diagnostics、provenance、质量聚合 | DOM 实现 |

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isAboveContentStart } from '../src/content-boundary';
+import { isAboveContentStart } from '../src/stages/filter/content-boundary';
 import { parseDocument } from './helpers';
 import { read } from '../src/node';
 import { exportDocument } from '../src/hard-fork/export';
