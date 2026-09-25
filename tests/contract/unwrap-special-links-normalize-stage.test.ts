@@ -45,6 +45,14 @@ describe('RFC-6201 Story C — normalize special-links boundary contract', () =>
 		expect(standardizeSource).not.toContain('unwrapSpecialLinks = unwrapSpecialLinks');
 	});
 
+	test('fail-closed: special-link rules use one explicit local anchor collection', () => {
+		const linksSource = readFileSync(linksPath, 'utf8');
+		expect(linksSource).not.toContain("element.querySelectorAll('code a')");
+		expect(linksSource).not.toContain("element.querySelectorAll('a[href^=\"javascript:\"]')");
+		expect(linksSource).not.toContain("element.querySelectorAll('a')");
+		expect(linksSource).toContain('collectDescendantAnchors');
+	});
+
 	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
 		const offenders: string[] = [];
 		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {

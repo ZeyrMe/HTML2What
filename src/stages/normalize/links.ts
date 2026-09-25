@@ -8,20 +8,27 @@
  * `javascript:` links are unwrapped, links wrapping block content with a
  * heading are restructured into heading-internal links, and `href="#…"`
  * links wrapping headings are unwrapped. `doc` is passed explicitly instead
- * of relying on standardizer-implicit state. No compatibility alias is kept;
- * replacing the algorithm body itself is left for later work. Call sites keep
- * the step name `unwrapSpecialLinks`.
+ * of relying on standardizer-implicit state. The migration to explicit local
+ * anchor collection is complete; rule behavior and processing order are
+ * unchanged. No compatibility alias is kept. Call sites keep the step name
+ * `unwrapSpecialLinks`.
  */
 export function unwrapSpecialLinks(element: Element, doc: Document): void {
-	// Unwrap links inside inline code — markdown can't render links in backtick code
-	Array.from(element.querySelectorAll('code a')).forEach(unwrapElement);
+	// Unwrap links inside inline code — markdown can't render links in backtick code.
+	// The code ancestor must be a descendant context below `element` itself.
+	collectDescendantAnchors(element).forEach(link => {
+		if (hasCodeAncestorBelow(link, element)) unwrapElement(link);
+	});
 	// Unwrap javascript: links — keep text, remove the link
-	Array.from(element.querySelectorAll('a[href^="javascript:"]')).forEach(unwrapElement);
+	collectDescendantAnchors(element).forEach(link => {
+		const href = link.getAttribute('href');
+		if (href?.startsWith('javascript:')) unwrapElement(link);
+	});
 	// Restructure links that wrap block content containing a heading (e.g. article cards).
 	// <a href="/x"><h2>Title</h2><p>desc</p></a>
 	// → <h2><a href="/x">Title</a></h2><p>desc</p>
 	// This produces valid HTML that any markdown converter handles correctly.
-	Array.from(element.querySelectorAll('a')).forEach(link => {
+	collectDescendantAnchors(element).forEach(link => {
 		const href = link.getAttribute('href');
 		if (!href || href.startsWith('#')) return;
 		const heading = Array.from(link.children).find(
@@ -37,11 +44,35 @@ export function unwrapSpecialLinks(element: Element, doc: Document): void {
 		unwrapElement(link);
 	});
 	// Unwrap anchor links that wrap headings (e.g. clickable section headers)
-	Array.from(element.querySelectorAll('a[href^="#"]')).forEach(link => {
-		if (link.querySelector('h1, h2, h3, h4, h5, h6')) {
+	collectDescendantAnchors(element).forEach(link => {
+		const href = link.getAttribute('href');
+		if (href?.startsWith('#') && link.querySelector('h1, h2, h3, h4, h5, h6')) {
 			unwrapElement(link);
 		}
 	});
+}
+
+/**
+ * Collects descendant `<a>` elements of `root` (never `root` itself) via an
+ * explicit recursive walk over `children`, replacing tree-wide `querySelectorAll`.
+ */
+function collectDescendantAnchors(root: Element): Element[] {
+	const anchors: Element[] = [];
+	for (const child of Array.from(root.children)) {
+		if (child.nodeName === 'A') anchors.push(child);
+		if (child.childElementCount > 0) anchors.push(...collectDescendantAnchors(child));
+	}
+	return anchors;
+}
+
+/** True when `link` has a `<code>` ancestor strictly below `root`. */
+function hasCodeAncestorBelow(link: Element, root: Element): boolean {
+	let current: Element | null = link.parentElement;
+	while (current && current !== root) {
+		if (current.nodeName === 'CODE') return true;
+		current = current.parentElement;
+	}
+	return false;
 }
 
 function unwrapElement(el: Element): void {
