@@ -1,6 +1,6 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
-> 最新核对日期：2026-09-25（本轮补入 source execution/adapter 退役事实：提交 7b26364、dfe2ce6）。本次只收口文档规划命运分类与事实漂移，不改变任何代码、测试或历史快照事实。
+> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解与 find/recover/filter 阶段边界收口的最新批次事实，提交范围截至 d05b362；全量回归证据更新为 236 个测试文件 / 1869 个测试）。本次只收口文档规划命运分类与事实漂移，不改变任何代码、测试或历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
 
@@ -123,6 +123,7 @@ public adapter / CLI / website
 
 - **source execution 运行时边界已退役（RFC-6201 增量，提交 7b26364，本轮完成）**：`src/sources/extractor-runner.ts` 已整体改名为 source-owned 执行契约 `src/sources/execution.ts`（registry lookup 经 provider 转发、extractor id 推导、冻结 execution union、sync/async 执行 runner 归一，行为零变化）；`tests/contract/legacy-extractor-runtime-provider.test.ts` 由 `tests/contract/source-execution.test.ts`（行为锁定）与 `tests/contract/source-extractor-registry-provider.test.ts`（fail-closed provider 边界与旧 `extractor-runner.ts`/`extractor-runtime.ts` 路径不存在）替代。ExtractionSession 与五阶段 ports 内 legacy DOM 算法仍属剩余范围。
 - **过时 extractor adapter 层已删除（RFC-6201 增量，提交 dfe2ce6，本轮完成）**：`src/sources/extractor-adapter.ts`（452 行 legacy 输出适配层）及其旧测试 `tests/contract/extractor-source.test.ts`（165 行）已整体删除；全部现役 concrete extractor 直接实现 `SourceExtractor` 结构契约并直接产出 `SourceExtractorOutput`，不再需要 adapter 转换层，无转发壳/兼容别名。
+- **ExtractionSession 内部拆解与阶段边界收口持续推进（RFC-6201 增量，提交 37cd0ca 至 d05b362，本轮核对）**：session 内联的阶段日志与尝试选项、元数据标签采集、schema 回退、隐式调试状态、异步/同步源路由、异常回退、阶段元数据组装、尝试组装、实时测量缓存与前置上下文均已抽出为无公共 API 的 application helpers（`src/application/canonical-*.ts` 系列，各带专属 fail-closed/行为契约测试）；find 阶段主内容定位序列已迁入 `src/stages/find/locate-content.ts`（提交 f2030fe），recover port 的 metadata-block 分支连同算法本体已迁入 `src/stages/recover/metadata-block.ts`（提交 db6aa23，旧 `src/removals/metadata-block.ts` 已删），filter port 的 hidden-element 与 selector-based removal 算法本体已分别迁入 `src/stages/filter/hidden.ts`（提交 e7a6725）与 `src/stages/filter/selectors.ts`（提交 d05b362，旧 `src/removals/hidden.ts`/`selectors.ts` 均已删除，`src/removals/` 仅剩 content-patterns/scoring/small-images 待迁）；五阶段 ports 内其余 legacy DOM 算法、normalize/pipeline 算法本体与部分 legacy fixtures 仍属剩余范围，RFC-6201/P6.1 状态保持 `in-progress`。
 
 在 ExtractionSession、五阶段 ports、normalize 算法本体与剩余 legacy fixtures 清零前，不把 RFC-6201、P6.1 或五阶段 legacy runtime 标记为完成；也不得通过更新旧 compatibility expected/golden 来掩盖漂移。legacy standardize 编排壳已删除（见下）；下一轮实现按 ExtractionSession 拆解、stage ports、normalize/pipeline 算法本体与 fixture/intermediate golden 顺序迁移，并在每组 canonical contract 验收后删除对应旧依赖。
 
@@ -132,7 +133,7 @@ public adapter / CLI / website
 
 ```text
 npm run typecheck
-npm test  # 221 个测试文件 / 1771 个测试全部通过（2026-09-25 核对）
+npm test  # 236 个测试文件 / 1869 个测试全部通过（2026-09-25 核对，含会话拆解与 find/recover/filter 阶段边界收口增量）
 ```
 
 - **extractor registry 结构边界已收口（RFC-6201 Story B/D registry structural boundary 增量，本轮完成；不改变 `in-progress` 状态）**：`src/sources/contracts.ts` 新增 source-owned 结构契约 `SourceExtractor` / `SourceExtractorConstructor`（闭集成员 canExtract/canExtractAsync/prefersAsync/extract/extractAsync/constructor.name），当时的 `src/sources/extractor-runner.ts`（现 `src/sources/execution.ts`，提交 7b26364）的 `ExtractorHandle` 改为该契约的类型别名（不再重复定义接口）；`src/extractor-registry.ts` 不再 import `BaseExtractor`/`ExtractorOptions`，注册、查找与谓词类型全部改用 source 结构契约，行为、注册顺序、错误语义与构造参数完全不变，具体 extractor 仍通过 `BaseExtractor` 实现该结构；`src/extractors/_base.ts` 的 `ExtractorOptions` 改为 `SourceExtractorOptions` 的受控类型引用。fail-closed 证据 `tests/contract/rfc-6201-registry-structural-contract.test.ts`（锁定 registry 零 `_base`/`BaseExtractor` 引用、结构契约闭集成员、runner/provider 不暴露 `BaseExtractor`）。（后续事实：`BaseExtractor`/`_base.ts` 本体及全部 concrete extractor 迁移已在后续批次完成并删除，见漂移清单；ExtractionSession、五阶段 ports 与 normalize 算法仍属剩余范围。）

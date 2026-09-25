@@ -13,6 +13,7 @@
 | RFC | Story pack | 状态 | 说明 |
 | --- | --- | --- | --- |
 | RFC-6201 | [四大契约收口与 legacy 编排迁移](stories-6201-engine-contract-closeout.zh-CN.md) | `in-progress` | A：契约与 golden；B：canonical IR/session；C：五阶段接线；D：删除 legacy runtime 和门禁 |
+| RFC-6301 | [文档收口与漂移治理](stories-6301-document-drift-closeout.zh-CN.md) | `implemented`（仅文档证据） | 治理性 A/B/C：状态矩阵盘点、漂移修正与链接验证、交接快照；不产生代码批次 |
 
 ## Story 定义
 
@@ -131,10 +132,11 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - [RFC-5303 Stories](stories-5303-version-compatibility-policy.zh-CN.md)
 - [RFC-5304 Stories](stories-5304-release-governance.zh-CN.md)
 
-### P6（2 packs / 8 Stories）
+### P6（3 packs / 11 Stories）
 
 - [RFC-6101 Stories](stories-6101-hard-fork-new-engine.zh-CN.md)
 - [RFC-6201 Stories](stories-6201-engine-contract-closeout.zh-CN.md)
+- [RFC-6301 Stories](stories-6301-document-drift-closeout.zh-CN.md)（治理性，仅文档证据）
 
 ## 完成门禁
 
