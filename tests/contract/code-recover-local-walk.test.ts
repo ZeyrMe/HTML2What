@@ -7,12 +7,15 @@ import { parseDocument } from '../helpers';
 const codePath = join(__dirname, '../../src/stages/recover/code.ts');
 
 describe('RFC-6201 Story C - code recover local traversal contract', () => {
-	test('fail-closed: code recovery uses local descendant snapshots', () => {
-		const source = readFileSync(codePath, 'utf8');
+	test('fail-closed: code recovery uses local traversal instead of selector scans', () => {
+		const source = readFileSync(codePath, 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
 		expect(source).toContain('function descendantElements');
 		expect(source).toContain('function nestedPreElements');
 		expect(source).toContain('childNodes');
-		expect(source).not.toMatch(/\.\s*querySelectorAll\s*\(/);
+		expect(source).not.toMatch(/\.\s*querySelector(?:All)?\s*\(/);
+		expect(source).not.toMatch(/\.\s*closest\s*\(/);
 	});
 
 	test('preserves root exclusion for code > pre repair', () => {
@@ -38,15 +41,43 @@ describe('RFC-6201 Story C - code recover local traversal contract', () => {
 		expect(root.innerHTML).toBe(before);
 	});
 
+	test('does not recover a nested block already owned by a protected code ancestor', () => {
+		const document = parseDocument(
+			'<div id="root"><section data-defuddle-code="fallback"><pre class="language-js"><code>const x = 1;</code></pre></section></div>',
+		);
+		const root = document.getElementById('root')!;
+		const nested = root.querySelector('pre')!;
+
+		const stats = recoverCodeFamily(root, document);
+
+		expect(stats.processedCount).toBe(0);
+		expect(nested.getAttribute('data-defuddle-code')).toBeNull();
+		expect(nested.querySelector('code')?.textContent).toBe('const x = 1;');
+	});
+
+	test('preserves the no-parent candidate guard for a detached root', () => {
+		const document = parseDocument('<!doctype html><html><body></body></html>');
+		const root = document.createElement('pre');
+		root.className = 'language-ts';
+		root.appendChild(document.createElement('code'));
+
+		const stats = recoverCodeFamily(root, document);
+
+		expect(stats.processedCount).toBe(0);
+		expect(root.getAttribute('data-defuddle-code')).toBeNull();
+	});
+
 	test('maps recovered language markers from nested descendants', () => {
 		const document = parseDocument(
-			'<div id="root"><article><pre data-defuddle-code="recovered" data-defuddle-code-language="rust"><code>fn main() {}</code></pre></article></div>',
+			'<div id="root"><article><pre data-defuddle-code="recovered" data-defuddle-code-language="rust"><span><code id="first">fn main() {}</code></span><code id="second">fn other() {}</code></pre></article></div>',
 		);
 		const root = document.getElementById('root')!;
 		recoverCodeFamily(root, document);
 
-		const code = root.querySelector('pre code')!;
-		expect(code.getAttribute('data-lang')).toBe('rust');
-		expect(code.getAttribute('class')).not.toBeNull();
+		const firstCode = root.querySelector('#first')!;
+		const secondCode = root.querySelector('#second')!;
+		expect(firstCode.getAttribute('data-lang')).toBe('rust');
+		expect(firstCode.getAttribute('class')).not.toBeNull();
+		expect(secondCode.getAttribute('data-lang')).toBeNull();
 	});
 });

@@ -75,6 +75,55 @@ function nestedPreElements(root: Element): Element[] {
 	return out;
 }
 
+/**
+ * Ancestor probe replacing `el.closest('template')` for the template
+ * guard: walks the local `parentElement` chain starting at the candidate
+ * itself (matching `closest` self-inclusive semantics) and stops at the
+ * first detached parent. Bound: the chain length is the tree depth.
+ */
+function withinTemplate(el: Element): boolean {
+	let current: Element | null = el;
+	while (current !== null) {
+		if (current.tagName === 'TEMPLATE') return true;
+		current = current.parentElement;
+	}
+	return false;
+}
+
+/**
+ * Ancestor probe replacing `parent.closest('[data-defuddle-code]')` for the
+ * protected-block guard: walks the local `parentElement` chain starting
+ * strictly above the candidate (the parent itself is checked, matching the
+ * original strict-parent semantics).
+ */
+function insideProtectedCode(el: Element): boolean {
+	let current = el.parentElement;
+	while (current !== null) {
+		if (current.hasAttribute('data-defuddle-code')) return true;
+		current = current.parentElement;
+	}
+	return false;
+}
+
+/**
+ * First descendant `<code>` element in document order, replacing
+ * `pre.querySelector('code')` with a local `childNodes` walk that stops at
+ * the first match. The `pre` root itself is never returned.
+ */
+function firstDescendantCode(pre: Element): Element | null {
+	const visit = (parent: Element): Element | null => {
+		for (const child of Array.from(parent.childNodes)) {
+			if (child.nodeType !== 1 /* ELEMENT_NODE */) continue;
+			const el = child as Element;
+			if (el.tagName === 'CODE') return el;
+			const nested = visit(el);
+			if (nested !== null) return nested;
+		}
+		return null;
+	};
+	return visit(pre);
+}
+
 /** Result of one code recovery pass over the working subtree. */
 export interface CodeRecoveryStats {
 	/** Candidates the handler reported as applied. */
@@ -124,11 +173,19 @@ export function recoverCodeFamily(root: Element, doc: Document): CodeRecoverySta
 		// candidate recovery — they are gone from the document.
 		if (!root.contains(candidate)) continue;
 		// Never recover code inside template subtrees.
-		if (candidate.closest('template')) continue;
+		if (withinTemplate(candidate)) continue;
 		// Skip elements already inside a processed code block (recovered or
 		// fallback-protected verbatim) — the handler is idempotent and
 		// never owns a nested second block inside one candidate.
-		if (candidate.parentElement?.closest('[data-defuddle-code]') !== null) continue;
+		// Strict-parent guard restored from the legacy expression
+		// `candidate.parentElement?.closest('[data-defuddle-code]') !== null`:
+		// when `parentElement` is null (a detached root candidate), the optional
+		// chain yielded `undefined` and `undefined !== null` was `true`, so the
+		// legacy guard *skipped* detached roots. Preserve that observable
+		// behavior explicitly instead of letting `insideProtectedCode` include
+		// the candidate itself (which would change self-vs-parent semantics).
+		if (candidate.parentElement === null) continue;
+		if (insideProtectedCode(candidate)) continue;
 
 		const view = adapter.view(candidate);
 		if (!codeRecoverHandler.applies(view, context)) continue;
@@ -151,7 +208,7 @@ export function recoverCodeFamily(root: Element, doc: Document): CodeRecoverySta
 		if (!root.contains(pre)) continue;
 		const language = pre.getAttribute('data-defuddle-code-language');
 		if (language === null || language === '') continue;
-		const code = pre.querySelector('code');
+		const code = firstDescendantCode(pre);
 		if (code === null) continue;
 		if (code.getAttribute('data-lang') === null) code.setAttribute('data-lang', language);
 		if (code.getAttribute('class') === null) code.setAttribute('class', `language-${language}`);
