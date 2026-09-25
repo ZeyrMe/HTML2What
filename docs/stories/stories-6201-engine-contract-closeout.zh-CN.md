@@ -46,6 +46,8 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 > **全量证据更新（2026-09-25）**：release-drill 已改为隔离 staging 构建，不再读写共享 `dist/`；独立全量 `npm test` 现为 242 个测试文件 / 1922 个测试全部通过。上一条 242/1920 记录属于修复前历史快照。
 
+> **Recover 接线收口（2026-09-25）**：recover port 内联的完整恢复序列已迁入 `src/stages/recover/pipeline.ts`（metadata-block、外部脚注接管、footnote/callout/math/code/media recover，以及 interleaved `standardizeFootnotes`），`src/stages/ports.ts` 现在只负责 canonical 输入输出接线、null-root 早退和 `runRecoverPipeline` 委托；profile step 名、步骤顺序、changes 顺序、media base URL 解析与 resource bridge 写回保持不变。专属证据为 `tests/contract/recover-stage-pipeline.test.ts`、更新后的 `metadata-block-recover-stage.test.ts`、`footnote-normalize-stage.test.ts`、`media-recover-base-url.test.ts` 与 `legacy-math-facade-retirement.test.ts`。本轮 JSDOM 定向回归 5 个文件 / 30 个测试通过，`npm run typecheck`、`git diff --check` 和独立全量 `npm test`（243 个测试文件 / 1925 个测试）通过；release drill 报告已由正式命令更新。该批次只完成 recover 编排边界迁移，不改变 Story C/RFC-6201 的 `in-progress` 状态；ExtractionSession policy、其他阶段算法替换和 legacy fixture/golden 重基线仍未收口。
+
 ## Story D：legacy runtime、门禁和迁移材料退役
 
 状态：`in-progress`

@@ -204,6 +204,8 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 21. source execution 与过时 adapter 退役增量（本轮，`in-progress` 不变）：提交 7b26364 将 `src/sources/extractor-runner.ts` 整体改名为 source-owned 执行契约 `src/sources/execution.ts`（lookup、extractor id、冻结 execution union 与 sync/async runner 归一，行为零变化），旧 provider 边界测试由 `tests/contract/source-execution.test.ts` 与 `tests/contract/source-extractor-registry-provider.test.ts`（fail-closed：旧 `extractor-runner.ts`/`extractor-runtime.ts` 路径不存在）替代；提交 dfe2ce6 删除 `src/sources/extractor-adapter.ts` legacy 转换层及其旧测试 `tests/contract/extractor-source.test.ts`，现役 extractor 直接产出 `SourceExtractorOutput`，无转发壳/兼容别名。剩余：ExtractionSession、五阶段 ports、normalize 算法本体与 legacy fixture 基线，本项不得据此标记完成。
 
+> **Recover 接线收口（2026-09-25）**：recover port 的完整恢复序列已迁入 `src/stages/recover/pipeline.ts`，port 仅保留 canonical 输入输出接线、null-root 语义和 `runRecoverPipeline` 委托。metadata-block、外部脚注接管、footnote/callout/math/code/media recover 与 interleaved footnote standardization 的 profile step/changes 顺序、media base URL 策略和 resource bridge 写回均保持不变。专属 contract 为 `tests/contract/recover-stage-pipeline.test.ts` 及四项既有边界测试更新；JSDOM 定向 30/30、全量 `npm test` 243 文件 / 1925 测试、`npm run typecheck`、`git diff --check` 均通过。该批次仅证明 recover 编排边界完成，Story C 与 RFC-6201 仍为 `in-progress`，不等同于五阶段已完全脱离 legacy DOM 算法。
+
 ### 剩余范围与完成证据要求
 
 以下为当前唯一未收口主线，每项必须补齐“未完成原因 / 生产接线 / 验收测试 / 完成证据”四字段后才能关闭：
