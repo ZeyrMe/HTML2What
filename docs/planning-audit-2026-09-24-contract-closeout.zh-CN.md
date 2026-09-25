@@ -1,6 +1,6 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
-> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。最后提交基线为 `d0f233c` / 250 个测试文件 / 1976 个测试；当前工作树包含 normalize pipeline dissolution，独立全量回归为 251 个测试文件 / 1981 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
+> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。最后提交基线为 `8cebdb5` / 252 个测试文件 / 1984 个测试；本轮 recover changes evidence 已提交，独立全量回归为 252 个测试文件 / 1984 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
 
@@ -99,6 +99,8 @@ public adapter / CLI / website
   -> exporter registry -> ExportDocumentResult
 ```
 
+> 下方长条目是历史批次证据，不是现役路径说明。现役 normalize 编排唯一归属 `src/stages/normalize/stage.ts`；旧 `src/stages/normalize/pipeline.ts` 已删除。若历史条目仍出现旧路径，只表示当时的提交快照。
+
 **基础设施管线**：输入所有权与 clone、五阶段顺序、attempt lifecycle、cancellation、diagnostics/provenance、validator、sanitizer、确定性、资源限制和安全门禁。这些不能由站点或格式扩展改变。
 
 **可增减扩展区域**：Source adapter、规则包、已发布 handler 家族、Profile 行为登记、exporter 格式和各自 capability/degradation。扩展只能通过四大 contract 接入，不能新增 legacy alias、DOM-to-string 中间真相或第二套 orchestrator。
@@ -137,7 +139,7 @@ public adapter / CLI / website
 
 ```text
 npm run typecheck
-npm test  # 250 个测试文件 / 1976 个测试全部通过（2026-09-25 独立核对，含异步提取编排、五阶段 orchestrator 接线、filter/normalize/export pipeline contract、会话拆解、find/recover/filter/export 阶段边界与 release-drill 隔离构建收口增量）
+npm test  # 252 个测试文件 / 1984 个测试全部通过（2026-09-25 独立复核，基线 8cebdb5，含异步提取编排、五阶段 orchestrator 接线、filter/normalize/export pipeline contract、会话拆解、find/recover/filter/export 阶段边界、normalize pipeline dissolution 与 recover changes evidence 批次；历史批次数字 190/1521 至 250/1976 不作为当前状态）
 ```
 
 - **extractor registry 结构边界已收口（RFC-6201 Story B/D registry structural boundary 增量，本轮完成；不改变 `in-progress` 状态）**：`src/sources/contracts.ts` 新增 source-owned 结构契约 `SourceExtractor` / `SourceExtractorConstructor`（闭集成员 canExtract/canExtractAsync/prefersAsync/extract/extractAsync/constructor.name），当时的 `src/sources/extractor-runner.ts`（现 `src/sources/execution.ts`，提交 7b26364）的 `ExtractorHandle` 改为该契约的类型别名（不再重复定义接口）；`src/extractor-registry.ts` 不再 import `BaseExtractor`/`ExtractorOptions`，注册、查找与谓词类型全部改用 source 结构契约，行为、注册顺序、错误语义与构造参数完全不变，具体 extractor 仍通过 `BaseExtractor` 实现该结构；`src/extractors/_base.ts` 的 `ExtractorOptions` 改为 `SourceExtractorOptions` 的受控类型引用。fail-closed 证据 `tests/contract/rfc-6201-registry-structural-contract.test.ts`（锁定 registry 零 `_base`/`BaseExtractor` 引用、结构契约闭集成员、runner/provider 不暴露 `BaseExtractor`）。（后续事实：`BaseExtractor`/`_base.ts` 本体及全部 concrete extractor 迁移已在后续批次完成并删除，见漂移清单；ExtractionSession、五阶段 ports 与 normalize 算法仍属剩余范围。）

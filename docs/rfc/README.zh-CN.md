@@ -198,6 +198,6 @@ proposed -> accepted -> in-progress -> implemented -> superseded
 
 | RFC | 决策 | 依赖 |
 | --- | --- | --- |
-| [RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md) | 硬分叉公共入口和历史兼容目标废弃 | P6.1 |
-| [RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md) | 四大核心 contract、canonical IR、五阶段新接线和 legacy 编排退役 | P6.1、RFC-6101 |
+| [RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)（`in-progress`；公共边界切换已完成，内部收口由 RFC-6201 承接） | 硬分叉公共入口和历史兼容目标废弃 | P6.1 |
+| [RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)（`in-progress`，唯一执行 RFC） | 四大核心 contract、canonical IR、五阶段新接线和 legacy 编排退役 | P6.1、RFC-6101 |
 | [RFC-6301](rfc-6301-document-drift-closeout.zh-CN.md)（`implemented`，治理性，仅基于文档证据） | 文档收口与漂移治理；不重新定义代码契约，不产生代码批次 | 引用 RFC-6201 作为执行主线（非阻塞依赖） |
