@@ -156,6 +156,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 最新 image caption helper 批次将 `findCaption` 的 figcaption、caption class/attribute、alt fallback、sibling caption 与文本节点扫描改为 root-scoped `childNodes` DFS；保留 root exclusion、document order、image self-skip、caption 去重和既有 fallback 优先级。新增 `image-normalize-stage` fail-closed contract，Node/JSDOM 各 17/17；typecheck、五项 lint、`release:check` 与 release drill 通过；全量 Node 264/2096 通过，JSDOM 2086 通过、1 跳过、同一组 9 项既有失败。该批未改变公共 contract；剩余仍是 recover family、normalize residual algorithms、Profile/golden rebaseline、subscript/superscript 证据及 JSDOM 既有失败。
 
+最新 cover-image helper 批次将 `removeCoverImage` 的后代图片收集、figure 祖先与 figcaption 后代判断改为 root-scoped `childNodes` 局部遍历；保留 querySelector 的 root exclusion、document order、首次匹配、captioned figure 保留和最高分辨率 URL 返回语义。`media-cover-image-local-walk` 与既有 media contract 在 Node/JSDOM 定向集合各 14/14；typecheck、五项 lint、`release:check` 与 release drill 通过。该批未重跑全量 Node/JSDOM，公共 contract 未改变，剩余项和 9 个既有 JSDOM pending 失败不变。
+
 ### Story D：退役旧材料并切换最终基线
 
 状态：`in-progress`
