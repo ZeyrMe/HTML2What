@@ -26,6 +26,7 @@ import {
 	runAsyncExtractor,
 	runPreferredAsyncExtractor
 } from '../sources/execution';
+import { resolveSourceFallbackPolicy } from '../sources/fallback-policy';
 import type { AttemptRule } from '../core/pipeline/attempt-policy';
 import { OrchestratorAbortError } from '../core/pipeline/orchestrator';
 import type {
@@ -146,17 +147,20 @@ function createCanonicalAttemptPolicyHost(
 
 /**
  * Host port for the canonical async extraction orchestrator (RFC-6201 Story
- * B/D): the explicit, minimal surface the helper may touch — the async
- * enablement gate, both async source-extraction runners, and the synchronous
- * canonical attempt chain. The use-case boundary keeps only the single
- * legacy-to-canonical projection and the abort failure mapping.
+ * B/D): the explicit, minimal surface the helper may touch — the resolved
+ * DOM-free source fallback policy (the RFC-6201 §2.1 redefinition of the
+ * legacy `useAsync` switch), both async source-extraction runners, and the
+ * synchronous canonical attempt chain. The use-case boundary keeps only the
+ * single legacy-to-canonical projection and the abort failure mapping.
  */
 function createCanonicalAsyncExtractionHost(
 	session: ExtractionSession,
 	runSyncCanonicalExtraction: () => CanonicalStageExport
 ): CanonicalAsyncExtractionHost {
 	return {
-		prefersAsyncSource: (): boolean => session.options.useAsync !== false,
+		getSourceFallbackPolicy: () => resolveSourceFallbackPolicy({
+			useAsync: session.options.useAsync
+		}),
 		tryPreferredAsyncExtraction: () =>
 			tryAsyncSourceExtraction(
 				createAsyncSourceRecoveryHost(session),

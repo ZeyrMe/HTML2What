@@ -127,7 +127,7 @@ export -> CanonicalStageExport / ExportResult
 
 完成 ExtractionSession 的剩余 attempt/retry 语义拆解；让 source/extractor 直接产出 SourceDocument/SourceExtractorOutput；删除 application projection、旧 response assembly、旧 runtime/adapter 和隐式重入。
 
-当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；本轮补齐 `readDocument` 的 source URL contract，explicit URL 可规范化无有效 `Document.URL` 的 linkedom 文档，无 URL 身份仍结构化 fail-closed；CLI/website 也已统一消费 `src/hard-fork/*`，website host/docs 不再转发 `useAsync`。专属证据为 `tests/contract/read-source-url-fail-closed.test.ts`（linkedom/JSDOM 9/9）和 `tests/contract/rfc-6201-host-entry-unification.test.ts`。剩余仅包括 session 内 legacy policy。
+当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；本轮补齐 `readDocument` 的 source URL contract，explicit URL 可规范化无有效 `Document.URL` 的 linkedom 文档，无 URL 身份仍结构化 fail-closed；CLI/website 也已统一消费 `src/hard-fork/*`，website host/docs 不再转发 `useAsync`。专属证据为 `tests/contract/read-source-url-fail-closed.test.ts`（linkedom/JSDOM 9/9）和 `tests/contract/rfc-6201-host-entry-unification.test.ts`。本轮把最后一个隐式 source 层 fallback（async-first 与零词 async fallback）收口为 DOM-free `SourceFallbackPolicy`（`src/sources/fallback-policy.ts`），legacy `useAsync` 开关按 §2.1 在 Source policy 中重定义，application helper 只消费冻结 evaluator，由 `tests/contract/rfc-6201-source-fallback-policy.test.ts` 与更新后的 `tests/contract/rfc-6201-canonical-async-extraction.test.ts` 锁定。剩余仅包括 session 内 legacy policy。
 
 ### Story C：让五阶段直接使用新 contract
 
@@ -154,7 +154,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-26：`npm test` 独立通过 **263 个测试文件 / 2054 个测试**；media carrier local-walk 与 host-entry-unification contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
+截至 2026-09-26：`npm test` 独立通过 **264 个测试文件 / 2064 个测试**；media carrier、host-entry-unification 与 SourceFallbackPolicy contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 

@@ -22,7 +22,7 @@
 - 生产路径不再依赖 `Defuddle` facade、`compat`/`full` 入口、旧 extractor base/adapter、migration harness 或 legacy/new rollback material；CLI、website 与 package exports 已统一消费 `src/hard-fork/*`，`useAsync` 也已从 website host/docs 移除。
 - 五阶段顺序仍为 `find -> recover -> filter -> normalize -> export`；当前若干阶段仍由 legacy DOM 算法通过新边界接线，不能称为完整新引擎。
 - media carrier local-walk 批次已由主 Agent 在 Node/JSDOM 双环境独立验收：4 个相关文件、17 个测试通过，并已提交 `9b14684`。
-- 当前 Node 全量回归基线为 `263 个测试文件 / 2054 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
+- 当前 Node 全量回归基线为 `264 个测试文件 / 2064 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
 
 ## 2. 四大核心 contract
@@ -33,7 +33,7 @@ RFC-6201 的四个公共核心是唯一的产品边界；旧 PRD/RFC 的有效�
 |---|---|---|---|---|---|
 | Public API | HTML 字符串或标准 DOM `Document`、URL、当前闭集 options（`url`、`diagnostics`、`parseHtml`） | `ReadResult` success/lossy/failure；`ExportResult` success/lossy/failure | Node/browser adapter、CLI 适配 | 输入校验、clone/ownership、错误映射、确定性 | 宿主入口统一已完成；公共 API 当前不承诺 `signal`/cancellation |
 | Profile | canonical stage export、metadata、content、resources、diagnostics、provenance | `ValidatedDocumentProfile` | Profile behavior、节点类型、资源和引用 | schema validator、版本闭集、sanitization、诊断聚合 | subscript/superscript fixture、behavior matrix、capability report；其余 canonical golden 仍在重基线 |
-| Source | `SourceDocument`、selector/source adapter、可选注入 fetch | `SourceDocument` / `SourceExtractorOutput` | platform extractor、selector、API/DOM source adapter、规则包数据 | adapter selection、网络隔离、缓存、超时、fail-closed | retry/fallback policy contract、部分 source/async 语义仍需最终收口 |
+| Source | `SourceDocument`、selector/source adapter、可选注入 fetch | `SourceDocument` / `SourceExtractorOutput` | platform extractor、selector、API/DOM source adapter、规则包数据 | adapter selection、网络隔离、缓存、超时、fail-closed | async-first / zero-word fallback 已由 `SourceFallbackPolicy` 固定；仅 session 内历史 policy 语义仍需收口 |
 | Exporter | 仅 `ValidatedDocumentProfile` 和 exporter options | CommonMark/GFM/Obsidian/HTML/Plain Text | 新格式、能力矩阵、显式 lossy degradation | exporter validation、序列化、能力报告、golden manifest | legacy fixture/intermediate golden 全量迁移尚未完成 |
 
 四大核心之外的内容均不得成为新的中间真相：DOM 只能停留在 source/stage adapter，Markdown 只能是 exporter 输出，规则包只能引用已发布 handler，诊断/计时/取消属于基础设施而非业务扩展。
@@ -85,10 +85,9 @@ input adapter / SourceDocument
 
 | 事项 | 状态 | 原因 | 当前处理 |
 |---|---|---|---|
-| ExtractionSession retry/fallback policy | pending | session 已拆 helper，但隐式 attempt/retry 语义尚未形成 DOM-free policy contract | RFC-6201 Story B |
+| ExtractionSession retry/fallback policy | pending | synchronous attempt chain 已由 `AttemptPolicy` 固定，source async-first / zero-word fallback 已由 `SourceFallbackPolicy` 固定；session 内 schema-org/document exchange 等历史 policy 语义仍需 DOM-free contract | RFC-6201 Story B |
 | recover 其余 legacy 算法 | pending | 边界已迁移的 family 仍有算法本体/全树扫描未逐项替换 | RFC-6201 Story C，按 bounded context 分批 |
 | normalize 其余算法本体 | pending | 许多函数已 stage-owned，但仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
-| source retry/async/fallback contract | pending | concrete extractor 多数已结构迁移，最终触发/接受矩阵尚未闭合 | RFC-6201 Story B |
 | legacy fixture/intermediate golden | pending | 旧 expected 不能直接当硬分叉基线，需新 Profile/exporter manifest | RFC-6201 Story D |
 | subscript/superscript | pending | 代码路径存在，但缺 fixture、行为矩阵和 capability report | RFC-6201 Story D |
 | JSDOM 全量 9 项失败 | pending | 跨 DOM 后端既有偏差，尚未定位并独立验收 | 单独缺陷批次；未完成前不能宣称双后端全绿 |
@@ -116,7 +115,7 @@ input adapter / SourceDocument
 
 | 事实面 | 状态 | 说明 |
 |---|---|---|
-| 代码 | `changed-and-verified` | 本轮宿主入口统一已独立验收；其余 pending 按第 4 节列明 |
+| 代码 | `changed-and-verified` | 本轮 SourceFallbackPolicy 与 host 接线已独立验收；其余 pending 按第 4 节列明 |
 | 运行态 | `verified-current` | 本地 package/release drill 只覆盖新 exports；无生产部署面 |
 | 文档 | `changed-and-verified` | 本文件作为现役快照，索引和架构文档改指向本文件 |
 | 规则 | `verified-current` | `CLAUDE.md` 与工程硬约束保持一致 |

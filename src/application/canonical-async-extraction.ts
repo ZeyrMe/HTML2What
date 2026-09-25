@@ -8,16 +8,24 @@
  * produced zero words and async sources are enabled, fall back to the generic
  * async extractor runner) used to live inline in the application use case's
  * `extractCanonicalAsync` (src/application/extract.ts, historically the tail
- * of `Defuddle.parse()`). This module owns that sequencing as a pure function
- * over an explicit, minimal host port. The single legacy-to-canonical
- * projection and the cooperative-abort failure mapping stay at the use-case
- * boundary; aborts thrown by the synchronous chain propagate unchanged.
+ * of `Defuddle.parse()`). This module owns that sequencing as a pure
+ * function over an explicit, minimal host port: the gates themselves are
+ * the frozen, DOM-free `SourceFallbackPolicy` evaluators
+ * (src/sources/fallback-policy.ts) — this helper contains no inline
+ * fallback conditions. The single legacy-to-canonical projection and the
+ * cooperative-abort failure mapping stay at the use-case boundary; aborts
+ * thrown by the synchronous chain propagate unchanged.
  *
  * No compatibility aliases, no legacy response construction, no session or
  * orchestrator dependency — all effects flow through the injected host.
  */
 
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
+import {
+	shouldAttemptZeroWordAsyncFallback,
+	shouldRunPreferredAsyncSource,
+	type SourceFallbackPolicy
+} from '../sources/fallback-policy';
 
 /**
  * Minimal explicit host surface the async extraction orchestrator may touch.
@@ -25,8 +33,8 @@ import type { CanonicalStageExport } from './contracts/canonical-extraction';
  * helper performs no other DOM, session, or runner access.
  */
 export interface CanonicalAsyncExtractionHost {
-	/** Whether async source extraction is enabled (`options.useAsync !== false`). */
-	prefersAsyncSource(): boolean;
+	/** The resolved source fallback policy; gates are owned by the policy module. */
+	getSourceFallbackPolicy(): SourceFallbackPolicy;
 	/**
 	 * Run the async-preferred source extractor and build its canonical stage
 	 * export; `null` when no applicable extractor or the runner failed.
@@ -47,20 +55,23 @@ export interface CanonicalAsyncExtractionHost {
 
 /**
  * Orchestrate one canonical extraction request. Order and gates are exactly
- * the historical inline body: preferred-async first (when enabled), then the
- * synchronous attempt chain, then the zero-word async fallback (when enabled).
+ * the historical inline body — preferred-async first (when enabled), then
+ * the synchronous attempt chain, then the zero-word async fallback (when
+ * enabled) — with both gates evaluated through the frozen
+ * `SourceFallbackPolicy` evaluators.
  */
 export async function runCanonicalAsyncExtraction(
 	host: CanonicalAsyncExtractionHost
 ): Promise<CanonicalStageExport> {
-	if (host.prefersAsyncSource()) {
+	const policy = host.getSourceFallbackPolicy();
+	if (shouldRunPreferredAsyncSource(policy)) {
 		const preferredCanonical = await host.tryPreferredAsyncExtraction();
 		if (preferredCanonical) return preferredCanonical;
 	}
 
 	const stage = host.runSyncCanonicalExtraction();
 
-	if (stage.observability.wordCount === 0 && host.prefersAsyncSource()) {
+	if (shouldAttemptZeroWordAsyncFallback(policy, stage.observability)) {
 		const fallbackCanonical = await host.tryAsyncFallbackExtraction();
 		if (fallbackCanonical) return fallbackCanonical;
 	}
