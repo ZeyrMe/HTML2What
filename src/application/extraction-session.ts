@@ -29,6 +29,7 @@ import {
 import { resolveCanonicalLiveMeasurements } from './canonical-live-measurements';
 import { resolveCanonicalAttemptPrecontext } from './canonical-attempt-precontext';
 import { recoverCanonicalAttemptError } from './canonical-error-recovery';
+import { executeCanonicalStages } from './canonical-stage-execution';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import { type SourceExtractorOptions } from '../sources/execution';
 import { extractSchemaOrgData } from '../stages/find/schema-org-data';
@@ -38,8 +39,6 @@ import { collectMetaTags } from './meta-tags';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { routeSyncSourceExtraction } from './sync-source-recovery';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
-import { runOrchestrator } from '../core/pipeline/orchestrator';
-import { createStagePorts } from '../stages/ports';
 import { prepareDocument } from '../core/input/prepare/runner';
 import { createShadowDomPass } from '../core/input/prepare/shadow-dom';
 import { createStreamingSsrPass } from '../core/input/prepare/streaming-ssr';
@@ -394,6 +393,12 @@ export class ExtractionSession {
 			// (src/application/canonical-attempt-assembly.ts over
 			// src/application/canonical-stage-metadata.ts) and committed explicitly
 			// after the orchestrated attempt returns.
+			//
+			// RFC-6201 Story C: the tail wiring — one call into the unique five-stage
+			// orchestrator over the stage ports, the one-shot cover-image commit, and
+			// the payload projection — is owned by the pure application helper
+			// (src/application/canonical-stage-execution.ts). Errors still propagate
+			// to the canonical error recovery catch below.
 			const attemptInput = assembleCanonicalAttemptInput(
 				{
 					profileStep,
@@ -416,12 +421,7 @@ export class ExtractionSession {
 					mediaResourceBridge
 				}
 			);
-			const orchestrated = runOrchestrator(
-				attemptInput.input,
-				createStagePorts(this, attemptInput.input)
-			);
-			attemptInput.commitCoverImageUpgrade();
-			return orchestrated.output.payload.value;
+			return executeCanonicalStages(this, attemptInput.input, attemptInput.commitCoverImageUpgrade);
 		} catch (error) {
 			// RFC-6201: the canonical error fallback moved into the pure
 			// application helper (src/application/canonical-error-recovery.ts).

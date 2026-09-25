@@ -80,7 +80,11 @@ describe('RFC-6201 canonical stage metadata assembly (application helper)', () =
 		expect(sessionSource).not.toContain('title: metadata.title');
 		expect(sessionSource).not.toContain('image: metadata.image');
 		expect(sessionSource).not.toContain('coverImage.current');
-		expect(sessionSource).toContain('commitCoverImageUpgrade()');
+		// RFC-6201 Story C: the one-shot commit is now owned by the canonical
+		// stage-execution helper; the session only hands the callback through.
+		expect(sessionSource).toContain('executeCanonicalStages(');
+		expect(sessionSource).toContain('attemptInput.commitCoverImageUpgrade');
+		expect(sessionSource).not.toContain('attemptInput.commitCoverImageUpgrade();');
 	});
 
 	test('fail-closed: single projection implementation, internal to the application layer', () => {
