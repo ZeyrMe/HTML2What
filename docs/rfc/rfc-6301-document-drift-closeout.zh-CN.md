@@ -35,11 +35,11 @@
 
 ### 2.3 唯一执行 RFC
 
-RFC-6201 是唯一执行 RFC。所有剩余代码迁移工作（ExtractionSession 内部拆解收尾、五阶段 ports 内其余 legacy DOM 算法、normalize/pipeline 算法本体、剩余 legacy tests/fixtures）都归入 RFC-6201 的迁移 backlog，不新开执行线，也不复活 merge/superseded 线的旧验收。
+RFC-6201 是唯一执行 RFC。所有剩余代码迁移工作（ExtractionSession 内部拆解收尾、五阶段 ports 内其余 legacy DOM 算法、`src/stages/normalize/stage.ts` 内算法本体、剩余 legacy tests/fixtures）都归入 RFC-6201 的迁移 backlog，不新开执行线，也不复活 merge/superseded 线的旧验收。
 
 ### 2.4 证据数字与入口的核对纪律
 
-- 审计快照中的全量回归数字必须以当轮 `npm test` 实际输出核对更新；当前核对为 **250 个测试文件 / 1976 个测试全部通过**（2026-09-25，含 `d0f233c` canonical attempt 所有权收口；`514a7ca` 为前一批 normalize extractor-output 所有权收口）。
+- 审计快照中的全量回归数字必须以当轮 `npm test` 实际输出核对更新；当前核对为 **251 个测试文件 / 1981 个测试全部通过**（2026-09-25，含 normalize pipeline dissolution 工作树验收；`d0f233c` 与 `514a7ca` 为此前所有权收口批次）。
 - README / CLAUDE.md / 三个 docs 索引不得引用已删除模块（`src/defuddle.ts`、`src/standardize.ts`、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`、`src/sources/extractor-adapter.ts` 等）作为现役事实。
 - 旧线文档明确标注为历史证据；不删除任何历史文件。
 

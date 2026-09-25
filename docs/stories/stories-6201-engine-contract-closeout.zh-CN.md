@@ -32,6 +32,10 @@
 
 ## Story C：五阶段新 contract 接线
 
+> **当前路径更正（2026-09-25）**：normalize 编排现归属 `src/stages/normalize/stage.ts`；旧 `src/stages/normalize/pipeline.ts` 已删除。历史批次中对 pipeline 的描述仅代表当时快照，不是当前现役路径。
+
+> Story C 下方较早的“当前进度”长段落保留为历史验收记录；其中出现的 pipeline 路径不构成现役代码事实。
+
 状态：`in-progress`
 
 交付：`find -> recover -> filter -> normalize -> export` 传递明确阶段对象；最终 stage ports 不再包装 legacy DOM/response 算法。

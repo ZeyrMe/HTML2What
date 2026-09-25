@@ -112,6 +112,8 @@ SourceDocument -> canonical extraction IR -> Profile
 
 ### 3.3 五阶段直接连接新 contract
 
+> **路径边界（2026-09-25）**：normalize 的现役编排为 `src/stages/normalize/stage.ts`；旧 `src/stages/normalize/pipeline.ts` 已删除。后文早期“当前进度”段落中的 pipeline 路径均为历史批次快照，不得作为现役路径引用。
+
 `src/core/pipeline/orchestrator.ts` 可以继续作为调度基础设施，但 `src/stages/ports.ts` 不得继续把旧 DOM 算法和 `DefuddleResponse` 包装成新阶段。
 
 五阶段必须只传递明确的阶段对象：
@@ -214,9 +216,11 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 | --- | --- | --- | --- | --- |
 | `ExtractionSession` 内部拆解（`src/application/extraction-session.ts`） | 旧 metadata schema、selector retry、hidden/partial/low-score 兼容重试与 fallback body 语义仍隐含在 session 中，尚未收口为显式 source/discovery/recovery policy | `src/application/extraction-session.ts` + `src/application/extract.ts` | 专属 session/policy contract、attempt policy、cancellation/diagnostics 回归 | Story B 专属验收记录 + 全量回归 |
 | 五阶段 ports 内 legacy DOM 算法（`src/stages/ports.ts` 及 find/recover/filter 内旧 DOM helper） | ports 仍包装 legacy DOM 算法，尚未直接操作 canonical IR/Profile 对象 | `src/stages/ports.ts`、各 stage 模块 | 各 stage contract tests（已有 `tests/contract/rfc-6201-stage-input.test.ts`、`tests/contract/rfc-6201-stage-export.test.ts` 扩展） | Story C 专属验收记录 |
-| normalize 算法本体与 legacy fixture 基线 | `src/stages/normalize/pipeline.ts` 仅为边界归属，算法本体仍是 legacy 实现；部分 legacy tests/fixtures 与旧 fixture/intermediate golden 基线未迁移 | `src/stages/normalize/pipeline.ts` 及各 normalize 模块 | normalize 各模块 contract tests（已有十余项）+ 新 fixture/intermediate golden | Story C/D 专属验收记录 + golden 基线切换记录 |
+| normalize 算法本体与 legacy fixture 基线 | `src/stages/normalize/stage.ts` 已吸收规范化编排，算法本体仍是 legacy 实现；部分 legacy tests/fixtures 与旧 fixture/intermediate golden 基线未迁移 | `src/stages/normalize/stage.ts` 及各 normalize 模块 | normalize 各模块 contract tests（已有十余项）+ 新 fixture/intermediate golden | Story C/D 专属验收记录 + golden 基线切换记录 |
 
 ## 4.1 当前独立验收证据（2026-09-25）
+
+> **现役路径更正**：normalize 编排现归属 `src/stages/normalize/stage.ts`；旧 `src/stages/normalize/pipeline.ts` 已删除。下文较早批次中的 pipeline 路径仅是历史快照，不代表当前生产路径。
 
 本轮由 Pi 执行、主 Agent 独立验收并提交 `42a389b`：
 
@@ -237,11 +241,13 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 本轮后续 filter stage 接线批次已由 Pi 执行、主 Agent 独立验收：`src/stages/filter/pipeline.ts` 接管六个 filter pass 的固定顺序、options gate、profile step 和 removal-sink delta；`src/stages/ports.ts` 只保留 null-root、pipeline 调用、canonical envelope 与 skip。专属 filter contract 54/54，独立全量 `npm test` 为 **247 个测试文件 / 1955 个测试全部通过**；typecheck、六项 lint、`release:check` 与 `release:drill -- --write` 均通过。该批次仍只完成 Story C 的编排边界，filter 算法本体与 normalize 算法本体仍属后续替换范围。
 
-本轮后续 normalize stage 接线批次已由 Pi 执行、主 Agent 独立验收：新增 `src/stages/normalize/stage.ts`，接管 `normalizeContent`、`resolveRelativeUrls`、`deduplicateMediaImages` 和 `removeCoverImage` 的固定顺序、profile/debug 参数、sourceDoc 与 working doc 分工、media resource bridge 读取及 cover-image commit；`src/stages/ports.ts` 只保留 null-root、canonical envelope、skip 与 helper 接线。专属 normalize contract 34/34，独立全量 `npm test` 为 **248 个测试文件 / 1965 个测试全部通过**；`npm run typecheck`、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`release:check` 与 release-drill 集成 6/6 均通过。该批次仍只完成 normalize 编排边界；`src/stages/normalize/pipeline.ts` 的 legacy 算法本体、ExtractionSession 剩余拆解和 legacy fixture/golden 重基线仍 pending，RFC-6201/P6.1 不得标记完成。
+本轮后续 normalize stage 接线批次已由 Pi 执行、主 Agent 独立验收：新增 `src/stages/normalize/stage.ts`，接管 `normalizeContent`、`resolveRelativeUrls`、`deduplicateMediaImages` 和 `removeCoverImage` 的固定顺序、profile/debug 参数、sourceDoc 与 working doc 分工、media resource bridge 读取及 cover-image commit；`src/stages/ports.ts` 只保留 null-root、canonical envelope、skip 与 helper 接线。专属 normalize contract 34/34，独立全量 `npm test` 为 **248 个测试文件 / 1965 个测试全部通过**；`npm run typecheck`、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`release:check` 与 release-drill 集成 6/6 均通过。该批次仍只完成 normalize 编排边界；旧 `src/stages/normalize/pipeline.ts` 已在后续批次删除，normalize-stage 算法本体、ExtractionSession 剩余拆解和 legacy fixture/golden 重基线仍 pending，RFC-6201/P6.1 不得标记完成。
 
 本轮后续 export stage 接线批次已由 Pi 执行、主 Agent 独立验收：新增 `src/stages/export/stage.ts`，接管 sanitize、canonical payload 组装、word count、parse time、debug removals/diagnostics、profile 和 extractor-stage merge；`src/stages/ports.ts` 只保留 null-root fallback、helper 调用、canonical envelope 与 skip。专属 export contract 31/31，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；`npm run typecheck`、五项 lint、`release:check` 与 release-drill 集成 6/6 均通过。该批次仍只完成 export 编排边界，不改变 sanitize 算法或公共 exporter contract；normalize 算法本体、ExtractionSession 剩余拆解和 legacy fixture/golden 重基线仍 pending，RFC-6201/P6.1 不得标记完成。
 
-最新 normalize extractor-output 所有权批次已由 Pi 执行、主 Agent 独立验收并提交 `514a7ca`：`normalizeExtractorOutput` 已从 `src/stages/normalize/pipeline.ts` 移入现役的 `src/stages/normalize/extractor-output.ts`；pipeline 不再导出该函数，也没有兼容 re-export。`sanitizeExtractorHtml` 的清理顺序、debug 行为和输出保持不变。专属 contract 50/50，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；typecheck、六项 lint、`release:check`、release-drill 均通过。该批次只完成 normalize 模块所有权收口，不替换算法本体；Story C/D、P6.1 和 RFC-6201 继续保持 `in-progress`。
+最新 normalize extractor-output 所有权批次已由 Pi 执行、主 Agent 独立验收并提交 `514a7ca`：`normalizeExtractorOutput` 已从旧 `src/stages/normalize/pipeline.ts` 移入现役的 `src/stages/normalize/extractor-output.ts`；旧 pipeline 不再导出该函数，也没有兼容 re-export。`sanitizeExtractorHtml` 的清理顺序、debug 行为和输出保持不变。专属 contract 50/50，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；typecheck、六项 lint、`release:check`、release-drill 均通过。该批次只完成 normalize 模块所有权收口，不替换算法本体；Story C/D、P6.1 和 RFC-6201 继续保持 `in-progress`。
+
+最新 normalize pipeline dissolution 批次由 Pi 执行、主 Agent 独立验收，当前工作树尚未提交：`normalizeContent` 已直接归属 `src/stages/normalize/stage.ts`，旧 `src/stages/normalize/pipeline.ts` 已删除；25 个既有 normalize contract 的源码锚点与新增 `tests/contract/normalize-pipeline-dissolution.test.ts` 已锁定旧路径不存在、生产代码零引用、单一 stage-owned 实现、无 re-export/兼容别名及步骤顺序保持。独立全量 `npm test` 为 **251 个测试文件 / 1981 个测试全部通过**，typecheck、五项 lint、`release:check`、release-drill 6/6 与 `git diff --check` 均通过。该批次仍只完成 normalize 编排壳删除，不替换算法本体；Story C/D、P6.1 和 RFC-6201 继续保持 `in-progress`。
 
 最新 canonical attempt 所有权批次已由 Pi 执行、主 Agent 独立验收并提交 `d0f233c`：新增 `src/application/canonical-attempt-execution.ts`，把单次 canonical attempt 的 merged options、removal sink、pre-context、同步 source routing、live measurements、clone/input assembly、五阶段执行和 canonical error recovery 收口到唯一 application helper；`ExtractionSession.runAttemptCanonical()` 只保留 start-time、空文档 guard 和显式 host delegation。旧契约测试已随所有权迁移，新增 `tests/contract/rfc-6201-canonical-attempt-execution.test.ts` 锁定 helper 依赖隔离、host 闭集、session 薄委托和完整序列唯一性。独立全量 `npm test` 为 **250 个测试文件 / 1976 个测试全部通过**；`npm run typecheck`、五项 lint、`npm run release:check`、`npm run release:drill -- --write` 均通过。该批次只完成 ExtractionSession 的单次编排边界，不替换五阶段 DOM 算法、normalize 算法本体或 legacy fixture/golden；Story B/C/D、P6.1 与 RFC-6201 继续保持 `in-progress`。
 

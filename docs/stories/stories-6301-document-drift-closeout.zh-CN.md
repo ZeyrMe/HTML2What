@@ -11,9 +11,9 @@
 交付：核对并确认以下事实与当前代码 / 测试 / git log 一致：
 
 - package exports 为 `.`、`./browser`、`./node`、`./hardfork`；公共入口为 `read` / `exportDocument`（`src/public/read.ts`、`src/public/export-document.ts`）。
-- 旧模块已删除并经 fail-closed 测试锁定：`src/defuddle.ts`、`src/standardize.ts`（编排归 `src/stages/normalize/pipeline.ts`）、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`（现为 `src/sources/execution.ts`）、`src/sources/extractor-adapter.ts`、`src/removals/{metadata-block,hidden,selectors,content-patterns,scoring,small-images}.ts`（已迁入对应 stage 边界）。
+- 旧模块已删除并经 fail-closed 测试锁定：`src/defuddle.ts`、`src/standardize.ts`、旧 `src/stages/normalize/pipeline.ts`（现役 normalize 编排归 `src/stages/normalize/stage.ts`）、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`（现为 `src/sources/execution.ts`）、`src/sources/extractor-adapter.ts`、`src/removals/{metadata-block,hidden,selectors,content-patterns,scoring,small-images}.ts`（已迁入对应 stage 边界）。
 - 状态决策：P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`；RFC-5304 保持 `implemented`；P2.4 / P5.1 及 RFC-2401 / RFC-4401 / RFC-4406 / RFC-5102 / RFC-5103 / RFC-5303 保持 `superseded`（仅历史证据）；merge / deferred 线不作为独立执行线。
-- 证据数字：全量 `npm test` 于 2026-09-25 通过 **250 个测试文件 / 1976 个测试**（`d0f233c`；此前审计中的 221/1771、232/1838、233/1846、240/1904、241/1912、242/1920、242/1922、245/1943、246/1950、247/1955、248/1965、249/1972 为历史批次数字，不作为当前状态）。
+- 证据数字：全量 `npm test` 于 2026-09-25 通过 **251 个测试文件 / 1981 个测试**（normalize pipeline dissolution 工作树验收；此前审计中的 221/1771、232/1838、233/1846、240/1904、241/1912、242/1920、242/1922、245/1943、246/1950、247/1955、248/1965、249/1972、250/1976 为历史批次数字，不作为当前状态）。
 - 最新核对范围截至当前工作树（filter 阶段五类实现均已收口）。
 
 ## Story B：漂移修正与链接验证
@@ -33,13 +33,15 @@
 
 ## Story C：交接快照
 
+> 当前 normalize 编排现役路径为 `src/stages/normalize/stage.ts`；旧 `src/stages/normalize/pipeline.ts` 已删除。下方若出现 pipeline 字样，仅代表历史批次证据。
+
 状态：`implemented`
 
 截至 2026-09-25，仍 pending 的代码迁移项全部归入唯一执行 RFC [RFC-6201](../rfc/rfc-6201-engine-contract-closeout.zh-CN.md)（P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`）：
 
 - ExtractionSession 内部拆解收尾：session 主体虽已大量抽出为 `src/application/canonical-*.ts` helpers，attempt/retry 的 legacy 语义仍待拆解为显式 policy；`src/stages/ports.ts` 仍是 legacy DOM 步骤的接线层。
 - 五阶段 ports 内其余 legacy DOM 算法：find 的 scoring 兑底后续、recover 其余 family，以及 normalize 各模块的算法本体替换（当前多为边界迁移而非算法替换）；filter 五类实现及 content-boundary 均已归属 `src/stages/filter/`。
-- normalize/pipeline 算法本体替换（编排壳已删除）。
+- normalize-stage 算法本体替换（`src/stages/normalize/stage.ts` 已吸收编排，旧 `src/stages/normalize/pipeline.ts` 已删除）。
 - 剩余 legacy tests / fixtures 迁移（Story D 第 4 批未完成部分）。
 - subscript/superscript 的 fixture/golden、行为矩阵与 capability report 验收。
 
