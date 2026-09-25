@@ -13,7 +13,7 @@
 - package exports 为 `.`、`./browser`、`./node`、`./hardfork`；公共入口为 `read` / `exportDocument`（`src/public/read.ts`、`src/public/export-document.ts`）。
 - 旧模块已删除并经 fail-closed 测试锁定：`src/defuddle.ts`、`src/standardize.ts`（编排归 `src/stages/normalize/pipeline.ts`）、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`（现为 `src/sources/execution.ts`）、`src/sources/extractor-adapter.ts`、`src/removals/{metadata-block,hidden,selectors,content-patterns,scoring,small-images}.ts`（已迁入对应 stage 边界）。
 - 状态决策：P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`；RFC-5304 保持 `implemented`；P2.4 / P5.1 及 RFC-2401 / RFC-4401 / RFC-4406 / RFC-5102 / RFC-5103 / RFC-5303 保持 `superseded`（仅历史证据）；merge / deferred 线不作为独立执行线。
-- 证据数字：全量 `npm test` 于 2026-09-25 通过 247 个测试文件 / 1955 个测试（此前审计中的 221/1771、232/1838、233/1846、240/1904、241/1912、242/1920、242/1922、245/1943、246/1950 为历史批次数字，不作为当前状态）。
+- 证据数字：全量 `npm test` 于 2026-09-25 通过 **249 个测试文件 / 1972 个测试**（此前审计中的 221/1771、232/1838、233/1846、240/1904、241/1912、242/1920、242/1922、245/1943、246/1950、247/1955 为历史批次数字，不作为当前状态）。
 - 最新核对范围截至当前工作树（filter 阶段五类实现均已收口）。
 
 ## Story B：漂移修正与链接验证
@@ -22,7 +22,7 @@
 
 本轮修正：
 
-1. [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)：核对日期说明、全量回归数字（245/1943），漂移清单补入 ExtractionSession 拆解与 find / recover(metadata-block) / filter（hidden、selectors、content-patterns、scoring、small-images）阶段边界、export sanitize/serialize、异步提取编排 contract 以及隔离 staging release-drill 证据。
+1. [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)：核对日期说明、全量回归数字（249/1972），漂移清单补入 ExtractionSession 拆解与 find / recover(metadata-block) / filter（hidden、selectors、content-patterns、scoring、small-images）阶段边界、normalize extractor-output 所有权、export sanitize/serialize、异步提取编排 contract 以及隔离 staging release-drill 证据。
 2. [RFC 索引](../rfc/README.zh-CN.md)：P6 表新增 RFC-6301 治理条目，明确其状态仅基于文档证据。
 3. [Story 索引](../stories/README.zh-CN.md)：新增 stories-6301 条目（A/B/C）。
 4. 新建 [RFC-6301](../rfc/rfc-6301-document-drift-closeout.zh-CN.md) 与本文件。

@@ -241,6 +241,8 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 本轮后续 export stage 接线批次已由 Pi 执行、主 Agent 独立验收：新增 `src/stages/export/stage.ts`，接管 sanitize、canonical payload 组装、word count、parse time、debug removals/diagnostics、profile 和 extractor-stage merge；`src/stages/ports.ts` 只保留 null-root fallback、helper 调用、canonical envelope 与 skip。专属 export contract 31/31，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；`npm run typecheck`、五项 lint、`release:check` 与 release-drill 集成 6/6 均通过。该批次仍只完成 export 编排边界，不改变 sanitize 算法或公共 exporter contract；normalize 算法本体、ExtractionSession 剩余拆解和 legacy fixture/golden 重基线仍 pending，RFC-6201/P6.1 不得标记完成。
 
+最新 normalize extractor-output 所有权批次已由 Pi 执行、主 Agent 独立验收并提交 `514a7ca`：`normalizeExtractorOutput` 已从 `src/stages/normalize/pipeline.ts` 移入现役的 `src/stages/normalize/extractor-output.ts`；pipeline 不再导出该函数，也没有兼容 re-export。`sanitizeExtractorHtml` 的清理顺序、debug 行为和输出保持不变。专属 contract 50/50，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；typecheck、六项 lint、`release:check`、release-drill 均通过。该批次只完成 normalize 模块所有权收口，不替换算法本体；Story C/D、P6.1 和 RFC-6201 继续保持 `in-progress`。
+
 ## 5. 完成判定
 
 只有同时满足以下条件，本 RFC 才能标记 `implemented`：
