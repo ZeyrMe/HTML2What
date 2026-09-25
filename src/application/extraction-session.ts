@@ -21,7 +21,11 @@ import { MetadataExtractor } from '../metadata';
 import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
-import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
+import {
+	getCustomExtractorVariables,
+	mergeExtractorStageCanonical,
+	type ExtractorStageMerge,
+} from '../stages/canonical-extractor-merge';
 import {
 	runAsyncExtractor,
 	runSyncExtractor,
@@ -70,9 +74,6 @@ interface ExtractionMetadataSnapshot {
 	language: string;
 	image: string;
 }
-
-	/** Keys from extractor variables that map into canonical metadata. */
-const STANDARD_VARIABLE_KEYS = new Set(['title', 'author', 'published', 'site', 'description', 'image', 'language']);
 
 /** Pipeline defaults merged once at the context-creating entry (RFC-2101 Story C). */
 const DEFAULT_PARSE_OPTIONS: DefuddleOptions = {
@@ -497,7 +498,7 @@ export class ExtractionSession {
 				this.options.url,
 				this.debug
 			);
-			const variables = this.getExtractorVariables(execution.variables);
+			const variables = getCustomExtractorVariables(execution.variables);
 			return {
 				contentHtml,
 				metadata: {
@@ -759,7 +760,7 @@ export class ExtractionSession {
 			this.options.url,
 			this.debug
 		);
-		const customVariables = this.getExtractorVariables(variables);
+		const customVariables = getCustomExtractorVariables(variables);
 		return {
 			contentHtml: sanitizedContentHtml,
 			metadata: {
@@ -777,23 +778,6 @@ export class ExtractionSession {
 				parseMs: Math.round(Date.now() - startTime),
 			},
 		};
-	}
-
-	/**
-	 * Filter extractor variables to only include custom ones
-	 * (exclude standard fields that are already mapped to top-level properties)
-	 */
-	private getExtractorVariables(variables?: { [key: string]: string }): { [key: string]: string } | undefined {
-		if (!variables) return undefined;
-		const custom: { [key: string]: string } = {};
-		let hasCustom = false;
-		for (const [key, value] of Object.entries(variables)) {
-			if (!STANDARD_VARIABLE_KEYS.has(key)) {
-				custom[key] = value;
-				hasCustom = true;
-			}
-		}
-		return hasCustom ? custom : undefined;
 	}
 
 }

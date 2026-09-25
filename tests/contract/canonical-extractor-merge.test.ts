@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+	getCustomExtractorVariables,
 	mergeExtractorStageCanonical,
 	type ExtractorStageMerge
 } from '../../src/stages/canonical-extractor-merge';
@@ -24,6 +25,34 @@ const baseResult: CanonicalStageExport = {
 const stage = (variables: { [key: string]: string } | undefined, extractorType = 'json-ld'): ExtractorStageMerge => ({
 	variables,
 	extractorType,
+});
+
+describe('RFC-6201 — getCustomExtractorVariables contract', () => {
+	test('undefined input returns undefined', () => {
+		expect(getCustomExtractorVariables(undefined)).toBeUndefined();
+	});
+
+	test('only standard keys returns undefined', () => {
+		expect(
+			getCustomExtractorVariables({
+				title: 't',
+				author: 'a',
+				published: 'p',
+				site: 's',
+				description: 'd',
+				image: 'i',
+				language: 'l',
+			})
+		).toBeUndefined();
+	});
+
+	test('returns a new object with custom keys in source iteration order', () => {
+		const input = { title: 't', zeta: 'z', alpha: 'a', image: 'i', marker: 'm' };
+		const custom = getCustomExtractorVariables(input);
+		expect(custom).not.toBe(input);
+		expect(custom).toEqual({ zeta: 'z', alpha: 'a', marker: 'm' });
+		expect(Object.keys(custom!)).toEqual(['zeta', 'alpha', 'marker']);
+	});
 });
 
 describe('RFC-6201 — mergeExtractorStageCanonical contract', () => {

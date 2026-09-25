@@ -33,8 +33,13 @@ const STANDARD_VARIABLE_KEYS = new Set([
 /**
  * Filter extractor variables to only include custom ones
  * (exclude standard fields that are already mapped to top-level properties).
+ * Returns `undefined` when `variables` is undefined or contains no custom
+ * keys; otherwise returns a new object in source iteration order. Pure and
+ * DOM-free.
  */
-function getCustomVariables(variables: { [key: string]: string } | undefined): { [key: string]: string } | undefined {
+export function getCustomExtractorVariables(
+	variables: { [key: string]: string } | undefined
+): { [key: string]: string } | undefined {
 	if (!variables) return undefined;
 	const custom: { [key: string]: string } = {};
 	let hasCustom = false;
@@ -59,7 +64,7 @@ export function mergeExtractorStageCanonical(
 	result: CanonicalStageExport,
 	stage: ExtractorStageMerge
 ): CanonicalStageExport {
-	const variables = getCustomVariables(stage.variables);
+	const variables = getCustomExtractorVariables(stage.variables);
 	return {
 		...result,
 		metadata: {
