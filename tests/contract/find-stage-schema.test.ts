@@ -150,10 +150,12 @@ describe('RFC-6201 find-stage schema.org text family', () => {
 		expect(ports).not.toContain('_findElementBySchemaText');
 
 		const session = src('../../src/application/extraction-session.ts');
-		expect(session).toContain("from '../stages/find/schema'");
-		expect(session).toContain('findElementBySchemaText(this.doc.body, schemaText)');
+		expect(session).toContain("from '../stages/find/schema-org-data'");
+		expect(session).toContain("from '../stages/find/schema-fallback'");
+		expect(session).toContain('planSchemaOrgFallback(this.doc, schemaText)');
 		expect(session).not.toContain('_getSchemaText');
 		expect(session).not.toContain('_findElementBySchemaText');
+		expect(session).not.toContain('_extractSchemaOrgData');
 
 		const extract = src('../../src/application/extract.ts');
 		expect(extract).toContain("from '../stages/find/schema'");

@@ -39,12 +39,12 @@ import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
 import { buildCanonicalExtractorOutput } from '../stages/canonical-extractor-output';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
 import { getElementSelector } from '../stages/find/locate';
-import { findElementBySchemaText } from '../stages/find/schema';
+import { extractSchemaOrgData } from '../stages/find/schema-org-data';
+import { planSchemaOrgFallback } from '../stages/find/schema-fallback';
 import { findSmallImages } from '../removals/small-images';
 import { countWords, countHtmlWords } from '../utils';
 import { decodeHTMLEntities } from '../utils/dom';
 import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
-import { isRecord } from '../utils/unknown';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
 import { runOrchestrator } from '../core/pipeline/orchestrator';
@@ -189,7 +189,11 @@ export class ExtractionSession {
 	 */
 	getSchemaOrgData(): unknown {
 		if (!this._schemaOrgExtracted) {
-			this._schemaOrgData = this._extractSchemaOrgData(this.doc);
+			this._schemaOrgData = extractSchemaOrgData({
+				doc: this.doc,
+				decodeHtmlEntities: (text) => this._decodeHTMLEntities(text),
+				debug: this.debug
+			});
 			this._schemaOrgExtracted = true;
 		}
 		return this._schemaOrgData;
@@ -447,13 +451,12 @@ export class ExtractionSession {
 		stripUnsafeElements(safeDoc.body);
 		this.doc = safeDoc;
 		try {
-			const bestMatch = findElementBySchemaText(this.doc.body, schemaText);
-			if (bestMatch) {
+			const plan = planSchemaOrgFallback(this.doc, schemaText);
+			if (plan.kind === 'content-selector') {
 				// Re-run the full pipeline with the schema-identified element as the
 				// content root so it benefits from the same cleanup as normal extraction.
-				const selector = getElementSelector(bestMatch, this.doc);
-				this._log('Schema.org suggests a better content element, retrying with selector:', selector);
-				return this.runAttemptCanonical({ contentSelector: selector });
+				this._log('Schema.org suggests a better content element, retrying with selector:', plan.selector);
+				return this.runAttemptCanonical({ contentSelector: plan.selector });
 			} else {
 				this._log('Using schema.org text as content (DOM element not found)');
 				const safeSchemaHtml = sanitizeExtractorHtml(this.doc, schemaText, this.options.url, this.debug);
@@ -559,55 +562,6 @@ export class ExtractionSession {
 
 		if (!best || bestWords < 30) return undefined;
 		return getElementSelector(best, this.doc);
-	}
-
-	private _extractSchemaOrgData(doc: Document): unknown[] {
-		const schemaScripts = doc.querySelectorAll('script[type="application/ld+json"]');
-		const rawSchemaItems: unknown[] = [];
-
-		schemaScripts.forEach(script => {
-			let jsonContent = script.textContent || '';
-
-			try {
-				jsonContent = jsonContent
-					.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
-					.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
-					.replace(/^\s*(\*\/|\/\*)\s*|\s*(\*\/|\/\*)\s*$/g, '')
-					.trim();
-
-				const jsonData: unknown = JSON.parse(jsonContent);
-
-				if (isRecord(jsonData) && Array.isArray(jsonData['@graph'])) {
-					rawSchemaItems.push(...jsonData['@graph']);
-				} else {
-					rawSchemaItems.push(jsonData);
-				}
-			} catch (error) {
-				console.error('Defuddle: Error parsing schema.org data:', error);
-				if (this.debug) {
-					console.error('Defuddle: Problematic JSON content:', jsonContent);
-				}
-			}
-		});
-
-		const decodeStringsInObject = (item: unknown): unknown => {
-			if (typeof item === 'string') {
-				return this._decodeHTMLEntities(item);
-			} else if (Array.isArray(item)) {
-				return item.map(decodeStringsInObject);
-			} else if (isRecord(item)) {
-				const newItem: Record<string, unknown> = {};
-				for (const key in item) {
-					if (Object.prototype.hasOwnProperty.call(item, key)) {
-						newItem[key] = decodeStringsInObject(item[key]);
-					}
-				}
-				return newItem;
-			}
-			return item;
-		};
-
-		return rawSchemaItems.map(decodeStringsInObject);
 	}
 
 	private _collectMetaTags(): MetaTagItem[] {
