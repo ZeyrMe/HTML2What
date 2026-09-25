@@ -89,7 +89,11 @@ describe('RFC-6201 export-stage sanitize/serialize boundary', () => {
 
 	test('fail-closed: the export adapter wires the gate instead of inlining it', () => {
 		const portsSource = readFileSync(portsPath, 'utf8');
-		expect(portsSource).toContain("from './export/sanitize-content'");
+		// RFC-6201 Story C: the sanitize call itself moved to the export-stage
+		// helper; the port wires the helper instead.
+		expect(portsSource).toContain("from './export/stage'");
+		expect(portsSource).not.toContain("from './export/sanitize-content'");
+		expect(portsSource).not.toContain('sanitizeStageContent');
 		expect(portsSource).not.toContain('stripUnsafeElements');
 		expect(portsSource).not.toMatch(/unsafeContentRoot/);
 	});

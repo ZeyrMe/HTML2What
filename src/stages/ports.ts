@@ -49,16 +49,11 @@ import {
 } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
 import { locateMainContentElement } from './find/locate-content';
-import { getElementSelector } from './find/locate';
-import { sanitizeStageContent } from './export/sanitize-content';
 import { runNormalizePipeline } from './normalize/stage';
+import { runExportStagePipeline } from './export/stage';
 import { runRecoverPipeline } from './recover/pipeline';
 import { runFilterPipeline } from './filter/pipeline';
-import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
-import { countHtmlWords } from '../utils';
 import { buildCanonicalFallback } from './canonical-fallback';
-
-import { mergeExtractorStageCanonical, type ExtractorStageMerge } from './canonical-extractor-merge';
 
 
 /**
@@ -102,7 +97,7 @@ export interface PipelineAttemptInput {
 	/** Cover image URL holder; the normalize stage records upgrades here. */
 	readonly coverImage: CoverImageUpgradeBridge;
 	/** Extractor metadata merge armed on the selector/fallback path, if any. */
-	readonly extractorStage: ExtractorStageMerge | undefined;
+	readonly extractorStage: import('./canonical-extractor-merge').ExtractorStageMerge | undefined;
 	/** Engine-internal media resources collected during recover. */
 	readonly mediaResourceBridge: { inputs: readonly import('../profile/resources').ResourceInput[] };
 	/** Explicit log port (RFC-6201 Story C stage host teardown). */
@@ -298,47 +293,27 @@ export function createStagePorts(
 				);
 			}
 
-			// Neutralizing an unsafe root strips the selector's id/class.
-			const debugSelector = host.debug ? getElementSelector(mainContent, host.doc) : '';
-
-			// RFC-6201 Story C increment: the sanitize/serialize sequence
-			// (dangerous element/attribute stripping plus the never-serialize-an-
-			// unsafe-root gate) is owned by the export-stage module
-			// src/stages/export/sanitize-content.ts; this adapter only wires the
-			// canonical export contract.
-			const content = sanitizeStageContent(mainContent as HTMLElement);
-			const endTime = Date.now();
-			const canonical: CanonicalStageExport = {
-				contentHtml: content,
-				metadata: {
-					title: input.metadata.title,
-					description: input.metadata.description,
-					author: input.metadata.author,
-					published: input.metadata.published,
-					site: input.metadata.site,
-				},
-				observability: {
-					wordCount: countHtmlWords(content),
-					parseMs: Math.round(endTime - input.startTime),
-					...(host.debug ? {
-						contentSelector: debugSelector,
-						...(() => {
-							const removals = input.removalSink.snapshot();
-							const aggregator = createDiagnosticAggregator();
-							aggregateRemovalSnapshot(aggregator, removals);
-							return { removals, diagnostics: aggregator.snapshot() };
-						})(),
-					} : {}),
-					...(host.options.profile ? { profile: input.profile } : {}),
-				},
-			};
-
+			// RFC-6201 Story C: the canonical export payload assembly
+			// (sanitize, word count, parse-time observability, debug-gated
+			// removals/diagnostics projection, profile attachment, and the
+			// extractor-stage metadata merge) is owned by the export-stage
+			// module src/stages/export/stage.ts; this adapter only wires the
+			// canonical stage input/output and keeps the null-root fallback.
 			return createExportedOutput(
 				{
 					format: 'canonical-stage',
-					value: input.extractorStage
-						? mergeExtractorStageCanonical(canonical, input.extractorStage)
-						: canonical
+					value: runExportStagePipeline(mainContent as HTMLElement, {
+						metadata: input.metadata,
+						startTime: input.startTime,
+						removalSink: input.removalSink,
+						profile: host.options.profile ? input.profile : undefined,
+						extractorStage: input.extractorStage,
+						host: {
+							doc: host.doc,
+							debug: host.debug,
+							profile: host.options.profile
+						}
+					})
 				},
 				previous
 			);

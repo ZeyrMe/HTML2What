@@ -161,8 +161,11 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 	test('stage ports call the utility, not a host capability', () => {
 		const source = readFileSync(portsPath, 'utf8');
 		expect(source).not.toMatch(/host\.countHtmlWords\b/);
-		expect(source).toMatch(/import\s*{\s*countHtmlWords\s*}\s*from\s*'\.\.\/utils'/);
-		expect(source).toContain('wordCount: countHtmlWords(content)');
+		// RFC-6201 Story C: the canonical payload assembly (including the
+		// countHtmlWords call) moved to the export-stage module.
+		const stageSource = readFileSync(`${repoRoot}/src/stages/export/stage.ts`, 'utf8');
+		expect(stageSource).toMatch(/import\s*\{\s*countHtmlWords\s*\}\s*from\s*'\.\.\/\.\.\/utils'/);
+		expect(stageSource).toContain('wordCount: countHtmlWords(content)');
 	});
 
 	test('StageHost interface no longer declares countHtmlWords', () => {
