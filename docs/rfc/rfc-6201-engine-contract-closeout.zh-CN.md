@@ -227,6 +227,14 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 这只是 Story B 的应用层编排边界迁移，不改变四大 contract 的状态，也不关闭 Story B/C/D。剩余项仍是 ExtractionSession 内部 legacy 语义、五阶段 legacy DOM 算法、normalize 算法本体和 legacy fixture/golden 重基线。
 
+本轮后续由 Pi 执行、主 Agent 独立验收，待提交：
+
+- `src/application/canonical-stage-execution.ts` 收口唯一 `runOrchestrator`、`createStagePorts`、一次性 cover-image commit 和 canonical payload projection；异常原样传播给既有 error recovery。
+- `tests/contract/canonical-stage-execution-host.test.ts` 覆盖最小 host、唯一 runner、commit exactly once、异常不 commit、无 session/public facade 反向依赖和真实管线冒烟。
+- 独立全量 `npm test`：246 个测试文件 / 1950 个测试全部通过；typecheck、六项 lint、`release:check`、`release:drill -- --write` 全部通过。
+
+该批次仍只完成 Story C 的 application-to-orchestrator 接线边界，不代表五阶段已经摆脱 legacy DOM 算法；Story B/C/D 与 RFC-6201 继续保持 `in-progress`。
+
 ## 5. 完成判定
 
 只有同时满足以下条件，本 RFC 才能标记 `implemented`：
