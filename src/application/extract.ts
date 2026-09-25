@@ -54,6 +54,10 @@ import {
 	tryAsyncSourceExtraction,
 	type AsyncSourceRecoveryHost
 } from './async-source-recovery';
+import {
+	runCanonicalAsyncExtraction,
+	type CanonicalAsyncExtractionHost
+} from './canonical-async-extraction';
 
 /**
  * Public handle returned by `createApplicationExtraction`. The facade holds
@@ -141,6 +145,33 @@ function createCanonicalAttemptPolicyHost(
 }
 
 /**
+ * Host port for the canonical async extraction orchestrator (RFC-6201 Story
+ * B/D): the explicit, minimal surface the helper may touch — the async
+ * enablement gate, both async source-extraction runners, and the synchronous
+ * canonical attempt chain. The use-case boundary keeps only the single
+ * legacy-to-canonical projection and the abort failure mapping.
+ */
+function createCanonicalAsyncExtractionHost(
+	session: ExtractionSession,
+	runSyncCanonicalExtraction: () => CanonicalStageExport
+): CanonicalAsyncExtractionHost {
+	return {
+		prefersAsyncSource: (): boolean => session.options.useAsync !== false,
+		tryPreferredAsyncExtraction: () =>
+			tryAsyncSourceExtraction(
+				createAsyncSourceRecoveryHost(session),
+				runPreferredAsyncExtractor,
+			),
+		runSyncCanonicalExtraction,
+		tryAsyncFallbackExtraction: () =>
+			tryAsyncSourceExtraction(
+				createAsyncSourceRecoveryHost(session),
+				runAsyncExtractor,
+			),
+	};
+}
+
+/**
  * Project a canonical stage payload without reconstructing DefuddleResponse. */
 function projectCanonicalStageToExtraction(
 	stage: CanonicalStageExport,
@@ -206,24 +237,23 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 
 	return {
 		extractCanonicalAsync: async (): Promise<CanonicalExtractionResult> => {
-			// RFC-6201 Story B (restricted sub-step): the canonical boundary.
-			// The in-flight P2 extraction is reused internally, and the single
-			// legacy-to-canonical projection happens exactly once here. Abort
-			// (cooperative cancellation) becomes the union's `aborted` member;
-			// invariant/dependency errors still throw, matching the retained
-			// policy for unexpected engine contract violations.
-			if (session.options.useAsync !== false) {
-				const preferredCanonical = await tryAsyncSourceExtraction(
-					createAsyncSourceRecoveryHost(session),
-					runPreferredAsyncExtractor,
-				);
-				if (preferredCanonical) return projectCanonicalStageToExtraction(preferredCanonical);
-			}
-
-			let result: CanonicalAttempt;
+			// RFC-6201 Story B/D: the async-first / wordCount-0 fallback
+			// orchestration moved into the pure application helper
+			// (src/application/canonical-async-extraction.ts) — same order, same
+			// gates, same error-swallowing async runners. The in-flight P2
+			// extraction is reused internally, and the single legacy-to-canonical
+			// projection happens exactly once here. Abort (cooperative
+			// cancellation) becomes the union's `aborted` member; invariant/
+			// dependency errors still throw, matching the retained policy for
+			// unexpected engine contract violations.
+			let result: CanonicalStageExport;
 			try {
-				const attempts: AttemptSummary[] = [];
-				result = extractCanonicalAttempt(attempts);
+				result = await runCanonicalAsyncExtraction(
+					createCanonicalAsyncExtractionHost(session, () => {
+						const attempts: AttemptSummary[] = [];
+						return extractCanonicalAttempt(attempts).stage;
+					}),
+				);
 			} catch (error) {
 				if (error instanceof OrchestratorAbortError) {
 					return Object.freeze({
@@ -234,14 +264,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 				}
 				throw error;
 			}
-			if (result.stage.observability.wordCount === 0 && session.options.useAsync !== false) {
-				const fallbackCanonical = await tryAsyncSourceExtraction(
-					createAsyncSourceRecoveryHost(session),
-				runAsyncExtractor
-				);
-				if (fallbackCanonical) return projectCanonicalStageToExtraction(fallbackCanonical);
-			}
-			return projectCanonicalStageToExtraction(result.stage);
+			return projectCanonicalStageToExtraction(result);
 		},
 		get effectiveUrl(): string | undefined {
 			return session.effectiveUrl;
