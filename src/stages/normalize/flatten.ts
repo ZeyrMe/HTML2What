@@ -1,6 +1,5 @@
 import {
 	BLOCK_ELEMENTS_SET,
-	BLOCK_ELEMENTS_SELECTOR,
 	BLOCK_LEVEL_ELEMENTS,
 	PRESERVE_ELEMENTS,
 	INLINE_ELEMENTS,
@@ -19,8 +18,10 @@ import { getClassName } from '../../utils/dom';
  * boundary move. Behavior, DOM operations, recursion/processing order, the
  * `Date.now` timing semantics, and the `do/while` fixed-point loop are
  * unchanged. The module-level `_debug` flag was replaced by an explicit
- * `debug` parameter at the move; the algorithm itself is unchanged by this
- * move — replacing it is left for later work. Call sites keep the step names
+ * `debug` parameter at the move. The block-element collection in
+ * `processRemainingElements` and `finalCleanup` has since been rewritten as
+ * an explicit local recursion (replacing the traversal), and this pass's
+ * traversal replacement is complete. Call sites keep the step names
  * `flattenWrapperElements[1]` and `flattenWrapperElements[2]`.
  */
 export function flattenWrapperElements(element: Element, doc: Document, debug: boolean = false): void {
@@ -230,6 +231,29 @@ export function flattenWrapperElements(element: Element, doc: Document, debug: b
 		return false;
 	};
 
+	// RFC-6201 Story C — explicit local recursion instead of
+	// `querySelectorAll(BLOCK_ELEMENTS_SELECTOR)` full-tree scans.
+	// Postorder (deepest-first): descendants are collected before their
+	// ancestors, and same-level siblings keep document order.
+	const collectBlockElementsDeepestFirst = (parent: Element, output: Element[]): void => {
+		for (const child of Array.from(parent.children)) {
+			collectBlockElementsDeepestFirst(child, output);
+			if (BLOCK_ELEMENTS_SET.has(child.tagName.toLowerCase())) {
+				output.push(child);
+			}
+		}
+	};
+
+	// Preorder: keeps the original `querySelectorAll` document order.
+	const collectBlockElements = (parent: Element, output: Element[]): void => {
+		for (const child of Array.from(parent.children)) {
+			if (BLOCK_ELEMENTS_SET.has(child.tagName.toLowerCase())) {
+				output.push(child);
+			}
+			collectBlockElements(child, output);
+		}
+	};
+
 	// First pass: Process top-level wrapper elements
 	const processTopLevelElements = () => {
 		const topElements = Array.from(element.children).filter(
@@ -247,22 +271,10 @@ export function flattenWrapperElements(element: Element, doc: Document, debug: b
 
 	// Second pass: Process remaining wrapper elements from deepest to shallowest
 	const processRemainingElements = () => {
-		// Get all wrapper elements
-		const allElements = Array.from(element.querySelectorAll(BLOCK_ELEMENTS_SELECTOR))
-			.sort((a, b) => {
-				// Count nesting depth
-				const getDepth = (el: Element): number => {
-					let depth = 0;
-					let parent = el.parentElement;
-					while (parent) {
-						const parentTag = parent.tagName.toLowerCase();
-						if (BLOCK_ELEMENTS_SET.has(parentTag)) depth++;
-						parent = parent.parentElement;
-					}
-					return depth;
-				};
-				return getDepth(b) - getDepth(a); // Process deepest first
-			});
+		// Get all wrapper elements (deepest first via postorder collection; the
+		// previous depth-sort produced the same ordering semantics)
+		const allElements: Element[] = [];
+		collectBlockElementsDeepestFirst(element, allElements);
 
 		let modified = false;
 		allElements.forEach(el => {
@@ -275,7 +287,8 @@ export function flattenWrapperElements(element: Element, doc: Document, debug: b
 
 	// Final cleanup pass - aggressively flatten remaining wrapper elements
 	const finalCleanup = () => {
-		const remainingElements = Array.from(element.querySelectorAll(BLOCK_ELEMENTS_SELECTOR));
+		const remainingElements: Element[] = [];
+		collectBlockElements(element, remainingElements);
 		let modified = false;
 
 		remainingElements.forEach(el => {

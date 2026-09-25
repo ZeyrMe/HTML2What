@@ -52,6 +52,13 @@ describe('RFC-6201 Story C — normalize wrapper-flatten boundary contract', () 
 		expect(standardizeSource).not.toContain('flattenWrapperElements = flattenWrapperElements');
 	});
 
+	test('fail-closed: remaining wrapper passes use explicit local collection', () => {
+		const flattenSource = readFileSync(flattenPath, 'utf8');
+		expect(flattenSource).not.toContain('element.querySelectorAll(BLOCK_ELEMENTS_SELECTOR)');
+		expect(flattenSource).toContain('collectBlockElementsDeepestFirst');
+		expect(flattenSource).toContain('collectBlockElements');
+	});
+
 	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
 		const offenders: string[] = [];
 		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {
