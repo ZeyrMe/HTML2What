@@ -243,6 +243,8 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 最新 normalize extractor-output 所有权批次已由 Pi 执行、主 Agent 独立验收并提交 `514a7ca`：`normalizeExtractorOutput` 已从 `src/stages/normalize/pipeline.ts` 移入现役的 `src/stages/normalize/extractor-output.ts`；pipeline 不再导出该函数，也没有兼容 re-export。`sanitizeExtractorHtml` 的清理顺序、debug 行为和输出保持不变。专属 contract 50/50，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；typecheck、六项 lint、`release:check`、release-drill 均通过。该批次只完成 normalize 模块所有权收口，不替换算法本体；Story C/D、P6.1 和 RFC-6201 继续保持 `in-progress`。
 
+最新 canonical attempt 所有权批次已由 Pi 执行、主 Agent 独立验收并提交 `d0f233c`：新增 `src/application/canonical-attempt-execution.ts`，把单次 canonical attempt 的 merged options、removal sink、pre-context、同步 source routing、live measurements、clone/input assembly、五阶段执行和 canonical error recovery 收口到唯一 application helper；`ExtractionSession.runAttemptCanonical()` 只保留 start-time、空文档 guard 和显式 host delegation。旧契约测试已随所有权迁移，新增 `tests/contract/rfc-6201-canonical-attempt-execution.test.ts` 锁定 helper 依赖隔离、host 闭集、session 薄委托和完整序列唯一性。独立全量 `npm test` 为 **250 个测试文件 / 1976 个测试全部通过**；`npm run typecheck`、五项 lint、`npm run release:check`、`npm run release:drill -- --write` 均通过。该批次只完成 ExtractionSession 的单次编排边界，不替换五阶段 DOM 算法、normalize 算法本体或 legacy fixture/golden；Story B/C/D、P6.1 与 RFC-6201 继续保持 `in-progress`。
+
 ## 5. 完成判定
 
 只有同时满足以下条件，本 RFC 才能标记 `implemented`：
