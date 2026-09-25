@@ -2,12 +2,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import type { PipelineAttemptInput, StageHost } from '../../src/stages/ports';
-import { normalizeContent, normalizeExtractorOutput } from '../../src/stages/normalize/pipeline';
+import { normalizeExtractorOutput } from '../../src/stages/normalize/extractor-output';
+import { normalizeContent } from '../../src/stages/normalize/pipeline';
 import { parseDocument } from '../helpers';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
 const pipelinePath = `${repoRoot}/src/stages/normalize/pipeline.ts`;
+const extractorOutputPath = `${repoRoot}/src/stages/normalize/extractor-output.ts`;
 const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
 const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
 const locateContentPath = `${repoRoot}/src/stages/find/locate-content.ts`;
@@ -55,15 +57,18 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		expect(scan(`${repoRoot}/src`)).toEqual([]);
 	});
 
-	test('ownership: normalize/pipeline exports the two orchestration functions', () => {
+	test('ownership: normalize/pipeline and extractor-output own separate entry points', () => {
 		expect(typeof normalizeContent).toBe('function');
 		expect(typeof normalizeExtractorOutput).toBe('function');
 		const source = readFileSync(pipelinePath, 'utf8');
+		const extractorSource = readFileSync(extractorOutputPath, 'utf8');
 		expect(source).toContain('export function normalizeContent');
-		expect(source).toContain('export function normalizeExtractorOutput');
+		expect(source).not.toContain('export function normalizeExtractorOutput');
+		expect(extractorSource).toContain('export function normalizeExtractorOutput');
 		// No compatibility alias for the old names.
 		expect(source).not.toMatch(/standardizeContent/);
 		expect(source).not.toMatch(/standardizeExtractorOutput/);
+		expect(extractorSource).not.toMatch(/standardizeExtractorOutput/);
 	});
 
 	test('fail-closed: the pipeline depends only inward (normalize siblings + utils)', () => {

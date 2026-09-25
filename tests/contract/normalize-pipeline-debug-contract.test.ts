@@ -2,7 +2,8 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
-import { normalizeContent, normalizeExtractorOutput } from '../../src/stages/normalize/pipeline';
+import { normalizeExtractorOutput } from '../../src/stages/normalize/extractor-output';
+import { normalizeContent } from '../../src/stages/normalize/pipeline';
 
 const pipelinePath = join(__dirname, '../../src/stages/normalize/pipeline.ts');
 
@@ -16,11 +17,12 @@ describe('RFC-6201 Story C/D — normalize pipeline explicit-debug contract', ()
 		expect(source).not.toMatch(/[^\w']_debug\b/); // no bare _debug reads anywhere in code
 	});
 
-	test('fail-closed: debug is an explicit parameter of both entry points', () => {
+	 test('fail-closed: debug is an explicit parameter of both entry points', () => {
 		const source = readFileSync(pipelinePath, 'utf8');
-		expect(source).toContain('export function normalizeExtractorOutput(element: Element, debug: boolean = false)');
 		expect(source).toMatch(/export function normalizeContent\(element: Element, metadata: \{ readonly title: string \}, doc: Document, debug: boolean = false/);
 		expect(source).toContain('logDebug(debug,');
+		const extractorSource = readFileSync(join(__dirname, '../../src/stages/normalize/extractor-output.ts'), 'utf8');
+		expect(extractorSource).toContain('export function normalizeExtractorOutput(element: Element, debug: boolean = false)');
 	});
 
 	test('behavior: debug mode preserves wrapper structure that non-debug mode flattens', () => {

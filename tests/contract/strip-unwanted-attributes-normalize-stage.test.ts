@@ -6,6 +6,7 @@ import { stripUnwantedAttributes } from '../../src/stages/normalize/attributes';
 
 const srcRoot = join(__dirname, '../../src');
 const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const extractorOutputPath = join(srcRoot, 'stages/normalize/extractor-output.ts');
 const attributesPath = join(srcRoot, 'stages/normalize/attributes.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -66,8 +67,9 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 
 	test('fail-closed: both call sites pass debug explicitly, step names and order unchanged', () => {
 		const source = readFileSync(standardizePath, 'utf8');
+		const extractorSource = readFileSync(extractorOutputPath, 'utf8');
 		// extractor-output path
-		expect(source).toContain('stripUnwantedAttributes(element, debug, true);');
+		expect(extractorSource).toContain('stripUnwantedAttributes(element, debug, true);');
 		// non-debug branch: after removePermalinkAnchors, before unwrapBareSpans
 		const stepCalls = source.match(/step\('stripUnwantedAttributes', \(\) => stripUnwantedAttributes\(element, debug\)\);/g);
 		expect(stepCalls).toHaveLength(2);

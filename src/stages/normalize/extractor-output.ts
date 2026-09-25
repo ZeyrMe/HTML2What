@@ -21,9 +21,32 @@
  */
 
 import { stripUnsafeElements } from '../../dom/strip-unsafe-elements';
-import { normalizeExtractorOutput } from './pipeline';
+import { stripUnwantedAttributes } from './attributes';
+import { removeEmptyElements, stripExtraBrElements } from './cleanup';
 import { resolveRelativeUrls } from './urls';
 import { parseHTML, serializeHTML } from '../../utils/dom';
+
+/**
+ * Cleanup pass for HTML built by a site extractor.
+ *
+ * Extractor output skips normalizeContent entirely (see sanitizeExtractorHtml),
+ * so without this it keeps everything the site put there: every `style`, `class`,
+ * and `id` lifted along with the message body, plus the `<div><br></div>` spacers
+ * rich-text composers emit for a paragraph break. A Gmail thread arrives as a stack
+ * of divs each repeating the sender's font stack, every other one holding nothing
+ * but a line break.
+ *
+ * This is the subset of normalizeContent's steps that applies to already-built
+ * markup, in the same relative order. It lives here rather than at the call site so
+ * that "which steps, and in what order" stays with the module that owns them.
+ */
+export function normalizeExtractorOutput(element: Element, debug: boolean = false): void {
+	stripUnwantedAttributes(element, debug, true);
+	// normalizeContent likewise skips this in debug mode, to keep the structure
+	// inspectable.
+	if (!debug) removeEmptyElements(element, debug);
+	stripExtraBrElements(element, debug);
+}
 
 /**
  * Sanitize and normalize the HTML output of a site extractor.

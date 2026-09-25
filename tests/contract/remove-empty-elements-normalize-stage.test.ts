@@ -6,6 +6,7 @@ import { removeEmptyElements } from '../../src/stages/normalize/cleanup';
 
 const srcRoot = join(__dirname, '../../src');
 const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const extractorOutputPath = join(srcRoot, 'stages/normalize/extractor-output.ts');
 const cleanupPath = join(srcRoot, 'stages/normalize/cleanup.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -54,8 +55,9 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 
 	test('fail-closed: both pipeline call sites pass debug explicitly, step name and order unchanged', () => {
 		const source = readFileSync(standardizePath, 'utf8');
+		const extractorSource = readFileSync(extractorOutputPath, 'utf8');
 		// extractor-output call site
-		expect(source).toContain('if (!debug) removeEmptyElements(element, debug);');
+		expect(extractorSource).toContain('if (!debug) removeEmptyElements(element, debug);');
 		// standardizeContent step call site, after removeObsoleteElements and before removeTrailingHeadings
 		expect(source).toContain("step('removeEmptyElements', () => removeEmptyElements(element, debug));");
 		const emptyIdx = source.indexOf("step('removeEmptyElements'");
@@ -144,7 +146,7 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 	});
 
 	test('call ordering: extractor-output path keeps strip → removeEmptyElements → stripExtraBrElements', () => {
-		const source = readFileSync(standardizePath, 'utf8');
+		const source = readFileSync(extractorOutputPath, 'utf8');
 		const fn = source.indexOf('export function normalizeExtractorOutput');
 		const body = source.slice(fn, source.indexOf('}', source.indexOf('stripExtraBrElements(element, debug);', fn)));
 		const stripIdx = body.indexOf('stripUnwantedAttributes(element, debug, true);');
