@@ -148,12 +148,46 @@ function noVisibleContentBetween(a: Node, b: Node): boolean {
  * Returns the highest-resolution URL from the image's srcset (if available)
  * so callers can upgrade the metadata image.
  */
+/** Collect `<img>` descendants of `root` in document order, excluding `root` itself. */
+function collectImgs(root: Element, imgs: Element[] = []): Element[] {
+	for (const child of root.childNodes) {
+		if (child.nodeType === 1) {
+			const el = child as Element;
+			if (el.tagName === 'IMG') imgs.push(el);
+			else collectImgs(el, imgs);
+		}
+	}
+	return imgs;
+}
+
+/** True when any descendant of `root` is a `<figcaption>` (never `root` itself). */
+function hasFigcaptionDescendant(root: Element): boolean {
+	for (const child of root.childNodes) {
+		if (child.nodeType === 1) {
+			const el = child as Element;
+			if (el.tagName === 'FIGCAPTION') return true;
+			if (hasFigcaptionDescendant(el)) return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Nearest `<figure>` among `el` itself and its ancestors (closest semantics).
+ */
+function closestFigure(el: Element): Element | null {
+	for (let node: Node | null = el; node; node = node.parentNode) {
+		if (node.nodeType === 1 && (node as Element).tagName === 'FIGURE') return node as Element;
+	}
+	return null;
+}
+
 export function removeCoverImage(body: Element, metadataImage: string): string | undefined {
 	if (!metadataImage) return;
 
 	const metaNorm = normalizeMediaSrc(metadataImage);
 
-	for (const img of body.querySelectorAll('img')) {
+	for (const img of collectImgs(body)) {
 		const src = img.getAttribute('src') || '';
 		if (!src || src.startsWith('data:')) continue;
 		if (normalizeMediaSrc(src) !== metaNorm) continue;
@@ -161,8 +195,8 @@ export function removeCoverImage(body: Element, metadataImage: string): string |
 		const bestUrl = getLargestImageSrc(img);
 
 		// Don't remove if inside a figure with a caption (intentional content use)
-		const figure = img.closest('figure');
-		if (figure && figure.querySelector('figcaption')) return bestUrl;
+		const figure = closestFigure(img);
+		if (figure && hasFigcaptionDescendant(figure)) return bestUrl;
 
 		img.remove();
 		return bestUrl;
