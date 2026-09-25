@@ -57,6 +57,8 @@
 
 最新 normalize role block/list 批次：`src/stages/normalize/blocks.ts` 中三个 transform 的后代/首个后代查询改为模块私有 `childNodes` 遍历，严格保留 root exclusion、DFS document order、快照后变更、精确 role/class token 与嵌套列表处理；`blockRules.selector` 外层匹配和 dispatch 未改。新增 `tests/contract/block-normalize-stage.test.ts` 的 fail-closed 静态检查与 class-token 回归。block、elements、drop-caps、tables、normalize-pipeline 六个定向 contract 在 Node/JSDOM 各 68/68；typecheck 通过；独立全量 Node 264 文件/2091 测试通过。全量 JSDOM 为 2081 通过、1 跳过、9 项既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring threshold、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项），与已知失败集合相同。五项静态 lint 与 `release:check` 通过；release drill 需在该代码批次后单独重跑。Story C/D 与 P6.1 仍保持 `in-progress`。
 
+最新 normalize picture-rule 批次：`imageRules` 的 `picture` transform 将 `source`/首个 `img` 的后代收集从 `querySelector(All)` 改为 `childNodes` DFS 快照，保留 document order、嵌套 wrapper、`selectBestSource`、srcset/src 提升和 source 删除语义；其他 image rules 未改。`tests/contract/image-normalize-stage.test.ts` 新增 fail-closed 静态检查和嵌套后代行为回归，Node/JSDOM 各 14/14；typecheck、五项 lint、release check/drill 通过。独立全量 Node 264 文件/2093 测试全部通过；JSDOM 2083 通过、1 跳过、同一组 9 项既有失败，无新增失败。Story C/D 与 P6.1 仍保持 `in-progress`。
+
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 
 ## Story D：旧材料退役与最终基线
