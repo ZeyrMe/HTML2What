@@ -78,6 +78,25 @@ function recoveryCarrier(element: Element): Element {
 }
 
 /**
+ * Local, whole-tree-scan-free element walk: collects `node`'s element
+ * descendants (never `node` itself) in document order. Replaces the legacy
+ * `querySelectorAll('*')` / attribute-selector subtree scans with an
+ * explicit `childNodes` recursion; the caller decides per element.
+ */
+function collectDescendantElements(
+	node: Element,
+	predicate: (element: Element) => boolean,
+	out: Element[],
+): void {
+	for (const child of Array.from(node.childNodes)) {
+		if (child.nodeType !== 1 /* ELEMENT_NODE */) continue;
+		const element = child as Element;
+		if (predicate(element)) out.push(element);
+		collectDescendantElements(element, predicate, out);
+	}
+}
+
+/**
  * RFC-6201 batch — legacy media element standardization, migrated
  * verbatim from the normalize stage (`standardizeElements`):
  *
@@ -93,17 +112,33 @@ function recoveryCarrier(element: Element): Element {
 function recoverLegacyMediaElements(root: Element, doc: Document): number {
 	let processedCount = 0;
 
-	// Add controls to video elements that don't have them
-	root.querySelectorAll('video:not([controls])').forEach(el => {
+	// Add controls to video elements that don't have them. Local recursion
+	// replaces the legacy `querySelectorAll('video:not([controls])')` scan;
+	// the walk is a snapshot collected before any mutation, and matching
+	// elements are visited in document order as before.
+	const videos: Element[] = [];
+	collectDescendantElements(
+		root,
+		el => el.tagName.toLowerCase() === 'video' && !el.hasAttribute('controls'),
+		videos,
+	);
+	for (const el of videos) {
 		el.setAttribute('controls', '');
 		processedCount++;
-	});
+	}
 
-	// Convert lite-youtube elements
-	const liteYoutubeElements = root.querySelectorAll('lite-youtube');
-	liteYoutubeElements.forEach(el => {
+	// Convert lite-youtube elements. Same local-recursion snapshot as above,
+	// replacing `querySelectorAll('lite-youtube')` (which is case-insensitive
+	// for HTML elements, matched here via the lowercased tag name).
+	const liteYoutubeElements: Element[] = [];
+	collectDescendantElements(
+		root,
+		el => el.tagName.toLowerCase() === 'lite-youtube',
+		liteYoutubeElements,
+	);
+	for (const el of liteYoutubeElements) {
 		const videoId = el.getAttribute('videoid');
-		if (!videoId) return;
+		if (!videoId) continue;
 
 		const iframe = doc.createElement('iframe');
 		iframe.width = '560';
@@ -116,7 +151,7 @@ function recoverLegacyMediaElements(root: Element, doc: Document): number {
 
 		el.replaceWith(iframe);
 		processedCount++;
-	});
+	}
 
 	return processedCount;
 }
@@ -146,11 +181,14 @@ export function recoverMediaFamily(
 	const adapter = new StandardDomAdapter(doc);
 	const context: HandlerContext = { adapter, params: {}, sourceUrl };
 
-	// `querySelectorAll('*')` excludes the root itself, so seed the walk
-	// with the root: a working-content root that is itself a media
-	// candidate (e.g. a content element that is the sole <picture>) must
-	// be handed to the handler too.
-	const candidates: Element[] = [root, ...Array.from(root.querySelectorAll('*'))];
+	// Local childNodes recursion replaces the legacy `querySelectorAll('*')`
+	// snapshot; it excludes the root itself, so seed the walk with the root:
+	// a working-content root that is itself a media candidate (e.g. a
+	// content element that is the sole <picture>) must be handed to the
+	// handler too.
+	const descendants: Element[] = [];
+	collectDescendantElements(root, () => true, descendants);
+	const candidates: Element[] = [root, ...descendants];
 	let handlerCount = 0;
 
 	for (const candidate of candidates) {
@@ -187,12 +225,17 @@ export function recoverMediaFamily(
 	// resolved URL in first-seen/document order).
 	const seen = new Set<string>();
 	const resourceInputs: ResourceInput[] = [];
-	// `querySelectorAll` excludes the root itself, so include it explicitly
-	// when it is the marked carrier (a root that is the sole media element).
-	const marked: Element[] =
-		root.getAttribute(MEDIA_STATE_ATTR) === 'recovered'
-			? [root, ...Array.from(root.querySelectorAll(`[${MEDIA_STATE_ATTR}="recovered"]`))]
-			: Array.from(root.querySelectorAll(`[${MEDIA_STATE_ATTR}="recovered"]`));
+	// Local recursion replaces the legacy
+	// `querySelectorAll([data-…-state="recovered"])` scan; it excludes the
+	// root itself, so include it explicitly when it is the marked carrier
+	// (a root that is the sole media element).
+	const marked: Element[] = [];
+	if (root.getAttribute(MEDIA_STATE_ATTR) === 'recovered') marked.push(root);
+	collectDescendantElements(
+		root,
+		el => el.getAttribute(MEDIA_STATE_ATTR) === 'recovered',
+		marked,
+	);
 	for (const element of marked) {
 		const url = element.getAttribute(MEDIA_SRC_ATTR);
 		if (url === null || !MEDIA_URL_PATTERN.test(url) || seen.has(url)) continue;
