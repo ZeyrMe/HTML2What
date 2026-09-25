@@ -71,6 +71,45 @@ export interface MediaRecoveryStats {
 const MEDIA_URL_PATTERN = /^https?:\/\//i;
 const CARRIER_TAGS = new Set(['img', 'video', 'audio', 'iframe']);
 
+/**
+ * Local ancestor walks (RFC-6201 Story C): replace `Element.closest`
+ * with explicit `parentElement` traversal so the module stays free of
+ * engine-wide query APIs. Tag comparisons lowercase the tag name to
+ * stay HTML case-insensitive, like the selector engine did.
+ */
+
+/** `closest('template')` equivalent: self-inclusive ancestor check. */
+function isInsideTemplate(candidate: Element): boolean {
+	for (let node: Element | null = candidate; node !== null; node = node.parentElement) {
+		if (node.tagName.toLowerCase() === 'template') return true;
+	}
+	return false;
+}
+
+/**
+ * `closest('noscript')` on the strict ancestor chain only: the candidate
+ * itself is deliberately excluded (the `<noscript>` element owns the
+ * standalone-fallback promotion path and must stay a candidate).
+ */
+function isInsideNoscript(candidate: Element): boolean {
+	for (let node = candidate.parentElement; node !== null; node = node.parentElement) {
+		if (node.tagName.toLowerCase() === 'noscript') return true;
+	}
+	return false;
+}
+
+/**
+ * `parentElement.closest('[data-defuddle-media-state]')` equivalent:
+ * self-inclusive check starting at the parent — the candidate itself
+ * already carrying the state marker does not disqualify it.
+ */
+function hasProcessedMediaAncestor(candidate: Element, attr: string): boolean {
+	for (let node = candidate.parentElement; node !== null; node = node.parentElement) {
+		if (node.hasAttribute(attr)) return true;
+	}
+	return false;
+}
+
 /** The element that actually carries a recovered `src` (img inside picture/wrappers). */
 function recoveryCarrier(element: Element): Element {
 	if (CARRIER_TAGS.has(element.tagName.toLowerCase())) return element;
@@ -213,15 +252,15 @@ export function recoverMediaFamily(
 		// candidate recovery — they are gone from the document.
 		if (!root.contains(candidate)) continue;
 		// Never recover media inside template subtrees.
-		if (candidate.closest('template')) continue;
+		if (isInsideTemplate(candidate)) continue;
 		// Media nested inside a <noscript> is owned by the <noscript>
 		// element's own promotion path (an inner img processed first would
 		// mark the subtree and strand the fallback).
-		if (candidate.tagName.toLowerCase() !== 'noscript' && candidate.closest('noscript') !== null) continue;
+		if (candidate.tagName.toLowerCase() !== 'noscript' && isInsideNoscript(candidate)) continue;
 		// Skip elements already inside a processed media candidate (the
 		// handler is idempotent and never owns a nested second candidate
 		// inside one recovered/fallback-protected element).
-		if (candidate.parentElement !== null && candidate.parentElement.closest(`[${MEDIA_STATE_ATTR}]`) !== null) continue;
+		if (hasProcessedMediaAncestor(candidate, MEDIA_STATE_ATTR)) continue;
 
 		const view = adapter.view(candidate);
 		if (!mediaRecoverHandler.applies(view, context)) continue;

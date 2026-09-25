@@ -7,11 +7,14 @@ import { parseDocument } from '../helpers';
 const mediaPath = join(__dirname, '../../src/stages/recover/media.ts');
 
 describe('RFC-6201 Story C - media recover local traversal contract', () => {
-	test('fail-closed: media recovery does not use whole-tree selector scans', () => {
-		const source = readFileSync(mediaPath, 'utf8');
+	test('fail-closed: media recovery uses local traversal for scans and guards', () => {
+		const source = readFileSync(mediaPath, 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
 		expect(source).toMatch(/function\s+collectDescendantElements/);
 		expect(source).toContain('childNodes');
 		expect(source).not.toMatch(/\.\s*querySelectorAll\s*\(/);
+		expect(source).not.toMatch(/\.\s*closest\s*\(/);
 		expect(source).not.toMatch(/\.\s*getElementsByTagName\s*\(/);
 	});
 
@@ -42,8 +45,8 @@ describe('RFC-6201 Story C - media recover local traversal contract', () => {
 
 	test('retains template and noscript ownership guards', () => {
 		const source = readFileSync(mediaPath, 'utf8');
-		expect(source).toContain("candidate.closest('template')");
-		expect(source).toContain("candidate.closest('noscript')");
 		expect(source).toContain('candidate.tagName.toLowerCase() !== \'noscript\'');
+		expect(source).toContain('isInsideTemplate(candidate)');
+		expect(source).toContain('isInsideNoscript(candidate)');
 	});
 });
