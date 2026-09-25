@@ -74,7 +74,24 @@ const CARRIER_TAGS = new Set(['img', 'video', 'audio', 'iframe']);
 /** The element that actually carries a recovered `src` (img inside picture/wrappers). */
 function recoveryCarrier(element: Element): Element {
 	if (CARRIER_TAGS.has(element.tagName.toLowerCase())) return element;
-	return element.querySelector('img') ?? element;
+	return firstDescendantImg(element) ?? element;
+}
+
+/**
+ * Root-scoped explicit `childNodes` DFS: the first `img` descendant of
+ * `element` in document order, or `undefined`. Unlike a `querySelector`
+ * call this never escapes the passed-in subtree and never matches the
+ * root itself.
+ */
+function firstDescendantImg(node: Element): Element | undefined {
+	for (const child of Array.from(node.childNodes)) {
+		if (child.nodeType !== 1 /* ELEMENT_NODE */) continue;
+		const element = child as Element;
+		if (element.tagName.toLowerCase() === 'img') return element;
+		const nested = firstDescendantImg(element);
+		if (nested) return nested;
+	}
+	return undefined;
 }
 
 /**
