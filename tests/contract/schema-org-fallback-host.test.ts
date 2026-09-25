@@ -1,0 +1,230 @@
+import { describe, expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+	applySchemaOrgFallback,
+	type SchemaOrgFallbackHost
+} from '../../src/application/schema-org-fallback';
+import type { CanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
+import { parseDocument } from '../helpers';
+
+/**
+ * RFC-6201 Story B: schema.org fallback as an explicit application recovery
+ * helper (src/application/schema-org-fallback.ts).
+ *
+ * The fallback sequencing moved out of `ExtractionSession` (the implicit
+ * `applySchemaOrgFallbackCanonical` method is gone) into a pure function over
+ * a minimal explicit host port. These tests lock:
+ *
+ * - the session no longer defines/owns the fallback method (fail-closed);
+ * - the production wiring lives in `src/application/extract.ts`;
+ * - the helper's host surface is closed (get/replace working document, one
+ *   canonical attempt, schema HTML sanitization, log);
+ * - the recovery order: sanitized clone swap → plan → selector retry or
+ *   sanitized schema text → the original working document is restored in a
+ *   `finally`, even when the retry attempt throws;
+ * - the schema-text path preserves incumbent metadata/observability except
+ *   `contentHtml`/`wordCount`;
+ * - no `DefuddleResponse` / compatibility alias / new public API is
+ *   introduced.
+ */
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const read = (p: string): string => readFileSync(`${repoRoot}/${p}`, 'utf8');
+
+const SCHEMA_URL = 'https://example.test/schema-fallback-host';
+
+// Compile-time lock: the host surface is exactly the five explicit ports.
+type _HostKeys = keyof SchemaOrgFallbackHost;
+const _hostKeys: _HostKeys[] = [
+	'getWorkingDocument',
+	'replaceWorkingDocument',
+	'runCanonicalAttempt',
+	'sanitizeSchemaHtml',
+	'log'
+];
+void _hostKeys;
+
+function incumbentStage(overrides: Partial<CanonicalStageExport> = {}): CanonicalStageExport {
+	return {
+		contentHtml: '<p>thin</p>',
+		metadata: {
+			title: 'Incumbent Title',
+			description: 'Incumbent description',
+			author: 'inc',
+			published: '2024-01-01',
+			site: 'example.test'
+		},
+		observability: {
+			wordCount: 1,
+			parseMs: 3
+		},
+		...overrides
+	} as CanonicalStageExport;
+}
+
+interface RecordedCall {
+	readonly op: string;
+	readonly args: readonly unknown[];
+}
+
+/**
+ * Fake host recording every port call in order. `currentDoc` mirrors the
+ * document the engine would see between replace calls.
+ */
+function recordingHost(options: {
+	liveDoc: Document;
+	attemptResult?: CanonicalStageExport;
+	attemptError?: Error;
+	sanitized?: string;
+}): { host: SchemaOrgFallbackHost; calls: RecordedCall[] } {
+	const calls: RecordedCall[] = [];
+	let currentDoc = options.liveDoc;
+	const host: SchemaOrgFallbackHost = {
+		getWorkingDocument: () => {
+			calls.push({ op: 'getWorkingDocument', args: [] });
+			return currentDoc;
+		},
+		replaceWorkingDocument: (doc) => {
+			calls.push({ op: 'replaceWorkingDocument', args: [doc] });
+			currentDoc = doc;
+		},
+		runCanonicalAttempt: (overrideOptions) => {
+			calls.push({ op: 'runCanonicalAttempt', args: [overrideOptions] });
+			if (options.attemptError) throw options.attemptError;
+			return options.attemptResult ?? incumbentStage();
+		},
+		sanitizeSchemaHtml: (schemaText) => {
+			calls.push({ op: 'sanitizeSchemaHtml', args: [schemaText, currentDoc] });
+			return options.sanitized ?? `<p>${schemaText}</p>`;
+		},
+		log: (...args) => {
+			calls.push({ op: 'log', args });
+		}
+	};
+	return { host, calls };
+}
+
+describe('RFC-6201 Story B — schema.org fallback application recovery helper', () => {
+	test('fail-closed: ExtractionSession no longer defines applySchemaOrgFallbackCanonical', () => {
+		const session = read('src/application/extraction-session.ts');
+		expect(session).not.toContain('applySchemaOrgFallbackCanonical');
+		expect(session).not.toContain('planSchemaOrgFallback');
+		expect(session).not.toContain('stripUnsafeElements');
+	});
+
+	test('fail-closed: helper exists and production wiring lives in the application use case', () => {
+		const helper = read('src/application/schema-org-fallback.ts');
+		expect(helper).toContain('export function applySchemaOrgFallback');
+		expect(helper).toContain('export interface SchemaOrgFallbackHost');
+		expect(helper).not.toContain('DefuddleResponse');
+		expect(helper).not.toContain("from './extraction-session'");
+		expect(helper).not.toMatch(/^import .*from '\.\.\/application/m);
+
+		const extract = read('src/application/extract.ts');
+		expect(extract).toContain("from './schema-org-fallback'");
+		expect(extract).toContain('applySchemaOrgFallback(');
+		expect(extract).toContain('createSchemaOrgFallbackHost(session)');
+
+		// The helper is not part of the public API surface.
+		for (const entry of ['src/node.ts', 'src/browser.ts', 'src/public/index.ts', 'src/public/read.ts', 'src/public/contracts.ts']) {
+			const source = read(entry);
+			expect(source).not.toContain('schema-org-fallback');
+			expect(source).not.toContain('applySchemaOrgFallback');
+		}
+	});
+
+	test('schema-text path: sanitized clone swap, sanitize, incumbent preserved, restore order', () => {
+		const liveDoc = parseDocument(
+			'<!doctype html><html><body><p>unrelated</p></body></html>',
+			SCHEMA_URL
+		);
+		const { host, calls } = recordingHost({ liveDoc });
+		const incumbent = incumbentStage();
+
+		const result = applySchemaOrgFallback(host, 'Schema text body words', incumbent);
+
+		// Schema-text result: incumbent fields preserved, only content and the
+		// derived word count change.
+		expect(result.contentHtml).toBe('<p>Schema text body words</p>');
+		expect(result.metadata).toEqual(incumbent.metadata);
+		expect(result.observability.parseMs).toBe(incumbent.observability.parseMs);
+		expect(result.observability.wordCount).toBe(4);
+
+		// Order: read live doc → swap to sanitized clone → log → sanitize
+		// against the swapped doc → restore the live doc.
+		expect(calls.map((c) => c.op)).toEqual([
+			'getWorkingDocument',
+			'replaceWorkingDocument',
+			'log',
+			'sanitizeSchemaHtml',
+			'replaceWorkingDocument'
+		]);
+		// The sanitize port must see the sanitized clone, not the live doc.
+		expect(calls[3]!.args[1]).not.toBe(liveDoc);
+		// Restoration restores the exact live document.
+		expect(calls[4]!.args[0]).toBe(liveDoc);
+		expect(host.getWorkingDocument()).toBe(liveDoc);
+		// No retry attempt on the schema-text path.
+		expect(calls.some((c) => c.op === 'runCanonicalAttempt')).toBe(false);
+	});
+
+	test('selector-retry path: retry runs once against the sanitized clone with the planned selector', () => {
+		const liveDoc = parseDocument(
+			`<!doctype html><html><body>
+				<main><article><p>The exact first paragraph phrase of the article lives here fully.</p><p>More text follows the first paragraph to disambiguate.</p></article></main>
+			</body></html>`,
+			SCHEMA_URL
+		);
+		const attempt = incumbentStage({ contentHtml: '<p>retried</p>' });
+		const { host, calls } = recordingHost({ liveDoc, attemptResult: attempt });
+
+		const schemaText = 'The exact first paragraph phrase of the article lives here fully.';
+		const result = applySchemaOrgFallback(host, schemaText, incumbentStage());
+
+		expect(result).toBe(attempt);
+		const attemptCall = calls.find((c) => c.op === 'runCanonicalAttempt');
+		expect(attemptCall).toBeDefined();
+		const override = attemptCall?.args[0] as { contentSelector?: string };
+		expect(typeof override.contentSelector).toBe('string');
+		expect(override.contentSelector?.length).toBeGreaterThan(0);
+		// Sanitization port is not used on the retry path.
+		expect(calls.some((c) => c.op === 'sanitizeSchemaHtml')).toBe(false);
+		// The live document is still restored last.
+		expect(calls[calls.length - 1]).toEqual({ op: 'replaceWorkingDocument', args: [liveDoc] });
+	});
+
+	test('restore runs in finally: a throwing retry attempt still restores the live document', () => {
+		const liveDoc = parseDocument(
+			`<!doctype html><html><body><article><p>The exact first paragraph phrase of the article lives here fully.</p><p>More text follows the first paragraph to disambiguate.</p></article></body></html>`,
+			SCHEMA_URL
+		);
+		const boom = new Error('attempt exploded');
+		const { host, calls } = recordingHost({ liveDoc, attemptError: boom });
+
+		expect(() =>
+			applySchemaOrgFallback(
+				host,
+				'The exact first paragraph phrase of the article lives here fully.',
+				incumbentStage()
+			)
+		).toThrow(boom);
+
+		const last = calls[calls.length - 1];
+		expect(last).toEqual({ op: 'replaceWorkingDocument', args: [liveDoc] });
+		expect(host.getWorkingDocument()).toBe(liveDoc);
+	});
+
+	test('the sanitized clone is a clone: the live document body is never mutated', () => {
+		const liveDoc = parseDocument(
+			'<!doctype html><html><body><p>unrelated</p><script>danger()</script></body></html>',
+			SCHEMA_URL
+		);
+		const { host } = recordingHost({ liveDoc });
+		applySchemaOrgFallback(host, 'nothing matches this text', incumbentStage());
+		// The live body still carries its script node; only the swapped clone
+		// was sanitized.
+		expect(liveDoc.body.querySelectorAll('script').length).toBe(1);
+		expect(host.getWorkingDocument()).toBe(liveDoc);
+	});
+});

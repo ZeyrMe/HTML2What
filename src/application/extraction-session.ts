@@ -28,17 +28,14 @@ import {
 	type SourceExtractorOptions,
 	type ExtractorRunner
 } from '../sources/execution';
-import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
 import { buildCanonicalExtractorOutput } from '../stages/canonical-extractor-output';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
 import { extractSchemaOrgData } from '../stages/find/schema-org-data';
-import { planSchemaOrgFallback } from '../stages/find/schema-fallback';
 import { findSmallImages } from '../removals/small-images';
 import { countHtmlWords } from '../utils';
 import { decodeHTMLEntities } from '../utils/dom';
 import { collectMetaTags } from './meta-tags';
 import { buildExtractorSelectorAttemptOptions } from './attempt-options';
-import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
 import { runOrchestrator } from '../core/pipeline/orchestrator';
@@ -83,10 +80,10 @@ function normalizeExplicitUrl(url: string | undefined): string | undefined {
 export class ExtractionSession {
 	// this.doc is the engine-owned working document (RFC-2102 Story B):
 	// begin() replaces the caller's document with a clone before the first
-	// mutation, and is briefly reassigned to a sanitized clone during the
-	// schema.org fallback so re-extraction runs against stripped content.
-	// Public read access satisfies the stage-adapter host contract
-	// (src/stages/ports.ts); only the engine writes it.
+	// mutation, and the application schema.org recovery helper
+	// (src/application/schema-org-fallback.ts) briefly reassigns it to a
+	// sanitized clone during the fallback so re-extraction runs against
+	// stripped content.
 	doc: Document;
 	// Caller-owned, read-only input document. Kept for reads that need the
 	// live document's window (styleSheets, computed layout, shadow roots);
@@ -226,7 +223,8 @@ export class ExtractionSession {
 		// projects them back onto the legacy `DebugInfo.removals` shape at export.
 		const removalSink = createRemovalDiagnosticsSink(this.debug);
 
-		// Extract schema.org data (cached — must happen before stripUnsafeElements removes scripts)
+		// Extract schema.org data (cached — must happen before the pipeline or
+		// the schema.org recovery helper's sanitized clone removes scripts)
 		const schemaOrgData = this.getSchemaOrgData();
 
 		// Cache meta tags and metadata across retries
@@ -421,50 +419,6 @@ export class ExtractionSession {
 				Math.round(endTime - startTime)
 			);
 			return extractorStage ? mergeExtractorStageCanonical(canonicalError, extractorStage) : canonicalError;
-		}
-	}
-
-	/**
-	 * Schema.org special fallback (historically the schema retry block of
-	 * `Defuddle.parse()`): search the schema text on a sanitized clone of the
-	 * working document; if an element matches, re-run a full attempt with its
-	 * selector; otherwise use the sanitized schema text directly as content.
-	 * The original working document is restored afterwards.
-	 */
-	applySchemaOrgFallbackCanonical(schemaText: string, incumbent: CanonicalStageExport): CanonicalStageExport {
-		// Re-extract from a sanitized clone so dangerous elements and URI
-		// attributes (e.g. data:text/html in an img src) in the matched
-		// element are stripped before the retry search, without corrupting
-		// the working document for any later attempt. Mobile styles / small
-		// images were cached during the first parse, so the clone (which has
-		// no window) doesn't need to be re-measured.
-		const liveDoc = this.doc;
-		const safeDoc = liveDoc.cloneNode(true) as Document;
-		stripUnsafeElements(safeDoc.body);
-		this.doc = safeDoc;
-		try {
-			const plan = planSchemaOrgFallback(this.doc, schemaText);
-			if (plan.kind === 'content-selector') {
-				// Re-run the full pipeline with the schema-identified element as the
-				// content root so it benefits from the same cleanup as normal extraction.
-				this._log('Schema.org suggests a better content element, retrying with selector:', plan.selector);
-				return this.runAttemptCanonical({
-					contentSelector: plan.selector
-				});
-			} else {
-				this._log('Using schema.org text as content (DOM element not found)');
-				const safeSchemaHtml = sanitizeExtractorHtml(this.doc, schemaText, this.options.url, this.debug);
-				return {
-					...incumbent,
-					contentHtml: safeSchemaHtml,
-					observability: {
-						...incumbent.observability,
-						wordCount: countHtmlWords(safeSchemaHtml)
-					}
-				};
-			}
-		} finally {
-			this.doc = liveDoc;
 		}
 	}
 

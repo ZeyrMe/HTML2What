@@ -50,6 +50,11 @@ import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { getSchemaText } from '../stages/find/schema';
 import { findLargestHiddenContentSelector } from '../stages/find/hidden-content';
 import { countHtmlWords } from '../utils';
+import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
+import {
+	applySchemaOrgFallback,
+	type SchemaOrgFallbackHost
+} from './schema-org-fallback';
 import { ExtractionSession } from './extraction-session';
 
 /**
@@ -98,6 +103,25 @@ function outcomeOf(facts: CanonicalAttemptFacts): { wordCount: number; contentLe
 }
 
 /**
+ * Host port for the schema.org recovery helper (RFC-6201 Story B): the
+ * explicit, minimal session view the helper may touch — working document
+ * access/swap, one canonical attempt, schema HTML sanitization, and the
+ * debug log. The session itself no longer owns the fallback.
+ */
+function createSchemaOrgFallbackHost(session: ExtractionSession): SchemaOrgFallbackHost {
+	return {
+		getWorkingDocument: (): Document => session.doc,
+		replaceWorkingDocument: (doc: Document): void => {
+			session.doc = doc;
+		},
+		runCanonicalAttempt: (overrideOptions) => session.runAttemptCanonical(overrideOptions),
+		sanitizeSchemaHtml: (schemaText: string): string =>
+			sanitizeExtractorHtml(session.doc, schemaText, session.options.url, session.debug),
+		log: (...args: unknown[]): void => session._log(...args)
+	};
+}
+
+/**
  * Evaluate the frozen AttemptPolicy rules against the incumbent result and
  * execute the triggered attempts. Rule-by-rule semantics are the ones frozen
  * in docs/stories/2401-story-a-retry-fact-matrix.zh-CN.md; the one structural
@@ -143,7 +167,11 @@ function runAttemptPolicy(
 			const schemaIncumbentWordCount = result.stage.observability.wordCount;
 			throwIfAborted(`before attempt '${rule.id}'`);
 			result = {
-				stage: session.applySchemaOrgFallbackCanonical(schemaText, result.stage),
+				stage: applySchemaOrgFallback(
+					createSchemaOrgFallbackHost(session),
+					schemaText,
+					result.stage
+				),
 				schemaOrgData: result.schemaOrgData,
 			};
 			attempts.push({

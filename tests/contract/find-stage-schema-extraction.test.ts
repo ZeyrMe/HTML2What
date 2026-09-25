@@ -169,8 +169,13 @@ describe('RFC-6201 schema extraction wiring locks', () => {
 		const session = src('../../src/application/extraction-session.ts');
 		expect(session).toContain('extractSchemaOrgData({');
 		expect(session).toContain("decodeHtmlEntities: (text) => decodeHTMLEntities(this.doc, text)");
-		expect(session).toContain('planSchemaOrgFallback(this.doc, schemaText)');
-		expect(session).not.toContain('_extractSchemaOrgData(');
+		// RFC-6201 Story B: the fallback sequencing (and with it the
+		// planSchemaOrgFallback call) moved to the application recovery helper.
+		expect(session).not.toContain('planSchemaOrgFallback');
+		expect(session).not.toContain('_extractSchemaOrgData');
+
+		const helper = src('../../src/application/schema-org-fallback.ts');
+		expect(helper).toContain('planSchemaOrgFallback(safeDoc, schemaText)');
 	});
 
 	test('module boundaries: strategies stay free of session/engine imports', () => {
