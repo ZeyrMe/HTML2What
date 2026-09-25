@@ -175,66 +175,69 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 	let processedCount = 0;
 	const startTime = Date.now();
 
-	// Get all br elements directly
-	const brElements = Array.from(element.getElementsByTagName('br'));
+	const isBr = (node: Node | null | undefined): node is Element =>
+		!!node && isElement(node) && node.tagName.toLowerCase() === 'br';
 
-	// Keep track of consecutive br elements
-	let consecutiveBrs: Element[] = [];
-
-	// Helper to process collected br elements
-	const processBrs = () => {
-		if (consecutiveBrs.length > 2) {
-			// Keep only two br elements
-			for (let i = 2; i < consecutiveBrs.length; i++) {
-				const extraBr = consecutiveBrs[i];
-				if (!extraBr) continue;
-				extraBr.remove();
-				processedCount++;
-			}
+	const isInsidePreOrCode = (node: Node): boolean => {
+		for (let current: Node | null = node; current; current = current.parentElement) {
+			if (!isElement(current)) continue;
+			const tag = current.tagName.toLowerCase();
+			if (tag === 'pre' || tag === 'code') return true;
 		}
-		consecutiveBrs = [];
+		return false;
 	};
 
-	brElements.forEach(currentNode => {
-		let isConsecutive = false;
-		if (consecutiveBrs.length > 0) {
-			const lastBr = consecutiveBrs[consecutiveBrs.length - 1];
-			if (skipWhitespace(currentNode, 'previous') === lastBr) {
-				isConsecutive = true;
+	// Per-parent pass 1: runs of consecutive <br> siblings (ignoring
+	// whitespace-only text nodes) longer than two keep only their first two.
+	// This collapsing also applies inside pre/code, where spacer removal is
+	// forbidden.
+	const collapseRuns = (parent: Element): void => {
+		let run: Element[] = [];
+		const flushRun = () => {
+			for (let i = 2; i < run.length; i++) {
+				run[i]?.remove();
+				processedCount++;
 			}
+			run = [];
+		};
+		const childNodes = parent.childNodes;
+		for (let i = 0; i < childNodes.length; i++) {
+			const node = childNodes[i];
+			if (!node) continue;
+			if (isBr(node)) {
+				run.push(node);
+				continue;
+			}
+			if (isTextNode(node) && !(node.textContent ?? '').trim()) continue;
+			flushRun();
 		}
+		flushRun();
+	};
 
-		if (isConsecutive) {
-			consecutiveBrs.push(currentNode);
-		} else {
-			processBrs();
-			consecutiveBrs = [currentNode];
-		}
-	});
-
-	processBrs();
-
-	// Remove <br> elements (or groups of <br>) between block-level elements,
-	// and trailing <br> inside blocks. CMS editors often insert standalone <br>
-	// as spacers between paragraphs, figures, and headings. These are redundant
-	// because block elements already produce spacing.
-	const remainingBrs = Array.from(element.getElementsByTagName('br'));
-
-	for (const br of remainingBrs) {
-		const parent = br.parentElement;
-		if (!parent) continue;
-		if (br.closest('pre, code')) continue;
-
+	// Per-parent pass 2: <br> groups between block-level siblings, at the
+	// start of a block, or trailing inside a block are redundant spacing.
+	// CMS editors often insert standalone <br> as spacers between paragraphs,
+	// figures, and headings; block elements already produce spacing.
+	const removeSpacers = (parent: Element): void => {
 		const parentTag = parent.tagName.toLowerCase();
+		if (!(BLOCK_LEVEL_ELEMENTS.has(parentTag) || parentTag === 'body')) return;
+		// pre/code subtrees only get run collapsing, never spacer removal.
+		if (isInsidePreOrCode(parent)) return;
 
-		// Case 1: <br> (or consecutive group) between block-level siblings
-		// e.g. </p><br><p>, </figure><br><br><p>, </h2><br><p>
-		if (BLOCK_LEVEL_ELEMENTS.has(parentTag) || parentTag === 'body') {
-			const group: Element[] = [br];
-			let scan = skipWhitespace(br, 'next');
-			while (scan && isElement(scan) && scan.tagName.toLowerCase() === 'br') {
-				group.push(scan);
-				scan = skipWhitespace(scan, 'next');
+		const children = Array.from(parent.children);
+		for (let i = 0; i < children.length; i++) {
+			const node = children[i];
+			if (!node || !isBr(node)) continue;
+
+			// Build the consecutive <br> group starting at this node.
+			const group: Element[] = [node];
+			let lastIndex = i;
+			for (let j = i + 1; j < children.length; j++) {
+				const candidate = children[j];
+				if (!candidate || !isBr(candidate)) break;
+				if (skipWhitespace(candidate, 'previous') !== group[group.length - 1]) break;
+				group.push(candidate);
+				lastIndex = j;
 			}
 
 			const firstBr = group[0];
@@ -242,27 +245,41 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 			if (!firstBr || !lastBr) continue;
 			const prev = skipWhitespace(firstBr, 'previous');
 			const next = skipWhitespace(lastBr, 'next');
-			const prevIsBlock = prev && isElement(prev) && BLOCK_LEVEL_ELEMENTS.has(prev.tagName.toLowerCase());
-			const nextIsBlock = next && isElement(next) && BLOCK_LEVEL_ELEMENTS.has(next.tagName.toLowerCase());
+			const prevIsBlock = !!prev && isElement(prev) && BLOCK_LEVEL_ELEMENTS.has(prev.tagName.toLowerCase());
+			const nextIsBlock = !!next && isElement(next) && BLOCK_LEVEL_ELEMENTS.has(next.tagName.toLowerCase());
 
+			// Case 1: <br> group between block-level siblings, at block start,
+			// or after a block at the end of the parent.
+			// e.g. </p><br><p>, </figure><br><br><p>, </h2><br><p>
 			if ((prevIsBlock && nextIsBlock) || (prevIsBlock && !next) || !prev) {
-				for (const b of group) {
-					b.remove();
+				for (const br of group) {
+					br.remove();
 					processedCount++;
 				}
+				i = lastIndex;
 				continue;
 			}
-		}
 
-		// Case 2: trailing <br> inside a block element
-		// e.g. <p>Some text. <br></p>
-		if (BLOCK_LEVEL_ELEMENTS.has(parentTag)) {
-			if (!skipWhitespace(br, 'next')) {
-				br.remove();
+			// Case 2: trailing <br> inside a block element
+			// e.g. <p>Some text. <br></p>
+			if (BLOCK_LEVEL_ELEMENTS.has(parentTag) && !skipWhitespace(node, 'next')) {
+				node.remove();
 				processedCount++;
 			}
 		}
-	}
+	};
+
+	// Explicit per-parent recursion: children are processed before their own
+	// parent's br runs are handled.
+	const processParent = (parent: Element): void => {
+		for (const child of Array.from(parent.children)) {
+			if (child) processParent(child);
+		}
+		collapseRuns(parent);
+		removeSpacers(parent);
+	};
+
+	processParent(element);
 
 	const endTime = Date.now();
 	logDebug(debug, 'Standardized br elements:', {
@@ -271,7 +288,6 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 	});
 }
 
-/** Walk siblings in one direction, skipping whitespace-only text nodes. */
 /** Walk siblings in one direction, skipping whitespace-only text nodes. */
 function skipWhitespace(node: Node, direction: 'previous' | 'next'): Node | null {
 	const prop = direction === 'previous' ? 'previousSibling' : 'nextSibling';

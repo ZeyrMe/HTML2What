@@ -1,6 +1,6 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
-> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。最近规划基线为 `8b13788`；本轮补齐 source URL fail-closed contract，并修正 invalid URL 测试与 release-drill evidence，独立全量回归为 254 个测试文件 / 1996 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
+> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。最近规划基线为 `8b13788`；本轮补齐 source URL fail-closed contract，并修正 invalid URL 测试与 release-drill evidence，独立全量回归为 254 个测试文件 / 2003 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
 
@@ -186,3 +186,5 @@ Story A 的新增专属 contract tests 与 hard-fork golden 已通过；Story B 
 最新 normalize divider 算法替换批次由 Pi 执行、主 Agent 补充嵌套和多重边缘契约并独立验收：`removeOrphanedDividers` 已从旧的重复查询/无限循环改为按元素子节点线性折叠 divider runs，并仅裁剪传入根的首尾 `<hr>`；嵌套元素首尾 divider 保留。cleanup contract 15/15、全量 `npm test` 254 个测试文件 / 2000 个测试、typecheck、六项 lint、`release:check`、release drill 与 `git diff --check` 均通过；本批继续只替换 normalize 算法本体，RFC-6201 Story C/D 与 P6.1 继续保持 `in-progress`。
 
 最新 normalize empty-element 算法替换批次由 Pi 执行、主 Agent 增加相邻空兄弟契约并在 linkedom/JSDOM 双环境独立验收：`removeEmptyElements` 已从 `querySelectorAll('*').reverse()` 改为显式 post-order 子元素遍历，保留根不删除、深度优先级联、允许空元素、NBSP、`<br>` spacer 和逗号 span 特例。remove-empty-elements contract 16/16（Node/JSDOM 均通过）、全量 `npm test` 254 个测试文件 / 2002 个测试、typecheck、六项 lint、`release:check`、release drill 与 `git diff --check` 均通过；本批继续只替换 normalize 算法本体，RFC-6201 Story C/D 与 P6.1 继续保持 `in-progress`。
+
+最新 normalize br 算法替换批次由 Pi 执行、主 Agent 编写契约并独立验收：`stripExtraBrElements` 已删除全树 `getElementsByTagName('br')` 扫描和跨树 `consecutiveBrs` 状态，改为按父元素递归、基于 `childNodes`/`children` 的局部扫描；连续 `<br>` 最多保留两个，块级 spacer 删除语义保持，`pre/code` 只做 run collapse 不删除 spacer。`tests/contract/strip-extra-br-normalize-stage.test.ts` 定向 JSDOM contract 12/12 通过；全量 `npm test` 为 **254 个测试文件 / 2003 个测试**，typecheck、六项 lint、`release:check`、release drill 与 `git diff --check` 均通过；本批只替换一个 normalize 算法本体，RFC-6201 Story C/D 与 P6.1 继续保持 `in-progress`。

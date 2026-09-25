@@ -130,7 +130,7 @@ export -> CanonicalStageExport / ExportResult
 
 逐阶段删除 ports 中的 legacy DOM 编排和 response wrapper，算法归属 `find/ recover/ filter/ normalize/ export` 阶段目录。先完成接线边界，再替换算法本体；不得用文件搬迁冒充算法替换。
 
-当前已验收：canonical stage input/export、find/filter/recover/normalize/export 的部分编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts` 三个零消费 facade 与 `src/stages/normalize/pipeline.ts`、`src/stages/normalize/index.ts` 均已删除，现役 normalize 编排归 `src/stages/normalize/stage.ts`。本轮又删除 `build-content.ts` 中仅服务旧 Markdown bridge 的 `%%DEF*%%` token 保护/还原族，并以 fail-closed contract 锁定；同时将 find scoring fallback 收紧为显式 `minScore=50`，低于阈值时结构化返回 `null`，由 `tests/contract/find-stage-locate.test.ts` 独立锁定；`removeHtmlComments` 也已从 legacy TreeWalker 改为 stage-native 子节点遍历，并由 cleanup contract 锁定无旧实现残留。剩余是 recover 其余 family、normalize 其他算法本体及 ports 内 residual DOM 语义。
+当前已验收：canonical stage input/export、find/filter/recover/normalize/export 的部分编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts` 三个零消费 facade 与 `src/stages/normalize/pipeline.ts`、`src/stages/normalize/index.ts` 均已删除，现役 normalize 编排归 `src/stages/normalize/stage.ts`。本轮又删除 `build-content.ts` 中仅服务旧 Markdown bridge 的 `%%DEF*%%` token 保护/还原族，并以 fail-closed contract 锁定；同时将 find scoring fallback 收紧为显式 `minScore=50`，低于阈值时结构化返回 `null`，由 `tests/contract/find-stage-locate.test.ts` 独立锁定；`removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements` 与 `stripExtraBrElements` 已分别改为 stage-native 遍历，并由 normalize cleanup contract 锁定无旧实现残留和边界行为。剩余是 recover 其余 family、normalize 其他算法本体及 ports 内 residual DOM 语义。
 
 ### Story D：退役旧材料并切换最终基线
 
@@ -149,7 +149,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-25：`npm test` 独立通过 **254 个测试文件 / 2002 个测试**；`typecheck`、定向 Node/JSDOM source contract、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
+截至 2026-09-25：`npm test` 独立通过 **254 个测试文件 / 2003 个测试**；`typecheck`、定向 Node/JSDOM source contract、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
@@ -157,7 +157,7 @@ export -> CanonicalStageExport / ExportResult
 | --- | --- | --- |
 | ExtractionSession 剩余 legacy policy | retry/fallback 仍需显式 policy contract | policy contract + session 零隐式兼容语义 |
 | 五阶段 residual DOM 算法 | find scoring fallback 已收紧并 fail closed；recover 及其他阶段算法仍是 legacy 实现 | stage contract + 行为矩阵 + 新 Profile golden |
-| normalize 算法本体 | `removeHtmlComments` 已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
+| normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements` 已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
 | subscript/superscript 证据 | 代码路径存在但 fixture/golden/report 未闭合 | 专项 fixture、行为矩阵、capability report |
 | JSDOM 全量回归 | 当前仍有 7 个既有 DOM/fixture contract 失败；本批新增 token contract 在 JSDOM 下单独通过 | 先修复既有跨 DOM contract，再宣称 Node/JSDOM 双环境全绿 |

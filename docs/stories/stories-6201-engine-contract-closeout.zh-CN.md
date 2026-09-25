@@ -66,6 +66,7 @@
 - 旧 extractor/runtime adapter：`src/sources/execution.ts` 已成为现役边界，旧路径不存在；
 - 旧版本 compatibility gate、dual-run diff、migration harness、legacy-new rollback material：已删除；
 - legacy fixture/intermediate golden：本轮已迁移九个 token 相关 canonical fixture；其余历史 expected 仍需按新 Profile/golden/capability manifest 分批清理；
+- normalize cleanup algorithm evidence：`stripExtraBrElements` 已改为按父元素递归、基于 `childNodes`/`children` 的局部扫描，连续 `<br>` 最多保留两个，`pre/code` 仅折叠 run 不删除 spacer；`tests/contract/strip-extra-br-normalize-stage.test.ts` 锁定无全树 `<br>` 扫描、无旧 `consecutiveBrs` 状态及行为边界；本批通过 12/12 定向 JSDOM contract。
 - subscript/superscript：待补 fixture、行为矩阵和 capability report。
 
 验收：静态零可达搜索、contract/golden、typecheck、全量测试、Node/JSDOM、CLI/website integration、package/release smoke 和文档链接检查全部通过。正常候选版本 rollback drill 继续保留，不属于迁移材料。

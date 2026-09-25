@@ -46,6 +46,13 @@ describe('RFC-6201 Story C — normalize br cleanup boundary contract', () => {
 		expect(standardizeSource).not.toContain('stripExtraBrElements = stripExtraBrElements');
 	});
 
+	test('fail-closed: br cleanup no longer uses the legacy global tag scan', () => {
+		const cleanupSource = readFileSync(cleanupPath, 'utf8');
+		expect(cleanupSource).not.toContain("getElementsByTagName('br')");
+		expect(cleanupSource).not.toContain('consecutiveBrs');
+		expect(cleanupSource).not.toContain('algorithm itself is unchanged');
+	});
+
 	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
 		const offenders: string[] = [];
 		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {
