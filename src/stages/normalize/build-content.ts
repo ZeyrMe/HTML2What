@@ -178,14 +178,11 @@ function normalizeGmailCommentContent(root: BridgeQueryRoot): void {
 }
 
 /**
- * RFC-6201 Story D batch 4: pure-text `<sub>`/`<sup>` no longer degrade to
- * legacy Markdown placeholder tokens. The closed-set inline kinds
- * `subscript`/`superscript` (standard DOM adapter → Profile canonicalizer)
- * carry the semantics, so canonical `read` + `exportDocument(html)` round-trip
- * the tags instead of leaking `%%DEFSUB%%`-style tokens. The legacy Markdown
- * bridge keeps no sub/sup restorations; Markdown exporters declare their own
- * explicit degradation (raw inline HTML for CommonMark/GFM, `~`/`^` for
- * Obsidian, collapsed text for plain text) with stable diagnostics.
+ * RFC-6201 Story D batch 4: the closed-set inline kinds
+ * `subscript`/`superscript` (standard DOM adapter -> Profile canonicalizer)
+ * carry the semantics. Canonical `read` plus `exportDocument` therefore
+ * round-trips these elements, while each exporter owns any explicit loss
+ * policy and diagnostics for formats that cannot represent them.
  */
 
 /** Metadata claims the bridge can lift from a `DefuddleResponse`-shaped bag. */
