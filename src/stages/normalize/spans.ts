@@ -15,10 +15,34 @@ const DATA_AS_ALLOWED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 
  * `standardizeDropCaps` in a subsequent batch. Behavior and DOM operations
  * are unchanged; this module owns the passes
  * that turn semantic span markers into real elements. The module-level
- * `_debug` flag was replaced by an explicit `debug` parameter at the move;
- * the algorithms themselves are unchanged in this move — replacing them is
- * left for later RFC-6201 work.
+ * `_debug` flag was replaced by an explicit `debug` parameter at the move.
+ * RFC-6201 Story C algorithm replacement: `convertDataAsSpans` and
+ * `convertBlockSpans` now collect candidates via the module-private
+ * preorder `collectDescendantSpans` walk instead of `querySelectorAll`;
+ * matching, transfer, counting, and debug semantics are unchanged.
  */
+
+/**
+ * Module-private candidate collector: gathers descendant <span> elements of
+ * `root` in document (preorder) order via an explicit local walk. The root
+ * itself is never collected, and non-element children are skipped.
+ */
+function collectDescendantSpans(root: Element): Element[] {
+	const spans: Element[] = [];
+	const visit = (node: Element): void => {
+		for (const child of Array.from(node.childNodes)) {
+			if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
+				const childEl = child as Element;
+				if (childEl.localName === 'span') {
+					spans.push(childEl);
+				}
+				visit(childEl);
+			}
+		}
+	};
+	visit(root);
+	return spans;
+}
 
 /**
  * Convert <span data-as="<tag>"> to a real element of that tag.
@@ -28,8 +52,7 @@ const DATA_AS_ALLOWED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 
  */
 export function convertDataAsSpans(element: Element, doc: Document, debug: boolean = false): void {
 	let convertedCount = 0;
-	const spans = Array.from(element.querySelectorAll('span[data-as]'));
-	for (const span of spans) {
+	for (const span of collectDescendantSpans(element)) {
 		if (!span.parentNode) continue;
 		const target = span.getAttribute('data-as')?.toLowerCase();
 		if (!target) continue;
@@ -51,8 +74,7 @@ export function convertDataAsSpans(element: Element, doc: Document, debug: boole
  */
 export function convertBlockSpans(element: Element, doc: Document, debug: boolean = false): void {
 	let convertedCount = 0;
-	const spans = Array.from(element.querySelectorAll('span[class*="block"], span[style*="block"]'));
-	for (const span of spans) {
+	for (const span of collectDescendantSpans(element)) {
 		if (!span.parentNode) continue;
 
 		const isBlock = TW_BLOCK_RE.test(getClassName(span)) ||

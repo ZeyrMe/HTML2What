@@ -60,6 +60,14 @@ describe('RFC-6201 Story C — normalize span conversion boundary contract', () 
 		expect(offenders).toEqual([]);
 	});
 
+	test('fail-closed: span conversions use explicit local recursion instead of root selector scans', () => {
+		const source = readFileSync(spansPath, 'utf8');
+		expect(source).not.toContain("querySelectorAll('span[data-as]')");
+		expect(source).not.toContain("querySelectorAll('span[class*=");
+		expect(source).toContain('childNodes');
+		expect(source).toMatch(/function\s+collect|const\s+collect/);
+	});
+
 	test('fail-closed: standardizeContent passes debug explicitly, step names and order unchanged', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		expect(source).toContain(
@@ -97,6 +105,20 @@ describe('RFC-6201 Story C — normalize span conversion boundary contract', () 
 		expect(root.querySelector('span')).toBeNull();
 		expect(root.querySelector('p')!.textContent).toBe('A');
 		expect(root.querySelector('h2')!.textContent).toBe('B');
+	});
+
+	test('behavior: the injected roots themselves are preserved', () => {
+		const dataDocument = parseDocument('<span id="data-root" data-as="p">root</span>');
+		const dataRoot = dataDocument.getElementById('data-root')!;
+		convertDataAsSpans(dataRoot, dataDocument);
+		expect(dataRoot.isConnected).toBe(true);
+		expect(dataRoot.tagName.toLowerCase()).toBe('span');
+
+		const blockDocument = parseDocument('<span id="block-root" class="block">root</span>');
+		const blockRoot = blockDocument.getElementById('block-root')!;
+		convertBlockSpans(blockRoot, blockDocument);
+		expect(blockRoot.isConnected).toBe(true);
+		expect(blockRoot.tagName.toLowerCase()).toBe('span');
 	});
 
 	test('behavior: data-as target is matched case-insensitively', () => {
