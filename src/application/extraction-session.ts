@@ -32,14 +32,13 @@ import {
 	MOBILE_WIDTH,
 	HIDDEN_EXACT_SKIP_SELECTOR
 } from '../constants';
-import { normalizeExtractorOutput } from '../stages/normalize/pipeline';
-import { resolveRelativeUrls } from '../stages/normalize/urls';
+import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
 import { getElementSelector } from '../stages/find/locate';
 import { findElementBySchemaText } from '../stages/find/schema';
 import { findSmallImages } from '../removals/small-images';
 import { countWords, countHtmlWords } from '../utils';
-import { parseHTML, serializeHTML, decodeHTMLEntities } from '../utils/dom';
+import { decodeHTMLEntities } from '../utils/dom';
 import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { isRecord } from '../utils/unknown';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
@@ -453,7 +452,7 @@ export class ExtractionSession {
 				return this.runAttemptCanonical({ contentSelector: selector });
 			} else {
 				this._log('Using schema.org text as content (DOM element not found)');
-				const safeSchemaHtml = this._sanitizeExtractorHtml(schemaText);
+				const safeSchemaHtml = sanitizeExtractorHtml(this.doc, schemaText, this.options.url, this.debug);
 				return {
 					...incumbent,
 					contentHtml: safeSchemaHtml,
@@ -492,7 +491,12 @@ export class ExtractionSession {
 			this._metaTags = pageMetaTags;
 			const metadata = this._metadata ?? MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
 			this._metadata = metadata;
-			const contentHtml = this._sanitizeExtractorHtml(execution.contentHtml);
+			const contentHtml = sanitizeExtractorHtml(
+				this.doc,
+				execution.contentHtml,
+				this.options.url,
+				this.debug
+			);
 			const variables = this.getExtractorVariables(execution.variables);
 			return {
 				contentHtml,
@@ -749,7 +753,12 @@ export class ExtractionSession {
 		metadata: ExtractionMetadataSnapshot,
 		startTime: number,
 	): CanonicalStageExport {
-		const sanitizedContentHtml = this._sanitizeExtractorHtml(contentHtml);
+		const sanitizedContentHtml = sanitizeExtractorHtml(
+			this.doc,
+			contentHtml,
+			this.options.url,
+			this.debug
+		);
 		const customVariables = this.getExtractorVariables(variables);
 		return {
 			contentHtml: sanitizedContentHtml,
@@ -768,39 +777,6 @@ export class ExtractionSession {
 				parseMs: Math.round(Date.now() - startTime),
 			},
 		};
-	}
-
-	/**
-	 * Sanitize and finalize HTML produced by site extractors.
-	 *
-	 * Extractors build their output from template-literal strings, so unlike the
-	 * main pipeline their output never passes through the DOM-based attribute
-	 * sanitizer. Attacker-controlled attribute values (e.g. an image `alt` or
-	 * `src` read straight off the page) could otherwise close an attribute and
-	 * inject an event handler or a `javascript:` URL. Parsing the output into a
-	 * DOM and running the same `stripUnsafeElements` pass used elsewhere
-	 * neutralizes any such injection regardless of which extractor produced it.
-	 *
-	 * Relative-URL resolution runs on the same parsed DOM so extractor output is
-	 * parsed and serialized only once (resolveRelativeUrls no-ops without a URL).
-	 *
-	 * Extractors lift message and comment bodies straight out of the page, so the
-	 * result also needs the cleanup the main pipeline gets from normalizeContent
-	 * (attribute stripping and empty-spacer removal). normalizeExtractorOutput
-	 * applies the subset of those steps that fits already-built markup.
-	 *
-	 * It runs after the passes above so they still see `href`/`src`/`srcdoc` intact,
-	 * and after resolveRelativeUrls so no element is dropped before its URLs are
-	 * rewritten.
-	 */
-	private _sanitizeExtractorHtml(html: string): string {
-		if (!html) return html;
-		const container = this.doc.createElement('div');
-		container.appendChild(parseHTML(this.doc, html));
-		stripUnsafeElements(container);
-		resolveRelativeUrls(container, this.doc, this.options.url || this.doc.URL);
-		normalizeExtractorOutput(container, this.debug);
-		return serializeHTML(container);
 	}
 
 	/**

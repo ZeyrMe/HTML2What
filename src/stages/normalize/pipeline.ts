@@ -32,7 +32,7 @@ let _debug = false;
 /**
  * Cleanup pass for HTML built by a site extractor.
  *
- * Extractor output skips normalizeContent entirely (see _sanitizeExtractorHtml),
+ * Extractor output skips normalizeContent entirely (see sanitizeExtractorHtml),
  * so without this it keeps everything the site put there: every `style`, `class`,
  * and `id` lifted along with the message body, plus the `<div><br></div>` spacers
  * rich-text composers emit for a paragraph break. A Gmail thread arrives as a stack

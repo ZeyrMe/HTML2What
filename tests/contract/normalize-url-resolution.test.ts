@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { join } from 'node:path';
 import type { StageHost } from '../../src/stages/ports';
 import { resolveRelativeUrls } from '../../src/stages/normalize/urls';
 import { parseDocument } from '../helpers';
@@ -107,8 +108,16 @@ describe('RFC-6201 normalize URL resolution family', () => {
 
 	test('fail-closed: the extraction session no longer defines a resolveRelativeUrls method', () => {
 		const session = readFileSync(sessionPath, 'utf8');
-		expect(session).toContain("from '../stages/normalize/urls'");
 		expect(session).not.toMatch(/^\tresolveRelativeUrls\(/m);
 		expect(session).not.toContain('this.resolveRelativeUrls(');
+		expect(session).not.toContain("from '../stages/normalize/urls'");
+		// URL resolution for extractor output now lives in the normalize-stage
+		// extractor-output module, injected with the effective URL explicitly.
+		const extractorOutput = readFileSync(
+			join(repoRoot, 'src/stages/normalize/extractor-output.ts'),
+			'utf8'
+		);
+		expect(extractorOutput).toContain("from './urls'");
+		expect(extractorOutput).toContain('resolveRelativeUrls(container, doc, effectiveUrl || doc.URL)');
 	});
 });
