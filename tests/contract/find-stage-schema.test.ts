@@ -142,10 +142,15 @@ describe('RFC-6201 find-stage schema.org text family', () => {
 	});
 
 	test('wiring: ports, session, and application route through the new module', () => {
+		// RFC-6201 Story C increment: the schema calls moved verbatim into the
+		// find-stage locate-content module; ports routes through that boundary.
 		const ports = src('../../src/stages/ports.ts');
-		expect(ports).toContain("from './find/schema'");
-		expect(ports).toContain('getSchemaText(pipeline.schemaOrgData)');
-		expect(ports).toContain('findElementBySchemaText(pipeline.clone.body, schemaText)');
+		expect(ports).toContain("from './find/locate-content'");
+		expect(ports).not.toContain("from './find/schema'");
+		const locateContent = src('../../src/stages/find/locate-content.ts');
+		expect(locateContent).toContain("from './schema'");
+		expect(locateContent).toContain('getSchemaText(input.schemaOrgData)');
+		expect(locateContent).toContain('findElementBySchemaText(input.clone.body, schemaText)');
 		expect(ports).not.toContain('_getSchemaText');
 		expect(ports).not.toContain('_findElementBySchemaText');
 

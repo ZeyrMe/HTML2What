@@ -48,8 +48,8 @@ import {
 	type StageSourceReference
 } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
-import { findMainContent, getElementSelector } from './find/locate';
-import { findElementBySchemaText, getSchemaText } from './find/schema';
+import { locateMainContentElement } from './find/locate-content';
+import { getElementSelector } from './find/locate';
 import { standardizeFootnotes } from './normalize/footnotes';
 import { recoverMathFamily } from './recover/math';
 import { recoverCodeFamily } from './recover/code';
@@ -155,43 +155,20 @@ export function createStagePorts(
 
 	const find: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['find'] = {
 		run: (pipeline) => {
-			// Find main content
-			const mainContent = pipeline.profileStep('findMainContent', (): Element | null => {
-				let found: Element | null = null;
-				if (pipeline.options.contentSelector) {
-					found = pipeline.clone.querySelector(pipeline.options.contentSelector);
-					input.log('Using contentSelector:', pipeline.options.contentSelector, found ? 'found' : 'not found');
-				}
-				if (!found) {
-					found = findMainContent(pipeline.clone, {
-						debug: host.debug,
-						log: (...args) => input.log(...args)
-					});
-				}
-
-				// If the selected element is inside defuddle extractor output,
-				// expand to the whole container so post + comments stay together.
-				if (found) {
-					const defuddleAncestor = found.closest('[data-defuddle]');
-					if (defuddleAncestor) {
-						found = defuddleAncestor;
-					}
-				}
-
-				// If we fell back to <body>, try using schema.org articleBody/text
-				// to find a more specific content element within the DOM.
-				if (found && found.tagName.toLowerCase() === 'body') {
-					const schemaText = getSchemaText(pipeline.schemaOrgData);
-					if (schemaText) {
-						const schemaContent = findElementBySchemaText(pipeline.clone.body, schemaText);
-						if (schemaContent) {
-							input.log('Found content element via schema.org text');
-							found = schemaContent;
-						}
-					}
-				}
-				return found;
-			});
+			// Find main content. The locate sequence (contentSelector query,
+			// scored fallback, data-defuddle expansion, schema.org text
+			// refinement) is owned by the find-stage module
+			// src/stages/find/locate-content.ts (RFC-6201 Story C increment);
+			// this adapter only wires the canonical LocatedContent contract.
+			const mainContent = pipeline.profileStep('findMainContent', (): Element | null =>
+				locateMainContentElement({
+					clone: pipeline.clone,
+					contentSelector: pipeline.options.contentSelector,
+					schemaOrgData: pipeline.schemaOrgData,
+					debug: host.debug,
+					log: (...args) => input.log(...args)
+				})
+			);
 
 			return createLocatedContent(
 				{

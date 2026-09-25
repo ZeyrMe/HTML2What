@@ -10,6 +10,7 @@ const portsPath = `${repoRoot}/src/stages/ports.ts`;
 const pipelinePath = `${repoRoot}/src/stages/normalize/pipeline.ts`;
 const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
 const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
+const locateContentPath = `${repoRoot}/src/stages/find/locate-content.ts`;
 
 // Compile-time lock: the remaining StageHost capabilities stay in place
 // after the normalizeContent forwarding capability was retired (ports now
@@ -88,9 +89,13 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 	test('ownership: PipelineAttemptInput declares the explicit log port; ports log through input.log', () => {
 		const portsSource = readFileSync(portsPath, 'utf8');
 		expect(portsSource).toContain('readonly log: (...args: unknown[]) => void;');
-		expect(portsSource).toContain("input.log('Using contentSelector:'");
 		expect(portsSource).toContain('log: (...args) => input.log(...args)');
-		expect(portsSource).toContain("input.log('Found content element via schema.org text')");
+		// RFC-6201 Story C increment: the locate sequence (with its historical
+		// log calls) moved verbatim into the find-stage module; the log calls
+		// now live there, still routed through the injected attempt log port.
+		const locateContentSource = readFileSync(locateContentPath, 'utf8');
+		expect(locateContentSource).toContain("input.log('Using contentSelector:'");
+		expect(locateContentSource).toContain("input.log('Found content element via schema.org text')");
 	});
 
 	test('fail-closed: normalize stage calls the pipeline function directly with unchanged parameter wiring', () => {
