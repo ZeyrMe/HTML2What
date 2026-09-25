@@ -13,7 +13,7 @@
 - package exports 为 `.`、`./browser`、`./node`、`./hardfork`；公共入口为 `read` / `exportDocument`（现役宿主消费 `src/hard-fork/*`）。
 - 旧模块已删除并经 fail-closed 测试锁定：`src/defuddle.ts`、`src/standardize.ts`、旧 `src/stages/normalize/pipeline.ts`（现役 normalize 编排归 `src/stages/normalize/stage.ts`）、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`（现为 `src/sources/execution.ts`）、`src/sources/extractor-adapter.ts`、`src/removals/{metadata-block,hidden,selectors,content-patterns,scoring,small-images}.ts`（已迁入对应 stage 边界）。
 - 状态决策：P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`；RFC-5304 保持 `implemented`；P2.4 / P5.1 及 RFC-2401 / RFC-4401 / RFC-4406 / RFC-5102 / RFC-5103 / RFC-5303 保持 `superseded`（仅历史证据）；merge / deferred 线不作为独立执行线。
-- 证据数字：2026-09-26 独立 Node 全量为 **264 个测试文件 / 2081 个测试通过**；callout local-walk + handler contract 在 Node/JSDOM 各 14/14，release-drill 集成测试 6/6。JSDOM 全量仍有 9 个既有失败，明细只在[现役审计快照](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)维护，不称双后端全绿。更早的全量计数均为历史批次。
+- 证据数字只引用[现役审计快照](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)，本 Story 不复制全量测试计数；局部批次若未重跑全量，必须在 RFC-6201 与审计快照中明确标为 pending。JSDOM 全量仍有既有失败，不称双后端全绿；更早的全量计数均为历史批次。
 - 最新核对范围截至当前工作树：normalize 局部遍历替换已覆盖 trailing-heading、SVG、tables、heading title/nav 和 special-link heading detection；剩余算法、fixture/golden 和 JSDOM 全量既有失败仍归 RFC-6201 Story C/D。
 
 ## Story B：漂移修正与链接验证
@@ -43,7 +43,7 @@
 - ExtractionSession 内部拆解收尾：session 主体虽已大量抽出为 `src/application/canonical-*.ts` helpers，attempt/retry 的 legacy 语义仍待拆解为显式 policy；`src/stages/ports.ts` 仍是 legacy DOM 步骤的接线层。CLI/website 宿主入口统一已完成，不再是 pending 项。
 - 五阶段 ports 内其余 legacy DOM 算法：find 的 scoring 兑底后续、recover 其余 family，以及 normalize 各模块的算法本体替换（当前多为边界迁移而非算法替换）；filter 五类实现及 content-boundary 均已归属 `src/stages/filter/`。
 - recover family 局部遍历：media、code、math、callout、footnote 已完成 local-walk contract；其余 recover family 仍待迁移。
-- normalize-stage 算法本体替换（`src/stages/normalize/stage.ts` 已吸收编排，旧 `src/stages/normalize/pipeline.ts` 已删除；trailing-heading collection 本轮已完成局部遍历替换）。
+- normalize-stage 算法本体替换（`src/stages/normalize/stage.ts` 已吸收编排，旧 `src/stages/normalize/pipeline.ts` 已删除；trailing-heading、picture/image candidate/caption 与 cover-image helper 已完成局部遍历替换，剩余算法和全量回归状态以现役审计快照为准）。
 - 剩余 legacy tests / fixtures 迁移（Story D 第 4 批未完成部分）。
 - subscript/superscript 的 fixture/golden、行为矩阵与 capability report 验收。
 

@@ -34,7 +34,7 @@ RFC-6201 是唯一执行 RFC。所有剩余代码迁移工作（ExtractionSessio
 
 ### 2.4 证据数字与入口的核对纪律
 
-- 全量回归数字与跨 DOM 后端差异只在[现役审计快照](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)维护；2026-09-26 最新独立 `npm test` 为 **264 个测试文件 / 2081 个测试全部通过**。该轮另有 callout local-walk + handler contract 在 Node/JSDOM 各 14/14、release drill 6/6 通过；JSDOM 全量的 9 项既有失败仍列为 pending，不能折算成双后端全绿。历史数字不再在本治理 RFC 中平行维护。
+- 全量回归数字与跨 DOM 后端差异只在[现役审计快照](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)维护；本治理 RFC 不复制任何批次计数。最近的局部遍历批次只更新 RFC-6201 与现役审计快照，若某批未重跑全量，必须明确标为 pending；JSDOM 全量的既有失败不能折算成双后端全绿。历史数字不再在本治理 RFC 中平行维护。
 - README / CLAUDE.md / 三个 docs 索引不得引用已删除模块（`src/defuddle.ts`、`src/standardize.ts`、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`、`src/sources/extractor-adapter.ts` 等）作为现役事实。
 - 旧线文档明确标注为历史证据；不删除任何历史文件。
 
