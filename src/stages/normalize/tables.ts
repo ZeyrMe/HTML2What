@@ -12,6 +12,14 @@ import { isDirectTableChild } from '../../utils/dom';
  * (removal first, then unwrap), and the combined processed-count/debug
  * semantics (`Converted embedded elements:`) are unchanged from the legacy
  * body; only the module ownership moved.
+ *
+ * RFC-6201 Story C bounded task: the legacy root-wide
+ * `querySelector`/`querySelectorAll(:scope)` scans were replaced with
+ * explicit root-scoped, document-order child traversal and local
+ * tag/attribute checks. The traversal semantics are preserved exactly:
+ * the passed-in root itself is never matched (only descendants, as with
+ * the original selectors), descendant collections are document-ordered
+ * snapshots, and nested-table isolation is unchanged.
  */
 export function standardizeTables(element: Element, doc: Document, debug: boolean = false): void {
 	let processedCount = 0;
@@ -20,18 +28,83 @@ export function standardizeTables(element: Element, doc: Document, debug: boolea
 	logDebug(debug, 'Converted embedded elements:', processedCount);
 }
 
+const TABLE_TAGS = new Set(['table']);
+const CELL_TAGS = new Set(['td', 'th']);
+const ROW_TAGS = new Set(['tr']);
+const MEDIA_TAGS = new Set(['img', 'picture', 'video', 'audio', 'iframe', 'svg', 'math']);
+const STRUCTURE_HINT_TAGS = new Set(['thead', 'tfoot', 'th', 'caption']);
+
+/**
+ * Module-private helper: collect descendant elements (never the root itself)
+ * whose localName is in `tags`, in document order. Replaces root-wide
+ * `querySelectorAll` scans so linkedom/JSDOM selector quirks cannot leak
+ * into the table family algorithm.
+ */
+function collectDescendants(root: Element, tags: Set<string>): Element[] {
+	const result: Element[] = [];
+	const visit = (parent: Element): void => {
+		for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
+			if (tags.has(child.localName)) result.push(child);
+			visit(child);
+		}
+	};
+	visit(root);
+	return result;
+}
+
+/**
+ * Module-private helper: check whether any strict descendant of `root` has a
+ * localName in `tags`. Early-exit replacement for `querySelector(tagList)`.
+ */
+function subtreeHasTag(root: Element, tags: Set<string>): boolean {
+	const has = (parent: Element): boolean => {
+		for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
+			if (tags.has(child.localName)) return true;
+			if (has(child)) return true;
+		}
+		return false;
+	};
+	return has(root);
+}
+
+/**
+ * Module-private helper: collect the direct structural cells of a table —
+ * exactly the elements matched by `:scope > tbody > tr > td, :scope > tr > td`
+ * — in document order. Only TD cells; TH is not part of this structural
+ * selector. Nested tables are naturally excluded because only the strict
+ * table > (tbody >) tr > td chain is walked.
+ */
+function collectDirectStructuralCells(table: Element): Element[] {
+	const cells: Element[] = [];
+	for (let section = table.firstElementChild; section; section = section.nextElementSibling) {
+		if (section.localName === 'tbody') {
+			for (let row = section.firstElementChild; row; row = row.nextElementSibling) {
+				if (row.localName !== 'tr') continue;
+				for (let cell = row.firstElementChild; cell; cell = cell.nextElementSibling) {
+					if (cell.localName === 'td') cells.push(cell);
+				}
+			}
+		} else if (section.localName === 'tr') {
+			for (let cell = section.firstElementChild; cell; cell = cell.nextElementSibling) {
+				if (cell.localName === 'td') cells.push(cell);
+			}
+		}
+	}
+	return cells;
+}
+
 /**
  * Remove tables whose cells carry no meaningful text and no media in any
  * cell. Migrated verbatim from the `standardizeElements` body.
  */
 function removeEmptyTables(element: Element): number {
 	let count = 0;
-	for (const table of Array.from(element.querySelectorAll('table'))) {
+	for (const table of collectDescendants(element, TABLE_TAGS)) {
 		if (!table.parentNode) continue;
-		const cells = table.querySelectorAll('td, th');
+		const cells = collectDescendants(table, CELL_TAGS);
 		if (cells.length > 0
-			&& Array.from(cells).every(cell => !(cell.textContent || '').trim())
-			&& !table.querySelector('img, picture, video, audio, iframe, svg, math')) {
+			&& cells.every(cell => !(cell.textContent || '').trim())
+			&& !subtreeHasTag(table, MEDIA_TAGS)) {
 			table.remove();
 			count++;
 		}
@@ -47,17 +120,17 @@ function removeEmptyTables(element: Element): number {
  */
 function unwrapSingleColumnTables(element: Element, doc: Document): number {
 	let count = 0;
-	const tables = Array.from(element.querySelectorAll('table'));
+	const tables = collectDescendants(element, TABLE_TAGS);
 	tables.forEach(table => {
 		if (!table.parentNode) return;
 
-		const directCells = Array.from(table.querySelectorAll('td, th'))
+		const directCells = collectDescendants(table, CELL_TAGS)
 			.filter(cell => isDirectTableChild(cell, table));
 
 		// Skip data tables that have direct header cells
 		if (directCells.some(cell => cell.tagName === 'TH')) return;
 
-		const directRows = Array.from(table.querySelectorAll('tr'))
+		const directRows = collectDescendants(table, ROW_TAGS)
 			.filter(row => isDirectTableChild(row, table));
 		if (directRows.length === 0) return;
 
@@ -88,23 +161,26 @@ function unwrapSingleColumnTables(element: Element, doc: Document): number {
  * non-empty cell (e.g. a TOC cell was emptied). If that cell holds a
  * single block element, the table is just a layout wrapper and should be
  * unwrapped. Tables with explicit structure hints (thead/tfoot/th/caption)
- * are data tables and are skipped; only direct cells are checked to avoid
- * matching nested tables. The module-level `_debug` flag was replaced by
- * an explicit `debug` parameter at the move; the algorithm itself is
- * unchanged in this move; replacing it is left for later RFC-6201 work.
+ * are data tables and are skipped; only direct structural cells are
+ * checked to avoid matching nested tables. The module-level `_debug` flag
+ * was replaced by an explicit `debug` parameter at the move; the algorithm
+ * itself is unchanged in this move; replacing it is left for later
+ * RFC-6201 work.
  */
 export function unwrapLayoutTables(element: Element, debug: boolean = false): void {
-	const tables = Array.from(element.querySelectorAll('table'));
+	const tables = collectDescendants(element, TABLE_TAGS);
 	let count = 0;
 
 	for (const table of tables) {
 		if (!table.parentNode) continue;
 
-		// Skip data tables with explicit structure hints
-		if (table.querySelector('thead, tfoot, th, caption')) continue;
+		// Skip data tables with explicit structure hints (replaces the
+		// table.querySelector('thead, tfoot, th, caption') scan with a local
+		// subtree tag check; same tag set, same skip semantics)
+		if (subtreeHasTag(table, STRUCTURE_HINT_TAGS)) continue;
 
-		// Only check direct cells to avoid matching nested tables
-		const cells = Array.from(table.querySelectorAll(':scope > tbody > tr > td, :scope > tr > td'));
+		// Only check direct structural cells to avoid matching nested tables
+		const cells = collectDirectStructuralCells(table);
 		const nonEmptyCells = cells.filter(td => td.textContent?.trim());
 
 		if (nonEmptyCells.length !== 1) continue;

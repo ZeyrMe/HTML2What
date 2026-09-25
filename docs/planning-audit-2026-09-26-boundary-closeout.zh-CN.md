@@ -25,7 +25,8 @@
 - schema.org fallback 执行契约已收口（提交 `795e540`）：审计确认无 session 决策/递归/状态泄漏，唯一残留漂移——`AttemptSummary.override` 误报冻结空 override——已由 DOM-free `SchemaOrgFallbackOutcome`（仅携带实际 `retryOverride`）修复，并由 `tests/contract/schema-org-fallback-host.test.ts` 与 `tests/contract/rfc-6201-canonical-attempt-policy.test.ts` 锁定。
 - normalize URL resolution family（`src/stages/normalize/urls.ts` 的 href/src/srcset/poster 收集与 `<base href>` 查找）已由 root-scoped 局部遍历替换 selector 扫描并提交 `3ae6a4e`，行为逐项保持，由 `tests/contract/normalize-url-resolution.test.ts`（14/14）锁定。
 - normalize SVG family（`src/stages/normalize/svg.ts`）已将 SVG root、descendant、style 和 non-rendered ancestor 扫描改为显式局部遍历，保留 SVG/defs/clipPath/mask/pattern/marker 隔离和 fallback 行为，由 `tests/contract/resolve-svg-colors-normalize-stage.test.ts` Node/JSDOM 14/14 锁定。
-- 当前 Node 全量回归基线为 `264 个测试文件 / 2073 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
+- normalize tables family（`src/stages/normalize/tables.ts`）已将 table/cell/media/structure 扫描改为显式 root-scoped 局部遍历，保留 root exclusion、document order、nested-table 隔离、remove-before-unwrap、processedCount 和幂等语义；`standardize-tables-normalize-stage.test.ts` 与 `unwrap-layout-tables-normalize-stage.test.ts` 在 Node/JSDOM 独立验收 25/25。
+- 本轮 Node 全量回归为 `264 个测试文件 / 2076 个测试`；release-drill 集成测试独立复跑 6/6，`release:check`、typecheck 与静态 lint 全部通过。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
 
 ### 1.2 规划命运归档

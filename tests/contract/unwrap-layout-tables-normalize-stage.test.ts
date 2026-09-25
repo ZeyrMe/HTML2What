@@ -84,6 +84,23 @@ describe('RFC-6201 Story C — normalize layout-table unwrap boundary contract',
 		expect(root.querySelector('p')!.textContent).toBe('content');
 	});
 
+	test('behavior: supplied root itself is excluded from layout-table traversal', () => {
+		const document = parseDocument(
+			'<div id="outer"><table id="target"><tr><td><p>content</p></td></tr></table>' +
+			'<table id="sibling"><tr><td><p>sibling</p></td></tr></table></div>'
+		);
+		const target = document.getElementById('target')!;
+		unwrapLayoutTables(target);
+		expect(document.getElementById('target')).not.toBeNull();
+		expect(document.getElementById('sibling')).not.toBeNull();
+
+		const wrapper = document.createElement('div');
+		wrapper.innerHTML = '<table><tr><td><p>content</p></td></tr></table>';
+		unwrapLayoutTables(wrapper);
+		expect(wrapper.querySelector('table')).toBeNull();
+		expect(wrapper.querySelector('p')?.textContent).toBe('content');
+	});
+
 	test('behavior: layout table without tbody (direct rows) is also unwrapped', () => {
 		const document = parseDocument(
 			'<div id="root"><table><tbody><tr><td><blockquote>q</blockquote></td></tr></tbody></table></div>'

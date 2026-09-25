@@ -32,6 +32,15 @@ describe('RFC-6201 incremental batch — legacy table standardization boundary c
 		expect(tablesSource).toContain('isDirectTableChild');
 	});
 
+	test('fail-closed: table traversal has no executable root-wide selector calls', () => {
+		const source = readFileSync(tablesPath, 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/\/\/.*$/gm, '');
+		expect(source).not.toMatch(/\.\s*querySelector(?:All)?\s*\(/);
+		expect(source).not.toMatch(/\.\s*closest\s*\(/);
+		expect(source).not.toContain(':scope');
+	});
+
 	test('fail-closed: pipeline wires standardizeTables at the old standardizeElements body point', () => {
 		const source = readFileSync(pipelinePath, 'utf8');
 		expect(source).toContain(
@@ -96,6 +105,26 @@ describe('RFC-6201 incremental batch — legacy table standardization boundary c
 		standardizeTables(root, document);
 		expect(root.querySelector('table')).toBeNull();
 		expect(root.textContent).toBe('');
+	});
+
+	test('behavior: supplied root excludes itself and isolates sibling tables', () => {
+		const document = parseDocument(
+			'<div id="outer"><table id="target"><tr><td></td></tr></table>' +
+			'<table id="sibling"><tr><td></td></tr></table></div>'
+		);
+		const target = document.getElementById('target')!;
+		standardizeTables(target, document);
+		// The table root itself is not a descendant match, and the sibling is
+		// outside the supplied root. Both must remain untouched.
+		expect(document.getElementById('target')).not.toBeNull();
+		expect(document.getElementById('sibling')).not.toBeNull();
+
+		const wrapper = document.createElement('div');
+		wrapper.innerHTML = '<table><tr><td></td></tr></table>';
+		const nested = wrapper.firstElementChild!;
+		standardizeTables(wrapper, document);
+		expect(wrapper.querySelector('table')).toBeNull();
+		expect(nested.parentNode).toBeNull();
 	});
 
 	test('behavior: nested table cells are not matched by the direct-child unwrap', () => {
