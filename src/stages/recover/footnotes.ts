@@ -73,15 +73,25 @@ export interface FootnoteRecoveryStats {
 function recoverLatexmlFootnoteMarks(root: Element, doc: Document): number {
 	let processedCount = 0;
 
-	const noteOuters = Array.from(root.querySelectorAll('span.ltx_note_outer'));
+	const noteOuters = collectDescendantElements(
+		root,
+		el => el.localName === 'span' && hasClassToken(el, 'ltx_note_outer'),
+	);
 	noteOuters.forEach(outer => {
 		outer.remove();
 		processedCount++;
 	});
 
-	const refLinks = Array.from(root.querySelectorAll('a.ltx_ref'));
+	const refLinks = collectDescendantElements(
+		root,
+		el => el.localName === 'a' && hasClassToken(el, 'ltx_ref'),
+	);
 	refLinks.forEach(link => {
-		const refTag = link.querySelector('span.ltx_ref_tag, span.ltx_text.ltx_ref_tag');
+		const refTag = findDescendantElement(
+			link,
+			el =>
+				el.localName === 'span' && hasClassToken(el, 'ltx_ref_tag'),
+		);
 		if (refTag) {
 			// Replace the link with just the text content
 			const text = doc.createTextNode(link.textContent || '');
@@ -91,6 +101,45 @@ function recoverLatexmlFootnoteMarks(root: Element, doc: Document): number {
 	});
 
 	return processedCount;
+}
+
+/**
+ * RFC-6201 Story C — local `childNodes` recursion helpers.
+ *
+ * The recover family must not rely on root-wide `querySelectorAll`
+ * scans for per-candidate collection; these private walkers collect or
+ * match descendant elements via `childNodes` recursion only, in document
+ * (pre-)order. They work identically on detached roots.
+ */
+function collectDescendantElements(
+	node: Node,
+	matches: (el: Element) => boolean,
+	out: Element[] = [],
+): Element[] {
+	for (const child of Array.from(node.childNodes)) {
+		if (child.nodeType === 1) {
+			const el = child as Element;
+			if (matches(el)) out.push(el);
+			collectDescendantElements(el, matches, out);
+		}
+	}
+	return out;
+}
+
+function findDescendantElement(node: Node, matches: (el: Element) => boolean): Element | null {
+	for (const child of Array.from(node.childNodes)) {
+		if (child.nodeType === 1) {
+			const el = child as Element;
+			if (matches(el)) return el;
+			const found = findDescendantElement(el, matches);
+			if (found) return found;
+		}
+	}
+	return null;
+}
+
+function hasClassToken(el: Element, token: string): boolean {
+	return el.classList.contains(token);
 }
 
 /**
@@ -148,14 +197,27 @@ export function adoptExternalFootnotes(mainContent: Element, root: Document | El
 	if (body.ownerDocument !== mainContent.ownerDocument) return false;
 
 	let adopted = false;
-	body.querySelectorAll('div, section, aside').forEach((el: Element) => {
+	const candidates = collectDescendantElements(
+		body,
+		el => el.localName === 'div' || el.localName === 'section' || el.localName === 'aside',
+	);
+	candidates.forEach(el => {
 		const className = getClassName(el);
 		const id = el.id || '';
 		if (!/footnote/i.test(className) && !/footnote/i.test(id)) return;
 
 		if (mainContent.contains(el) || el.contains(mainContent)) return;
 
-		const heading = el.querySelector('h1, h2, h3, h4, h5, h6');
+		const heading = findDescendantElement(
+			el,
+			h =>
+				h.localName === 'h1' ||
+				h.localName === 'h2' ||
+				h.localName === 'h3' ||
+				h.localName === 'h4' ||
+				h.localName === 'h5' ||
+				h.localName === 'h6',
+		);
 		if (!heading || !FOOTNOTE_SECTION_RE.test(heading.textContent?.trim() || '')) return;
 
 		mainContent.appendChild(el);
