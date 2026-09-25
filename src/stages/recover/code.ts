@@ -32,6 +32,49 @@ import type { HandlerContext } from '../../handlers/contracts';
 import { codeRecoverHandler } from '../../handlers/code/recover-handler';
 import { StandardDomAdapter } from './standard-dom-adapter';
 
+/**
+ * Document-order snapshot of every descendant element of `root` (root
+ * itself excluded), collected by local `childNodes` recursion instead of
+ * a whole-tree `querySelectorAll('*')` scan. Order matches `querySelectorAll`.
+ */
+function descendantElements(root: Element): Element[] {
+	const out: Element[] = [];
+	const visit = (parent: Element): void => {
+		for (const child of Array.from(parent.childNodes)) {
+			if (child.nodeType === 1 /* ELEMENT_NODE */) {
+				const el = child as Element;
+				out.push(el);
+				visit(el);
+			}
+		}
+	};
+	visit(root);
+	return out;
+}
+
+/**
+ * Pre-mutation document-order snapshot matching the legacy `code > pre`
+ * selector: every descendant `<pre>` whose direct parent element is a
+ * `<code>`. Root itself remains excluded, matching the legacy selector
+ * semantics (the root is never its own child).
+ */
+function nestedPreElements(root: Element): Element[] {
+	const out: Element[] = [];
+	const visit = (parent: Element): void => {
+		for (const child of Array.from(parent.childNodes)) {
+			if (child.nodeType === 1 /* ELEMENT_NODE */) {
+				const el = child as Element;
+				if (el.tagName === 'PRE' && parent.tagName === 'CODE') {
+					out.push(el);
+				}
+				visit(el);
+			}
+		}
+	};
+	visit(root);
+	return out;
+}
+
 /** Result of one code recovery pass over the working subtree. */
 export interface CodeRecoveryStats {
 	/** Candidates the handler reported as applied. */
@@ -64,17 +107,16 @@ export function recoverCodeFamily(root: Element, doc: Document): CodeRecoverySta
 	// the canonical handler rebuilds the `<pre>` as a block in its place.
 	// Behavior is unchanged from the legacy normalize branch; idempotent
 	// because the unwrapped `<pre>` no longer matches `code > pre`.
-	Array.from(root.querySelectorAll('code > pre')).forEach(pre => {
+	nestedPreElements(root).forEach(pre => {
 		const outerCode = pre.parentElement;
 		if (!outerCode || outerCode.tagName !== 'CODE') return;
 		outerCode.replaceWith(pre);
 	});
 
-	// `querySelectorAll('*')` excludes the root itself, so seed the walk
-	// with the root: a working-content root that is itself a code candidate
-	// (e.g. a content element that *is* the sole code block) must be handed
-	// to the handler too.
-	const candidates: Element[] = [root, ...Array.from(root.querySelectorAll('*'))];
+	// The walk is seeded with the root itself: a working-content root that is
+	// itself a code candidate (e.g. a content element that *is* the sole code
+	// block) must be handed to the handler too.
+	const candidates: Element[] = [root, ...descendantElements(root)];
 	let processedCount = 0;
 
 	for (const candidate of candidates) {
@@ -100,7 +142,11 @@ export function recoverCodeFamily(root: Element, doc: Document): CodeRecoverySta
 	// the exporter and the normalize adapter consume `data-lang` (and the
 	// legacy `language-*` class survives attribute stripping). Map one onto
 	// the other here — the handler itself never guesses or invents fences.
-	const recovered = Array.from(root.querySelectorAll('pre[data-defuddle-code-language]'));
+	const recovered = descendantElements(root).filter(
+		el =>
+			el.tagName === 'PRE' &&
+			el.getAttribute('data-defuddle-code-language') !== null
+	);
 	for (const pre of recovered) {
 		if (!root.contains(pre)) continue;
 		const language = pre.getAttribute('data-defuddle-code-language');
