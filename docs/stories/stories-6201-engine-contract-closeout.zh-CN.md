@@ -55,6 +55,8 @@
 
 后续 code recover selector 收口批次：`recoverCodeFamily` 的 `closest('template')`、strict-parent `closest('[data-defuddle-code]')` 和每个 recovered `<pre>` 的 `querySelector('code')` 已换成局部祖先链与首个后代 `<code>` 的 document-order 遍历。contract 锁定无执行 selector/`closest`、rootless candidate 的既有 skip 结果、protected ancestor 与首个 nested code 的语言映射。code local-walk、family switch、recover-stage pipeline Node/JSDOM 定向测试 16/16；独立 Node 全量 264 文件/2087 测试通过；JSDOM 全量仍是已知 9 项失败（2077 通过、1 跳过），没有新增失败。
 
+最新 normalize role block/list 批次：`src/stages/normalize/blocks.ts` 中三个 transform 的后代/首个后代查询改为模块私有 `childNodes` 遍历，严格保留 root exclusion、DFS document order、快照后变更、精确 role/class token 与嵌套列表处理；`blockRules.selector` 外层匹配和 dispatch 未改。新增 `tests/contract/block-normalize-stage.test.ts` 的 fail-closed 静态检查与 class-token 回归。block、elements、drop-caps、tables、normalize-pipeline 六个定向 contract 在 Node/JSDOM 各 68/68；typecheck 通过；独立全量 Node 264 文件/2091 测试通过。全量 JSDOM 为 2081 通过、1 跳过、9 项既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring threshold、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项），与已知失败集合相同。五项静态 lint 与 `release:check` 通过；release drill 需在该代码批次后单独重跑。Story C/D 与 P6.1 仍保持 `in-progress`。
+
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 
 ## Story D：旧材料退役与最终基线
