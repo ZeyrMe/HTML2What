@@ -114,12 +114,18 @@ describe('RFC-6201 canonical live measurements', () => {
 			new URL('../../src/application/extraction-session.ts', import.meta.url),
 			'utf8'
 		);
-		// The cache preparation is owned by the helper, not the session body.
-		expect(sessionSource).toContain('resolveCanonicalLiveMeasurements');
+		// The attempt body delegates to the owner helper; cache preparation is
+		// owned by the extracted canonical attempt helper.
+		expect(sessionSource).toContain('executeCanonicalAttempt(');
+		const attemptSource = readFileSync(
+			new URL('../../src/application/canonical-attempt-execution.ts', import.meta.url),
+			'utf8'
+		);
+		expect(attemptSource).toContain('resolveCanonicalLiveMeasurements');
 		expect(sessionSource).not.toMatch(/if \(!this\._mobileStyles\)/);
 		expect(sessionSource).not.toMatch(/if \(!this\._smallImages\)/);
-		// The session still owns the live-source measurement host binding.
-		expect(sessionSource).toContain('evaluateMobileStyles(this.sourceDoc, this.debug)');
-		expect(sessionSource).toContain('findSmallImages(this.sourceDoc, this.debug)');
+		// The application helper owns the live-source measurement host binding.
+		expect(attemptSource).toContain('evaluateMobileStyles(host.getSourceDocument(), host.isDebug())');
+		expect(attemptSource).toContain('findSmallImages(host.getSourceDocument(), host.isDebug())');
 	});
 });

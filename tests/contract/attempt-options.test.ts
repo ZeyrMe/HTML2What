@@ -56,9 +56,13 @@ describe('session delegates selector-stage option adaptation', () => {
 			'utf8',
 		);
 		expect(sessionSource).not.toMatch(/removeLowScoring:\s*false/);
-		// RFC-6201 Story B: the session delegates the whole sync routing (including
-		// the selector-stage rebuild) to the pure helper.
-		expect(sessionSource).toContain('routeSyncSourceExtraction(');
+		// RFC-6201 Story B: the session delegates the whole canonical attempt to
+		// its application helper, which owns sync routing and selector rebuilds.
+		expect(sessionSource).toContain('executeCanonicalAttempt(');
+		expect(readFileSync(
+			fileURLToPath(new URL('../../src/application/canonical-attempt-execution.ts', import.meta.url)),
+			'utf8',
+		)).toContain('routeSyncSourceExtraction(');
 		expect(readFileSync(
 			fileURLToPath(new URL('../../src/application/sync-source-recovery.ts', import.meta.url)),
 			'utf8',

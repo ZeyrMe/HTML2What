@@ -115,7 +115,9 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		expect(session).not.toContain('serializeFallbackBody');
 		expect(session).not.toContain("console.error('Defuddle', 'Error processing document:'");
 		expect(session).not.toMatch(/\bmergeExtractorStageCanonical\(/);
-		expect(session).toContain('recoverCanonicalAttemptError(');
+		expect(session).toContain('executeCanonicalAttempt(');
+		const helper = read('src/application/canonical-attempt-execution.ts');
+		expect(helper).toContain('recoverCanonicalAttemptError(');
 	});
 
 	test('fail-closed: helper exists, is session-free, and not part of the public API', () => {

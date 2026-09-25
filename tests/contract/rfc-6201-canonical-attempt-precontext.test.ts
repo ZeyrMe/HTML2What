@@ -205,15 +205,20 @@ describe('RFC-6201 canonical attempt pre-context', () => {
 			new URL('../../src/application/extraction-session.ts', import.meta.url),
 			'utf8'
 		);
-		// The pre-context preparation is owned by the helper, not the session
-		// attempt body.
-		expect(sessionSource).toContain('resolveCanonicalAttemptPrecontext');
+		// The attempt body delegates to the owner helper; pre-context remains
+		// reachable only through the helper's explicit host bindings.
+		expect(sessionSource).toContain('executeCanonicalAttempt(');
+		const attemptSource = readFileSync(
+			new URL('../../src/application/canonical-attempt-execution.ts', import.meta.url),
+			'utf8'
+		);
+		expect(attemptSource).toContain('resolveCanonicalAttemptPrecontext');
 		expect(sessionSource).not.toMatch(/if \(!this\._metaTags\)/);
 		expect(sessionSource).not.toMatch(/if \(!this\._metadata\)/);
 		expect(sessionSource).not.toMatch(/if \(options\.removeImages\)/);
-		// The session still owns the working-document host bindings.
-		expect(sessionSource).toContain('collectMetaTags(this.doc)');
-		expect(sessionSource).toContain('MetadataExtractor.extract(this.doc, resolvedSchemaOrgData');
-		expect(sessionSource).toContain('removeImages(this.doc)');
+		// The application helper owns the working-document host bindings.
+		expect(attemptSource).toContain('collectMetaTags(host.getWorkingDocument())');
+		expect(attemptSource).toContain('MetadataExtractor.extract(');
+		expect(attemptSource).toContain('removeImages(host.getWorkingDocument())');
 	});
 });

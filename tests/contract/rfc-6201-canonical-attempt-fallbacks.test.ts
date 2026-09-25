@@ -125,10 +125,15 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 
 	test('the session is canonical-only with no legacy projection surface', () => {
 		const source = readFileSync(sessionSourcePath, 'utf8');
+		const attemptSource = readFileSync(
+			fileURLToPath(new URL('../../src/application/canonical-attempt-execution.ts', import.meta.url)),
+			'utf8',
+		);
 		expect(source).toContain('buildEmptyDocumentCanonicalExport');
 		// RFC-6201: the error fallback moved into the application helper; the
-		// session only adapts the host and consumes the branch.
-		expect(source).toContain('recoverCanonicalAttemptError(');
+		// session only adapts the host and delegates the attempt.
+		expect(source).toContain('executeCanonicalAttempt(');
+		expect(attemptSource).toContain('recoverCanonicalAttemptError(');
 		expect(source).not.toContain('buildErrorCanonicalExport');
 		expect(source).not.toContain('serializeFallbackBody');
 		expect(source).not.toContain('countHtmlWords(');

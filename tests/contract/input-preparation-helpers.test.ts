@@ -240,8 +240,9 @@ describe('RFC-6201 input-preparation session routing (source lock)', () => {
 	test('session imports the migrated helper modules instead of owning them', () => {
 		const sessionSource = src(sessionPath);
 		expect(sessionSource).toContain('../core/input/prepare/attribute-casing');
-		expect(sessionSource).toContain('../core/input/prepare/mobile-styles');
-		expect(sessionSource).toContain('../core/input/prepare/remove-images');
+		const attemptSource = src('../../src/application/canonical-attempt-execution.ts');
+		expect(attemptSource).toContain("from '../core/input/prepare/mobile-styles'");
+		expect(attemptSource).toContain("from '../core/input/prepare/remove-images'");
 		// The private host-helper bodies are retired from the session.
 		expect(sessionSource).not.toContain('_normalizeAttributes');
 		expect(sessionSource).not.toContain('_evaluateMediaQueries');
@@ -251,14 +252,10 @@ describe('RFC-6201 input-preparation session routing (source lock)', () => {
 	});
 
 	test('evaluation stays bound to the read-only source document, cached across attempts', () => {
-		const sessionSource = src(sessionPath);
-		expect(sessionSource).toMatch(/evaluateMobileStyles\(\s*this\.sourceDoc,\s*this\.debug\s*\)/);
-		// RFC-6201 Story B: the cache preparation moved into the pure
-		// measurements helper; the session only binds the live-source
-		// measurement host (`measureMobileStyles: () => evaluateMobileStyles(...)`)
-		// and forwards the cached changes through the clone host
-		// (`getMobileStyles: () => mobileStyles`).
-		expect(sessionSource).toMatch(/getMobileStyles:\s*\(\)\s*=>\s*mobileStyles/);
+		const attemptSource = src('../../src/application/canonical-attempt-execution.ts');
+		expect(attemptSource).toMatch(/evaluateMobileStyles\(host\.getSourceDocument\(\),\s*host\.isDebug\(\)\)/);
+		// The cache preparation and host binding are owned by the canonical
+		// attempt helper; the assembly helper consumes its resolved values.
 		const assemblySource = src('../../src/application/canonical-attempt-assembly.ts');
 		expect(assemblySource).toMatch(/applyMobileStyles\(\s*clone,\s*host\.getMobileStyles\(\)\s*\)/);
 	});

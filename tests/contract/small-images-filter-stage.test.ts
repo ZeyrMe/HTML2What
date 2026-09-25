@@ -31,12 +31,12 @@ describe('RFC-6201 filter-stage small-image removal ownership', () => {
 		expect(pipeline).toContain("'removeSmallImages'");
 		expect(pipeline).toContain('input.options.removeSmallImages');
 
-		const session = readFileSync(
-			join(srcRoot, 'application/extraction-session.ts'),
+		const attempt = readFileSync(
+			join(srcRoot, 'application/canonical-attempt-execution.ts'),
 			'utf8'
 		);
-		expect(session).not.toContain('removals/small-images');
-		expect(session).toContain("from '../stages/filter/small-images'");
+		expect(attempt).not.toContain('removals/small-images');
+		expect(attempt).toContain("from '../stages/filter/small-images'");
 	});
 
 	test('stage module keeps its dependencies inward and carries no forwarding shell', () => {

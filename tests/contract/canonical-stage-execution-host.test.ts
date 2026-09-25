@@ -107,7 +107,9 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 		expect(session).not.toMatch(/\bcreateStagePorts\(/);
 		expect(session).not.toContain('output.payload.value');
 		expect(session).not.toContain('.commitCoverImageUpgrade()');
-		expect(session).toContain('executeCanonicalStages(');
+		expect(session).toContain('executeCanonicalAttempt(');
+		const attempt = read('src/application/canonical-attempt-execution.ts');
+		expect(attempt).toContain('executeCanonicalStages(');
 	});
 
 	test('fail-closed: helper is session-free, facade-free, and not part of the public API', () => {

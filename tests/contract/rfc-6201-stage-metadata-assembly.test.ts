@@ -76,14 +76,19 @@ describe('RFC-6201 canonical stage metadata assembly (application helper)', () =
 			new URL('../../src/application/extraction-session.ts', import.meta.url),
 			'utf8',
 		);
+		const attemptSource = readFileSync(
+			new URL('../../src/application/canonical-attempt-execution.ts', import.meta.url),
+			'utf8',
+		);
 		expect(sessionSource).toContain('./canonical-stage-metadata');
 		expect(sessionSource).not.toContain('title: metadata.title');
 		expect(sessionSource).not.toContain('image: metadata.image');
 		expect(sessionSource).not.toContain('coverImage.current');
 		// RFC-6201 Story C: the one-shot commit is now owned by the canonical
 		// stage-execution helper; the session only hands the callback through.
-		expect(sessionSource).toContain('executeCanonicalStages(');
-		expect(sessionSource).toContain('attemptInput.commitCoverImageUpgrade');
+		expect(sessionSource).toContain('executeCanonicalAttempt(');
+		expect(attemptSource).toContain('assembleCanonicalAttemptInput');
+		expect(attemptSource).toContain('attemptInput.commitCoverImageUpgrade');
 		expect(sessionSource).not.toContain('attemptInput.commitCoverImageUpgrade();');
 	});
 

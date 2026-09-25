@@ -138,7 +138,8 @@ describe('RFC-6201 Story B — sync source routing application helper', () => {
 		expect(session).not.toContain("stageInput.kind === 'html'");
 		expect(session).not.toContain("stageInput.contentSelector");
 		expect(session).not.toContain('buildExtractorSelectorAttemptOptions');
-		expect(session).toContain('routeSyncSourceExtraction(');
+		expect(session).toContain('executeCanonicalAttempt(');
+		expect(read('src/application/canonical-attempt-execution.ts')).toContain('routeSyncSourceExtraction(');
 	});
 
 	test('fail-closed: helper exists, is session-free, and not part of the public API', () => {
