@@ -64,7 +64,7 @@ import { removeSmallImages } from '../removals/small-images';
 import { removeHiddenElements } from '../removals/hidden';
 import { removeBySelector } from '../removals/selectors';
 import { removeByContentPattern, removeEyebrowLabel } from '../removals/content-patterns';
-import { removeMetadataBlock } from '../removals/metadata-block';
+import { recoverMetadataBlockFamily } from './recover/metadata-block';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
 import { ContentScorer } from '../removals/scoring';
 import { countHtmlWords } from '../utils';
@@ -204,17 +204,14 @@ export function createStagePorts(
 			}
 			const changes: string[] = [];
 
-			// Remove h1-adjacent date/author metadata blocks from the content.
-			// These are extracted as frontmatter but also appear in the body when a
-			// wide container (e.g. <main>) is selected as the content element.
+			// RFC-6201 Story C: the metadata-block family pass (h1-adjacent
+			// byline removal gate + <wbr> stripping) is owned by the
+			// recover-stage module `stages/recover/metadata-block.ts`; the
+			// port only wires canonical stage input/output.
 			input.profileStep('removeMetadataBlock', () => {
-				if (input.metadata.published || input.metadata.author) {
-					removeMetadataBlock(contentElement);
+				if (recoverMetadataBlockFamily(contentElement, input.metadata).applied) {
 					changes.push('metadata-block');
 				}
-				// Remove <wbr> elements — word break opportunity hints that carry no
-				// content but cause unwanted whitespace during standardization.
-				contentElement.querySelectorAll('wbr').forEach(el => el.remove());
 			});
 
 			// Pull in footnote sections that live outside the main content element
