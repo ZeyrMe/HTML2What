@@ -20,13 +20,12 @@
 import { MetadataExtractor } from '../metadata';
 import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
-import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
+import { buildEmptyDocumentCanonicalExport } from './canonical-attempt-fallbacks';
+import { recoverCanonicalAttemptError } from './canonical-error-recovery';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import { type SourceExtractorOptions } from '../sources/execution';
-import { serializeFallbackBody } from '../stages/normalize/fallback-body';
 import { extractSchemaOrgData } from '../stages/find/schema-org-data';
 import { findSmallImages } from '../removals/small-images';
-import { countHtmlWords } from '../utils';
 import { decodeHTMLEntities } from '../utils/dom';
 import { collectMetaTags } from './meta-tags';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
@@ -409,23 +408,21 @@ export class ExtractionSession {
 			metadata.image = coverImage.current;
 			return orchestrated.output.payload.value;
 		} catch (error) {
-			console.error('Defuddle', 'Error processing document:', error);
-			const errorContent = serializeFallbackBody(this.doc, this.options.url);
-			const endTime = Date.now();
-			const canonicalError = buildErrorCanonicalExport(
-				errorContent,
+			// RFC-6201: the canonical error fallback moved into the pure
+			// application helper (src/application/canonical-error-recovery.ts).
+			// The host below is the minimal explicit surface: working document,
+			// session base explicit URL, incumbent metadata, the armed extractor
+			// stage merge (if any), and the attempt start timestamp.
+			return recoverCanonicalAttemptError(
 				{
-					title: metadata.title,
-					description: metadata.description,
-					author: metadata.author,
-					published: metadata.published,
-					site: metadata.site,
-					language: metadata.language
+					getWorkingDocument: () => this.doc,
+					getExplicitUrl: () => this.options.url,
+					getMetadata: () => metadata,
+					getExtractorStage: () => extractorStage,
+					getStartTime: () => startTime
 				},
-				countHtmlWords(errorContent),
-				Math.round(endTime - startTime)
+				error
 			);
-			return extractorStage ? mergeExtractorStageCanonical(canonicalError, extractorStage) : canonicalError;
 		}
 	}
 

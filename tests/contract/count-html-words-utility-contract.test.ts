@@ -130,13 +130,19 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 		expect(utilsSource).toContain('export function countHtmlWords(content: string): number');
 	});
 
-	test('session no longer defines or calls the countHtmlWords forwarding method', () => {
+	test('session no longer owns or forwards the countHtmlWords capability', () => {
 		const source = readFileSync(sessionPath, 'utf8');
 		expect(source).not.toMatch(/this\.countHtmlWords\b/);
 		expect(source).not.toMatch(/countHtmlWords\(content: string\): number/);
-		// The session imports and calls the shared utility directly.
-		expect(source).toMatch(/import\s*{[^}]*\bcountHtmlWords\b[^}]*}\s*from\s*'\.\.\/utils'/);
-		expect(source).toMatch(/\bcountHtmlWords\(/);
+		// Canonical error recovery owns the direct utility call; the session only
+		// adapts its host and delegates the fallback branch.
+		expect(source).not.toMatch(/import\s*{[^}]*\bcountHtmlWords\b[^}]*}\s*from\s*'\.\.\/utils'/);
+		const recoverySource = readFileSync(
+			fileURLToPath(new URL('../../src/application/canonical-error-recovery.ts', import.meta.url)),
+			'utf8',
+		);
+		expect(recoverySource).toMatch(/import\s*{[^}]*\bcountHtmlWords\b[^}]*}\s*from\s*'\.\.\/utils'/);
+		expect(recoverySource).toMatch(/countWords\(errorContent\)/);
 	});
 
 	test('extract attempt policy calls the utility, not the session capability', () => {
