@@ -60,7 +60,7 @@ import { deduplicateMediaImages, removeCoverImage } from './normalize/media-reso
 import { normalizeContent } from './normalize/pipeline';
 import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { resolveRelativeUrls } from './normalize/urls';
-import { removeSmallImages } from '../removals/small-images';
+import { removeSmallImages } from './filter/small-images';
 import { removeHiddenElements } from './filter/hidden';
 import { removeBySelector } from './filter/selectors';
 import { removeByContentPattern, removeEyebrowLabel } from './filter/content-patterns';

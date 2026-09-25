@@ -1,6 +1,6 @@
-import { hasBrowserLayout, logDebug } from '../utils';
-import { getClassName } from '../utils/dom';
-import { isBase64Placeholder } from '../utils/image-placeholders';
+import { hasBrowserLayout, logDebug } from '../../utils';
+import { getClassName } from '../../utils/dom';
+import { isBase64Placeholder } from '../../utils/image-placeholders';
 
 // Removal-local heuristic (RFC-6201): an alt text containing a LaTeX
 // command (e.g. `\frac`) marks a math/equation image, which must survive

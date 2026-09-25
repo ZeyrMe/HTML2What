@@ -32,7 +32,7 @@ import { recoverCanonicalAttemptError } from './canonical-error-recovery';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import { type SourceExtractorOptions } from '../sources/execution';
 import { extractSchemaOrgData } from '../stages/find/schema-org-data';
-import { findSmallImages } from '../removals/small-images';
+import { findSmallImages } from '../stages/filter/small-images';
 import { decodeHTMLEntities } from '../utils/dom';
 import { collectMetaTags } from './meta-tags';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';

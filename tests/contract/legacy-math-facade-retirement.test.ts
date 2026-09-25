@@ -78,7 +78,7 @@ describe('RFC-6201 legacy math facade retirement', () => {
 
 		// Small-image removal keeps skipping math/equation images via a
 		// removal-local regex, not an import from the deleted module.
-		const smallImages = readFileSync(join(srcRoot, 'removals/small-images.ts'), 'utf8');
+		const smallImages = readFileSync(join(srcRoot, 'stages/filter/small-images.ts'), 'utf8');
 		expect(smallImages.includes('math.base')).toBe(true); // only in the historical prose comment
 		const smallImagesCode = smallImages
 			.replace(/\/\*[\s\S]*?\*\//g, '')

@@ -5,12 +5,13 @@ import { MAX_REMOVAL_EVENTS } from '../../src/core/pipeline/removal-events';
 import { createRemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink';
 import { parseDocument } from '../helpers';
 
-/** RFC-6201: hidden-element, selector, content-pattern, and scoring removal moved to the filter stage. */
+/** RFC-6201: hidden-element, selector, content-pattern, scoring, and small-image removal moved to the filter stage. */
 const stageRemovalModules = [
 	join(__dirname, '../../src/stages/filter/hidden.ts'),
 	join(__dirname, '../../src/stages/filter/selectors.ts'),
 	join(__dirname, '../../src/stages/filter/content-patterns.ts'),
-	join(__dirname, '../../src/stages/filter/scoring.ts')
+	join(__dirname, '../../src/stages/filter/scoring.ts'),
+	join(__dirname, '../../src/stages/filter/small-images.ts')
 ] as const;
 
 describe('RFC-2203 Story C debug privacy contract', () => {

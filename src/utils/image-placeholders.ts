@@ -5,7 +5,7 @@
  * Moved verbatim from the retired legacy module `src/elements/images.ts`
  * (no forwarding shell). It is consumed by two independent boundaries:
  * - the normalize-stage image rules (`src/stages/normalize/images.ts`), and
- * - the removal-stage small-image pass (`src/removals/small-images.ts`).
+ * - the filter-stage small-image pass (`src/stages/filter/small-images.ts`).
  *
  * The utility stays in `src/utils` so the removal stage does not have to
  * depend on the normalize stage.

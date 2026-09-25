@@ -71,8 +71,8 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 	});
 
 	test('wiring: small-image removal consumes the shared placeholder utility, not the normalize stage', () => {
-		const smallImagesSource = readFileSync(join(srcRoot, 'removals/small-images.ts'), 'utf8');
-		expect(smallImagesSource).toContain("from '../utils/image-placeholders'");
+		const smallImagesSource = readFileSync(join(srcRoot, 'stages/filter/small-images.ts'), 'utf8');
+		expect(smallImagesSource).toContain("from '../../utils/image-placeholders'");
 		expect(smallImagesSource).not.toContain('elements/images');
 		expect(smallImagesSource).not.toContain('stages/normalize');
 	});
