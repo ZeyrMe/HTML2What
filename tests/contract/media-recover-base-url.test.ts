@@ -7,6 +7,7 @@ import { parseDocument } from '../helpers';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
+const recoverPipelinePath = `${repoRoot}/src/stages/recover/pipeline.ts`;
 const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
 
 const pageUrl = 'https://www.example.com/article/test-article';
@@ -60,11 +61,13 @@ describe('RFC-6201 media recover base URL helper migration', () => {
 		expect(document.querySelector('base')?.getAttribute('href')).toBe('/assets/');
 	});
 
-	test('wiring: ports recover.run calls the migrated helper directly with the source URL', () => {
+	test('wiring: recover pipeline calls the migrated helper with the source URL', () => {
 		const source = readFileSync(portsPath, 'utf8');
-		expect(source).toContain('mediaRecoverBaseUrl(input.clone, host.context.source.url)');
+		const pipeline = readFileSync(recoverPipelinePath, 'utf8');
+		expect(source).toContain('runRecoverPipeline');
+		expect(pipeline).toContain('mediaRecoverBaseUrl(input.clone, input.sourceUrl)');
 		expect(source).not.toContain('host.mediaRecoverBaseUrl');
-	});
+});
 
 	test('fail-closed: the StageHost mediaRecoverBaseUrl capability is deleted', () => {
 		// Compile-time lock: the capability key no longer exists on StageHost.

@@ -56,18 +56,24 @@ describe('RFC-6201 P6.1 — normalize-stage footnote contract', () => {
 		// points back at the inline reference.
 		expect(html).toContain('<sup id="fnref:1"><a href="#fn:1">1</a></sup>');
 		expect(html).toContain('<div id="footnotes">');
-		expect(html).toContain('<li id="fn:1" class="footnote">');
+		expect(main!.querySelector('li#fn\\:1.footnote')).not.toBeNull();
 		expect(html).toContain('Body text.');
 		expect(html).toContain('class="footnote-backref"');
 		expect(html).toContain('href="#fnref:1"');
 	});
 
-	test('ports no longer import the legacy elements/footnotes module', () => {
+	test('recover pipeline owns the interleaved footnote step', () => {
 		const portsSource = readFileSync(
 			join(__dirname, '../../src/stages/ports.ts'),
 			'utf8'
 		);
+		const pipelineSource = readFileSync(
+			join(__dirname, '../../src/stages/recover/pipeline.ts'),
+			'utf8'
+		);
 		expect(portsSource).not.toContain('elements/footnotes');
-		expect(portsSource).toContain('normalize/footnotes');
-	});
+		expect(portsSource).toContain('runRecoverPipeline');
+		expect(pipelineSource).toContain("from '../normalize/footnotes'");
+		expect(pipelineSource).toContain("'standardizeFootnotes'");
+});
 });

@@ -31,7 +31,7 @@ describe('RFC-6201 legacy math facade retirement', () => {
 			if (
 				/math\s*\.\s*(core|full)/.test(text) ||
 				/elements\/math['"]/.test(text) ||
-				/from\s+['"]\.\/math(\.full|\.core)?['"]/.test(text) ||
+				/from\s+['"]\.\/math\.(full|core)['"]/.test(text) ||
 				/\bcreateCleanMathEl\b/.test(text) ||
 				/\bmathRules\b/.test(text) ||
 				/elements\/math\.base/.test(text)

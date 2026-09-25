@@ -50,12 +50,6 @@ import {
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
 import { locateMainContentElement } from './find/locate-content';
 import { getElementSelector } from './find/locate';
-import { standardizeFootnotes } from './normalize/footnotes';
-import { recoverMathFamily } from './recover/math';
-import { recoverCodeFamily } from './recover/code';
-import { mediaRecoverBaseUrl, recoverMediaFamily } from './recover/media';
-import { recoverCalloutFamily } from './recover/callouts';
-import { adoptExternalFootnotes, recoverFootnoteFamily } from './recover/footnotes';
 import { deduplicateMediaImages, removeCoverImage } from './normalize/media-resources';
 import { normalizeContent } from './normalize/pipeline';
 import { sanitizeStageContent } from './export/sanitize-content';
@@ -64,7 +58,7 @@ import { removeSmallImages } from './filter/small-images';
 import { removeHiddenElements } from './filter/hidden';
 import { removeBySelector } from './filter/selectors';
 import { removeByContentPattern, removeEyebrowLabel } from './filter/content-patterns';
-import { recoverMetadataBlockFamily } from './recover/metadata-block';
+import { runRecoverPipeline } from './recover/pipeline';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
 import { scoreAndRemove } from './filter/scoring';
 import { countHtmlWords } from '../utils';
@@ -198,103 +192,25 @@ export function createStagePorts(
 
 	const recover: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['recover'] = {
 		run: (previous) => {
+			// RFC-6201 Story C: the full recover-step orchestration sequence
+			// (metadata-block family, external footnote adoption, footnote/
+			// callout/math/code/media recovery families, interleaved footnote
+			// standardization) is owned by the recover-stage module
+			// src/stages/recover/pipeline.ts; this adapter only wires the
+			// canonical stage input/output.
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
 				return createRecoveredContent({ root: null, changes: [] }, previous);
 			}
-			const changes: string[] = [];
-
-			// RFC-6201 Story C: the metadata-block family pass (h1-adjacent
-			// byline removal gate + <wbr> stripping) is owned by the
-			// recover-stage module `stages/recover/metadata-block.ts`; the
-			// port only wires canonical stage input/output.
-			input.profileStep('removeMetadataBlock', () => {
-				if (recoverMetadataBlockFamily(contentElement, input.metadata).applied) {
-					changes.push('metadata-block');
-				}
+			const payload = runRecoverPipeline(contentElement, {
+				clone: input.clone,
+				metadata: input.metadata,
+				profileStep: input.profileStep,
+				mediaResourceBridge: input.mediaResourceBridge,
+				sourceUrl: host.context.source.url
 			});
 
-			// Pull in footnote sections that live outside the main content element
-			input.profileStep('adoptExternalFootnotes', () => {
-				adoptExternalFootnotes(contentElement, input.clone);
-				changes.push('external-footnotes');
-			});
-
-			// RFC-4405 Story C: run the Story B `footnote.recover` handler as an
-			// independent candidate pass of the recover family, after external
-			// footnote sections are adopted and before hidden-element removal.
-			// The handler only marks engine-internal relations/diagnostics — it
-			// never moves definitions — so the normalize-stage footnote pass below
-			// neither double-runs nor changes existing output.
-			input.profileStep('recoverFootnotes', () => {
-				recoverFootnoteFamily(contentElement, input.clone);
-				changes.push('footnotes-recover');
-			});
-
-			// Normalize-stage footnote pass (module: stages/normalize/footnotes.ts):
-			// standardize footnotes before cleanup (CSS sidenotes use display:none).
-			// It still runs here in the recover block because it must interleave
-			// with the hidden-element removal order; only the module ownership moved
-			// to the normalize-stage boundary — output is unchanged.
-			input.profileStep('standardizeFootnotes', () => {
-				standardizeFootnotes(contentElement);
-				changes.push('footnotes');
-			});
-
-			// RFC-4405 Story C: recover the callout family through the unified
-			// `callout.recover` handler before hidden-element removal and before
-			// class-based removals strip `.alert`-style classes — that is when
-			// the source evidence (visual class, title element, fold state) is
-			// still observable and collapsed content has not been deleted by the
-			// hidden filter. This replaces the legacy callout pass.
-			input.profileStep('recoverCallouts', () => {
-				recoverCalloutFamily(contentElement, input.clone);
-				changes.push('callouts');
-			});
-
-			// RFC-4402 Story C: recover the math family through the unified
-			// `math.recover` handler before hidden-element removal so hidden
-			// semantic copies are read while they still exist. This replaces the
-			// legacy math branches that used to run in standardizeElements.
-			input.profileStep('recoverMath', () => {
-				recoverMathFamily(contentElement, input.clone);
-				changes.push('math');
-			});
-
-			// RFC-4403 Story C: recover the code family through the unified
-			// `code.recover` handler before hidden-element removal and before
-			// class-based removals strip highlighter classes — that is when the
-			// Story A evidence (language, gutters, captions) is still observable.
-			// This replaces the legacy code branches that used to run in
-			// standardizeElements (codeBlockRules, wrapPreformattedCode, the
-			// code > pre nesting fix and mergeAdjacentVersoCodeBlocks).
-			input.profileStep('recoverCode', () => {
-				recoverCodeFamily(contentElement, input.clone);
-				changes.push('code');
-			});
-
-			// RFC-4404 Story C: recover the media family through the unified
-			// `media.recover` handler before hidden-element removal and before
-			// the `noscript` tag is stripped — that is when lazy attributes,
-			// `<picture>` sources and `<noscript>` fallbacks are still
-			// observable. This replaces the legacy body-level
-			// `_resolveNoscriptImages` pass that used to run in parse().
-			input.profileStep('recoverMedia', () => {
-				// RFC-4404 Story C regression fix: resolve recovered URLs against
-					// the document `<base href>` when present (same policy as
-					// `resolveRelativeUrls`), not against the raw document URL —
-					// otherwise a lazy/noscript `x1.png` gets frozen against the
-					// page URL instead of the base.
-				const stats = recoverMediaFamily(
-					contentElement,
-					input.clone,
-					mediaRecoverBaseUrl(input.clone, host.context.source.url),
-				);
-				input.mediaResourceBridge.inputs = stats.resourceInputs;
-				changes.push('media');
-			});
-
-			return createRecoveredContent({ root: contentElement, changes }, previous);
+			return createRecoveredContent(payload, previous);
 		},
 		// Skipping recover leaves the located content untouched.
 		skip: (previous) =>

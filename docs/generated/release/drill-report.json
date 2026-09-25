@@ -14,8 +14,8 @@
 	},
 	"tarball": {
 		"filename": "defuddle-0.19.4.tgz",
-		"sizeBytes": 908130,
-		"integritySha512": "sha512-CAGximmm+PCi+3iYLfAIyreP331NmILWwwCF501jf6hWPaKESdXheBCJMJY16m1kFXWGidm4tAlpsLEe57cP/Q=="
+		"sizeBytes": 909525,
+		"integritySha512": "sha512-UdVAv1Ky2DX+36PfBgzrHEyuWmTgL+dJ0zKehs1teVxJVsT9XNNslU09lLSvVzS7sMVEID5ovcQtovwsiUJ5lg=="
 	},
 	"tamper": null,
 	"consumer": {

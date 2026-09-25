@@ -13,18 +13,22 @@ const srcRoot = join(__dirname, '../../src');
  * h1-adjacent byline removal, <wbr> stripping) moved verbatim into the
  * recover-stage module `src/stages/recover/metadata-block.ts` together with
  * the legacy `removeMetadataBlock` algorithm body from
- * `src/removals/metadata-block.ts` (zero remaining consumers). The port
- * only wires canonical stage input/output: same profile step key, same
- * `metadata-block` change flag, same ordering.
+ * `src/removals/metadata-block.ts` (zero remaining consumers). The recover
+ * pipeline owns the sequencing; the port only wires canonical stage
+ * input/output: same profile step key, same `metadata-block` change flag,
+ * same ordering.
  */
 
 describe('RFC-6201 recover-stage metadata-block family ownership', () => {
 	test('legacy removals module is deleted and production src no longer references it', () => {
 		expect(existsSync(join(srcRoot, 'removals/metadata-block.ts'))).toBe(false);
 		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const pipeline = readFileSync(join(srcRoot, 'stages/recover/pipeline.ts'), 'utf8');
 		expect(ports).not.toContain('removals/metadata-block');
-		expect(ports).toContain("from './recover/metadata-block'");
-		expect(ports).toContain("'removeMetadataBlock'");
+		expect(ports).toContain("from './recover/pipeline'");
+		expect(ports).toContain('runRecoverPipeline');
+		expect(pipeline).toContain("from './metadata-block'");
+		expect(pipeline).toContain("'removeMetadataBlock'");
 	});
 
 	test('gated pass removes an h1-adjacent date block and reports applied', () => {
