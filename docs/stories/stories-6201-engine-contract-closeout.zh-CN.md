@@ -49,7 +49,7 @@
 3. 逐个替换 legacy 算法本体，补齐行为矩阵、Profile validator、exporter capability 和 golden；
 4. 删除重复 helper、反向依赖和无生产消费者的 facade。
 
-当前已完成：canonical stage input/export、find/filter/recover/normalize/export 的若干编排边界；`src/stages/normalize/pipeline.ts` 已删除，normalize 编排唯一归属 `src/stages/normalize/stage.ts`。未完成：find scoring 兜底、recover 其余 family、normalize 算法本体和 ports residual DOM 语义。
+当前已完成：canonical stage input/export、find/filter/recover/normalize/export 的若干编排边界；`src/stages/normalize/pipeline.ts` 与旧 `src/stages/normalize/index.ts` facade 均已删除，normalize 编排唯一归属 `src/stages/normalize/stage.ts`，旧 facade 入口已由 `tests/contract/normalize-pipeline-dissolution.test.ts` fail-closed 锁定。未完成：find scoring 兜底、recover 其余 family、normalize 算法本体和 ports residual DOM 语义。
 
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 

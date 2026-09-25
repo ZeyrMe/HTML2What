@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { runFindStage } from '../../src/stages/find';
 import { runRecoverStage } from '../../src/stages/recover';
 import { runFilterStage } from '../../src/stages/filter';
-import { runNormalizeStage } from '../../src/stages/normalize';
+import { runNormalizePipeline } from '../../src/stages/normalize/stage';
 import { parseDocument } from '../helpers';
 
 const HTML = `<!doctype html><html><body>
@@ -39,22 +39,31 @@ describe('RFC-2201 Story B stage facades', () => {
 			return { root, removedCount: removable.length };
 		});
 
-		const normalized = runNormalizeStage(filtered, root => ({
-			root,
-			html: root.outerHTML
-		}));
+		const normalized = runNormalizePipeline(filtered.payload.root, {
+			metadata: { title: 'Stage facade article' },
+			profileStep: <T,>(_name: string, fn: () => T): T => fn(),
+			subProfile: undefined,
+			mediaResourceBridge: { inputs: [] },
+			coverImage: { current: '' },
+			host: {
+				sourceDoc: working,
+				doc: working,
+				debug: false,
+				effectiveUrl: 'https://example.com/stages',
+				sourceUrl: 'https://example.com/stages'
+			}
+		});
 
 		expect(located.stage).toBe('find');
 		expect(recovered.stage).toBe('recover');
 		expect(filtered.stage).toBe('filter');
-		expect(normalized.stage).toBe('normalize');
 		expect(located.payload.root).toBe(originalRoot);
 		expect(recovered.payload.root).toBe(originalRoot);
 		expect(filtered.payload.root).toBe(originalRoot);
-		expect(normalized.payload.root).toBe(originalRoot);
-		expect(normalized.source).toBe(located.source);
-		expect(normalized.payload.html).toContain('data-recovered="true"');
-		expect(normalized.payload.html).not.toContain('<aside');
+		expect(normalized.root).toBe(originalRoot);
+		expect(normalized.html).toBe('');
+		expect(normalized.root.outerHTML).toContain('<p>Body text.</p>');
+		expect(normalized.root.outerHTML).not.toContain('<aside');
 		expect(filtered.payload.removedCount).toBe(1);
 	});
 

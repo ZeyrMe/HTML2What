@@ -6,6 +6,7 @@ const repoRoot = join(__dirname, '../..');
 const srcRoot = join(repoRoot, 'src');
 const stagePath = join(srcRoot, 'stages/normalize/stage.ts');
 const deletedPipelinePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const deletedFacadePath = join(srcRoot, 'stages/normalize/index.ts');
 
 function productionFiles(dir: string): string[] {
 	const files: string[] = [];
@@ -22,10 +23,15 @@ describe('RFC-6201 Story C — normalize pipeline dissolution', () => {
 		expect(existsSync(deletedPipelinePath)).toBe(false);
 	});
 
+	test('fail-closed: the legacy normalize facade is deleted', () => {
+		expect(existsSync(deletedFacadePath)).toBe(false);
+	});
+
 	test('fail-closed: production has no normalize/pipeline path or import', () => {
 		const offenders = productionFiles(srcRoot).filter((file) => {
 			const source = readFileSync(file, 'utf8');
-			return source.includes('normalize/pipeline') || source.includes("'./pipeline'");
+			return source.includes('normalize/pipeline') || source.includes("'./pipeline'") ||
+				source.includes("stages/normalize'") || source.includes('stages/normalize"');
 		});
 		expect(offenders.map((file) => relative(repoRoot, file))).toEqual([]);
 	});
