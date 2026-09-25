@@ -29,6 +29,27 @@ import type { HandlerContext } from '../../handlers/contracts';
 import { calloutRecoverHandler } from '../../handlers/callouts/recover-handler';
 import { StandardDomAdapter } from './standard-dom-adapter';
 
+/**
+ * Document-order snapshot of every descendant element of `root` (root
+ * itself excluded), collected by local `childNodes` recursion instead of
+ * a whole-tree `querySelectorAll('*')` scan. Order matches
+ * `querySelectorAll` (pre-order, depth-first).
+ */
+function descendantElements(root: Element): Element[] {
+	const out: Element[] = [];
+	const visit = (parent: Element): void => {
+		for (const child of Array.from(parent.childNodes)) {
+			if (child.nodeType === 1 /* ELEMENT_NODE */) {
+				const el = child as Element;
+				out.push(el);
+				visit(el);
+			}
+		}
+	};
+	visit(root);
+	return out;
+}
+
 /** Result of one callout recovery pass over the working subtree. */
 export interface CalloutRecoveryStats {
 	/** Candidates the handler reported as applied (standardized or fold-normalized). */
@@ -50,17 +71,21 @@ export function recoverCalloutFamily(root: Element, doc: Document): CalloutRecov
 	const adapter = new StandardDomAdapter(doc);
 	const context: HandlerContext = { adapter, params: {}, sourceUrl: null };
 
-	// `querySelectorAll('*')` excludes the root itself, so seed the walk
-	// with the root: a working-content root that is itself a callout
-	// candidate (e.g. a sole GitHub alert selected as content) must be
-	// handed to the handler too.
-	const candidates: Element[] = [root, ...Array.from(root.querySelectorAll('*'))];
+	// `querySelectorAll('*')` semantics kept without the whole-tree selector
+	// scan: a local childNodes recursion collects descendants in document
+	// order, root excluded, then the root is seeded first — a working-content
+	// root that is itself a callout candidate (e.g. a sole GitHub alert
+	// selected as content) must be handed to the handler too.
+	const candidates: Element[] = [root, ...descendantElements(root)];
 	let processedCount = 0;
 
 	for (const candidate of candidates) {
 		// Skip nodes detached (with their whole subtree) by an earlier
-		// candidate recovery — they are gone from the document.
-		if (!root.contains(candidate)) continue;
+		// candidate recovery — they are gone from the document. The root
+		// itself is exempt: linkedom document roots can report
+		// `contains(root) === false`, so an identity check keeps the seeded
+		// root candidate alive without weakening the detached guard.
+		if (candidate !== root && !root.contains(candidate)) continue;
 		// Never recover callouts inside protected verbatim containers.
 		if (candidate.closest('template, pre, code') !== null) continue;
 
