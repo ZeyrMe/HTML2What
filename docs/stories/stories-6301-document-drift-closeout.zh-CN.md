@@ -13,7 +13,7 @@
 - package exports 为 `.`、`./browser`、`./node`、`./hardfork`；公共入口为 `read` / `exportDocument`（`src/public/read.ts`、`src/public/export-document.ts`）。
 - 旧模块已删除并经 fail-closed 测试锁定：`src/defuddle.ts`、`src/standardize.ts`、旧 `src/stages/normalize/pipeline.ts`（现役 normalize 编排归 `src/stages/normalize/stage.ts`）、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`（现为 `src/sources/execution.ts`）、`src/sources/extractor-adapter.ts`、`src/removals/{metadata-block,hidden,selectors,content-patterns,scoring,small-images}.ts`（已迁入对应 stage 边界）。
 - 状态决策：P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`；RFC-5304 保持 `implemented`；P2.4 / P5.1 及 RFC-2401 / RFC-4401 / RFC-4406 / RFC-5102 / RFC-5103 / RFC-5303 保持 `superseded`（仅历史证据）；merge / deferred 线不作为独立执行线。
-- 证据数字：全量 `npm test` 于 2026-09-25 通过 **259 个测试文件 / 2038 个测试**；footnote、callout、math、media、code recover 和 trailing-heading local-walk contract 在 Node/JSDOM 下均通过。此前的 251/1981、252/1984、254/2020、258/2036 及更早数字均为历史批次，不作为当前状态。
+- 证据数字：全量 `npm test` 于 2026-09-25 通过 **260 个测试文件 / 2043 个测试**；metadata-block、footnote、callout、math、media、code recover 和 trailing-heading local-walk contract 在 Node/JSDOM 下均通过。此前的 251/1981、252/1984、254/2020、258/2036、259/2038 及更早数字均为历史批次，不作为当前状态。
 - 最新核对范围截至当前工作树：normalize 局部遍历替换已覆盖 trailing-heading collection；剩余算法、fixture/golden 和 JSDOM 全量既有失败仍归 RFC-6201 Story C/D。
 
 ## Story B：漂移修正与链接验证

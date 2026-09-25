@@ -130,7 +130,7 @@ export -> CanonicalStageExport / ExportResult
 
 逐阶段删除 ports 中的 legacy DOM 编排和 response wrapper，算法归属 `find/ recover/ filter/ normalize/ export` 阶段目录。先完成接线边界，再替换算法本体；不得用文件搬迁冒充算法替换。
 
-当前已验收：canonical stage input/export、find/filter/recover/normalize/export 的部分编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts` 三个零消费 facade 与 `src/stages/normalize/pipeline.ts`、`src/stages/normalize/index.ts` 均已删除，现役 normalize 编排归 `src/stages/normalize/stage.ts`。本轮又删除 `build-content.ts` 中仅服务旧 Markdown bridge 的 `%%DEF*%%` token 保护/还原族，并以 fail-closed contract 锁定；同时将 find scoring fallback 收紧为显式 `minScore=50`，低于阈值时结构化返回 `null`，由 `tests/contract/find-stage-locate.test.ts` 独立锁定；`removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`removeObsoleteElements`、`removeTrailingHeadings`、media recover、code recover、math recover 与 callout recover 的全树扫描已分别改为 stage-native 局部遍历，并由 normalize/recover contract 锁定无旧实现残留和边界行为。剩余是 recover 其余 family、normalize 其他算法本体及 ports 内 residual DOM 语义。
+当前已验收：canonical stage input/export、find/filter/recover/normalize/export 的部分编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts` 三个零消费 facade 与 `src/stages/normalize/pipeline.ts`、`src/stages/normalize/index.ts` 均已删除，现役 normalize 编排归 `src/stages/normalize/stage.ts`。本轮又删除 `build-content.ts` 中仅服务旧 Markdown bridge 的 `%%DEF*%%` token 保护/还原族，并以 fail-closed contract 锁定；同时将 find scoring fallback 收紧为显式 `minScore=50`，低于阈值时结构化返回 `null`，由 `tests/contract/find-stage-locate.test.ts` 独立锁定；`removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`removeObsoleteElements`、`removeTrailingHeadings`、metadata-block recover、media recover、code recover、math recover 与 callout recover 的全树扫描已分别改为 stage-native 局部遍历，并由 normalize/recover contract 锁定无旧实现残留和边界行为。剩余是 recover 其余 family、normalize 其他算法本体及 ports 内 residual DOM 语义。
 
 ### Story D：退役旧材料并切换最终基线
 
@@ -149,7 +149,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-25：`npm test` 独立通过 **259 个测试文件 / 2038 个测试**；footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
+截至 2026-09-25：`npm test` 独立通过 **260 个测试文件 / 2043 个测试**；metadata-block、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 

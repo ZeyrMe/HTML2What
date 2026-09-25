@@ -35,6 +35,37 @@ export interface MetadataBlockRecoveryStats {
 }
 
 /**
+ * Tag match mirroring the HTML-document semantics of a CSS type selector
+ * (`querySelector('h1')` matches case-insensitively against the local name).
+ */
+function matchesTag(el: Element, tag: string): boolean {
+	return el.localName.toLowerCase() === tag;
+}
+
+/** Document-order depth-first search for the first element with `tag` under `root` (root excluded). */
+function findFirstByTag(root: Element, tag: string): Element | undefined {
+	for (const child of Array.from(root.children)) {
+		if (matchesTag(child, tag)) return child;
+		const found = findFirstByTag(child, tag);
+		if (found) return found;
+	}
+	return undefined;
+}
+
+/** Collect elements whose tag is in `tags`, in document order, under `root` (root excluded). */
+function collectByTags(root: Element, tags: readonly string[]): Element[] {
+	const out: Element[] = [];
+	const visit = (el: Element): void => {
+		for (const child of Array.from(el.children)) {
+			if (tags.some(t => matchesTag(child, t))) out.push(child);
+			visit(child);
+		}
+	};
+	visit(root);
+	return out;
+}
+
+/**
  * Removes a date-containing block that is a direct sibling of the h1.
  * Complements removeHeroHeader (which targets containers wrapping h1+time together)
  * and the inline metadata-div removal in removeByContentPattern (position-based).
@@ -42,7 +73,7 @@ export interface MetadataBlockRecoveryStats {
  * (metadata.published || metadata.author), to avoid removing legitimate content.
  */
 function removeMetadataBlock(mainContent: Element): void {
-	const contentH1 = mainContent.querySelector('h1');
+	const contentH1 = findFirstByTag(mainContent, 'h1');
 	if (!contentH1) return;
 
 	let sibling = contentH1.nextElementSibling;
@@ -53,7 +84,7 @@ function removeMetadataBlock(mainContent: Element): void {
 		if (text.length > 0 && text.length < 300) {
 			let hasDate = DATE_RE.test(text);
 			if (!hasDate) {
-				for (const el of sibling.querySelectorAll('p, time')) {
+				for (const el of collectByTags(sibling, ['p', 'time'])) {
 					if (DATE_RE.test(el.textContent?.trim() || '')) { hasDate = true; break; }
 				}
 			}
@@ -83,6 +114,8 @@ export function recoverMetadataBlockFamily(
 	}
 	// Remove <wbr> elements — word break opportunity hints that carry no
 	// content but cause unwanted whitespace during standardization.
-	root.querySelectorAll('wbr').forEach(el => el.remove());
+	// Collected first (document order), then removed, mirroring the previous
+	// static-NodeList snapshot semantics.
+	for (const el of collectByTags(root, ['wbr'])) el.remove();
 	return { applied };
 }
