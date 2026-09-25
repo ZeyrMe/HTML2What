@@ -39,7 +39,7 @@ RFC-6201 是唯一执行 RFC。所有剩余代码迁移工作（ExtractionSessio
 
 ### 2.4 证据数字与入口的核对纪律
 
-- 审计快照中的全量回归数字必须以当轮 `npm test` 实际输出核对更新；当前核对为 **260 个测试文件 / 2043 个测试全部通过**（2026-09-25，包含 metadata-block、media recover、code recover、math recover、callout recover、footnote recover 局部遍历替换、trailing-heading 局部遍历替换及其 Node/JSDOM contract）。更早的 251/1981、252/1984、254/2020、255/2024、256/2028、257/2032、258/2036、259/2038 等数字只属于历史批次。
+- 审计快照中的全量回归数字必须以当轮 `npm test` 实际输出核对更新；当前核对为 **261 个测试文件 / 2048 个测试全部通过**（2026-09-25，包含 metadata-block、raw-latex、media recover、code recover、math recover、callout recover、footnote recover 局部遍历替换、trailing-heading 局部遍历替换及其 Node/JSDOM contract）。更早的 251/1981、252/1984、254/2020、255/2024、256/2028、257/2032、258/2036、259/2038、260/2043 等数字只属于历史批次。
 - README / CLAUDE.md / 三个 docs 索引不得引用已删除模块（`src/defuddle.ts`、`src/standardize.ts`、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`、`src/sources/extractor-adapter.ts` 等）作为现役事实。
 - 旧线文档明确标注为历史证据；不删除任何历史文件。
 

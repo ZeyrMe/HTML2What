@@ -33,11 +33,45 @@ function hasMathLibrary(doc: Document): boolean {
 	return false;
 }
 
-// Cheap presence check before running the full math selector scan. Must
-// stay in sync with the math family's `applies` selector set in
-// `src/handlers/math/` — every selector here should also appear there.
-const mathFastCheck =
-	'math, mjx-container, .MathJax, .katex, img.latex, [data-math], [data-latex], script[type^="math/"]';
+/**
+ * Root-scoped equivalent of the former
+ * `element.querySelector('math, mjx-container, .MathJax, .katex, img.latex, [data-math], [data-latex], script[type^="math/"]')`.
+ * The selector set must stay in sync with the math family's `applies`
+ * selectors in `src/handlers/math/`.
+ *
+ * The selector set contains only tag names, exact class-token matches,
+ * attribute-presence checks, and one attribute-prefix check
+ * (`script[type^="math/"]`), all case-sensitive — nothing that depends on
+ * document-wide CSS semantics, so a local pre-order traversal is exactly
+ * equivalent, including for a detached working root. Descendants only:
+ * like `querySelector`, the root element itself is not tested. Short-
+ * circuits on the first match in document order.
+ */
+function containsMathFastCheckElement(root: Element): boolean {
+	// Tag matching: JSDOM reports MathML `tagName` in mixed case (`math`)
+	// while linkedom uppercases it (`MATH`), so comparisons use `localName`
+	// (lowercase in both DOMs) to stay selector-equivalent.
+	const visit = (el: Element): boolean => {
+		for (let child = el.firstElementChild; child; child = child.nextElementSibling) {
+			const tag = child.localName || child.tagName.toLowerCase();
+			if (
+				tag === 'math' ||
+				tag === 'mjx-container' ||
+				child.hasAttribute('data-math') ||
+				child.hasAttribute('data-latex') ||
+				child.classList.contains('MathJax') ||
+				child.classList.contains('katex') ||
+				(tag === 'img' && child.classList.contains('latex')) ||
+				(tag === 'script' && (child.getAttribute('type') ?? '').startsWith('math/'))
+			) {
+				return true;
+			}
+			if (visit(child)) return true;
+		}
+		return false;
+	};
+	return visit(root);
+}
 
 // Combined regex for LaTeX delimiters. Ordered so longer/greedier
 // delimiters match first: $$…$$, \[…\], $…$, \(…\).
@@ -60,7 +94,7 @@ export function wrapRawLatexDelimiters(element: Element, doc: Document): void {
 
 	// Skip if the page already has rendered math elements — the normal
 	// math pipeline will handle those.
-	if (element.querySelector(mathFastCheck)) return;
+	if (containsMathFastCheckElement(element)) return;
 
 	const textNodes: Text[] = [];
 

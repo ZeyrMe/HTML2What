@@ -1,6 +1,6 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
-> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。当前工作树已补齐 source URL fail-closed contract、trailing-heading、metadata-block、media recover、code recover、math recover、callout recover 与 footnote recover 局部遍历替换及其 Node/JSDOM contract；独立全量回归为 260 个测试文件 / 2043 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
+> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。当前工作树已补齐 source URL fail-closed contract、trailing-heading、metadata-block、raw-latex、media recover、code recover、math recover、callout recover 与 footnote recover 局部遍历替换及其 Node/JSDOM contract；独立全量回归为 261 个测试文件 / 2048 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
 
@@ -149,7 +149,7 @@ Pi 只读审计确认 `src/stages/normalize/build-content.ts` 中的 `%%DEF*%%` 
 
 ```text
 npm run typecheck
-npm test  # 260 个测试文件 / 2043 个测试全部通过（2026-09-25 独立复核，含 source URL contract、legacy token retirement、九个 canonical fixture 重基线、normalize cleanup br contract、custom-element traversal contract、attribute traversal contract、flatten traversal contract、special-link traversal contract、obsolete-element traversal contract、bare-span traversal contract、drop-cap traversal contract、span-conversion traversal contract、permalink-anchor traversal contract、trailing-heading traversal contract、metadata-block recover local-walk contract、media recover local-walk contract、code recover local-walk contract、math recover local-walk contract、callout recover local-walk contract 与 footnote recover local-walk contract；历史批次数字 190/1521 至 259/2038 不作为当前状态）
+npm test  # 261 个测试文件 / 2048 个测试全部通过（2026-09-25 独立复核，含 source URL contract、legacy token retirement、九个 canonical fixture 重基线、normalize cleanup br contract、custom-element traversal contract、attribute traversal contract、flatten traversal contract、special-link traversal contract、obsolete-element traversal contract、bare-span traversal contract、drop-cap traversal contract、span-conversion traversal contract、permalink-anchor traversal contract、trailing-heading traversal contract、metadata-block recover local-walk contract、raw-latex recover local-walk contract、media recover local-walk contract、code recover local-walk contract、math recover local-walk contract、callout recover local-walk contract 与 footnote recover local-walk contract；历史批次数字 190/1521 至 260/2043 不作为当前状态）
 ```
 
 - **extractor registry 结构边界已收口（RFC-6201 Story B/D registry structural boundary 增量，本轮完成；不改变 `in-progress` 状态）**：`src/sources/contracts.ts` 新增 source-owned 结构契约 `SourceExtractor` / `SourceExtractorConstructor`（闭集成员 canExtract/canExtractAsync/prefersAsync/extract/extractAsync/constructor.name），当时的 `src/sources/extractor-runner.ts`（现 `src/sources/execution.ts`，提交 7b26364）的 `ExtractorHandle` 改为该契约的类型别名（不再重复定义接口）；`src/extractor-registry.ts` 不再 import `BaseExtractor`/`ExtractorOptions`，注册、查找与谓词类型全部改用 source 结构契约，行为、注册顺序、错误语义与构造参数完全不变，具体 extractor 仍通过 `BaseExtractor` 实现该结构；`src/extractors/_base.ts` 的 `ExtractorOptions` 改为 `SourceExtractorOptions` 的受控类型引用。fail-closed 证据 `tests/contract/rfc-6201-registry-structural-contract.test.ts`（锁定 registry 零 `_base`/`BaseExtractor` 引用、结构契约闭集成员、runner/provider 不暴露 `BaseExtractor`）。（后续事实：`BaseExtractor`/`_base.ts` 本体及全部 concrete extractor 迁移已在后续批次完成并删除，见漂移清单；ExtractionSession、五阶段 ports 与 normalize 算法仍属剩余范围。）
@@ -260,9 +260,15 @@ Pi 执行、主 Agent 编写契约并独立验收：`recoverCalloutFamily` 已�
 
 本批只替换 recover callout bounded context 的遍历算法，不改变公共 API、Profile、Source 或 Exporter contract；P6.1、RFC-6101、RFC-6201 与 Story C/D 继续保持 `in-progress`。全量 JSDOM 仍保留历史 9 个跨 DOM/fixture 失败，不能宣称双后端全绿。
 
+## 2026-09-25 Story C raw-latex recover local-walk 复核
+
+Pi 执行、主 Agent 编写契约并独立验收：`wrapRawLatexDelimiters` 已将工作 root 内的 mathFastCheck 从 selector 扫描替换为显式先序局部遍历，逐项保留 `math`/`mjx-container`、精确 class token、属性存在和 `script[type^="math/"]` 语义；root 外的 MathJax/KaTeX script document-wide gate 保留为基础设施门禁。独立验收发现并修正 JSDOM MathML `tagName` 大小写偏差，最终 detached root、root exclusion、marker 隔离和 raw LaTeX 输出在 Node/JSDOM 均通过。新增 `tests/contract/raw-latex-recover-local-walk.test.ts`；raw-latex/math 相关 contract 共 3 个文件 / 20 个测试，独立全量 `npm test` 为 **261 个测试文件 / 2048 个测试全部通过**，typecheck、六项 lint、`release:check`、release drill 与 `git diff --check` 均通过。
+
+本批只替换 recover raw-latex bounded context 的 root-local fast-check，不改变公共 API、Profile、Source 或 Exporter contract；P6.1、RFC-6101、RFC-6201 与 Story C/D 继续保持 `in-progress`。全量 JSDOM 仍保留历史 9 个跨 DOM/fixture 失败，不能宣称双后端全绿。
+
 ## 2026-09-25 Story C metadata-block recover local-walk 复核
 
-Pi 执行、主 Agent 编写契约并独立验收：`recoverMetadataBlockFamily` 已将首个 h1、兄弟 subtree 内的 `p/time` 与 `<wbr>` 候选收集从 root-wide selector 扫描替换为 root-scoped 局部 DFS；保留 root exclusion、document order、detached root、metadata gate、单个兄弟块删除、静态快照式批量移除和幂等语义。新增 `tests/contract/metadata-block-recover-local-walk.test.ts`；metadata-block/recover-stage 相关 contract 共 3 个文件 / 15 个测试，在 Node/JSDOM 均通过；独立全量 `npm test` 为 **260 个测试文件 / 2043 个测试全部通过**，typecheck、六项 lint、`release:check`、release drill 与 `git diff --check` 均通过。
+Pi 执行、主 Agent 编写契约并独立验收：`recoverMetadataBlockFamily` 已将首个 h1、兄弟 subtree 内的 `p/time` 与 `<wbr>` 候选收集从 root-wide selector 扫描替换为 root-scoped 局部 DFS；保留 root exclusion、document order、detached root、metadata gate、单个兄弟块删除、静态快照式批量移除和幂等语义。新增 `tests/contract/metadata-block-recover-local-walk.test.ts`；metadata-block/recover-stage 相关 contract 共 3 个文件 / 15 个测试，在 Node/JSDOM 均通过；独立全量 `npm test` 为 **261 个测试文件 / 2048 个测试全部通过**，typecheck、六项 lint、`release:check`、release drill 与 `git diff --check` 均通过。
 
 本批只替换 recover metadata-block bounded context 的候选遍历算法，不改变公共 API、Profile、Source 或 Exporter contract；P6.1、RFC-6101、RFC-6201 与 Story C/D 继续保持 `in-progress`。全量 JSDOM 仍保留历史 9 个跨 DOM/fixture 失败，不能宣称双后端全绿。
 
