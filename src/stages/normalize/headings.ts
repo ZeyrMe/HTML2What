@@ -10,9 +10,23 @@ import { transferContent } from "../../utils/dom";
  * ordering (`standardizeHeadings` step) are unchanged.
  */
 export function standardizeHeadingTitles(element: Element, title: string, doc: Document): void {
-	const h1s = element.getElementsByTagName('h1');
+	// Local preorder walk over childNodes (root excluded, document order),
+	// matching the legacy `getElementsByTagName` descendant semantics.
+	const collectByTag = (root: Element, lowerTag: string): Element[] => {
+		const found: Element[] = [];
+		const childNodes = root.childNodes;
+		for (let i = 0; i < childNodes.length; i++) {
+			const child = childNodes[i];
+			if (!child || !isElement(child)) continue;
+			if (child.tagName.toLowerCase() === lowerTag) {
+				found.push(child);
+			}
+			found.push(...collectByTag(child, lowerTag));
+		}
+		return found;
+	};
 
-	Array.from(h1s).forEach(h1 => {
+	collectByTag(element, 'h1').forEach(h1 => {
 		const h2 = doc.createElement('h2');
 		transferContent(h1, h2);
 		// Copy allowed attributes
@@ -24,14 +38,15 @@ export function standardizeHeadingTitles(element: Element, title: string, doc: D
 		h1.parentNode?.replaceChild(h2, h1);
 	});
 
-	// Remove first H2 if it matches title
-	const h2s = element.getElementsByTagName('h2');
+	// Remove first H2 if it matches title. The collection is re-read after
+	// the h1 -> h2 conversion so converted headings are candidates too.
+	const h2s = collectByTag(element, 'h2');
 	if (h2s.length > 0) {
 		const firstH2 = h2s[0];
 		if (!firstH2) return;
 		// Subtract permalink anchor text (e.g. ¶, #, §) which hasn't been stripped yet
 		let permalinkText = '';
-		for (const a of firstH2.querySelectorAll('a')) {
+		for (const a of collectByTag(firstH2, 'a')) {
 			if (isPermalinkAnchor(a)) permalinkText += a.textContent || '';
 		}
 		const firstH2Text = normalizeText((firstH2.textContent || '').replace(permalinkText, ''));
@@ -109,10 +124,33 @@ function isHeadingNavElement(node: Element): boolean {
 	if (tag === 'button') return true;
 	if (tag === 'a' && isPermalinkAnchor(node)) return true;
 	if (node.classList.contains('anchor') || node.classList.contains('permalink-widget')) return true;
-	if ((tag === 'span' || tag === 'div') && Array.from(node.querySelectorAll('a')).some(a => isPermalinkAnchor(a))) {
-		return true;
+	if (tag === 'span' || tag === 'div') {
+		// Legacy selector equivalent: any descendant `a` that is a permalink
+		// anchor (self excluded), in document order via local walk.
+		let hasPermalinkDescendant = false;
+		walkDescendants(node, (a) => {
+			if (!hasPermalinkDescendant && a.tagName.toLowerCase() === 'a' && isPermalinkAnchor(a)) {
+				 hasPermalinkDescendant = true;
+			}
+		});
+		if (hasPermalinkDescendant) return true;
 	}
 	return false;
+}
+
+/**
+ * Module-private preorder walk over childNodes (self excluded, document
+ * order). Callback return values are ignored; use a closure to short-circuit
+ * if needed.
+ */
+function walkDescendants(root: Element, visit: (el: Element) => void): void {
+	const childNodes = root.childNodes;
+	for (let i = 0; i < childNodes.length; i++) {
+		const child = childNodes[i];
+		if (!child || !isElement(child)) continue;
+		visit(child);
+		walkDescendants(child, visit);
+	}
 }
 
 /**
@@ -233,7 +271,14 @@ export const headingRules = [
 			const navigationText = new Map<Element, string>();
 			const toRemove: Element[] = [];
 
-			Array.from(clone.querySelectorAll('*')).forEach(child => {
+			// Local preorder walk over the clone's childNodes (clone itself
+			// excluded), matching the legacy `querySelectorAll('*')` order.
+			const toVisit: Element[] = [];
+			walkDescendants(clone, (child) => {
+				toVisit.push(child);
+			});
+
+			toVisit.forEach(child => {
 				if (!isHeadingNavElement(child)) return;
 
 				navigationText.set(child, child.textContent?.trim() || '');

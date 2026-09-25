@@ -26,7 +26,8 @@
 - normalize URL resolution family（`src/stages/normalize/urls.ts` 的 href/src/srcset/poster 收集与 `<base href>` 查找）已由 root-scoped 局部遍历替换 selector 扫描并提交 `3ae6a4e`，行为逐项保持，由 `tests/contract/normalize-url-resolution.test.ts`（14/14）锁定。
 - normalize SVG family（`src/stages/normalize/svg.ts`）已将 SVG root、descendant、style 和 non-rendered ancestor 扫描改为显式局部遍历，保留 SVG/defs/clipPath/mask/pattern/marker 隔离和 fallback 行为，由 `tests/contract/resolve-svg-colors-normalize-stage.test.ts` Node/JSDOM 14/14 锁定。
 - normalize tables family（`src/stages/normalize/tables.ts`）已将 table/cell/media/structure 扫描改为显式 root-scoped 局部遍历，保留 root exclusion、document order、nested-table 隔离、remove-before-unwrap、processedCount 和幂等语义；`standardize-tables-normalize-stage.test.ts` 与 `unwrap-layout-tables-normalize-stage.test.ts` 在 Node/JSDOM 独立验收 25/25。
-- 本轮 Node 全量回归为 `264 个测试文件 / 2076 个测试`；release-drill 集成测试独立复跑 6/6，`release:check`、typecheck 与静态 lint 全部通过。
+- normalize heading family（`src/stages/normalize/headings.ts`）已将 heading title、nav descendant、clone descendant 扫描改为显式 root-scoped preorder 局部遍历；root exclusion、document order、title/permalink text subtraction、navigation text fallback 和序列化行为由 heading contracts 锁定，Node/JSDOM 定向集合 59/59。
+- 本轮 Node 全量回归为 `264 个测试文件 / 2078 个测试`；JSDOM 全量仍为同一组 9 个既有失败；release-drill 集成测试独立复跑 6/6，`release:check`、typecheck 与静态 lint 全部通过。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
 
 ### 1.2 规划命运归档

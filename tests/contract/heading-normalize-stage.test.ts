@@ -45,6 +45,13 @@ describe('RFC-6201 P6.1 — heading normalize-stage contract', () => {
 		expect(source).toMatch(/function\s+collect|const\s+collect/);
 	});
 
+	test('fail-closed: heading module contains no executable DOM selector traversal', () => {
+		const source = readFileSync(join(srcRoot, 'stages/normalize/headings.ts'), 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/\/\/.*$/gm, '');
+		expect(source).not.toMatch(/\.\s*(?:querySelector(?:All)?|getElementsByTagName|closest)\s*\(/);
+	});
+
 	test('behavior: heading rule rewrites heading with lowercase tag, allowed attrs, and no permalink anchors', () => {
 		const document = parseDocument(
 			'<main><h2 id="section" aria-label="keep" data-x="drop-me"><a href="#section">#</a> Keep what matters</h2></main>'
@@ -152,6 +159,26 @@ describe('RFC-6201 P6.1 — heading normalize-stage contract', () => {
 		const h2s = root.querySelectorAll('h2');
 		expect(h2s.length).toBe(1);
 		expect(h2s[0]?.textContent?.trim()).toBe('My Page Title');
+	});
+
+	test('behavior: standardizeHeadingTitles excludes supplied root and sibling headings', () => {
+		const document = parseDocument(
+			'<div id="outer"><h2 id="root">Root Title</h2>' +
+			'<section id="scope"><h1>Converted</h1></section>' +
+			'<h2 id="sibling">Root Title</h2></div>'
+		);
+		const root = document.getElementById('root')!;
+		standardizeHeadingTitles(root, 'Root Title', document);
+		// A heading passed as the root is not part of descendant matching.
+		expect(root.isConnected).toBe(true);
+		expect(root.textContent).toBe('Root Title');
+		expect(document.getElementById('sibling')?.textContent).toBe('Root Title');
+
+		const scope = document.getElementById('scope')!;
+		standardizeHeadingTitles(scope, 'Other', document);
+		expect(scope.querySelector('h1')).toBeNull();
+		expect(scope.querySelector('h2')?.textContent).toBe('Converted');
+		expect(document.getElementById('sibling')?.textContent).toBe('Root Title');
 	});
 
 	test('behavior: permalink anchor text does not affect the title comparison', () => {
