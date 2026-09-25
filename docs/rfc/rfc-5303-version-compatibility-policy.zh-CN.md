@@ -6,6 +6,8 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibi
 
 废弃说明：多维 SemVer/Profile/handler backward gate 不属于硬分叉产品；新 Profile/source/rule validators 只负责当前契约的结构和安全校验，不提供旧版本转换或运行时兼容门禁。
 
+> 本 RFC 下方的提案、实现与验收段落均为历史迁移证据；其中列出的 compatibility manifest/gate、旧 loader 接线和 compat/full exports 已删除，不得视为当前代码或当前完成条件。
+
 ## 决策摘要
 
 包版本使用 SemVer；Profile schema 和 handler ABI 有独立版本字段及兼容表。公共 API、默认输出和外部规则兼容范围都纳入破坏性变更判断。
@@ -29,13 +31,13 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibi
 - 规则包和序列化 Profile 可在加载前判断兼容。
 - migration guide 模板覆盖 major 升级。
 
-## 实现与独立验收证据
+## 历史实现与独立验收证据（仅供审计）
 
 - `src/public/compatibility/manifest.ts` 定义 package/Profile/handler/rule compiler/rule engine/exporter capability 六个独立维度，提供严格解析、固定字段序列化、未知字段拒绝和深冻结结果。
 - `src/public/compatibility/classifier.ts` 使用显式 patch/minor/major 兼容表；未知 future change kind fail-closed 为 major 并要求 release。
 - `src/public/compatibility/gate.ts` 已提供 Profile/schema 与 ABI 检查、稳定错误码和 major 迁移说明模板；Profile validator 路径已接入该 gate。
 - RFC-5303 manifest/classifier/Profile gate、rule-package linker/runtime 与外部 loader 聚焦测试、Node/JSDOM 回归、build、typecheck 与边界 lint 均通过；`loadRulePackage()` 已接入 `defuddle/node`、`defuddle/browser` 与 `src/public` 生产入口。
-- 发布演练证据已按当前构建重新生成：`npm run release:drill -- --write` 通过，离线 tarball 安装并验证 root/browser/node/compat/full exports。
+- 当时的发布演练曾验证 root/browser/node/compat/full exports；compat/full 入口随后已由 RFC-6101 删除，本条不构成现役发布证据。
 
 ## 开放问题
 
@@ -45,4 +47,4 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibi
 
 - `src/rules/loader/load-rule-package.ts` 提供唯一外部加载边界：严格解码输入后依次执行 compile、compatibility gate、link 和 URL index；malformed package、ABI mismatch、unknown handler、selector 错误和依赖循环均 fail-closed。
 - `loadRulePackage()` 已从 Node、browser 和 public 入口导出；`tests/unit/rule-package-loader.test.ts` 与 `tests/integration/rule-package-loader.test.ts` 覆盖成功路径、hostile input、稳定错误码、ABI mismatch、未知 handler、依赖循环和 URL 查询。
-- Story C 的生产接线已完成；RFC 保持实现状态，但 P5.3 仍受 P5.1/P5.2 依赖链约束。
+- Story C 的生产接线是历史快照；RFC 当前为 `superseded`，P5.3 的现役状态和后续验收以规划审计及 RFC-6201 新 contract 为准。

@@ -2,7 +2,9 @@
 
 父 RFC：[RFC-5203](../rfc/rfc-5203-obsidian-exporter.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：legacy Markdown 的 callout/math/frontmatter 行为。目标边界：`src/exporters/obsidian/`，无 vault/storage API。
+历史锚点：legacy Markdown 的 callout/math/frontmatter 行为。目标边界记录：`src/exporters/obsidian/`，无 vault/storage API。
+
+父 RFC 当前命运：`deferred`。以下 Story 的局部实现记录不代表 RFC-5203 已完成；Obsidian exporter 必须在 RFC-6201 exporter contract 完成后重新验收。
 
 ## Story A：实现 callout、math 与 footnote 映射
 

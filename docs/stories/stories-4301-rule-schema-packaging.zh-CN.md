@@ -2,14 +2,14 @@
 
 父 RFC：[RFC-4301](../rfc/rfc-4301-rule-schema-packaging.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：`constants.ts` selector 列表、`extractor-registry.ts` URL 匹配。目标边界：`src/rules/schema/`，纯数据且 DOM-free。
+历史锚点：`constants.ts` selector 列表、`extractor-registry.ts` URL 匹配。目标边界记录：`src/rules/schema/`，纯数据且 DOM-free。
 
-当前进度（RFC 当前为 `in-progress`；Story 代码与测试已落地，但生产接线和父级验收仍未闭合）：
+当前命运：`deferred`（父 RFC 当前未按 RFC-6201 新边界重新验收）。以下 Story 仅保留局部代码与测试的历史证据，不构成当前 RFC 完成证明：
 
 - Story A：已实现（`src/rules/schema/contracts.ts` + `tests/unit/rule-schema.test.ts`）。
 - Story B：已实现（`src/rules/schema/package-contracts.ts`、`package-validate.ts` + `tests/unit/rule-package-manifest.test.ts`）。
 - Story C：已实现（`src/rules/schema/parse.ts`、`canonical.ts`、`hash.ts` + `tests/unit/rule-parser.test.ts`）。
-- 规则包尚未接入生产编排（`src/rules/` 目前仅被自身测试与 `src/compatibility/gate.ts` 的 rule-package ABI 校验消费），故 RFC-4301 保持 `in-progress`，并等待 RFC-6101 重基线。
+- 规则包尚未按 RFC-6201 的新 Source/Profile contract 接入生产编排；`src/rules/` 的局部 schema 实现只由自身测试消费。父 RFC 仍为 `deferred`，等待 RFC-6201 完成后重新定义生产接线与验收边界。
 
 ## Story A：定义 RuleDefinition schema
 

@@ -2,7 +2,9 @@
 
 父 RFC：[RFC-5202](../rfc/rfc-5202-commonmark-gfm-exporters.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：legacy Markdown/Turndown 行为、`tests/markdown.test.ts`。目标边界：`src/exporters/commonmark/` 与 `gfm/` 共享纯 markdown primitives。
+历史锚点：legacy Markdown/Turndown 行为、`tests/markdown.test.ts`。目标边界记录：`src/exporters/commonmark/` 与 `gfm/` 共享纯 markdown primitives。
+
+父 RFC 当前命运：`deferred`。以下 Story 的局部实现记录不代表 RFC-5202 已完成；CommonMark/GFM 必须在 RFC-6201 exporter contract 完成后重新验收。
 
 ## Story A：抽取标准 Markdown primitives
 

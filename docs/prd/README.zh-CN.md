@@ -1,6 +1,6 @@
 # HTML2What PRD 索引
 
-> 状态：规划文档，尚未代表已经实现。
+> 状态：规划索引；具体命运以契约收口审计为准。当前唯一独立执行线是 P6.1/RFC-6101/RFC-6201，P2-P5 历史条目按 `merge`、`deferred` 或 `superseded` 阅读。
 >
 > 目标：把 `Defuddle` 分叉逐步收敛为一个可独立发布的网页规范文档提取引擎。浏览器扩展属于后续独立项目，不在本组 PRD 的实现范围内。
 
@@ -30,15 +30,15 @@ P0 基线加固
 
 | 编号 | 名称 | 依赖 | 主要交付物 |
 | --- | --- | --- | --- |
-| P2.1 | [处理上下文与不可变输入副本](p2-1-context-clone.zh-CN.md) | P0 | `ProcessingContext`、clone/source adapter 边界 |
-| P2.2 | [显式五阶段编排](p2-2-pipeline-orchestration.zh-CN.md) | P2.1 | `find -> recover -> filter -> normalize -> export` 管线 |
-| P2.3 | [exporter 边界](p2-3-export-boundary.zh-CN.md) | P2.2 | 仅依赖新 Profile/IR 的 exporter 边界；旧 Markdown 兼容目标已废弃 |
+| P2.1 | [处理上下文与不可变输入副本](p2-1-context-clone.zh-CN.md)（`deferred`，merge 入 RFC-6201） | P0 | `ProcessingContext`、clone/source adapter 边界 |
+| P2.2 | [显式五阶段编排](p2-2-pipeline-orchestration.zh-CN.md)（`deferred`，merge 入 RFC-6201） | P2.1 | `find -> recover -> filter -> normalize -> export` 管线 |
+| P2.3 | [exporter 边界](p2-3-export-boundary.zh-CN.md)（`deferred`，merge 入 RFC-6201） | P2.2 | 仅依赖新 Profile/IR 的 exporter 边界；旧 Markdown 兼容目标已废弃 |
 | P2.4 | [新引擎接管与 legacy 编排器退役](p2-4-engine-takeover-legacy-retirement.zh-CN.md)（`superseded`，由 P6.1 替代） | P2.1 至 P2.3、P3.1、P3.3、P4.1、P4.2 | 生产路径切换到唯一 orchestrator、legacy facade 与门禁退役 |
-| P3.1 | [Profile schema 与 validator](p3-1-profile-schema.zh-CN.md) | P2.2 | 闭集类型、validator、错误模型 |
-| P3.2 | [规范化行为表与 fallback](p3-2-canonicalization.zh-CN.md) | P3.1 | 可审查行为矩阵、canonicalizer |
-| P3.3 | [诊断、来源与恢复状态](p3-3-diagnostics-provenance.zh-CN.md) | P3.1 | provenance、diagnostics、`exact/reconstructed/failed` |
-| P4.1 | [统一 source document 契约](p4-1-source-contract.zh-CN.md) | P2.2、P3.1 | DOM/API/extractor 统一输入 |
-| P4.2 | [handler registry 与生命周期](p4-2-handler-registry.zh-CN.md) | P3.1、P3.3 | handler ABI、注册表、阶段调度 |
+| P3.1 | [Profile schema 与 validator](p3-1-profile-schema.zh-CN.md)（`deferred`，merge 入 RFC-6201） | P2.2 | 闭集类型、validator、错误模型 |
+| P3.2 | [规范化行为表与 fallback](p3-2-canonicalization.zh-CN.md)（`deferred`，merge 入 RFC-6201） | P3.1 | 可审查行为矩阵、canonicalizer |
+| P3.3 | [诊断、来源与恢复状态](p3-3-diagnostics-provenance.zh-CN.md)（`deferred`，merge 入 RFC-6201） | P3.1 | provenance、diagnostics、`exact/reconstructed/failed` |
+| P4.1 | [统一 source document 契约](p4-1-source-contract.zh-CN.md)（`deferred`，merge 入 RFC-6201） | P2.2、P3.1 | DOM/API/extractor 统一输入 |
+| P4.2 | [handler registry 与生命周期](p4-2-handler-registry.zh-CN.md)（`deferred`，merge 入 RFC-6201） | P3.1、P3.3 | handler ABI、注册表、阶段调度 |
 | P4.3 | [规则 schema、编译器与运行时索引](p4-3-rule-compiler.zh-CN.md)（`deferred`，等待新 handler/source contract） | P4.2 | 声明式规则、绑定校验、冲突检查 |
 | P4.4 | [官方规则与 handler 家族迁移](p4-4-rule-handler-migration.zh-CN.md)（`deferred`，旧 migration harness 已废弃） | P4.1、P4.3 | 数学、代码、图片、脚注、callout、平台迁移 |
 | P5.1 | [兼容 Markdown exporter](p5-1-compatible-markdown.zh-CN.md)（`superseded`，由 P6.1 替代；仅 RFC-5101 exporter contract 作为新基础延续） | P3.1、P4.4 | 与当前输出兼容的独立 exporter |

@@ -1,6 +1,6 @@
 # HTML2What Story 索引
 
-> 状态：规划。历史 RFC Story pack 保留为依赖和证据索引；RFC-6201 是当前内部收口主线，拆为 A-D 四个可独立验证的最小执行单元。
+> 状态以[2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)为准。当前执行主线是 RFC-6201（`in-progress`），RFC-6301 为已完成的治理性文档收口；历史 RFC Story pack 仅保留依赖和证据索引。
 >
 > Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；RFC-6201 的 A/B/C/D 全部验收后才能进入 RFC 的实现验收，其他 RFC 按各自 Story pack 的完成条件执行。
 
@@ -42,18 +42,18 @@
 | 目标模块 | 当前主要锚点 | 职责 | 禁止反向依赖 |
 | --- | --- | --- | --- |
 | `src/core/input/` | `src/application/extraction-session.ts`、`src/node.ts` | 输入、context、所有权 | exporters、站点 extractor |
-| `src/core/pipeline/` | `Defuddle.parseInternal` | 阶段契约与 orchestrator | 具体 handler、站点规则 |
+| `src/core/pipeline/` | `src/core/pipeline/orchestrator.ts`、`src/application/extraction-session.ts` | 阶段契约与 orchestrator | 具体 handler、站点规则 |
 | `src/dom/` | `src/utils/dom.ts`、`src/utils/linkedom-compat.ts` | DOM port 与 adapter | Profile、exporter |
 | `src/stages/find/` | `findMainContent` | 正文定位 | exporter |
-| `src/stages/recover/` | `src/elements/*` 部分逻辑 | 过滤前语义恢复 | exporter |
-| `src/stages/filter/` | `src/removals/*`、`content-boundary.ts` | 杂讯过滤 | Profile renderer |
+| `src/stages/recover/` | `src/stages/recover/*`、`src/handlers/*` | 过滤前语义恢复 | exporter |
+| `src/stages/filter/` | `src/stages/filter/*` | 杂讯过滤 | Profile renderer |
 | `src/stages/normalize/` | 原 `src/standardize.ts`（已删除，编排归 `normalize/pipeline.ts`） | 最后一道 DOM-facing 边界，将过滤结果坍塌为 Profile | source、exporter |
 | `src/profile/` | `src/types.ts`、目标行为表 | DOM-free schema、validator、behavior 与纯安全策略 | DOM、source、exporter 具体格式 |
 | `src/diagnostics/` | debug/profile 零散逻辑 | diagnostics、provenance、质量聚合 | DOM 实现 |
-| `src/sources/` | `extractor-registry.ts`、`extractors/*`、`fetch.ts` | source ports/adapters | exporter |
-| `src/handlers/` | `elements/*`、原 `standardize.ts` | 已发布规范化能力 | 远程代码、宿主 API |
-| `src/rules/` | `constants.ts`、extractor 匹配逻辑 | schema、compiler、index、官方数据 | exporter |
-| `src/exporters/` | `markdown.ts`、`frontmatter.ts` | Profile 到格式 | DOM、source、rules |
+| `src/sources/` | `src/sources/contracts.ts`、`execution.ts`、`extractor-stage.ts`、`src/extractors/*` | source ports/adapters | exporter |
+| `src/handlers/` | `src/handlers/*`、`src/stages/recover/*` | 已发布规范化能力 | 远程代码、宿主 API |
+| `src/rules/` | `src/rules/schema/*`、`compiler/*`、`runtime/*` | schema、compiler、index、官方数据 | exporter |
+| `src/exporters/` | `src/exporters/{commonmark,gfm,obsidian,html,plain-text}/*`、`contracts.ts` | Profile 到格式 | DOM、source、rules |
 | `src/public/` | `src/public/index.ts`、`src/public/read.ts`、`src/public/node.ts`、`src/public/browser.ts` | 稳定 NPM API 与 adapters | 内部深路径泄漏 |
 
 依赖方向：
@@ -86,7 +86,7 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - [RFC-2203 Stories](stories-2203-stage-observability.zh-CN.md)
 - [RFC-2301 Stories](stories-2301-exporter-port.zh-CN.md)
 - [RFC-2302 Stories](stories-2302-legacy-markdown-extraction.zh-CN.md)
-- [RFC-2401 Stories](stories-2401-engine-takeover-and-legacy-retirement.zh-CN.md)
+- [RFC-2401 Stories](stories-2401-engine-takeover-and-legacy-retirement.zh-CN.md)（`superseded`）
 
 ### P3（9 packs / 27 Stories）
 
@@ -111,25 +111,25 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - [RFC-4301 Stories](stories-4301-rule-schema-packaging.zh-CN.md)
 - [RFC-4302 Stories](stories-4302-rule-compiler-validation.zh-CN.md)
 - [RFC-4303 Stories](stories-4303-runtime-rule-index.zh-CN.md)
-- [RFC-4401 Stories](stories-4401-family-migration-harness.zh-CN.md)
+- [RFC-4401 Stories](stories-4401-family-migration-harness.zh-CN.md)（`superseded`）
 - [RFC-4402 Stories](stories-4402-math-family.zh-CN.md)
 - [RFC-4403 Stories](stories-4403-code-family.zh-CN.md)
 - [RFC-4404 Stories](stories-4404-media-family.zh-CN.md)
 - [RFC-4405 Stories](stories-4405-footnote-callout-family.zh-CN.md)
-- [RFC-4406 Stories](stories-4406-platform-extractor-migration.zh-CN.md)
+- [RFC-4406 Stories](stories-4406-platform-extractor-migration.zh-CN.md)（`superseded`）
 
 ### P5（11 packs / 33 Stories）
 
 - [RFC-5101 Stories](stories-5101-exporter-contract.zh-CN.md)
-- [RFC-5102 Stories](stories-5102-legacy-markdown-renderer.zh-CN.md)
-- [RFC-5103 Stories](stories-5103-markdown-compatibility-freeze.zh-CN.md)
+- [RFC-5102 Stories](stories-5102-legacy-markdown-renderer.zh-CN.md)（`superseded`）
+- [RFC-5103 Stories](stories-5103-markdown-compatibility-freeze.zh-CN.md)（`superseded`）
 - [RFC-5201 Stories](stories-5201-exporter-capability-matrix.zh-CN.md)
 - [RFC-5202 Stories](stories-5202-commonmark-gfm-exporters.zh-CN.md)
 - [RFC-5203 Stories](stories-5203-obsidian-exporter.zh-CN.md)
 - [RFC-5204 Stories](stories-5204-html-plain-exporters.zh-CN.md)
 - [RFC-5301 Stories](stories-5301-public-api-error-model.zh-CN.md)
 - [RFC-5302 Stories](stories-5302-package-layout-build-targets.zh-CN.md)
-- [RFC-5303 Stories](stories-5303-version-compatibility-policy.zh-CN.md)
+- [RFC-5303 Stories](stories-5303-version-compatibility-policy.zh-CN.md)（`superseded`）
 - [RFC-5304 Stories](stories-5304-release-governance.zh-CN.md)
 
 ### P6（3 packs / 11 Stories）

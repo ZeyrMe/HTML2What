@@ -2,7 +2,9 @@
 
 父 RFC：[RFC-5201](../rfc/rfc-5201-exporter-capability-matrix.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：无显式格式能力表，Markdown 分支隐含支持。目标边界：`src/exporters/capabilities/`，与 behavior registry 静态关联。
+历史锚点：无显式格式能力表，Markdown 分支隐含支持。目标边界记录：`src/exporters/capabilities/`，与 behavior registry 静态关联。
+
+父 RFC 当前命运：`deferred`。以下 Story 的局部实现记录不代表 RFC-5201 已完成；能力矩阵必须在 RFC-6201 exporter contract 完成后重新验收。
 
 ## Story A：定义 capability descriptor
 

@@ -2,7 +2,9 @@
 
 父 RFC：[RFC-5204](../rfc/rfc-5204-html-plain-exporters.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：当前 cleaned HTML 直接来自 DOM 序列化；无结构化 plain exporter。目标边界：`src/exporters/html/` 与 `plain-text/`，都只读 Profile。
+历史锚点：cleaned HTML 直接来自 DOM 序列化；当时无结构化 plain exporter。目标边界记录：`src/exporters/html/` 与 `plain-text/`，都只读 Profile。
+
+父 RFC 当前命运：`deferred`。以下 Story 的局部实现记录不代表 RFC-5204 已完成；HTML/Plain exporter 必须在 RFC-6201 exporter contract 完成后重新验收。
 
 ## Story A：实现安全 HTML serializer
 

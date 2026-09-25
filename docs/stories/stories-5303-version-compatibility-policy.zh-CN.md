@@ -4,7 +4,7 @@
 
 状态：`superseded`。旧 package/Profile/handler/rule compatibility manifest 与 gate 已删除；当前只保留新契约 validator 的结构、安全和 ABI 约束。
 
-当前锚点：`src/public/compatibility/` 已冻结 package、Profile、handler、rule ABI 与 exporter capability 的纯版本契约；不进入 DOM 或 runtime 编排。
+以下 Story 的 `implemented` 标记仅是历史实现证据。`src/public/compatibility/`、旧 compatibility manifest/gate 与对应生产接线已在硬分叉中删除；现役边界只保留当前 Profile validator、handler ABI 和 rule schema 的结构/安全校验，不提供旧版本转换或运行时兼容门禁。
 
 ## Story A：定义多维 compatibility manifest（`implemented`）
 

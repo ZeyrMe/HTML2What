@@ -2,14 +2,14 @@
 
 父 RFC：[RFC-4302](../rfc/rfc-4302-rule-compiler-validation.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：运行时直接使用 selector/mapping。目标边界：`src/rules/compiler/`，DOM-free 构建工具。
+历史锚点：运行时直接使用 selector/mapping。目标边界记录：`src/rules/compiler/`，DOM-free 构建工具。
 
-当前进度（RFC 当前为 `in-progress`；Story 代码与测试已落地，但生产接线和父级验收仍未闭合）：
+当前命运：`deferred`（父 RFC 当前未按 RFC-6201 新边界重新验收）。以下 Story 仅保留局部代码与测试的历史证据，不构成当前 RFC 完成证明：
 
 - Story A：已实现（`src/rules/compiler/compile.ts`、`semver.ts` + `tests/unit/rule-compiler-canonical.test.ts`）。
-- Story B：已实现（`src/rules/compiler/link.ts`、`selector-parser.ts` + `tests/unit/rule-compiler-linking.test.ts`）；`src/compatibility/gate.ts` 的 `checkRulePackageCompatibility` 已在链接前校验 rule-package ABI。
+- Story B：已实现（`src/rules/compiler/link.ts`、`selector-parser.ts` + `tests/unit/rule-compiler-linking.test.ts`）；旧 compatibility gate 不再是现役生产边界，不能作为当前验收证据。
 - Story C：已实现（`src/rules/compiler/conflicts.ts` + `tests/unit/rule-conflicts.test.ts`）。
-- 编译器尚未接入生产编排（`src/rules/compiler/` 目前仅被自身测试消费），故 RFC-4302 保持 `in-progress`，并等待 RFC-6101 重基线。
+- 编译器尚未按 RFC-6201 的新 Source/Profile contract 接入生产编排；`src/rules/compiler/` 目前仅被自身测试消费。父 RFC 仍为 `deferred`，等待 RFC-6201 完成后重新定义生产接线与验收边界。
 
 ## Story A：实现 canonical compile unit 与 hash
 

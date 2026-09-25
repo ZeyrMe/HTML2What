@@ -22,11 +22,12 @@
 
 本轮修正：
 
-1. [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)：核对日期说明、全量回归数字（239/1894）、漂移清单补入 ExtractionSession 拆解与 find / recover(metadata-block) / filter（hidden、selectors、content-patterns、scoring、small-images）阶段边界收口事实。
+1. [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)：核对日期说明、全量回归数字（242/1922），漂移清单补入 ExtractionSession 拆解与 find / recover(metadata-block) / filter（hidden、selectors、content-patterns、scoring、small-images）阶段边界、export sanitize/serialize 以及隔离 staging release-drill 证据。
 2. [RFC 索引](../rfc/README.zh-CN.md)：P6 表新增 RFC-6301 治理条目，明确其状态仅基于文档证据。
 3. [Story 索引](../stories/README.zh-CN.md)：新增 stories-6301 条目（A/B/C）。
 4. 新建 [RFC-6301](../rfc/rfc-6301-document-drift-closeout.zh-CN.md) 与本文件。
 5. README.md 与 CLAUDE.md 经核对已与现役入口一致（无 `compat`/`full`/legacy default class/`src/index.full.ts`/`format: 'markdown'` 现役引用），本轮无需修改。
+6. 本轮补齐 PRD/RFC/Story 索引的行内命运标注，修正 Story 索引顶部陈旧的“状态：规划”，刷新目标模块表的已删除路径锚点，并将 RFC-5304 对已废弃 RFC-5103 的依赖、RFC-6301 对 RFC-6201 的非阻塞引用写明。
 
 验证：`git diff --check` 通过；索引 / 审计 / 本文件内的相对链接均指向存在文件（轻量链接检查）。
 

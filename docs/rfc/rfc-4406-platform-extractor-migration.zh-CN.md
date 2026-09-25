@@ -6,6 +6,8 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-4406-platform-extracto
 
 废弃说明：原三批 legacy/new platform adapter、migration inventory 和 scoped rollback 已删除；保留的 extractor 算法只能通过新 SourceDocument contract 进入新管线。
 
+> 下方迁移步骤与验收段落是历史设计/实施证据。RFC-4401 双跑、platform adapter mode 和 rollback 不再是现役执行要求；现存 extractor 只按 RFC-6201 Source contract 重新验收。
+
 ## 决策摘要
 
 现有 extractor 按“source adapter、find rule、通用 handler、站点例外”拆解；无论来自 `contentSelector`、`contentHtml` 或 API，都进入统一后续管线。
