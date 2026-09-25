@@ -27,6 +27,7 @@ import {
 	assembleCanonicalAttemptInput
 } from './canonical-attempt-assembly';
 import { resolveCanonicalLiveMeasurements } from './canonical-live-measurements';
+import { resolveCanonicalAttemptPrecontext } from './canonical-attempt-precontext';
 import { recoverCanonicalAttemptError } from './canonical-error-recovery';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import { type SourceExtractorOptions } from '../sources/execution';
@@ -238,24 +239,39 @@ export class ExtractionSession {
 		// projects them back onto the legacy `DebugInfo.removals` shape at export.
 		const removalSink = createRemovalDiagnosticsSink(this.debug);
 
-		// Extract schema.org data (cached — must happen before the pipeline or
-		// the schema.org recovery helper's sanitized clone removes scripts)
-		const schemaOrgData = this.getSchemaOrgData();
-
-		// Cache meta tags and metadata across retries
-		if (!this._metaTags) {
-			this._metaTags = collectMetaTags(this.doc);
-		}
-		const pageMetaTags = this._metaTags;
-
-		if (!this._metadata) {
-			this._metadata = MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, options.url);
-		}
-		const metadata = this._metadata;
-
-		if (options.removeImages) {
-			removeImages(this.doc);
-		}
+		// Extract schema.org data, cache meta tags/metadata across retries, and
+		// honor the removeImages option — RFC-6201 Story B: this attempt
+		// pre-context preparation moved into the pure application helper
+		// (src/application/canonical-attempt-precontext.ts); same order, same
+		// cache-hit semantics, extraction still runs on the caller-owned
+		// working document through the host. The metadata URL binding uses the
+		// merged attempt options, exactly like the historical inline body.
+		const { schemaOrgData, metadata } = resolveCanonicalAttemptPrecontext({
+			getCachedSchemaOrgData: () => (this._schemaOrgExtracted ? this._schemaOrgData : undefined),
+			cacheSchemaOrgData: (data) => {
+				this._schemaOrgData = data;
+				this._schemaOrgExtracted = true;
+			},
+			extractSchemaOrgData: () =>
+				extractSchemaOrgData({
+					doc: this.doc,
+					decodeHtmlEntities: (text) => decodeHTMLEntities(this.doc, text),
+					debug: this.debug
+				}),
+			getCachedMetaTags: () => this._metaTags,
+			cacheMetaTags: (tags) => {
+				this._metaTags = tags;
+			},
+			collectMetaTags: () => collectMetaTags(this.doc),
+			getCachedMetadata: () => this._metadata,
+			cacheMetadata: (extracted) => {
+				this._metadata = extracted;
+			},
+			extractMetadata: (resolvedSchemaOrgData, pageMetaTags) =>
+				MetadataExtractor.extract(this.doc, resolvedSchemaOrgData, pageMetaTags, options.url),
+			shouldRemoveImages: () => options.removeImages === true,
+			removeImages: () => removeImages(this.doc)
+		});
 
 		// RFC-2201 Story C: extractor metadata for the selector/fallback stage
 		// path. Set once the source adapter classifies an extractor's
