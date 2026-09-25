@@ -1,6 +1,6 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
-> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。最近规划基线为 `8b13788`；本轮补齐 source URL fail-closed contract，并修正 invalid URL 测试与 release-drill evidence，独立全量回归为 254 个测试文件 / 2018 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
+> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。当前工作树已补齐 source URL fail-closed contract、trailing-heading 局部遍历替换及其 Node/JSDOM contract；独立全量回归为 254 个测试文件 / 2020 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
 
@@ -68,6 +68,8 @@
 > **当前事实纠偏（2026-09-25）**：上表“当前主线未收口”行中的算法清单保留了历史迁移叙述；截至本次核对，`removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements` 四个 normalize cleanup 算法本体，以及 `replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal 的局部遍历算法均已完成替换并有专属 contract。该纠偏不改变 P6.1/RFC-6101/RFC-6201 的整体 `in-progress` 状态，剩余算法和 fixture/golden 仍按 RFC-6201 Story C/D 收口。
 
 ## 外部输入输出与内部管线
+
+> **现役事实勘误（2026-09-25）**：历史迁移叙述中把 `removeTrailingHeadings` 列为“算法本体未替换”的表述已失效；本轮已完成 `childNodes` 局部遍历替换，并由 `tests/contract/trailing-heading-normalize-stage.test.ts` 在 Node/JSDOM 双环境锁定。RFC-6201 Story C/D 仍未整体完成。
 
 ### 外部输入
 
@@ -147,7 +149,7 @@ Pi 只读审计确认 `src/stages/normalize/build-content.ts` 中的 `%%DEF*%%` 
 
 ```text
 npm run typecheck
-npm test  # 254 个测试文件 / 2018 个测试全部通过（2026-09-25 独立复核，含 source URL contract、legacy token retirement、九个 canonical fixture 重基线、normalize cleanup br contract、custom-element traversal contract、attribute traversal contract、flatten traversal contract、special-link traversal contract、obsolete-element traversal contract、bare-span traversal contract、drop-cap traversal contract、span-conversion traversal contract 与 permalink-anchor traversal contract；历史批次数字 190/1521 至 254/2015 不作为当前状态）
+npm test  # 254 个测试文件 / 2020 个测试全部通过（2026-09-25 独立复核，含 source URL contract、legacy token retirement、九个 canonical fixture 重基线、normalize cleanup br contract、custom-element traversal contract、attribute traversal contract、flatten traversal contract、special-link traversal contract、obsolete-element traversal contract、bare-span traversal contract、drop-cap traversal contract、span-conversion traversal contract、permalink-anchor traversal contract 与 trailing-heading traversal contract；历史批次数字 190/1521 至 254/2018 不作为当前状态）
 ```
 
 - **extractor registry 结构边界已收口（RFC-6201 Story B/D registry structural boundary 增量，本轮完成；不改变 `in-progress` 状态）**：`src/sources/contracts.ts` 新增 source-owned 结构契约 `SourceExtractor` / `SourceExtractorConstructor`（闭集成员 canExtract/canExtractAsync/prefersAsync/extract/extractAsync/constructor.name），当时的 `src/sources/extractor-runner.ts`（现 `src/sources/execution.ts`，提交 7b26364）的 `ExtractorHandle` 改为该契约的类型别名（不再重复定义接口）；`src/extractor-registry.ts` 不再 import `BaseExtractor`/`ExtractorOptions`，注册、查找与谓词类型全部改用 source 结构契约，行为、注册顺序、错误语义与构造参数完全不变，具体 extractor 仍通过 `BaseExtractor` 实现该结构；`src/extractors/_base.ts` 的 `ExtractorOptions` 改为 `SourceExtractorOptions` 的受控类型引用。fail-closed 证据 `tests/contract/rfc-6201-registry-structural-contract.test.ts`（锁定 registry 零 `_base`/`BaseExtractor` 引用、结构契约闭集成员、runner/provider 不暴露 `BaseExtractor`）。（后续事实：`BaseExtractor`/`_base.ts` 本体及全部 concrete extractor 迁移已在后续批次完成并删除，见漂移清单；ExtractionSession、五阶段 ports 与 normalize 算法仍属剩余范围。）
@@ -177,7 +179,7 @@ Story A 的新增专属 contract tests 与 hard-fork golden 已通过；Story B 
 
 最新 normalize extractor-output 所有权批次已由 Pi 执行、主 Agent 独立验收并提交 `514a7ca`：`normalizeExtractorOutput` 从旧 `src/stages/normalize/pipeline.ts` 移入 `src/stages/normalize/extractor-output.ts`，清理顺序、debug 语义和 `sanitizeExtractorHtml` 行为保持不变；测试侧同步迁移导入并新增 fail-closed 所有权断言，无兼容 re-export。专属 normalize contract 50/50，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；typecheck、六项 lint、`release:check`、release-drill 均通过。该批次只修正模块所有权，不替换 normalize-stage 算法本体，RFC-6201 Story C/D 与 P6.1 继续保持 `in-progress`。
 
-最新 normalize pipeline dissolution 批次由 Pi 执行、主 Agent 独立验收，当前工作树尚未提交：`normalizeContent` 已直接归属 `src/stages/normalize/stage.ts`，旧 `src/stages/normalize/pipeline.ts` 已删除；25 个既有 normalize contract 的源码锚点与新增 `tests/contract/normalize-pipeline-dissolution.test.ts` 已锁定旧路径不存在、生产代码零引用、单一 stage-owned 实现、无 re-export/兼容别名及步骤顺序保持。独立全量 `npm test` 为 **251 个测试文件 / 1981 个测试全部通过**，typecheck、五项 lint、`release:check`、release-drill 6/6 与 `git diff --check` 均通过。该批次只删除 normalize 编排壳，不替换 normalize-stage 算法本体；RFC-6201 Story C/D 与 P6.1 继续保持 `in-progress`。
+历史 normalize pipeline dissolution 批次由 Pi 执行、主 Agent 独立验收：`normalizeContent` 已直接归属 `src/stages/normalize/stage.ts`，旧 `src/stages/normalize/pipeline.ts` 已删除；25 个既有 normalize contract 与 `tests/contract/normalize-pipeline-dissolution.test.ts` 锁定旧路径不存在、生产代码零引用、单一 stage-owned 实现、无 re-export/兼容别名及步骤顺序保持。该批次的 251/1981 数字仅作历史证据；当前基线以本文件最新补充为准。
 
 最新 canonical attempt 所有权批次已由 Pi 执行、主 Agent 独立验收并提交 `d0f233c`：新增 `src/application/canonical-attempt-execution.ts`，把单次 canonical attempt 的完整顺序收口到 application helper；`ExtractionSession.runAttemptCanonical()` 只保留计时、空文档 guard 与显式 host delegation。旧契约测试已迁移到新所有权边界，新增 `tests/contract/rfc-6201-canonical-attempt-execution.test.ts` 锁定 helper 依赖隔离、host 闭集、session 薄委托和完整序列唯一性。独立全量 `npm test` 为 **250 个测试文件 / 1976 个测试全部通过**；typecheck、六项 lint、`release:check`、`release:drill -- --write` 均通过。该批次只完成 ExtractionSession 单次编排边界，不替换五阶段 DOM 算法、normalize 算法本体或 legacy fixture/golden，RFC-6201 Story B/C/D 与 P6.1 继续保持 `in-progress`。
 
@@ -210,6 +212,12 @@ Pi 执行、主 Agent 独立验收：`unwrapBareSpans` 已从全树 `querySelect
 
 本批只替换一个 normalize 算法本体，不改变公共 API、Profile、Source 或 Exporter contract；P6.1、RFC-6101、RFC-6201 与 Story C/D 继续保持 `in-progress`。
 
+## 2026-09-25 Story C trailing-heading traversal 复核
+
+Pi 执行、主 Agent 独立验收：`removeTrailingHeadings` 已删除全树 heading selector，改为排除传入 root 自身的 `childNodes` 局部递归，按 document/preorder 收集后逆序执行，保留 bottom-to-top 删除、父级内容判断、提前停止、计数与 debug 语义。`tests/contract/trailing-heading-normalize-stage.test.ts` Node/JSDOM 均为 12/12；独立全量 `npm test` 为 **254 个测试文件 / 2020 个测试全部通过**，typecheck、静态 lint、`release:check`、release drill 与 `git diff --check` 均通过。
+
+本批只替换 normalize heading collection 算法本体，不改变公共 API、Profile、Source 或 Exporter contract；P6.1、RFC-6101、RFC-6201 与 Story C/D 继续保持 `in-progress`。
+
 ## 2026-09-25 Story C span-conversion traversal 复核
 
 Pi 执行、主 Agent 独立验收：`convertDataAsSpans` 与 `convertBlockSpans` 已从各自的全树 span selector 改为共享 `collectDescendantSpans` 的 document/preorder `childNodes` 局部递归，只收集传入 root 的后代。root 自身保留；data-as 白名单、block class/style 判定、空文本跳过、children transfer、计数/debug 语义保持。新增 fail-closed contract `tests/contract/convert-spans-normalize-stage.test.ts` 共 17/17 通过，Node/JSDOM 定向 contract 均通过；`npm test` 独立全量为 254 个测试文件 / 2015 个测试通过，typecheck、五项 lint、release check/drill 均通过。
@@ -218,7 +226,7 @@ Pi 执行、主 Agent 独立验收：`convertDataAsSpans` 与 `convertBlockSpans
 
 ## 2026-09-25 Story C permalink-anchor traversal 复核
 
-Pi 执行、主 Agent 独立验收：`removePermalinkAnchors` 已从 heading/anchor 全树 selector 改为显式 `childNodes` 局部递归。只收集传入 root 的后代；root 外祖先 heading 不影响；h1-h6 后代和精确 class token (`permalink`、`anchor-link`、`heading-anchor`) 规则保持，最终仍由 `isPermalinkAnchor` 判定。新增 class-like substring 回归防止 `notpermalink` 误删。`tests/contract/heading-normalize-stage.test.ts` 14/14 通过，Node/JSDOM 定向 contract 均通过；`npm test` 独立全量为 254 个测试文件 / 2018 个测试通过，typecheck、五项 lint、release check/drill 均通过。
+Pi 执行、主 Agent 独立验收：`removePermalinkAnchors` 已从 heading/anchor 全树 selector 改为显式 `childNodes` 局部递归。只收集传入 root 的后代；root 外祖先 heading 不影响；h1-h6 后代和精确 class token (`permalink`、`anchor-link`、`heading-anchor`) 规则保持，最终仍由 `isPermalinkAnchor` 判定。新增 class-like substring 回归防止 `notpermalink` 误删。该批次当时全量为 254 个测试文件 / 2018 个测试；当前基线见本文件顶部及 trailing-heading 复核。
 
 本批只替换一个 normalize 算法本体，不改变公共 API、Profile、Source 或 Exporter contract；P6.1、RFC-6101、RFC-6201 与 Story C/D 继续保持 `in-progress`。
 
