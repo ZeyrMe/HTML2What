@@ -89,14 +89,16 @@ describe('RFC-6201 Story C — normalize cleanup boundary contract', () => {
 		expect(source).toContain("step('removeHtmlComments'");
 	});
 
-	test('fail-closed: the comment-removal TreeWalker is only owned by the cleanup module', () => {
-		// The TreeWalker pass is the comment-cleanup algorithm body; make sure it
-		// did not stay behind in the pipeline in any form.
+	test('fail-closed: comment cleanup no longer uses the legacy TreeWalker algorithm', () => {
+		// Ownership alone is insufficient for RFC-6201: the old TreeWalker
+		// implementation must be replaced by the stage-native traversal.
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toContain('SHOW_COMMENT');
-		expect(readFileSync(cleanupPath, 'utf8')).toContain(
-			'export function removeHtmlComments'
-		);
+		const cleanupSource = readFileSync(cleanupPath, 'utf8');
+		expect(cleanupSource).toContain('export function removeHtmlComments');
+		expect(cleanupSource).not.toContain('createTreeWalker');
+		expect(cleanupSource).not.toContain('SHOW_COMMENT');
+		expect(cleanupSource).not.toContain('algorithm itself is unchanged');
 	});
 
 	test('behavior: HTML comment nodes are removed, elements preserved', () => {

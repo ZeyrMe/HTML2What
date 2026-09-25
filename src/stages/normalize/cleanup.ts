@@ -4,22 +4,28 @@ import { isElement, isTextNode, logDebug } from '../../utils';
 /**
  * RFC-6201 Story C — normalize-stage comment cleanup.
  *
- * `removeHtmlComments` migrated verbatim from `src/standardize.ts` as part
- * of the normalize-stage boundary move. Behavior and DOM operations are
- * unchanged; this module owns the pass that strips HTML comment nodes using
- * a TreeWalker. The algorithm itself is unchanged in this move; replacing it
- * is left for later RFC-6201 work.
+ * Stage-native pass that strips HTML comment nodes from the root subtree,
+ * preserving elements and text. Nested comments are removed in a single
+ * call via recursive child traversal.
  */
 export function removeHtmlComments(element: Element, debug: boolean = false): void {
 	let removedCount = 0;
-	const doc = element.ownerDocument;
 
-	// Use TreeWalker to find comment nodes directly (O(n) instead of O(n*m))
-	const walker = doc.createTreeWalker(element, 128 /* NodeFilter.SHOW_COMMENT */);
+	const collectComments = (node: Node, comments: Node[]): void => {
+		const children = node.childNodes;
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			if (!child) continue;
+			if (child.nodeType === 8 /* Node.COMMENT_NODE */) {
+				comments.push(child);
+			} else {
+				collectComments(child, comments);
+			}
+		}
+	};
+
 	const comments: Node[] = [];
-	while (walker.nextNode()) {
-		comments.push(walker.currentNode);
-	}
+	collectComments(element, comments);
 	for (const node of comments) {
 		node.parentNode?.removeChild(node);
 		removedCount++;
@@ -31,12 +37,8 @@ export function removeHtmlComments(element: Element, debug: boolean = false): vo
 /**
  * RFC-6201 Story C — normalize-stage divider cleanup.
  *
- * `removeOrphanedDividers` migrated verbatim from `src/standardize.ts` as
- * part of the normalize-stage boundary move. Behavior, ordering, and DOM
- * operations are unchanged; this module owns the pass that trims leading/
- * trailing `<hr>` elements and collapses consecutive `<hr>` elements. The
- * algorithm itself is unchanged in this move; replacing it is left for
- * later RFC-6201 work.
+ * Trims leading/trailing `<hr>` elements and collapses
+ * consecutive `<hr>` elements.
  */
 export function removeOrphanedDividers(element: Element): void {
 	// Remove leading <hr> elements (skipping whitespace text nodes)
@@ -88,13 +90,9 @@ export function removeOrphanedDividers(element: Element): void {
 /**
  * RFC-6201 Story C — normalize-stage empty-element cleanup.
  *
- * `removeEmptyElements` migrated verbatim from `src/standardize.ts` as part
- * of the normalize-stage boundary move. Behavior and DOM operations are
- * unchanged; this module owns the pass that removes empty elements
- * (deepest-first), honoring ALLOWED_EMPTY_ELEMENTS, the comma-span div
- * special case, and NBSP semantics, and treating `<br>` as an empty spacer.
- * The algorithm itself is unchanged in this move; replacing it is left for
- * later RFC-6201 work.
+ * Removes empty elements (deepest-first), honoring
+ * ALLOWED_EMPTY_ELEMENTS, the comma-span div special case, and NBSP
+ * semantics, and treating `<br>` as an empty spacer.
  */
 export function removeEmptyElements(element: Element, debug: boolean = false): void {
 	let removedCount = 0;
@@ -152,14 +150,9 @@ export function removeEmptyElements(element: Element, debug: boolean = false): v
 /**
  * RFC-6201 Story C — normalize-stage br cleanup.
  *
- * `stripExtraBrElements` migrated verbatim from `src/standardize.ts` as part
- * of the normalize-stage boundary move. Behavior, ordering, and DOM operations
- * are unchanged; this module owns the pass that collapses runs of more than two
+ * Collapses runs of more than two
  * consecutive `<br>` elements and removes spacer `<br>` groups between
- * block-level siblings or at the end of blocks. The module-level `_debug` flag
- * was replaced by an explicit `debug` parameter at the move; the algorithm
- * itself is unchanged in this move; replacing it is left for later RFC-6201
- * work.
+ * block-level siblings or at the end of blocks.
  */
 export function stripExtraBrElements(element: Element, debug: boolean = false): void {
 	let processedCount = 0;
