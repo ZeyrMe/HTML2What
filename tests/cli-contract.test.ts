@@ -27,8 +27,8 @@ describe('CLI hard-fork contract', () => {
 		expect(frontmatterSource).not.toContain('DefuddleResponse');
 	});
 
-	test('cli.ts routes through the public read/exportDocument APIs', () => {
-		expect(cliSource).toMatch(/from\s+['"]\.\/public\/node['"]/);
-		expect(cliSource).toMatch(/from\s+['"]\.\/public\/export-document['"]/);
+	test('cli.ts routes through the hard-fork read/exportDocument APIs', () => {
+		expect(cliSource).toMatch(/from\s+['"]\.\/hard-fork\/node['"]/);
+		expect(cliSource).toMatch(/from\s+['"]\.\/hard-fork\/export['"]/);
 	});
 });

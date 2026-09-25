@@ -8,7 +8,7 @@ import { formatHTML } from './format-html';
 import { setupSearch } from './search';
 import { requireElement } from './dom';
 import { getString, isRecord } from '../../../src/utils/unknown';
-import { exportDocument } from '../../../src/public/export-document';
+import { exportDocument } from '../../../src/hard-fork/export';
 
 /**
  * Canonical profile rendering (RFC-6201 Story D): the playground renders

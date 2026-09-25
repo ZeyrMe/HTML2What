@@ -145,7 +145,6 @@ npx defuddle parse page.html --output result.html</code></pre>
 			</thead>
 			<tbody>
 				<tr><td><code>url</code></td><td>string</td><td></td><td>Effective page URL used for URL resolution and extractor matching</td></tr>
-				<tr><td><code>useAsync</code></td><td>boolean</td><td>true</td><td>Allow the source adapter to perform asynchronous fallback work</td></tr>
 				<tr><td><code>diagnostics</code></td><td>boolean</td><td>false</td><td>Include aggregated pipeline diagnostics in the success result</td></tr>
 				<tr><td><code>parseHtml</code></td><td>function</td><td></td><td>Injected string→Document port; the engine never touches a host global</td></tr>
 			</tbody>

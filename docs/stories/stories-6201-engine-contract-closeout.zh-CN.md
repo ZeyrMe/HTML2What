@@ -34,7 +34,7 @@
 3. 让 concrete extractor 直接实现 `SourceExtractor`，删除 `_base.ts`、旧 adapter 和旧 runner 名称；
 4. 将保留的 retry/fallback 写成显式 policy，并用 DOM-free contract 固定触发与接受矩阵。
 
-当前已完成：公共 `read`/ConversationExtractor canonical 路径、session 多个 helper 拆分、`BaseExtractor`/`_base.ts` 删除、`src/sources/execution.ts` source-owned execution、旧 `extractor-adapter.ts` 删除；本轮增加 `readDocument` source URL contract：explicit URL 会规范化无有效 `Document.URL` 的 linkedom 文档，缺少显式/文档 URL 的输入仍返回 `READ_INPUT_INVALID`，由 `tests/contract/read-source-url-fail-closed.test.ts` 在 linkedom/JSDOM 下锁定。未完成：session 剩余 legacy policy 语义、以及 CLI/website 从 `src/public/*` 统一到 package exports 所指的 `src/hard-fork/*`。
+当前已完成：公共 `read`/ConversationExtractor canonical 路径、session 多个 helper 拆分、`BaseExtractor`/`_base.ts` 删除、`src/sources/execution.ts` source-owned execution、旧 `extractor-adapter.ts` 删除；本轮增加 `readDocument` source URL contract：explicit URL 会规范化无有效 `Document.URL` 的 linkedom 文档，缺少显式/文档 URL 的输入仍返回 `READ_INPUT_INVALID`，由 `tests/contract/read-source-url-fail-closed.test.ts` 在 linkedom/JSDOM 下锁定；CLI/website 已统一到 `src/hard-fork/*`，并由 `tests/contract/rfc-6201-host-entry-unification.test.ts` 锁定，website host/docs 不再转发 `useAsync`。未完成：session 剩余 legacy policy 语义。
 
 验收：`tests/contract/rfc-6201-canonical-attempt-*.test.ts`、source execution/provider contract、全量 typecheck/test/lint/release checks；最后由主 Agent 独立复跑。
 

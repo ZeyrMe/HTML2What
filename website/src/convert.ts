@@ -1,12 +1,12 @@
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
 import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
-import { read } from '../../src/public/node';
-import { exportDocument } from '../../src/public/export-document';
+import { read } from '../../src/hard-fork/node';
+import { exportDocument } from '../../src/hard-fork/export';
 import { buildFrontmatter } from '../../src/frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA, DEFAULT_UA, FETCH_TIMEOUT } from '../../src/fetch';
-import type { PublicApiIssue } from '../../src/public/errors';
-import type { ReadResult, ReadSuccess } from '../../src/public/contracts';
+import type { HardForkReadResult as ReadResult, HardForkReadSuccess as ReadSuccess } from '../../src/hard-fork/contracts';
+import type { HardForkIssue as PublicApiIssue } from '../../src/hard-fork/errors';
 import type { ValidatedDocumentProfile } from '../../src/profile/validation/exporter';
 
 /**
@@ -57,11 +57,10 @@ function conversionFromExportFailure(issues: readonly PublicApiIssue[]): Convers
 }
 
 /** Read HTML through the canonical public `read` with the linkedom port injected. */
-function readHtml(html: string, targetUrl: string, _language?: string, useAsync = true): Promise<ReadResult> {
+function readHtml(html: string, targetUrl: string, _language?: string): Promise<ReadResult> {
 	void _language; // canonical `read` has no language option yet; the fetch layer still honors it
 	return read(html, {
 		url: targetUrl,
-		useAsync,
 		diagnostics: true,
 		parseHtml: (input, url) => parseLinkedomHTML(input, url),
 	});
@@ -221,11 +220,15 @@ function getStringValue(value: unknown, key: string): string | null {
  */
 export async function parseHtml(html: string, url: string): Promise<ReadResult> {
 	try {
-		return await readHtml(html, url, undefined, false);
+		return await readHtml(html, url);
 	} catch {
 		return {
 			status: 'failure',
-			error: { code: 'READ_FAILED', message: 'the document could not be read' },
+			error: {
+				code: 'READ_FAILED',
+				message: 'the document could not be read',
+				issues: [{ code: 'read-failed', path: '/input', message: 'the document could not be read' }],
+			},
 			issues: [],
 		};
 	}

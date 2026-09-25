@@ -127,7 +127,7 @@ export -> CanonicalStageExport / ExportResult
 
 完成 ExtractionSession 的剩余 attempt/retry 语义拆解；让 source/extractor 直接产出 SourceDocument/SourceExtractorOutput；删除 application projection、旧 response assembly、旧 runtime/adapter 和隐式重入。
 
-当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；本轮补齐 `readDocument` 的 source URL contract，explicit URL 可规范化无有效 `Document.URL` 的 linkedom 文档，无 URL 身份仍结构化 fail-closed。专属证据为 `tests/contract/read-source-url-fail-closed.test.ts`（linkedom/JSDOM 9/9）。剩余包括 session 内 legacy policy，以及 CLI/website 仍消费 `src/public/*` 的双公共层漂移。
+当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；本轮补齐 `readDocument` 的 source URL contract，explicit URL 可规范化无有效 `Document.URL` 的 linkedom 文档，无 URL 身份仍结构化 fail-closed；CLI/website 也已统一消费 `src/hard-fork/*`，website host/docs 不再转发 `useAsync`。专属证据为 `tests/contract/read-source-url-fail-closed.test.ts`（linkedom/JSDOM 9/9）和 `tests/contract/rfc-6201-host-entry-unification.test.ts`。剩余仅包括 session 内 legacy policy。
 
 ### Story C：让五阶段直接使用新 contract
 
@@ -150,11 +150,11 @@ export -> CanonicalStageExport / ExportResult
 5. migration harness、dual-run diff 与 rollback material；
 6. legacy fixture/intermediate golden，迁移到新的 Profile/golden/capability 基线。
 
-前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；但宿主入口统一仍未完成。Story D 不能完成的原因是第 6 项、新入口收口和 residual legacy stage 算法仍未完成。正常 release rollback 不在删除范围内。
+前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；本轮已完成宿主入口统一。Story D 不能完成的原因是第 6 项、residual legacy stage 算法、subscript/superscript 证据和 JSDOM 全量回归仍未完成。正常 release rollback 不在删除范围内。
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-26：`npm test` 独立通过 **262 个测试文件 / 2051 个测试**；media carrier local-walk contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
+截至 2026-09-26：`npm test` 独立通过 **263 个测试文件 / 2054 个测试**；media carrier local-walk 与 host-entry-unification contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
@@ -166,7 +166,6 @@ export -> CanonicalStageExport / ExportResult
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
 | subscript/superscript 证据 | 代码路径存在但 fixture/golden/report 未闭合 | 专项 fixture、行为矩阵、capability report |
 | JSDOM 全量回归 | 当前仍有 9 个既有 DOM/fixture contract 失败（属性大小写、空元素/空行、sanitize root、scoring、两条 fixture）；本批 obsolete-element contract 在 JSDOM 下单独通过 | 先修复既有跨 DOM contract，再宣称 Node/JSDOM 双环境全绿 |
-| 公共入口双轨 | package exports 已指向 `src/hard-fork/*`，CLI/website 仍消费 `src/public/*` 与 `useAsync` | 统一宿主入口并增加 fail-closed source scan/consumer contract |
 
 ## 6. 完成判定
 

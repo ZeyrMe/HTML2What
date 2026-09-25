@@ -19,10 +19,10 @@
 ### 1.1 代码与验证事实
 
 - 公共 exports 只有 `.`, `./browser`, `./node`, `./hardfork`；稳定动词为 `read` 和 `exportDocument`。
-- 生产路径不再依赖 `Defuddle` facade、`compat`/`full` 入口、旧 extractor base/adapter、migration harness 或 legacy/new rollback material；但 CLI/website 仍消费 `src/public/*`，与 package exports 指向的 `src/hard-fork/*` 存在双公共层漂移，不能宣称 runtime 已统一。
+- 生产路径不再依赖 `Defuddle` facade、`compat`/`full` 入口、旧 extractor base/adapter、migration harness 或 legacy/new rollback material；CLI、website 与 package exports 已统一消费 `src/hard-fork/*`，`useAsync` 也已从 website host/docs 移除。
 - 五阶段顺序仍为 `find -> recover -> filter -> normalize -> export`；当前若干阶段仍由 legacy DOM 算法通过新边界接线，不能称为完整新引擎。
 - media carrier local-walk 批次已由主 Agent 在 Node/JSDOM 双环境独立验收：4 个相关文件、17 个测试通过，并已提交 `9b14684`。
-- 当前 Node 全量回归基线为 `262 个测试文件 / 2051 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
+- 当前 Node 全量回归基线为 `263 个测试文件 / 2054 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
 
 ## 2. 四大核心 contract
@@ -31,7 +31,7 @@ RFC-6201 的四个公共核心是唯一的产品边界；旧 PRD/RFC 的有效�
 
 | 核心 | 输入 | 输出 | 可扩展区域 | 基础设施管线 | 当前缺口 |
 |---|---|---|---|---|---|
-| Public API | HTML 字符串或标准 DOM `Document`、URL、当前闭集 options（`url`、`diagnostics`、`parseHtml`） | `ReadResult` success/lossy/failure；`ExportResult` success/lossy/failure | Node/browser adapter、CLI 适配 | 输入校验、clone/ownership、错误映射、确定性 | CLI/website 尚未统一到 package exports 的 hard-fork 模块；公共 API 当前不承诺 `signal`/cancellation |
+| Public API | HTML 字符串或标准 DOM `Document`、URL、当前闭集 options（`url`、`diagnostics`、`parseHtml`） | `ReadResult` success/lossy/failure；`ExportResult` success/lossy/failure | Node/browser adapter、CLI 适配 | 输入校验、clone/ownership、错误映射、确定性 | 宿主入口统一已完成；公共 API 当前不承诺 `signal`/cancellation |
 | Profile | canonical stage export、metadata、content、resources、diagnostics、provenance | `ValidatedDocumentProfile` | Profile behavior、节点类型、资源和引用 | schema validator、版本闭集、sanitization、诊断聚合 | subscript/superscript fixture、behavior matrix、capability report；其余 canonical golden 仍在重基线 |
 | Source | `SourceDocument`、selector/source adapter、可选注入 fetch | `SourceDocument` / `SourceExtractorOutput` | platform extractor、selector、API/DOM source adapter、规则包数据 | adapter selection、网络隔离、缓存、超时、fail-closed | retry/fallback policy contract、部分 source/async 语义仍需最终收口 |
 | Exporter | 仅 `ValidatedDocumentProfile` 和 exporter options | CommonMark/GFM/Obsidian/HTML/Plain Text | 新格式、能力矩阵、显式 lossy degradation | exporter validation、序列化、能力报告、golden manifest | legacy fixture/intermediate golden 全量迁移尚未完成 |
@@ -94,11 +94,10 @@ input adapter / SourceDocument
 | JSDOM 全量 9 项失败 | pending | 跨 DOM 后端既有偏差，尚未定位并独立验收 | 单独缺陷批次；未完成前不能宣称双后端全绿 |
 | P2/P3/P4/P5 历史条目 | deferred/merge | 不是缺代码这么简单，而是父级 contract 已被硬分叉重新定义 | 不补旧验收；RFC-6201 完成后按能力重新验收 |
 | P2.4/P5.1 兼容目标 | superseded | 与无上游用户的硬分叉产品边界冲突 | 只保留历史证据和替代链接 |
-| Public API 双轨 | pending | package exports 指向 `src/hard-fork/*`，CLI/website 仍指向 `src/public/*`，`useAsync` legacy 选项仍可达 | RFC-6201 Story B 首要收口；统一宿主入口后才可关闭 runtime 判定 |
 
 ## 5. 完成顺序与终止条件
 
-1. 先完成 Story B：统一 CLI/website 与 package exports 的 hard-fork 公共入口，明确 `useAsync` 退役或显式 source policy，再清除最后的 application legacy 语义。
+1. 继续完成 Story B：把 session retry/fallback 语义写成显式 policy，并清除最后的 application legacy 语义；宿主入口统一已完成。
 2. 再完成 Story C：把剩余 recover/normalize 算法逐个迁入新 bounded context，并以 Node/JSDOM contract 验收。
 3. 最后完成 Story D：迁移所有新 golden、行为矩阵、capability report，确认旧 runtime/门禁/迁移材料零可达。
 4. 每轮由 Pi 执行生产代码和自测，主 Agent 编写/运行独立测试；验收通过后使用 `英文类型(英文作用域): 中文句子` 提交。
@@ -117,7 +116,7 @@ input adapter / SourceDocument
 
 | 事实面 | 状态 | 说明 |
 |---|---|---|
-| 代码 | `changed-and-verified` | 本轮 media carrier 批次已独立验收；其余 pending 按第 4 节列明 |
+| 代码 | `changed-and-verified` | 本轮宿主入口统一已独立验收；其余 pending 按第 4 节列明 |
 | 运行态 | `verified-current` | 本地 package/release drill 只覆盖新 exports；无生产部署面 |
 | 文档 | `changed-and-verified` | 本文件作为现役快照，索引和架构文档改指向本文件 |
 | 规则 | `verified-current` | `CLAUDE.md` 与工程硬约束保持一致 |

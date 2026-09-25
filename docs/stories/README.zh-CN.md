@@ -58,7 +58,7 @@
 | `src/handlers/` | `src/handlers/*`、`src/stages/recover/*` | 已发布规范化能力 | 远程代码、宿主 API |
 | `src/rules/` | `src/rules/schema/*`、`compiler/*`、`runtime/*` | schema、compiler、index、官方数据 | exporter |
 | `src/exporters/` | `src/exporters/{commonmark,gfm,obsidian,html,plain-text}/*`、`contracts.ts` | Profile 到格式 | DOM、source、rules |
-| `src/public/` | `src/public/index.ts`、`src/public/read.ts`、`src/public/node.ts`、`src/public/browser.ts` | 稳定 NPM API 与 adapters | 内部深路径泄漏 |
+| `src/public/` | `src/public/index.ts`、`src/public/read.ts`、`src/public/node.ts`、`src/public/browser.ts` | 历史公共 adapter 实现；现役宿主入口统一到 `src/hard-fork/*` | 内部深路径泄漏 |
 
 依赖方向：
 

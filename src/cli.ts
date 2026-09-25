@@ -10,10 +10,10 @@
 import { Command } from 'commander';
 import { writeFile, readFile } from 'fs/promises';
 import { resolve } from 'path';
-import { read } from './public/node';
-import { exportDocument } from './public/export-document';
+import { read } from './hard-fork/node';
+import { exportDocument } from './hard-fork/export';
 import type { ExportFormat } from './exporters/contracts';
-import type { ReadResult, ReadSuccess } from './public/contracts';
+import type { HardForkReadResult as ReadResult, HardForkReadSuccess as ReadSuccess } from './hard-fork/contracts';
 import type { ValidatedDocumentProfile } from './profile/validation/exporter';
 import type { DocumentProfile, MetadataClaimKey } from './profile/document';
 import type { ProfileNode } from './profile/nodes';
@@ -83,7 +83,13 @@ async function readProfile(
 	url: string | undefined,
 	wantDiagnostics: boolean,
 ): Promise<ReadResult> {
-	return read(html, { url, diagnostics: wantDiagnostics });
+	// The hard-fork source contract requires an absolute source identity. CLI
+	// stdin/local-file inputs have no page URL, so use a stable host-owned
+	// sentinel without changing page-relative URLs into a caller-visible API.
+	return read(html, {
+		url: url ?? 'https://cli.invalid/',
+		diagnostics: wantDiagnostics,
+	});
 }
 
 /** Export the validated profile through the public `exportDocument` API. */

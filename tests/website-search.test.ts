@@ -18,7 +18,7 @@ describe('documentation search', () => {
 	});
 	it.each([
 		['parseHtml', 'parseHtml', '/docs#options'],
-		['USEASYNC', 'useAsync', '/docs#options'],
+		['diagnostics', 'diagnostics', '/docs#options'],
 		['failure', 'failure', '/docs#response'],
 		['--markdown', '--markdown', '/docs#cli-options'],
 		['-o', '--output <file>', '/docs#cli-options'],
