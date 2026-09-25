@@ -1,0 +1,23 @@
+/**
+ * RFC-6201 Story C — normalize-stage obsolete-element removal.
+ *
+ * `removeObsoleteElements` migrated verbatim from the inline step of the
+ * normalize orchestration pipeline (`src/stages/normalize/pipeline.ts`):
+ * remove plugin/applet embeds (`object`, `embed`, `applet`) that have no
+ * lossless representation in any exporter format. The selector, DOM
+ * operation, and call timing are unchanged — only the module ownership
+ * moved; there is no compatibility alias and no second implementation.
+ *
+ * Module constraints:
+ * - Depends on nothing outside the language surface; no session,
+ *   orchestrator, application, exporter, or concrete DOM import.
+ * - The element is always the injected normalize-stage root.
+ */
+
+/**
+ * Remove obsolete embed elements (`object`, `embed`, `applet`) from the
+ * normalized content subtree.
+ */
+export function removeObsoleteElements(element: Element): void {
+	element.querySelectorAll('object, embed, applet').forEach(el => el.remove());
+}

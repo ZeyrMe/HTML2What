@@ -24,6 +24,7 @@ import { convertDataAsSpans, convertBlockSpans, unwrapBareSpans, standardizeDrop
 import { stripUnwantedAttributes } from './attributes';
 import { resolveSvgColors } from './svg';
 import { flattenWrapperElements } from './flatten';
+import { removeObsoleteElements } from './obsolete-elements';
 import { unwrapSpecialLinks } from './links';
 import { logDebug } from '../../utils';
 import { standardizeElements } from './elements';
@@ -86,7 +87,7 @@ export function normalizeContent(element: Element, metadata: { readonly title: s
 
 		step('unwrapSpecialLinks', () => unwrapSpecialLinks(element, doc));
 
-		step('removeObsoleteElements', () => element.querySelectorAll('object, embed, applet').forEach(el => el.remove()));
+		step('removeObsoleteElements', () => removeObsoleteElements(element));
 		step('removeEmptyElements', () => removeEmptyElements(element, debug));
 		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
 		step('removeOrphanedDividers[1]', () => removeOrphanedDividers(element));
