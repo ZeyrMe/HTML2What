@@ -24,7 +24,7 @@ describe('RFC-6201 recover-stage external footnote adoption', () => {
 		</body></html>`, URL);
 		const main = doc.querySelector('#main')!;
 		const section = doc.querySelector('.footnotes')!;
-		adoptExternalFootnotes(main, doc);
+		expect(adoptExternalFootnotes(main, doc)).toBe(true);
 		expect(main.lastElementChild).toBe(section);
 		expect(main.textContent).toContain('Note one');
 	});
@@ -39,7 +39,7 @@ describe('RFC-6201 recover-stage external footnote adoption', () => {
 		const main = doc.querySelector('#main')!;
 		const section = doc.querySelector('#fn')!;
 		const before = section.previousElementSibling;
-		adoptExternalFootnotes(main, doc);
+		expect(adoptExternalFootnotes(main, doc)).toBe(false);
 		expect(section.parentElement).toBe(main);
 		expect(section.previousElementSibling).toBe(before);
 	});
@@ -52,7 +52,7 @@ describe('RFC-6201 recover-stage external footnote adoption', () => {
 		</body></html>`, URL);
 		const main = doc.querySelector('#main')!;
 		const wrapper = doc.querySelector('.footnote-wrapper')!;
-		adoptExternalFootnotes(main, doc);
+		expect(adoptExternalFootnotes(main, doc)).toBe(false);
 		expect(wrapper.contains(main)).toBe(true);
 		expect(main.parentElement).toBe(wrapper);
 	});
@@ -65,7 +65,7 @@ describe('RFC-6201 recover-stage external footnote adoption', () => {
 		const main = doc.querySelector('#main')!;
 		const section = doc.querySelector('.footnotes')!;
 		const parent = section.parentElement;
-		adoptExternalFootnotes(main, doc);
+		expect(adoptExternalFootnotes(main, doc)).toBe(false);
 		expect(section.parentElement).toBe(parent);
 		expect(main.contains(section)).toBe(false);
 	});
@@ -77,7 +77,7 @@ describe('RFC-6201 recover-stage external footnote adoption', () => {
 		</body></html>`, URL);
 		const main = doc.querySelector('#main')!;
 		const section = doc.querySelector('#page-footnote-area')!;
-		adoptExternalFootnotes(main, doc);
+		expect(adoptExternalFootnotes(main, doc)).toBe(false);
 		expect(main.contains(section)).toBe(false);
 	});
 
@@ -90,7 +90,7 @@ describe('RFC-6201 recover-stage external footnote adoption', () => {
 		</body></html>`, URL);
 		const main = doc.querySelector('#main')!;
 		const section = doc.querySelector('section.footnote')!;
-		adoptExternalFootnotes(main, doc.querySelector('#page')!);
+		expect(adoptExternalFootnotes(main, doc.querySelector('#page')!)).toBe(true);
 		expect(main.lastElementChild).toBe(section);
 	});
 
@@ -101,7 +101,7 @@ describe('RFC-6201 recover-stage external footnote adoption', () => {
 		</body></html>`, URL);
 		const main = doc.querySelector('#main')!;
 		const section = doc.querySelector('.footnotes')!;
-		adoptExternalFootnotes(main, main);
+		expect(adoptExternalFootnotes(main, main)).toBe(false);
 		expect(main.contains(section)).toBe(false);
 	});
 
@@ -111,9 +111,9 @@ describe('RFC-6201 recover-stage external footnote adoption', () => {
 			<div class="footnotes"><h2>Footnotes</h2><ol><li>Only once</li></ol></div>
 		</body></html>`, URL);
 		const main = doc.querySelector('#main')!;
-		adoptExternalFootnotes(main, doc);
-		adoptExternalFootnotes(main, doc);
-		adoptExternalFootnotes(main, doc);
+		expect(adoptExternalFootnotes(main, doc)).toBe(true);
+		expect(adoptExternalFootnotes(main, doc)).toBe(false);
+		expect(adoptExternalFootnotes(main, doc)).toBe(false);
 		expect(main.querySelectorAll('.footnotes')).toHaveLength(1);
 		expect(doc.querySelectorAll('.footnotes')).toHaveLength(1);
 	});

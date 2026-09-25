@@ -35,15 +35,7 @@ describe('RFC-6201 recover-stage pipeline boundary', () => {
 		});
 
 		expect(result.root).toBe(root);
-		expect(result.changes).toEqual([
-			'external-footnotes',
-			'footnotes-recover',
-			'footnotes',
-			'callouts',
-			'math',
-			'code',
-			'media'
-		]);
+		expect(result.changes).toEqual([]);
 		expect(steps).toEqual([
 			'removeMetadataBlock',
 			'adoptExternalFootnotes',

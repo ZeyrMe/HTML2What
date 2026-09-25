@@ -1425,13 +1425,15 @@ class FootnoteHandler {
 	}
 }
 
-export function standardizeFootnotes(element: Element): void {
+export function standardizeFootnotes(element: Element): number {
 	const doc = element.ownerDocument;
 	if (!doc) {
 		// No document available
-		return;
+		return 0;
 	}
 
+	const before = element.innerHTML;
 	const handler = new FootnoteHandler(doc);
 	handler.standardizeFootnotes(element);
+	return element.innerHTML === before ? 0 : 1;
 }

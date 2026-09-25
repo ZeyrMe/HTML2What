@@ -139,14 +139,15 @@ export function recoverFootnoteFamily(root: Element, doc: Document): FootnoteRec
  * idempotent: adopted sections end up inside `mainContent` and are skipped
  * on subsequent passes.
  */
-export function adoptExternalFootnotes(mainContent: Element, root: Document | Element): void {
-	if (!root || !mainContent) return;
+export function adoptExternalFootnotes(mainContent: Element, root: Document | Element): boolean {
+	if (!root || !mainContent) return false;
 
 	const body = root.nodeType === 9 ? (root as Document).body : root;
-	if (!body || mainContent === body) return;
+	if (!body || mainContent === body) return false;
 
-	if (body.ownerDocument !== mainContent.ownerDocument) return;
+	if (body.ownerDocument !== mainContent.ownerDocument) return false;
 
+	let adopted = false;
 	body.querySelectorAll('div, section, aside').forEach((el: Element) => {
 		const className = getClassName(el);
 		const id = el.id || '';
@@ -158,5 +159,8 @@ export function adoptExternalFootnotes(mainContent: Element, root: Document | El
 		if (!heading || !FOOTNOTE_SECTION_RE.test(heading.textContent?.trim() || '')) return;
 
 		mainContent.appendChild(el);
+		adopted = true;
 	});
+
+	return adopted;
 }

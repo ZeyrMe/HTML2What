@@ -71,8 +71,9 @@ export function runRecoverPipeline(
 
 	// Pull in footnote sections that live outside the main content element
 	input.profileStep('adoptExternalFootnotes', () => {
-		adoptExternalFootnotes(contentElement, input.clone);
-		changes.push('external-footnotes');
+		if (adoptExternalFootnotes(contentElement, input.clone)) {
+			changes.push('external-footnotes');
+		}
 	});
 
 	// RFC-4405 Story C: run the Story B `footnote.recover` handler as an
@@ -82,8 +83,9 @@ export function runRecoverPipeline(
 	// never moves definitions — so the normalize-stage footnote pass below
 	// neither double-runs nor changes existing output.
 	input.profileStep('recoverFootnotes', () => {
-		recoverFootnoteFamily(contentElement, input.clone);
-		changes.push('footnotes-recover');
+		if (recoverFootnoteFamily(contentElement, input.clone).processedCount > 0) {
+			changes.push('footnotes-recover');
+		}
 	});
 
 	// Normalize-stage footnote pass (module: stages/normalize/footnotes.ts):
@@ -92,8 +94,9 @@ export function runRecoverPipeline(
 	// with the hidden-element removal order; only the module ownership moved
 	// to the normalize-stage boundary — output is unchanged.
 	input.profileStep('standardizeFootnotes', () => {
-		standardizeFootnotes(contentElement);
-		changes.push('footnotes');
+		if (standardizeFootnotes(contentElement) > 0) {
+			changes.push('footnotes');
+		}
 	});
 
 	// RFC-4405 Story C: recover the callout family through the unified
@@ -103,8 +106,9 @@ export function runRecoverPipeline(
 	// still observable and collapsed content has not been deleted by the
 	// hidden filter. This replaces the legacy callout pass.
 	input.profileStep('recoverCallouts', () => {
-		recoverCalloutFamily(contentElement, input.clone);
-		changes.push('callouts');
+		if (recoverCalloutFamily(contentElement, input.clone).processedCount > 0) {
+			changes.push('callouts');
+		}
 	});
 
 	// RFC-4402 Story C: recover the math family through the unified
@@ -112,8 +116,9 @@ export function runRecoverPipeline(
 	// semantic copies are read while they still exist. This replaces the
 	// legacy math branches that used to run in standardizeElements.
 	input.profileStep('recoverMath', () => {
-		recoverMathFamily(contentElement, input.clone);
-		changes.push('math');
+		if (recoverMathFamily(contentElement, input.clone).processedCount > 0) {
+			changes.push('math');
+		}
 	});
 
 	// RFC-4403 Story C: recover the code family through the unified
@@ -124,8 +129,9 @@ export function runRecoverPipeline(
 	// standardizeElements (codeBlockRules, wrapPreformattedCode, the
 	// code > pre nesting fix and mergeAdjacentVersoCodeBlocks).
 	input.profileStep('recoverCode', () => {
-		recoverCodeFamily(contentElement, input.clone);
-		changes.push('code');
+		if (recoverCodeFamily(contentElement, input.clone).processedCount > 0) {
+			changes.push('code');
+		}
 	});
 
 	// RFC-4404 Story C: recover the media family through the unified
@@ -146,7 +152,9 @@ export function runRecoverPipeline(
 			mediaRecoverBaseUrl(input.clone, input.sourceUrl),
 		);
 		input.mediaResourceBridge.inputs = stats.resourceInputs;
-		changes.push('media');
+		if (stats.processedCount > 0) {
+			changes.push('media');
+		}
 	});
 
 	return { root: contentElement, changes };
