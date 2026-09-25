@@ -50,10 +50,8 @@ import {
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
 import { locateMainContentElement } from './find/locate-content';
 import { getElementSelector } from './find/locate';
-import { deduplicateMediaImages, removeCoverImage } from './normalize/media-resources';
-import { normalizeContent } from './normalize/pipeline';
 import { sanitizeStageContent } from './export/sanitize-content';
-import { resolveRelativeUrls } from './normalize/urls';
+import { runNormalizePipeline } from './normalize/stage';
 import { runRecoverPipeline } from './recover/pipeline';
 import { runFilterPipeline } from './filter/pipeline';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
@@ -252,36 +250,28 @@ export function createStagePorts(
 				return createNormalizedContent({ root: null, html: '' }, previous);
 			}
 
-			// Normalize the main content. The doc argument preserves its historical
-			// value — the caller's live document — because resolveSvgColors measures
-			// CSS var() colors through the live window, which working clones lack.
-			// Element factories accept either document.
-			input.profileStep('normalizeContent', () => {
-				normalizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined);
+			// RFC-6201 Story C: the complete normalize-step orchestration
+			// sequence (content standardization through the normalize-stage
+			// pipeline, relative-URL resolution, media image deduplication,
+			// and cover/hero removal with the cover-image commit) is owned by
+			// the normalize-stage module src/stages/normalize/stage.ts; this
+			// adapter only wires the canonical stage input/output.
+			const payload = runNormalizePipeline(contentElement, {
+				metadata: input.metadata,
+				profileStep: input.profileStep,
+				subProfile: input.doProfile ? input.profile : undefined,
+				mediaResourceBridge: input.mediaResourceBridge,
+				coverImage: input.coverImage,
+				host: {
+					sourceDoc: host.sourceDoc,
+					doc: host.doc,
+					debug: host.debug,
+					effectiveUrl: host.options.url || host.doc.URL,
+					sourceUrl: host.context.source.url
+				}
 			});
 
-			// Resolve relative URLs to absolute
-			input.profileStep('resolveRelativeUrls', () =>
-				resolveRelativeUrls(contentElement, host.doc, host.options.url || host.doc.URL));
-
-			// Remove duplicate images (same alt, different resolution)
-			// after all image processing and URL resolution is complete.
-			// RFC-4404 Story C: the dedup policy now lives in the
-			// normalize-stage resource layer and folds the recover-stage
-			// resource bridge into the frozen RFC-3102 resource registry.
-			deduplicateMediaImages(contentElement, input.mediaResourceBridge.inputs, host.context.source.url);
-			// Remove cover/hero image that duplicates the metadata image.
-			// RFC-6201: the cover-removal policy now lives in the
-			// normalize-stage media-resources module.
-			const bestCoverUrl = removeCoverImage(contentElement, input.coverImage.current);
-			if (bestCoverUrl) {
-				input.coverImage.current = bestCoverUrl;
-			}
-
-			// The final HTML is intentionally not serialized here: export must
-			// sanitize the tree first (neutralizing an unsafe root strips its
-			// id/class), so this field stays empty until export runs.
-			return createNormalizedContent({ root: contentElement, html: '' }, previous);
+			return createNormalizedContent(payload, previous);
 		},
 		// Skipping normalize leaves the filtered content untouched.
 		skip: (previous) =>

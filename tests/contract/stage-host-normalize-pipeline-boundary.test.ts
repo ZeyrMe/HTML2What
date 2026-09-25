@@ -11,6 +11,7 @@ const pipelinePath = `${repoRoot}/src/stages/normalize/pipeline.ts`;
 const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
 const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
 const locateContentPath = `${repoRoot}/src/stages/find/locate-content.ts`;
+const stagePath = `${repoRoot}/src/stages/normalize/stage.ts`;
 
 // Compile-time lock: the remaining StageHost capabilities stay in place
 // after the normalizeContent forwarding capability was retired (ports now
@@ -98,16 +99,32 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		expect(locateContentSource).toContain("input.log('Found content element via schema.org text')");
 	});
 
-	test('fail-closed: normalize stage calls the pipeline function directly with unchanged parameter wiring', () => {
+	test('fail-closed: normalize stage wires the stage pipeline helper with unchanged parameter wiring', () => {
 		const source = readFileSync(portsPath, 'utf8');
-		expect(source).toMatch(/import\s*\{\s*normalizeContent\s*\}\s*from\s*'\.\/normalize\/pipeline'/);
-		expect(source).toContain(
-			"normalizeContent(contentElement, input.metadata, host.sourceDoc, host.debug, input.doProfile ? input.profile : undefined)"
-		);
-		expect(source).toContain("input.profileStep('normalizeContent'");
+		const stageSource = readFileSync(stagePath, 'utf8');
+		expect(source).toMatch(/import\s*\{\s*runNormalizePipeline\s*\}\s*from\s*'\.\/normalize\/stage'/);
+		expect(source).toContain('runNormalizePipeline(contentElement');
+		// The port resolves the historical values and hands them to the helper:
+		// live source doc, working doc, debug, effective URL, context source
+		// URL, and the doProfile-gated sub-profile.
+		expect(source).toContain('sourceDoc: host.sourceDoc');
+		expect(source).toContain('doc: host.doc');
+		expect(source).toContain('debug: host.debug');
+		expect(source).toContain('effectiveUrl: host.options.url || host.doc.URL');
+		expect(source).toContain('sourceUrl: host.context.source.url');
+		expect(source).toContain('subProfile: input.doProfile ? input.profile : undefined');
+		expect(source).not.toContain('normalizeContent(');
 		expect(source).not.toContain('host.standardizeContent');
 		expect(source).not.toContain("profileStep('standardizeContent'");
 		expect(source).not.toMatch(/from\s+'\.\.\/standardize'/);
+		// The helper owns the pipeline call: live source-doc argument, debug
+		// flag, and sub-profile accumulator.
+		expect(stageSource).toMatch(/import\s*\{\s*normalizeContent\s*\}\s*from\s*'\.\/pipeline'/);
+		expect(stageSource).toContain("input.profileStep('normalizeContent'");
+		expect(stageSource).toContain('input.host.sourceDoc');
+		expect(stageSource).toContain('input.host.debug');
+		expect(stageSource).toContain('input.subProfile');
+		expect(stageSource).not.toMatch(/from\s+'\.\.\/standardize'/);
 	});
 
 	test('fail-closed: the extraction session no longer defines a normalizeContent forwarding method', () => {
@@ -186,8 +203,8 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		}
 	});
 
-	test('behavior: ports normalize stage keeps profileStep names and order (normalizeContent before resolveRelativeUrls)', () => {
-		const source = readFileSync(portsPath, 'utf8');
+	test('behavior: normalize stage keeps profileStep names and order (normalizeContent before resolveRelativeUrls)', () => {
+		const source = readFileSync(stagePath, 'utf8');
 		const normalizeIdx = source.indexOf("input.profileStep('normalizeContent'");
 		const resolveIdx = source.indexOf("input.profileStep('resolveRelativeUrls'");
 		expect(normalizeIdx).toBeGreaterThanOrEqual(0);
