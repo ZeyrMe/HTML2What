@@ -22,8 +22,32 @@
 - 生产路径不再依赖 `Defuddle` facade、`compat`/`full` 入口、旧 extractor base/adapter、migration harness 或 legacy/new rollback material；CLI、website 与 package exports 已统一消费 `src/hard-fork/*`，`useAsync` 也已从 website host/docs 移除。
 - 五阶段顺序仍为 `find -> recover -> filter -> normalize -> export`；当前若干阶段仍由 legacy DOM 算法通过新边界接线，不能称为完整新引擎。
 - media carrier local-walk 批次已由主 Agent 在 Node/JSDOM 双环境独立验收：4 个相关文件、17 个测试通过，并已提交 `9b14684`。
+- schema.org fallback 执行契约已收口（提交 `795e540`）：审计确认无 session 决策/递归/状态泄漏，唯一残留漂移——`AttemptSummary.override` 误报冻结空 override——已由 DOM-free `SchemaOrgFallbackOutcome`（仅携带实际 `retryOverride`）修复，并由 `tests/contract/schema-org-fallback-host.test.ts` 与 `tests/contract/rfc-6201-canonical-attempt-policy.test.ts` 锁定。
+- normalize URL resolution family（`src/stages/normalize/urls.ts` 的 href/src/srcset/poster 收集与 `<base href>` 查找）已由 root-scoped 局部遍历替换 selector 扫描并提交 `3ae6a4e`，行为逐项保持，由 `tests/contract/normalize-url-resolution.test.ts`（14/14）锁定。
 - 当前 Node 全量回归基线为 `264 个测试文件 / 2069 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
+
+### 1.2 规划命运归档
+
+本表覆盖 `docs/prd/`、`docs/rfc/` 和 `docs/stories/` 中的全部规划条目。相同命运的连续编号合并列出，具体文件仍以 [PRD 索引](prd/README.zh-CN.md)、[RFC 索引](rfc/README.zh-CN.md) 和 [Story 索引](stories/README.zh-CN.md) 为准；Story pack 未单独声明状态时继承父 RFC，不得从正文里的历史“implemented”段落推断为当前完成。
+
+| 条目 | 当前状态/命运 | 未完成或不再执行的原因 | 处理方式 |
+|---|---|---|---|
+| P2.1、P2.2、P2.3；RFC-2101 至 RFC-2302；对应 Story pack | `deferred` / `merge` | 原设计的输入、五阶段和 exporter 边界需要以硬分叉四大 contract 重新验收，不能沿用旧兼容验收 | 有效契约并入 RFC-6201；原文仅保留历史设计与证据 |
+| P2.4；RFC-2401；`stories-2401-*` 与 `2401-story-a-*`/`2401-story-b-*` | `superseded` | legacy facade、旧 orchestrator 接管和兼容回滚不再是产品目标 | 由 P6.1/RFC-6101 取代；不补旧验收 |
+| P3.1、P3.2、P3.3；RFC-3101 至 RFC-3303；对应 Story pack | `deferred` / `merge` | Profile、canonicalizer、diagnostics/provenance 尚未按新闭集 schema 完成最终重基线 | 有效契约并入 RFC-6201 Profile 核心；等待新 golden/validator 证据 |
+| P4.1、P4.2；RFC-4101 至 RFC-4203；对应 Story pack | `deferred` / `merge` | SourceDocument、handler ABI 和生命周期已有局部实现，但 session/adapter 仍有历史语义 | 并入 RFC-6201 Source 核心与 Story B；不独立开线 |
+| P4.3、P4.4；RFC-4301 至 RFC-4303、RFC-4402 至 RFC-4405；对应 Story pack | `deferred` | 规则编译和家族能力必须等四大 contract 完成后重新定义；原 migration harness 已废弃 | RFC-6201 完成后按能力矩阵重新排期；不恢复双轨 harness |
+| RFC-4401、RFC-4406；`stories-4401-*`、`stories-4406-*` | `superseded` | dual-run、migration inventory、platform mode 与 rollback material 属于被删除的兼容机制 | 只保留删除证据；家族行为回到 RFC-6201 Story C/D |
+| P5.1；RFC-5102、RFC-5103；`stories-5102-*`、`stories-5103-*` | `superseded` | 旧 Markdown 字节兼容、旧 renderer 和 compatibility gate 与硬分叉边界冲突 | 只保留历史 baseline 证据；新 exporter 以 Profile/golden 为准 |
+| RFC-5101；P5.2、P5.3；RFC-5201 至 RFC-5204、RFC-5301 至 RFC-5302；对应 Story pack | `deferred` / `merge` | exporter/API/package 设计仍需以 RFC-6201 的 Profile、Source 和 Public API 闭集重验收 | 并入 RFC-6201 Exporter/Public API 核心；RFC-6201 完成前不单独接受 |
+| RFC-5303；`stories-5303-*` | `superseded` | SemVer/Profile/handler backward-compatibility manifest 和 gate 不再属于硬分叉产品 | 由 RFC-6101 的 fail-closed 规则替代；保留历史证据 |
+| RFC-5304；`stories-5304-*` | `implemented` / `keep` | 发布治理本身仍是基础设施；不依赖旧兼容输出 | 继续用于新硬分叉 release check、pack smoke 和正常 rollback drill |
+| P6.1；RFC-6101；`stories-6101-*` | `in-progress` / `keep` | 公共边界已切换，但内部 legacy 编排、算法本体、最终 golden 和双后端基线仍未闭合 | RFC-6201 是唯一执行 RFC；6101 的 A/B/C 是历史边界证据，D 的内部零 legacy 目标已转交 |
+| RFC-6201；`stories-6201-*` | `in-progress` / `keep` | Story B/C/D 仍有 session policy、recover/normalize 算法、golden/rebaseline 和 JSDOM 9 项既有失败 | 按 A -> B -> C -> D 执行；每轮独立验收后提交 |
+| RFC-6301；`stories-6301-*` | `implemented` / `keep`（治理性） | 不产生代码；完成条件只包括状态矩阵、链接和交接快照同步 | 作为文档治理证据，不改变 RFC-6201 的代码状态 |
+
+因此，“未完成”分为三类，不能混写：`deferred/merge` 是等待新 contract 的历史设计，`superseded` 是明确废弃的兼容目标，`in-progress` 是当前执行线仍有可验证缺口；只有 `implemented` 且未被替代的条目才是现役完成项。
 
 ## 2. 四大核心 contract
 
@@ -85,9 +109,9 @@ input adapter / SourceDocument
 
 | 事项 | 状态 | 原因 | 当前处理 |
 |---|---|---|---|
-| ExtractionSession retry/fallback policy | pending | synchronous attempt chain 已由 `AttemptPolicy` 固定，source async-first / zero-word fallback 已由 `SourceFallbackPolicy` 固定；session 内 schema-org/document exchange 等历史 policy 语义仍需 DOM-free contract | RFC-6201 Story B |
+| ExtractionSession retry/fallback policy | pending | synchronous attempt chain 已由 `AttemptPolicy` 固定，source async-first / zero-word fallback 已由 `SourceFallbackPolicy` 固定，schema.org fallback 已审计并收口 override 误报（提交 `795e540`）；session 内 document exchange 等剩余历史 policy 语义仍需 DOM-free contract | RFC-6201 Story B |
 | recover 其余 legacy 算法 | pending | 边界已迁移的 family 仍有算法本体/全树扫描未逐项替换 | RFC-6201 Story C，按 bounded context 分批 |
-| normalize 其余算法本体 | pending | 许多函数已 stage-owned，但仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
+| normalize 其余算法本体 | pending | 许多函数已 stage-owned；URL resolution family 已完成算法替换（`3ae6a4e`），其余仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
 | legacy fixture/intermediate golden | pending | 旧 expected 不能直接当硬分叉基线，需新 Profile/exporter manifest | RFC-6201 Story D |
 | subscript/superscript | pending | 代码路径存在，但缺 fixture、行为矩阵和 capability report | RFC-6201 Story D |
 | JSDOM 全量 9 项失败 | pending | 跨 DOM 后端既有偏差，尚未定位并独立验收 | 单独缺陷批次；未完成前不能宣称双后端全绿 |
@@ -115,7 +139,7 @@ input adapter / SourceDocument
 
 | 事实面 | 状态 | 说明 |
 |---|---|---|
-| 代码 | `changed-and-verified` | 本轮 SourceFallbackPolicy 与 host 接线已独立验收；其余 pending 按第 4 节列明 |
+| 代码 | `changed-and-verified` | 本轮 SourceFallbackPolicy、host 接线、schema.org fallback 执行契约与 normalize URL resolution 已独立验收；其余 pending 按第 4 节列明 |
 | 运行态 | `verified-current` | 本地 package/release drill 只覆盖新 exports；无生产部署面 |
 | 文档 | `changed-and-verified` | 本文件作为现役快照，索引和架构文档改指向本文件 |
 | 规则 | `verified-current` | `CLAUDE.md` 与工程硬约束保持一致 |
