@@ -130,7 +130,7 @@ export -> CanonicalStageExport / ExportResult
 
 逐阶段删除 ports 中的 legacy DOM 编排和 response wrapper，算法归属 `find/ recover/ filter/ normalize/ export` 阶段目录。先完成接线边界，再替换算法本体；不得用文件搬迁冒充算法替换。
 
-当前已验收：canonical stage input/export、find/filter/recover/normalize/export 的部分编排边界；`src/stages/normalize/pipeline.ts` 已删除，现役 normalize 编排归 `src/stages/normalize/stage.ts`。剩余是 find scoring 兜底、recover 其余 family、normalize 算法本体及 ports 内 residual DOM 语义。
+当前已验收：canonical stage input/export、find/filter/recover/normalize/export 的部分编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts` 三个零消费 facade 与 `src/stages/normalize/pipeline.ts`、`src/stages/normalize/index.ts` 均已删除，现役 normalize 编排归 `src/stages/normalize/stage.ts`。剩余是 find scoring 兜底、recover 其余 family、normalize 算法本体及 ports 内 residual DOM 语义。
 
 ### Story D：退役旧材料并切换最终基线
 
@@ -149,7 +149,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-25：`npm test` 独立通过 **252 个测试文件 / 1985 个测试**；`typecheck`、lint、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
+截至 2026-09-25：`npm test` 独立通过 **252 个测试文件 / 1986 个测试**；`typecheck`、lint、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 

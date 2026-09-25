@@ -1,6 +1,6 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
-> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。最后提交基线为 `8b13788` / 252 个测试文件 / 1985 个测试；本轮又删除 normalize facade 并补齐 fail-closed contract，独立全量回归为 252 个测试文件 / 1985 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
+> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。最近规划基线为 `8b13788`；本轮已删除 normalize facade 以及 find/recover/filter 三个零消费 stage facade，并补齐 fail-closed contract，独立全量回归为 252 个测试文件 / 1986 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
 
@@ -139,7 +139,7 @@ public adapter / CLI / website
 
 ```text
 npm run typecheck
-npm test  # 252 个测试文件 / 1985 个测试全部通过（2026-09-25 独立复核，含异步提取编排、五阶段 orchestrator 接线、filter/normalize/export pipeline contract、会话拆解、find/recover/filter/export 阶段边界、normalize pipeline/facade dissolution 与 recover changes evidence 批次；历史批次数字 190/1521 至 250/1976 不作为当前状态）
+npm test  # 252 个测试文件 / 1986 个测试全部通过（2026-09-25 独立复核，含异步提取编排、五阶段 orchestrator 接线、filter/normalize/export pipeline contract、会话拆解、find/recover/filter/export 阶段边界、五个 stage facade dissolution 与 recover changes evidence 批次；历史批次数字 190/1521 至 250/1976 不作为当前状态）
 ```
 
 - **extractor registry 结构边界已收口（RFC-6201 Story B/D registry structural boundary 增量，本轮完成；不改变 `in-progress` 状态）**：`src/sources/contracts.ts` 新增 source-owned 结构契约 `SourceExtractor` / `SourceExtractorConstructor`（闭集成员 canExtract/canExtractAsync/prefersAsync/extract/extractAsync/constructor.name），当时的 `src/sources/extractor-runner.ts`（现 `src/sources/execution.ts`，提交 7b26364）的 `ExtractorHandle` 改为该契约的类型别名（不再重复定义接口）；`src/extractor-registry.ts` 不再 import `BaseExtractor`/`ExtractorOptions`，注册、查找与谓词类型全部改用 source 结构契约，行为、注册顺序、错误语义与构造参数完全不变，具体 extractor 仍通过 `BaseExtractor` 实现该结构；`src/extractors/_base.ts` 的 `ExtractorOptions` 改为 `SourceExtractorOptions` 的受控类型引用。fail-closed 证据 `tests/contract/rfc-6201-registry-structural-contract.test.ts`（锁定 registry 零 `_base`/`BaseExtractor` 引用、结构契约闭集成员、runner/provider 不暴露 `BaseExtractor`）。（后续事实：`BaseExtractor`/`_base.ts` 本体及全部 concrete extractor 迁移已在后续批次完成并删除，见漂移清单；ExtractionSession、五阶段 ports 与 normalize 算法仍属剩余范围。）

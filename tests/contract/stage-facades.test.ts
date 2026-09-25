@@ -1,9 +1,15 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { runFindStage } from '../../src/stages/find';
-import { runRecoverStage } from '../../src/stages/recover';
-import { runFilterStage } from '../../src/stages/filter';
+import {
+	createFilteredContent,
+	createLocatedContent,
+	createRecoveredContent
+} from '../../src/core/pipeline/contracts';
 import { runNormalizePipeline } from '../../src/stages/normalize/stage';
 import { parseDocument } from '../helpers';
+
+const srcRoot = join(__dirname, '../../src');
 
 const HTML = `<!doctype html><html><body>
 <main><article><h1>Stage facade article</h1><p>Body text.</p><aside>Remove me.</aside></article></main>
@@ -16,8 +22,8 @@ describe('RFC-2201 Story B stage facades', () => {
 		const originalRoot = working.querySelector('article');
 		if (!originalRoot) throw new Error('fixture article missing');
 
-		const located = runFindStage(working, source, document => {
-			const root = document.querySelector('article');
+		const located = createLocatedContent((() => {
+			const root = working.querySelector('article');
 			if (!root) throw new Error('article not found');
 			return {
 				root,
@@ -26,18 +32,20 @@ describe('RFC-2201 Story B stage facades', () => {
 				confidence: 1,
 				evidence: Object.freeze(['article-selector'])
 			};
-		});
+		})(), source);
 
-		const recovered = runRecoverStage(located, root => {
+		const recovered = createRecoveredContent((() => {
+			const root = located.payload.root;
 			root.setAttribute('data-recovered', 'true');
 			return { root, changes: Object.freeze(['marked-recovered']) };
-		});
+		})(), located);
 
-		const filtered = runFilterStage(recovered, root => {
+		const filtered = createFilteredContent((() => {
+			const root = recovered.payload.root;
 			const removable = root.querySelectorAll('aside');
 			for (const element of removable) element.remove();
 			return { root, removedCount: removable.length };
-		});
+		})(), recovered);
 
 		const normalized = runNormalizePipeline(filtered.payload.root, {
 			metadata: { title: 'Stage facade article' },
@@ -69,11 +77,9 @@ describe('RFC-2201 Story B stage facades', () => {
 
 	test('accumulates diagnostics without mutating upstream envelopes', () => {
 		const working = parseDocument(HTML, 'https://example.com/stages');
-		const located = runFindStage(
-			working,
-			{ id: 'document-2', kind: 'dom' },
-			document => {
-				const root = document.querySelector('article');
+		const located = createLocatedContent(
+			(() => {
+				const root = working.querySelector('article');
 				if (!root) throw new Error('article not found');
 				return {
 					root,
@@ -82,14 +88,15 @@ describe('RFC-2201 Story B stage facades', () => {
 					confidence: 0.5,
 					evidence: []
 				};
-			},
+			})(),
+			{ id: 'document-2', kind: 'dom' },
 			[{ code: 'find-fallback', message: 'Used article fallback' }]
 		);
 		const locatedDiagnostics = located.diagnostics;
-		const recovered = runRecoverStage(
+		const recovered = createRecoveredContent(
+			{ root: located.payload.root, changes: [] },
 			located,
-			root => ({ root, changes: [] }),
-			[{ code: 'recover-noop', message: 'Nothing to recover' }]
+			located.diagnostics.concat({ code: 'recover-noop', message: 'Nothing to recover' })
 		);
 
 		expect(located.diagnostics).toBe(locatedDiagnostics);
@@ -100,5 +107,11 @@ describe('RFC-2201 Story B stage facades', () => {
 			'recover-noop'
 		]);
 		expect(Object.isFrozen(recovered.diagnostics)).toBe(true);
+	});
+
+	test('fail-closed: legacy stage facade modules are deleted', () => {
+		expect(existsSync(join(srcRoot, 'stages/find/index.ts'))).toBe(false);
+		expect(existsSync(join(srcRoot, 'stages/recover/index.ts'))).toBe(false);
+		expect(existsSync(join(srcRoot, 'stages/filter/index.ts'))).toBe(false);
 	});
 });
