@@ -6,12 +6,12 @@ import { isExtractorClass } from '../../utils/comments';
  * RFC-6201 Story C — normalize-stage attribute stripping.
  *
  * `stripUnwantedAttributes` (with its sole helper `filterExtractorClasses`)
- * migrated verbatim from `src/standardize.ts` as part of the normalize-stage
- * boundary move. Behavior and DOM operations are unchanged: this strips
- * attributes that carry no meaning once the page's CSS is gone. The
- * module-level `_debug` flag was replaced by an explicit `debug` parameter
- * at the move; the algorithm itself is unchanged in this move; replacing it
- * is left for later RFC-6201 work.
+ * migrated from `src/standardize.ts` as part of the normalize-stage boundary
+ * move and has since been replaced with an explicit local recursive traversal
+ * (`processElement`), so it no longer relies on the legacy traversal. The
+ * attribute whitelist behavior is preserved: this strips attributes that carry
+ * no meaning once the page's CSS is gone. The module-level `_debug` flag was
+ * replaced by an explicit `debug` parameter.
  */
 
 // Keep the extractor's own class tokens and drop the page's. Returns the new
@@ -99,8 +99,21 @@ export function stripUnwantedAttributes(element: Element, debug: boolean, extrac
 		});
 	};
 
-	processElement(element);
-	element.querySelectorAll('*').forEach(processElement);
+	// Depth-first, document-order traversal of the subtree: the element
+	// itself first, then its children recursively. Replaces the previous
+	// whole-tree `parent.querySelectorAll('*')` scan with a local recursive
+	// walk over the element's own subtree.
+	const walkElements = (el: Element): void => {
+		processElement(el);
+		for (let i = 0; i < el.children.length; i++) {
+		const child = el.children[i];
+		if (child) {
+			walkElements(child);
+		}
+		}
+	};
+
+	walkElements(element);
 
 	logDebug(debug, 'Stripped attributes:', attributeCount);
 }

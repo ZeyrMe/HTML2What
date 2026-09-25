@@ -47,6 +47,13 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 		expect(standardizeSource).not.toContain('stripUnwantedAttributes = stripUnwantedAttributes');
 	});
 
+	test('fail-closed: attribute stripping uses explicit local recursion', () => {
+		const moduleText = readFileSync(attributesPath, 'utf8');
+		expect(moduleText).not.toContain("element.querySelectorAll('*')");
+		expect(moduleText).not.toContain('const elements = Array.from(element.querySelectorAll');
+		expect(moduleText).toContain('walkElements');
+	});
+
 	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
 		const offenders: string[] = [];
 		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {
