@@ -173,7 +173,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 | 未完成项 | 当前原因 | 完成证据 |
 | --- | --- | --- |
-| 五阶段 residual DOM 算法 | find scoring fallback 已收紧并 fail closed；media、code、math、callout、footnote recover 的全树扫描已替换为局部遍历；recover 其余 family 及其他阶段算法仍是 legacy 实现 | stage contract + 行为矩阵 + 新 Profile golden |
+| 五阶段 residual 算法 | find scoring fallback 已收紧并 fail closed；media、code、math、callout、footnote recover 的候选/保护性 selector 扫描已替换为局部遍历；`raw-latex.ts` 仅保留跨工作 root 的 document-wide MathJax/KaTeX script 环境门禁。recover family 算法本体、其他阶段 residual algorithms 与新 Profile 行为矩阵/golden 仍未闭合 | stage contract + 行为矩阵 + 新 Profile golden |
 | normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor/heading collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal、heading title/nav processing、trailing-heading collection、URL resolution family（urls.ts root-scoped 子树遍历 + `<base href>` 显式 document 先序遍历）、SVG family（svg.ts 的 root/descendant/style/non-rendered ancestor 局部遍历）和 tables family（tables.ts 的 descendant/structural-cell 局部遍历）已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
 | subscript/superscript 证据 | 代码路径存在但 fixture/golden/report 未闭合 | 专项 fixture、行为矩阵、capability report |
