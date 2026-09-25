@@ -13,7 +13,7 @@
 - package exports 为 `.`、`./browser`、`./node`、`./hardfork`；公共入口为 `read` / `exportDocument`（`src/public/read.ts`、`src/public/export-document.ts`）。
 - 旧模块已删除并经 fail-closed 测试锁定：`src/defuddle.ts`、`src/standardize.ts`、旧 `src/stages/normalize/pipeline.ts`（现役 normalize 编排归 `src/stages/normalize/stage.ts`）、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`（现为 `src/sources/execution.ts`）、`src/sources/extractor-adapter.ts`、`src/removals/{metadata-block,hidden,selectors,content-patterns,scoring,small-images}.ts`（已迁入对应 stage 边界）。
 - 状态决策：P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`；RFC-5304 保持 `implemented`；P2.4 / P5.1 及 RFC-2401 / RFC-4401 / RFC-4406 / RFC-5102 / RFC-5103 / RFC-5303 保持 `superseded`（仅历史证据）；merge / deferred 线不作为独立执行线。
-- 证据数字：全量 `npm test` 于 2026-09-25 通过 **254 个测试文件 / 2020 个测试**；trailing-heading contract 在 Node/JSDOM 下均通过。此前的 251/1981、252/1984 及更早数字均为历史批次，不作为当前状态。
+- 证据数字：全量 `npm test` 于 2026-09-25 通过 **259 个测试文件 / 2038 个测试**；footnote、callout、math、media、code recover 和 trailing-heading local-walk contract 在 Node/JSDOM 下均通过。此前的 251/1981、252/1984、254/2020、258/2036 及更早数字均为历史批次，不作为当前状态。
 - 最新核对范围截至当前工作树：normalize 局部遍历替换已覆盖 trailing-heading collection；剩余算法、fixture/golden 和 JSDOM 全量既有失败仍归 RFC-6201 Story C/D。
 
 ## Story B：漂移修正与链接验证
@@ -41,6 +41,7 @@
 
 - ExtractionSession 内部拆解收尾：session 主体虽已大量抽出为 `src/application/canonical-*.ts` helpers，attempt/retry 的 legacy 语义仍待拆解为显式 policy；`src/stages/ports.ts` 仍是 legacy DOM 步骤的接线层。
 - 五阶段 ports 内其余 legacy DOM 算法：find 的 scoring 兑底后续、recover 其余 family，以及 normalize 各模块的算法本体替换（当前多为边界迁移而非算法替换）；filter 五类实现及 content-boundary 均已归属 `src/stages/filter/`。
+- recover family 局部遍历：media、code、math、callout、footnote 已完成 local-walk contract；其余 recover family 仍待迁移。
 - normalize-stage 算法本体替换（`src/stages/normalize/stage.ts` 已吸收编排，旧 `src/stages/normalize/pipeline.ts` 已删除；trailing-heading collection 本轮已完成局部遍历替换）。
 - 剩余 legacy tests / fixtures 迁移（Story D 第 4 批未完成部分）。
 - subscript/superscript 的 fixture/golden、行为矩阵与 capability report 验收。
