@@ -61,7 +61,7 @@ import { normalizeContent } from './normalize/pipeline';
 import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { resolveRelativeUrls } from './normalize/urls';
 import { removeSmallImages } from '../removals/small-images';
-import { removeHiddenElements } from '../removals/hidden';
+import { removeHiddenElements } from './filter/hidden';
 import { removeBySelector } from '../removals/selectors';
 import { removeByContentPattern, removeEyebrowLabel } from '../removals/content-patterns';
 import { recoverMetadataBlockFamily } from './recover/metadata-block';

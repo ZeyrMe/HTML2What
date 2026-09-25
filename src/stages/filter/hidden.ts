@@ -1,6 +1,13 @@
-import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
-import { hasBrowserLayout, logDebug } from '../utils';
-import { hasResponsiveShowClass } from '../utils/dom';
+/**
+ * RFC-6201 Story C — hidden-element removal, filter-stage owned.
+ *
+ * Moved verbatim from `src/removals/hidden.ts` (deleted, no forwarder).
+ * The filter port wires canonical inputs only: same step key, gate and
+ * diagnostics. Dependencies point inward to shared utils/diagnostics only.
+ */
+import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
+import { hasBrowserLayout, logDebug } from '../../utils';
+import { hasResponsiveShowClass } from '../../utils/dom';
 
 export function removeHiddenElements(doc: Document, debug: boolean, sink?: RemovalDiagnosticsSink) {
 	let count = 0;
