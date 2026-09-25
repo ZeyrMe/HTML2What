@@ -23,7 +23,7 @@ import {
 	BLOCK_ELEMENTS_SELECTOR,
 	ENTRY_POINT_ELEMENTS
 } from '../../constants';
-import { ContentScore, findBestElement, scoreElement } from './scoring';
+import { findBestElement, scoreElement } from './scoring';
 import { countWords, getComputedStyle } from '../../utils';
 import { getClassName } from '../../utils/dom';
 
@@ -165,17 +165,10 @@ function findTableBasedContent(doc: Document): Element | null {
 }
 
 function findContentByScoring(doc: Document): Element | null {
-	const candidates: ContentScore[] = [];
-
-	doc.querySelectorAll(BLOCK_ELEMENTS_SELECTOR).forEach((element: Element) => {
-		const score = scoreElement(element);
-		if (score > 0) {
-			candidates.push({ score, element });
-		}
-	});
-
-	if (candidates.length === 0) return null;
-	return candidates.sort((a, b) => b.score - a.score)[0]?.element || null;
+	// Reuse findBestElement's explicit fail-closed threshold (minScore=50)
+	// so the fallback never selects an arbitrary low-quality candidate
+	// that merely scores above zero.
+	return findBestElement(Array.from(doc.querySelectorAll(BLOCK_ELEMENTS_SELECTOR)));
 }
 
 /**

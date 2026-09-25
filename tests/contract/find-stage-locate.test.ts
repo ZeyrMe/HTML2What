@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { findMainContent, getElementSelector } from '../../src/stages/find/locate';
+import { BLOCK_ELEMENTS_SELECTOR } from '../../src/constants';
 import { parseDocument, canonicalContentHtml } from '../helpers';
 
 /**
@@ -79,6 +80,18 @@ describe('RFC-6201 find-stage location family', () => {
 		// `body` is the last entry point, so there is always a match; the
 		// module never throws or guesses a synthetic root.
 		expect(found?.tagName.toLowerCase()).toBe('body');
+	});
+
+	test('fails closed when the block-scoring fallback has no candidate above threshold', () => {
+		const doc = parseDocument('<!doctype html><html><body><div id="weak">tiny text</div></body></html>', ARTICLES_URL);
+		const originalQuery = doc.querySelectorAll.bind(doc);
+		vi.spyOn(doc, 'querySelectorAll').mockImplementation((selector: string) => {
+			if (selector === BLOCK_ELEMENTS_SELECTOR) return originalQuery(selector);
+			return originalQuery(':not(*)');
+		});
+
+		const found = findMainContent(doc, { debug: false, log: () => {} });
+		expect(found).toBeNull();
 	});
 
 	test('debug logging emits the scored candidates without mutating the document', () => {
