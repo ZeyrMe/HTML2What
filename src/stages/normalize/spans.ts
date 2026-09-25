@@ -72,13 +72,29 @@ export function convertBlockSpans(element: Element, doc: Document, debug: boolea
  * RFC-6201 Story C — merge drop cap elements into their surrounding text.
  *
  * Migrated verbatim from `src/standardize.ts`; only the module-level `_debug`
- * flag was replaced by an explicit `debug` parameter at the move. This is a
- * boundary move, not an algorithm replacement. The unwrap path uses the
+ * flag was replaced by an explicit `debug` parameter at the move. The unwrap path uses the
  * module-private child-transfer helper below (equivalent to standardize.ts's
  * `unwrapElement`); this module must not import back from standardize.ts.
+ *
+ * RFC-6201 Story C algorithm replacement: matching spans are collected via an
+ * explicit local preorder walk over `element`'s descendants (document order,
+ * root itself excluded) instead of a global `querySelectorAll`.
  */
 export function standardizeDropCaps(element: Element, debug: boolean = false): void {
-	const caps = Array.from(element.querySelectorAll('span[data-caps="initial"]'));
+	// Preorder walk over descendants only; the root itself is never collected.
+	const caps: Element[] = [];
+	const collect = (node: Element): void => {
+		for (const child of Array.from(node.childNodes)) {
+			if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
+				const childEl = child as Element;
+				if (childEl.localName === 'span' && childEl.getAttribute('data-caps') === 'initial') {
+					caps.push(childEl);
+				}
+				collect(childEl);
+			}
+		}
+	};
+	collect(element);
 	let count = 0;
 
 	for (const span of caps) {

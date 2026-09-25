@@ -72,6 +72,7 @@
 - normalize special-link algorithm evidence：`unwrapSpecialLinks` 的 code/javascript/real-href/hash 四段规则已改用每阶段重收集的 `collectDescendantAnchors`，保留 code ancestor、direct-child heading 和 `#` 条件；`tests/contract/unwrap-special-links-normalize-stage.test.ts` 锁定无 root-level anchor selector 扫描，本批通过 13/13 定向 contract。
 - normalize obsolete-element algorithm evidence：`removeObsoleteElements` 已删除 root-level `querySelectorAll('object, embed, applet')`，改为只遍历注入 root 后代的 `childNodes` 局部递归；root 自身保留，嵌套 obsolete 元素、相邻媒体与幂等语义均锁定。`tests/contract/remove-obsolete-elements-normalize-stage.test.ts` 12/12 通过；Node/JSDOM 定向 contract 均通过。
 - normalize bare-span algorithm evidence：`unwrapBareSpans` 已删除全树 `querySelectorAll('span').reverse()`，改为后序局部递归收集后代 span；root 自身保留，属性 span 跳过，嵌套无属性 span 一次调用展开，`normalize()` 与 debug count 语义保持。`tests/contract/unwrap-bare-spans-normalize-stage.test.ts` 13/13 通过；Node/JSDOM 定向 contract 均通过。
+- normalize drop-cap algorithm evidence：`standardizeDropCaps` 已删除全树 `querySelectorAll('span[data-caps="initial"]')`，改为 document/preorder 的 `childNodes` 局部递归；root 自身保留，相邻 `small` 合并、无 `small` 时私有 unwrap、nested/detached guard、`normalize()` 与 debug count 语义保持。`tests/contract/standardize-drop-caps-normalize-stage.test.ts` 14/14 通过；Node/JSDOM 定向 contract 均通过。
 - subscript/superscript：待补 fixture、行为矩阵和 capability report。
 
 验收：静态零可达搜索、contract/golden、typecheck、全量测试、Node/JSDOM、CLI/website integration、package/release smoke 和文档链接检查全部通过。正常候选版本 rollback drill 继续保留，不属于迁移材料。

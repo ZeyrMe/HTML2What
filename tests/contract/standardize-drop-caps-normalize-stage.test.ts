@@ -59,6 +59,13 @@ describe('RFC-6201 Story C — normalize drop-caps boundary contract', () => {
 		expect(spansSource).not.toMatch(/from\s+'\.\.\/\.\.\/standardize/);
 	});
 
+	test('fail-closed: drop-cap collection uses explicit local recursion instead of a root selector scan', () => {
+		const source = readFileSync(spansPath, 'utf8');
+		expect(source).not.toContain("querySelectorAll('span[data-caps=\"initial\"]')");
+		expect(source).toContain('childNodes');
+		expect(source).toMatch(/function\s+collect|const\s+collect/);
+	});
+
 	test('fail-closed: standardizeContent passes debug explicitly, step name first and order unchanged', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		expect(source).toContain(
@@ -90,6 +97,15 @@ describe('RFC-6201 Story C — normalize drop-caps boundary contract', () => {
 		const textNodes = Array.from(p.childNodes).filter(n => n.nodeType === 3);
 		expect(textNodes).toHaveLength(1);
 		expect(textNodes[0]!.textContent).toBe('THE REST of it');
+	});
+
+	test('behavior: the injected root itself is preserved', () => {
+		const document = parseDocument('<span id="root" data-caps="initial">Root</span>');
+		const root = document.getElementById('root')!;
+		standardizeDropCaps(root);
+		expect(root.isConnected).toBe(true);
+		expect(root.tagName.toLowerCase()).toBe('span');
+		expect(root.getAttribute('data-caps')).toBe('initial');
 	});
 
 	test('behavior: drop cap without adjacent <small> is unwrapped in place, children preserved', () => {
