@@ -564,42 +564,53 @@ function findMainImage(element: Element): Element | null {
  * Find caption in an element
  */
 function findCaption(element: Element): Element | null {
-	// Check for existing figcaption
-	const figcaption = element.querySelector('figcaption');
-	if (figcaption) {
-		return figcaption;
+	// Local descendant traversal (childNodes DFS in document order), matching
+	// `querySelector`/`querySelectorAll` semantics without the global DOM query API.
+	const descendants = collectDescendants(element);
+
+	// Check for existing figcaption (first descendant in document order)
+	for (const desc of descendants) {
+		if (desc.tagName.toLowerCase() === 'figcaption') {
+			return desc;
+		}
 	}
-	
+
 	// Check for elements with caption-related classes or attributes
-	const captionSelectors = [
-		'[class*="caption"]',
-		'[class*="description"]',
-		'[class*="alt"]',
-		'[class*="title"]',
-		'[class*="credit"]',
-		'[class*="text"]',
-		'[class*="post-thumbnail-text"]',
-		'[class*="image-caption"]',
-		'[class*="photo-caption"]',
-		'[aria-label]',
-		'[title]'
+	const captionClassSubstrings = [
+		'caption',
+		'description',
+		'alt',
+		'title',
+		'credit',
+		'text',
+		'post-thumbnail-text',
+		'image-caption',
+		'photo-caption'
 	];
-	
+
 	// Track found captions to avoid duplicates
 	const foundCaptions = new Set<string>();
-	
-	// Combine selectors for a single query
-	const combinedSelector = captionSelectors.join(', ');
-	const captionElements = element.querySelectorAll(combinedSelector);
-	
-	for (let i = 0; i < captionElements.length; i++) {
-		const captionEl = captionElements[i];
-		if (!captionEl) continue;
+
+	const matchesCaptionSelector = (el: Element): boolean => {
+		// [class*="..."] matches on the raw class attribute value substring
+		const classAttr = el.getAttribute('class') || '';
+		if (classAttr && captionClassSubstrings.some(sub => classAttr.includes(sub))) {
+			return true;
+		}
+		// [aria-label] / [title]
+		return el.hasAttribute('aria-label') || el.hasAttribute('title');
+	};
+
+	for (const captionEl of descendants) {
 		// Skip if this is the image element itself
 		if (isImageElement(captionEl)) {
 			continue;
 		}
-		
+
+		if (!matchesCaptionSelector(captionEl)) {
+			continue;
+		}
+
 		// Check if this element has text content
 		const textContent = captionEl.textContent?.trim();
 		if (textContent && textContent.length > 0) {
@@ -610,9 +621,9 @@ function findCaption(element: Element): Element | null {
 			}
 		}
 	}
-	
-	// Check for alt attribute on image
-	const imgElement = element.querySelector('img');
+
+	// Check for alt attribute on image (first descendant img in document order)
+	const imgElement = findByTags(element, ['img'])[0] || null;
 	if (imgElement && imgElement.hasAttribute('alt')) {
 		const altText = imgElement.getAttribute('alt');
 		if (altText && altText.trim().length > 0) {
@@ -653,7 +664,7 @@ function findCaption(element: Element): Element | null {
 	
 	// Look for text elements that follow an image within the same parent
 	// This handles cases like <p><img><em>caption</em></p>
-	const imgElements = element.querySelectorAll('img');
+	const imgElements = findByTags(element, ['img']);
 	for (let i = 0; i < imgElements.length; i++) {
 		const img = imgElements[i];
 		if (!img) continue;
@@ -683,7 +694,7 @@ function findCaption(element: Element): Element | null {
 		if (!parent) continue;
 		
 		// Get all text elements in the parent
-		const textElements = parent.querySelectorAll('em, strong, span, i, b, small, cite');
+		const textElements = findByTags(parent, ['em', 'strong', 'span', 'i', 'b', 'small', 'cite']);
 		for (let j = 0; j < textElements.length; j++) {
 			const textEl = textElements[j];
 			if (!textEl) continue;

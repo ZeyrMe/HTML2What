@@ -112,6 +112,18 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 		expect(helpers).not.toMatch(/\.\s*closest\s*\(/);
 	});
 
+	test('fail-closed: caption discovery uses local descendant traversal', () => {
+		const source = readFileSync(join(srcRoot, 'stages/normalize/images.ts'), 'utf8');
+		const start = source.indexOf('function findCaption(');
+		const end = source.indexOf('function extractUniqueCaptionContent(');
+		expect(start).toBeGreaterThanOrEqual(0);
+		expect(end).toBeGreaterThan(start);
+		const captionSource = stripComments(source.slice(start, end));
+		expect(captionSource).toContain('collectDescendants');
+		expect(captionSource).not.toMatch(/\.\s*querySelector(All)?\s*\(/);
+		expect(captionSource).not.toMatch(/\.\s*closest\s*\(/);
+	});
+
 	test('behavior: isBase64Placeholder keeps the 133-byte base64 threshold', () => {
 		expect(isBase64Placeholder('data:image/gif;base64,AAAA')).toBe(true);
 		expect(isBase64Placeholder('data:image/png;base64,' + 'A'.repeat(132))).toBe(true);
