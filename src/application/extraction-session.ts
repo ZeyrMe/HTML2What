@@ -37,6 +37,7 @@ import { findSmallImages } from '../removals/small-images';
 import { countHtmlWords } from '../utils';
 import { decodeHTMLEntities } from '../utils/dom';
 import { collectMetaTags } from './meta-tags';
+import { buildExtractorSelectorAttemptOptions } from './attempt-options';
 import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
@@ -312,12 +313,10 @@ export class ExtractionSession {
 					variables: extractorRun.variables,
 					extractorType: extractorRun.extractorId
 				};
-				options = {
-					...this.options,
-					contentSelector: stageInput.contentSelector,
-					removeLowScoring: false,
-					removeHiddenElements: false
-				};
+				// Legacy recursive-call adaptation now lives in the pure application
+				// helper: rebuild from the session base, keep only the extractor
+				// selector, disable scoring/hidden-element removal.
+				options = buildExtractorSelectorAttemptOptions(this.options, stageInput.contentSelector);
 			}
 
 			// Continue if there is no extractor...
@@ -395,7 +394,11 @@ export class ExtractionSession {
 				startTime,
 				coverImage,
 				extractorStage,
-				mediaResourceBridge
+				mediaResourceBridge,
+				// RFC-6201 Story C: explicit log port — same behavior as the
+				// historical session `_log`, but the stage adapters no longer reach
+				// into the host. Delegates to the single `_log` implementation.
+				log: (...args: unknown[]) => this._log(...args)
 			};
 			const orchestrated = runOrchestrator(input, createStagePorts(this, input));
 			metadata.image = coverImage.current;

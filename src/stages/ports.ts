@@ -117,6 +117,8 @@ export interface PipelineAttemptInput {
 	readonly extractorStage: ExtractorStageMerge | undefined;
 	/** Engine-internal media resources collected during recover. */
 	readonly mediaResourceBridge: { inputs: readonly import('../profile/resources').ResourceInput[] };
+	/** Explicit log port (RFC-6201 Story C stage host teardown). */
+	readonly log: (...args: unknown[]) => void;
 }
 
 /**
@@ -130,8 +132,6 @@ export interface StageHost {
 	readonly sourceDoc: Document;
 	readonly context: ProcessingContext;
 	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
-
-	_log(...args: unknown[]): void;
 }
 
 /**
@@ -160,12 +160,12 @@ export function createStagePorts(
 				let found: Element | null = null;
 				if (pipeline.options.contentSelector) {
 					found = pipeline.clone.querySelector(pipeline.options.contentSelector);
-					host._log('Using contentSelector:', pipeline.options.contentSelector, found ? 'found' : 'not found');
+					input.log('Using contentSelector:', pipeline.options.contentSelector, found ? 'found' : 'not found');
 				}
 				if (!found) {
 					found = findMainContent(pipeline.clone, {
 						debug: host.debug,
-						log: (...args) => host._log(...args)
+						log: (...args) => input.log(...args)
 					});
 				}
 
@@ -185,7 +185,7 @@ export function createStagePorts(
 					if (schemaText) {
 						const schemaContent = findElementBySchemaText(pipeline.clone.body, schemaText);
 						if (schemaContent) {
-							host._log('Found content element via schema.org text');
+							input.log('Found content element via schema.org text');
 							found = schemaContent;
 						}
 					}

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import type { StageHost } from '../../src/stages/ports';
+import type { PipelineAttemptInput, StageHost } from '../../src/stages/ports';
 import { normalizeContent, normalizeExtractorOutput } from '../../src/stages/normalize/pipeline';
 import { parseDocument } from '../helpers';
 
@@ -13,13 +13,20 @@ const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
 
 // Compile-time lock: the remaining StageHost capabilities stay in place
 // after the normalizeContent forwarding capability was retired (ports now
-// call the normalize-stage pipeline function directly).
+// call the normalize-stage pipeline function directly) and the log
+// capability moved to the explicit PipelineAttemptInput log port
+// (RFC-6201 Story C stage host teardown).
 type _HostCapabilities = Pick<
 	StageHost,
-	'_log'
+	'debug'
 >;
 const _hostCapabilities: _HostCapabilities | undefined = undefined;
 void _hostCapabilities;
+
+// Compile-time lock: PipelineAttemptInput exposes the explicit log port.
+type _AttemptInputHasLog = PipelineAttemptInput['log'];
+const _attemptInputHasLog: _AttemptInputHasLog | undefined = undefined;
+void _attemptInputHasLog;
 
 describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () => {
 	test('fail-closed: the legacy src/standardize.ts orchestration shell no longer exists', () => {
@@ -70,6 +77,20 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		const portsSource = readFileSync(portsPath, 'utf8');
 		expect(portsSource).not.toMatch(/^\tnormalizeContent\(/m);
 		expect(portsSource).not.toContain('host.normalizeContent');
+	});
+
+	test('fail-closed: StageHost no longer exposes a _log capability (log moved to the attempt input port)', () => {
+		const portsSource = readFileSync(portsPath, 'utf8');
+		expect(portsSource).not.toContain('_log(');
+		expect(portsSource).not.toContain('host._log');
+	});
+
+	test('ownership: PipelineAttemptInput declares the explicit log port; ports log through input.log', () => {
+		const portsSource = readFileSync(portsPath, 'utf8');
+		expect(portsSource).toContain('readonly log: (...args: unknown[]) => void;');
+		expect(portsSource).toContain("input.log('Using contentSelector:'");
+		expect(portsSource).toContain('log: (...args) => input.log(...args)');
+		expect(portsSource).toContain("input.log('Found content element via schema.org text')");
 	});
 
 	test('fail-closed: normalize stage calls the pipeline function directly with unchanged parameter wiring', () => {

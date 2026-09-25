@@ -37,17 +37,24 @@ type NormalizeContentAbsent = 'normalizeContent' extends keyof StageHost ? never
 const _normalizeContentAbsent: NormalizeContentAbsent = true;
 void _normalizeContentAbsent;
 
+// Compile-time lock (fail-closed): the _log capability key no longer
+// exists on StageHost — logging moved to the explicit PipelineAttemptInput
+// log port (RFC-6201 Story C stage host teardown). If the key reappears,
+// this annotation stops compiling.
+type LogAbsent = '_log' extends keyof StageHost ? never : true;
+const _logAbsent: LogAbsent = true;
+void _logAbsent;
+
 // Compile-time lock: the StageHost surface is exactly the historical
-// capability set minus countHtmlWords and normalizeContent. Any missing,
-// renamed, or added member breaks this annotation.
+// capability set minus countHtmlWords, normalizeContent, and _log. Any
+// missing, renamed, or added member breaks this annotation.
 type StageHostKeySet = keyof StageHost;
 type ExpectedStageHostKeys =
 	| 'debug'
 	| 'doc'
 	| 'sourceDoc'
 	| 'context'
-	| 'options'
-	| '_log';
+	| 'options';
 type StageHostSurfaceUnchanged = [StageHostKeySet] extends [ExpectedStageHostKeys]
 	? [ExpectedStageHostKeys] extends [StageHostKeySet]
 		? true
@@ -184,10 +191,15 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 			'sourceDoc',
 			'context',
 			'options',
-			'_log(',
 		];
 		for (const member of expectedMembers) {
 			expect(interfaceSource, `StageHost member ${member}`).toContain(member);
 		}
+		// RFC-6201 Story C: logging moved to the explicit attempt-input port.
+		expect(interfaceSource).not.toContain('_log');
+		// Fail-closed: the log port exists on PipelineAttemptInput.
+		const attemptInputSource =
+			source.match(/export interface PipelineAttemptInput \{[\s\S]*?\n\}/)?.[0] ?? '';
+		expect(attemptInputSource).toContain('readonly log: (...args: unknown[]) => void;');
 	});
 });
