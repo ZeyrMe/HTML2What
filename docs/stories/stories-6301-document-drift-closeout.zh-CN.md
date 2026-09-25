@@ -13,7 +13,7 @@
 - package exports 为 `.`、`./browser`、`./node`、`./hardfork`；公共入口为 `read` / `exportDocument`（`src/public/read.ts`、`src/public/export-document.ts`）。
 - 旧模块已删除并经 fail-closed 测试锁定：`src/defuddle.ts`、`src/standardize.ts`（编排归 `src/stages/normalize/pipeline.ts`）、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`（现为 `src/sources/execution.ts`）、`src/sources/extractor-adapter.ts`、`src/removals/{metadata-block,hidden,selectors,content-patterns,scoring,small-images}.ts`（已迁入对应 stage 边界）。
 - 状态决策：P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`；RFC-5304 保持 `implemented`；P2.4 / P5.1 及 RFC-2401 / RFC-4401 / RFC-4406 / RFC-5102 / RFC-5103 / RFC-5303 保持 `superseded`（仅历史证据）；merge / deferred 线不作为独立执行线。
-- 证据数字：全量 `npm test` 于 2026-09-25 收集 242 个测试文件 / 1920 个测试，其中 1919 个通过，1 个 release-drill 确定性断言待独立治理（此前审计中的 221/1771、232/1838、233/1846、240/1904、241/1912 为历史批次数字，不作为当前状态）。
+- 证据数字：全量 `npm test` 于 2026-09-25 通过 242 个测试文件 / 1922 个测试（此前审计中的 221/1771、232/1838、233/1846、240/1904、241/1912、242/1920 为历史批次数字，不作为当前状态）。
 - 最新核对范围截至当前工作树（filter 阶段五类实现均已收口）。
 
 ## Story B：漂移修正与链接验证

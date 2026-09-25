@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
@@ -97,6 +97,45 @@ describe('RFC-5304 Story C release drill', () => {
 		expect(first.stdout).toBe(readFileSync(reportPath, 'utf8'));
 		expect(first.stdout).not.toMatch(/\/(?:Users|Volumes|tmp)\//);
 		expect(first.stdout).not.toMatch(/\b20\d\d-\d\d-\d\d[T ]/);
+	});
+
+	const distProbePath = resolve(root, 'dist/constants.js');
+
+	test('report is a pure function of the source tree, not of stale local dist state', () => {
+		const clean = runDrill(['--json']);
+		expect(clean.status).toBe(0);
+
+		// Corrupt one packed dist file and re-run: the drill must rebuild from
+		// source in its isolated staging copy, so the evidence must be
+		// byte-identical and must not leak the corrupted artifact's integrity.
+		const original = readFileSync(distProbePath);
+		try {
+			writeFileSync(distProbePath, `${original.toString('utf8')}\n/* stale-local-dist corruption */\n`);
+			const stale = runDrill(['--json']);
+			expect(stale.status).toBe(0);
+			expect(stale.stdout).toBe(clean.stdout);
+			expect(stale.stdout).toBe(readFileSync(reportPath, 'utf8'));
+		} finally {
+			writeFileSync(distProbePath, original);
+		}
+	});
+
+	test('builds and packs without mutating the shared local dist/', () => {
+		// The drill's build/pack must stay isolated so it can never race with
+		// concurrent test workers that read the shared `dist/`. Contract: the
+		// shared dist contents and modification times are unchanged by a drill
+		// run, and the build step records the isolation explicitly.
+		const before = statSync(distProbePath);
+		const beforeBytes = readFileSync(distProbePath);
+		const result = runDrill(['--json']);
+		expect(result.status).toBe(0);
+		const after = statSync(distProbePath);
+		expect(readFileSync(distProbePath)).toEqual(beforeBytes);
+		expect(after.mtimeMs).toBe(before.mtimeMs);
+		const buildStep = parseReport(result.stdout).steps.find(step => step.id === 'build');
+		if (!buildStep) throw new Error('build step missing from drill report');
+		expect(buildStep.status).toBe('pass');
+		expect(buildStep.detail).toContain('isolated');
 	});
 
 	test('detects tampered tarball before any consumer install', () => {

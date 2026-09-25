@@ -22,6 +22,13 @@
 //   `--offline --ignore-scripts --no-audit --no-fund --omit=optional`
 //   (cache-only; run the drill on a machine that already ran `npm ci`).
 // - Deterministic report: fixed key order, no timestamps, no absolute paths.
+// - The drill always builds and packs inside an isolated staging copy of the
+//   source tree (src, tsconfigs, package metadata, packed docs — with
+//   node_modules symlinked in), so the packed artifact — and therefore the
+//   recorded size/integrity evidence — is a pure function of the committed
+//   source tree, never of a stale or partially rebuilt local `dist/`. The
+//   isolation also means the drill never mutates or reads the shared `dist/`
+//   while other concurrent test workers may be using it.
 // - Scratch directories are always removed (finally), even on failure.
 // - Fail-closed: any failed step short-circuits the rest and exits non-zero.
 // - The drill is evidence only; real publish stays in the tag workflow.
@@ -91,10 +98,53 @@ function sha512Integrity(bytes) {
 // Drill steps.
 // ---------------------------------------------------------------------------
 
-/** Pack the current tree into `dir`; returns the tarball path or null. */
-function packTarball(dir) {
+/** Files `npm pack` includes via package.json `files`/built-in rules that
+ * must be present in the staging copy besides `dist/` (built in the stage). */
+const PACKED_SOURCE_FILES = ['docs/attribution.md', 'README.md', 'LICENSE'];
+
+/** Create an isolated staging copy of the buildable/packable source tree.
+ * `node_modules` is symlinked so `tsc` resolves without any install; the
+ * shared local `dist/` is deliberately NOT copied or referenced — the stage
+ * builds its own from source. Returns the staging root or an error. */
+function createStage() {
+	const stageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'defuddle-drill-stage-'));
+	try {
+		for (const file of ['package.json', 'tsconfig.json', 'tsconfig.node.json']) {
+			fs.copyFileSync(path.join(repoRoot, file), path.join(stageRoot, file));
+		}
+		fs.cpSync(path.join(repoRoot, 'src'), path.join(stageRoot, 'src'), { recursive: true });
+		for (const file of PACKED_SOURCE_FILES) {
+			const dest = path.join(stageRoot, file);
+			fs.mkdirSync(path.dirname(dest), { recursive: true });
+			fs.copyFileSync(path.join(repoRoot, file), dest);
+		}
+		fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(stageRoot, 'node_modules'), 'dir');
+		return { stageRoot };
+	} catch (err) {
+		fs.rmSync(stageRoot, { recursive: true, force: true });
+		return { error: `staging copy failed: ${String(err)}` };
+	}
+}
+
+/** Clean reproducible build of the node target inside the staging copy; the
+ * drill never packs a stale local `dist/` because that would make the recorded
+ * tarball evidence depend on untracked build state instead of the source tree,
+ * and never builds in-place because that would race with concurrent test
+ * readers of the shared `dist/`. */
+function buildDist(stageRoot) {
+	const build = spawnSync('npm', ['run', 'build'], {
+		cwd: stageRoot,
+		encoding: 'utf8',
+		stdio: ['ignore', 'ignore', 'pipe']
+	});
+	if (build.status !== 0) return { error: `npm run build exited ${String(build.status)}` };
+	return {};
+}
+
+/** Pack the staging copy into `dir`; returns the tarball path or null. */
+function packTarball(stageRoot, dir) {
 	const pack = spawnSync('npm', ['pack', '--ignore-scripts', '--pack-destination', dir], {
-		cwd: repoRoot,
+		cwd: stageRoot,
 		encoding: 'utf8',
 		stdio: ['ignore', 'pipe', 'pipe']
 	});
@@ -346,12 +396,32 @@ function main() {
 		}
 	}
 
-	// Step 2: pack (offline, ignore-scripts).
+	// Step 2: clean reproducible build in an isolated staging copy, then pack
+	// (offline, ignore-scripts). The shared local `dist/` is never touched.
 	let tarballPath = null;
+	let stage = null;
+	if (ok) {
+		const staged = createStage();
+		if (staged.error) {
+			step('build', 'fail', staged.error);
+		} else {
+			stage = staged.stageRoot;
+			const built = buildDist(stage);
+			if (built.error) {
+				step('build', 'fail', built.error);
+			} else {
+				step(
+					'build',
+					'pass',
+					'clean reproducible build (npm run build) in isolated staging copy — local dist/ untouched'
+				);
+			}
+		}
+	}
 	if (ok) {
 		const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'defuddle-drill-'));
 		try {
-			const packed = packTarball(scratch);
+			const packed = packTarball(stage, scratch);
 			if (packed.error) {
 				step('pack', 'fail', packed.error);
 			} else {
@@ -424,6 +494,7 @@ function main() {
 			fs.rmSync(scratch, { recursive: true, force: true });
 		}
 	}
+	if (stage !== null) fs.rmSync(stage, { recursive: true, force: true });
 
 	const report = {
 		ok,

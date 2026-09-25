@@ -14,8 +14,8 @@
 	},
 	"tarball": {
 		"filename": "defuddle-0.19.4.tgz",
-		"sizeBytes": 906802,
-		"integritySha512": "sha512-kPDyoRr5i5IvKwfo+4ytdVTWNs22oo01JqGfI6FNKtse1ki3veP0ncZhXmAPE5SS5Biv3/mvxZw50gYG6Q2qAw=="
+		"sizeBytes": 908130,
+		"integritySha512": "sha512-CAGximmm+PCi+3iYLfAIyreP331NmILWwwCF501jf6hWPaKESdXheBCJMJY16m1kFXWGidm4tAlpsLEe57cP/Q=="
 	},
 	"tamper": null,
 	"consumer": {
@@ -55,6 +55,11 @@
 			"id": "rollback-target",
 			"status": "pass",
 			"detail": "0.19.3 < 0.19.4 (derived default: patch - 1)"
+		},
+		{
+			"id": "build",
+			"status": "pass",
+			"detail": "clean reproducible build (npm run build) in isolated staging copy — local dist/ untouched"
 		},
 		{
 			"id": "pack",
