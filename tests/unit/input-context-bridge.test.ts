@@ -37,7 +37,13 @@ const HTML = '<html><head><title>Bridge</title></head><body><article><h1>Bridge 
 		expect(result.profile.metadata.claims.find(item => item.key === 'site')?.value).toBe('document.example');
 	});
 
-	test('rejects invalid document URLs before extraction', async () => {
-		await expect(nodeRead(HTML, { url: 'not a url' })).rejects.toThrow('invalid-url');
+	test('returns a structured failure for invalid document URLs before extraction', async () => {
+		const result = await nodeRead(HTML, { url: 'not a url' });
+		expect(result.status).toBe('failure');
+		if (result.status !== 'failure') return;
+		expect(result.error.code).toBe('READ_INPUT_INVALID');
+		expect(result.issues).toEqual(expect.arrayContaining([
+			expect.objectContaining({ code: 'source-wrong-type', path: '/input' }),
+		]));
 	});
 });

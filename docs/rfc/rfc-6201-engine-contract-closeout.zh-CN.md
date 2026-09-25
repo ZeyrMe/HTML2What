@@ -122,7 +122,7 @@ export -> CanonicalStageExport / ExportResult
 
 完成 ExtractionSession 的剩余 attempt/retry 语义拆解；让 source/extractor 直接产出 SourceDocument/SourceExtractorOutput；删除 application projection、旧 response assembly、旧 runtime/adapter 和隐式重入。
 
-当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除。剩余是 session 内仍隐含的 legacy policy 语义及其专属 contract。
+当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；本轮补齐 `readDocument` 的 source URL contract，explicit URL 可规范化无有效 `Document.URL` 的 linkedom 文档，无 URL 身份仍结构化 fail-closed。专属证据为 `tests/contract/read-source-url-fail-closed.test.ts`（linkedom/JSDOM 9/9）。剩余是 session 内仍隐含的 legacy policy 语义及其专属 contract。
 
 ### Story C：让五阶段直接使用新 contract
 
@@ -149,7 +149,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-25：`npm test` 独立通过 **253 个测试文件 / 1993 个测试**；`typecheck`、lint、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
+截至 2026-09-25：`npm test` 独立通过 **254 个测试文件 / 1996 个测试**；`typecheck`、定向 Node/JSDOM source contract、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 

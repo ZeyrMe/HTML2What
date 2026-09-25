@@ -174,6 +174,26 @@ export async function readDocument(
 		effectiveUrl = undefined;
 		urlSource = 'none';
 	}
+	// RFC-6201 Story B: a Document with neither an explicit URL nor a valid
+	// own URL (e.g. JSDOM's about:blank) has no source identity. Reject it
+	// here, before the source boundary, so acceptance does not depend on the
+	// host DOM's structural quirks (linkedom happens to reject; JSDOM accepts).
+	if (urlSource === 'none') {
+		return failure('READ_INPUT_INVALID', 'the supplied Document failed the source contract check', [
+			{
+				code: 'source-wrong-type',
+				path: '/input',
+				message: 'the supplied Document failed the structural source port check',
+			},
+		]);
+	}
+	// Normalize linkedom's URL port: when an explicit URL won, linkedom may
+	// still expose doc.URL as null/undefined instead of a string. The source
+	// contract expects a string URL; set it via Reflect and let the contract
+	// fail structurally if the host DOM rejects the assignment.
+	if (urlSource === 'explicit' && typeof doc.URL !== 'string') {
+		Reflect.set(doc, 'URL', effectiveUrl);
+	}
 
 	const source = createDomSourceDocument({
 		document: doc,
