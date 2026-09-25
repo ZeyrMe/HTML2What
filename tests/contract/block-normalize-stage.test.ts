@@ -35,6 +35,15 @@ function standardize(html: string): string {
 }
 
 describe('RFC-6201 Story C — block/list normalize-stage contract', () => {
+	test('fail-closed: role block transforms use local child traversal', () => {
+		const source = readFileSync(join(srcRoot, 'stages/normalize/blocks.ts'), 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
+		expect(source).toContain('childNodes');
+		expect(source).not.toMatch(/\.\s*querySelector(All)?\s*\(/);
+		expect(source).not.toMatch(/\.\s*closest\s*\(/);
+	});
+
 	test('fail-closed: normalize/stage.ts no longer defines the block/list selectors or rules', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		for (const selector of BLOCK_SELECTORS) {
@@ -100,6 +109,21 @@ describe('RFC-6201 Story C — block/list normalize-stage contract', () => {
 		expect(out).toContain('<ol>');
 		expect(out).toContain('<li>One</li>');
 		expect(out).toContain('<li>Two</li>');
+	});
+
+	test('behavior: list label and content matching use exact class tokens', () => {
+		const out = standardize(
+			'<div><div role="list"><div role="listitem">' +
+			'<div class="not-label">1)</div><div class="content">Alpha</div>' +
+			'</div></div></div>' +
+			'<div><div role="list"><div role="listitem">' +
+			'<div class="label">•</div><div class="not-content">Ghost</div>' +
+			'</div></div></div>',
+		);
+		expect(out).toContain('<ul>');
+		expect(out).not.toContain('<ol>');
+		expect(out).toContain('Alpha');
+		expect(out).not.toContain('Ghost');
 	});
 
 	test('behavior: nested role lists convert recursively with per-level ordering', () => {

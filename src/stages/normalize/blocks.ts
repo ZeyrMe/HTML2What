@@ -18,6 +18,77 @@ export interface StandardizationRule {
 	transform?: (el: Element, doc: Document) => Element;
 }
 
+// --- Module-private descendant traversal helpers (RFC-6201 Story C) ---
+// These replace the querySelector/querySelectorAll calls that previously lived
+// inside the transforms below, preserving querySelector semantics:
+// - only strict descendants match (the root itself is never considered);
+// - results follow DFS document order;
+// - callers collect a snapshot before mutating the tree.
+
+const isDiv = (el: Element): boolean => el.localName === 'div';
+const isRoleParagraph = (el: Element): boolean =>
+	isDiv(el) && el.getAttribute('role') === 'paragraph';
+const isRoleList = (el: Element): boolean =>
+	isDiv(el) && el.getAttribute('role') === 'list';
+const isRoleListItem = (el: Element): boolean =>
+	isDiv(el) && el.getAttribute('role') === 'listitem';
+const hasContentClass = (el: Element): boolean => el.classList.contains('content');
+const hasLabelClass = (el: Element): boolean => el.classList.contains('label');
+
+/** Collect strict descendants of `root` matching `predicate`, in document order. */
+function descendantsWhere(root: Element, predicate: (el: Element) => boolean): Element[] {
+	const result: Element[] = [];
+	const visit = (parent: Element): void => {
+		for (const child of Array.from(parent.childNodes)) {
+			if (child.nodeType === 1) {
+				const childEl = child as Element;
+				if (predicate(childEl)) result.push(childEl);
+				visit(childEl);
+			}
+		}
+	};
+	visit(root);
+	return result;
+}
+
+/** First strict descendant of `root` matching `predicate` in document order, or null. */
+function firstDescendant(root: Element, predicate: (el: Element) => boolean): Element | null {
+	for (const child of Array.from(root.childNodes)) {
+		if (child.nodeType !== 1) continue;
+		const childEl = child as Element;
+		if (predicate(childEl)) return childEl;
+		const found = firstDescendant(childEl, predicate);
+		if (found) return found;
+	}
+	return null;
+}
+
+/** Whether any strict ancestor of `start` below `root` matches `predicate`. */
+function hasAncestorWhere(
+	start: Element,
+	root: Element,
+	predicate: (el: Element) => boolean
+): boolean {
+	for (let parent = start.parentElement; parent && parent !== root; parent = parent.parentElement) {
+		if (predicate(parent)) return true;
+	}
+	return false;
+}
+
+/** First `.label` that is a strict descendant of a role=listitem below `root`. */
+function findListItemLabel(root: Element): Element | null {
+	return firstDescendant(root, el => hasLabelClass(el) && hasAncestorWhere(el, root, isRoleListItem));
+}
+
+/** Replace every role=paragraph descendant of `content` with a `p` transfer. */
+function convertParagraphDivs(content: Element, doc: Document): void {
+	for (const div of descendantsWhere(content, isRoleParagraph)) {
+		const p = doc.createElement('p');
+		transferContent(div, p);
+		div.replaceWith(p);
+	}
+}
+
 export const blockRules: StandardizationRule[] = [
 	// Convert divs with paragraph role to actual paragraphs
 	{
@@ -45,51 +116,41 @@ export const blockRules: StandardizationRule[] = [
 		// Custom handler for list type detection and transformation
 		transform: (el: Element, doc: Document): Element => {
 			// First determine if this is an ordered list
-			const firstItem = el.querySelector('div[role="listitem"] .label');
+			const firstItem = findListItemLabel(el);
 			const label = firstItem?.textContent?.trim() || '';
 			const isOrdered = label.match(/^\d+\)/);
 
 			// Create the appropriate list type
 			const list = doc.createElement(isOrdered ? 'ol' : 'ul');
 
-			// Process each list item
-			const items = el.querySelectorAll('div[role="listitem"]');
+			// Process each list item (snapshot before mutating)
+			const items = descendantsWhere(el, isRoleListItem);
 			items.forEach(item => {
 				const li = doc.createElement('li');
-				const content = item.querySelector('.content');
+				const content = firstDescendant(item, hasContentClass);
 
 				if (content) {
 					// Convert any paragraph divs inside content
-					const paragraphDivs = content.querySelectorAll('div[role="paragraph"]');
-					paragraphDivs.forEach(div => {
-						const p = doc.createElement('p');
-						transferContent(div, p);
-						div.replaceWith(p);
-					});
+					convertParagraphDivs(content, doc);
 
-					// Convert any nested lists recursively
-					const nestedLists = content.querySelectorAll('div[role="list"]');
+					// Convert any nested lists recursively (collected in old order)
+					const nestedLists = descendantsWhere(content, isRoleList);
 					nestedLists.forEach(nestedList => {
-						const firstNestedItem = nestedList.querySelector('div[role="listitem"] .label');
+						const firstNestedItem = findListItemLabel(nestedList);
 						const nestedLabel = firstNestedItem?.textContent?.trim() || '';
 						const isNestedOrdered = nestedLabel.match(/^\d+\)/);
 
 						const newNestedList = doc.createElement(isNestedOrdered ? 'ol' : 'ul');
 
-						// Process nested items
-						const nestedItems = nestedList.querySelectorAll('div[role="listitem"]');
+						// Process nested items (each list by its own descendants)
+						const nestedItems = descendantsWhere(nestedList, isRoleListItem);
 						nestedItems.forEach(nestedItem => {
 							const nestedLi = doc.createElement('li');
-							const nestedContent = nestedItem.querySelector('.content');
+							const nestedContent = firstDescendant(nestedItem, hasContentClass);
 
 							if (nestedContent) {
 								// Convert paragraph divs in nested items
-								const nestedParagraphs = nestedContent.querySelectorAll('div[role="paragraph"]');
-								nestedParagraphs.forEach(div => {
-									const p = doc.createElement('p');
-									transferContent(div, p);
-									div.replaceWith(p);
-								});
+								convertParagraphDivs(nestedContent, doc);
 								transferContent(nestedContent, nestedLi);
 							}
 
@@ -113,16 +174,11 @@ export const blockRules: StandardizationRule[] = [
 		element: 'li',
 		// Custom handler for list item content
 		transform: (el: Element, doc: Document): Element => {
-			const content = el.querySelector('.content');
+			const content = firstDescendant(el, hasContentClass);
 			if (!content) return el;
 
-			// Convert any paragraph divs inside content
-			const paragraphDivs = content.querySelectorAll('div[role="paragraph"]');
-			paragraphDivs.forEach(div => {
-				const p = doc.createElement('p');
-				transferContent(div, p);
-				div.replaceWith(p);
-			});
+			// Convert any paragraph divs inside that content only
+			convertParagraphDivs(content, doc);
 
 			return content;
 		}
