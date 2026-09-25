@@ -98,3 +98,5 @@ media 不再是“暂无 canonical 等价”的 pending 项。`tests/media-remov
 本轮异步提取编排批次已由 Pi 执行、主 Agent 独立验收并以 `42a389b` 提交。它只完成 Story B 的应用层边界拆分；Story B、C、D 仍为 `in-progress`，P6.1 与 RFC-6201 也仍为 `in-progress`。当前未完成原因不是测试失败，而是目标契约尚未覆盖全部生产管线：ExtractionSession 的剩余 legacy 语义、五阶段 DOM 算法、normalize 算法本体和 legacy fixture/golden 重基线仍缺少独立替换与验收证据。
 
 随后一轮 Story C 接线批次已由 Pi 执行并由主 Agent 独立验收，尚未提交：`src/application/canonical-stage-execution.ts` 接管唯一 orchestrator/ports factory、一次性 cover-image commit 和 canonical payload projection；专属 contract 7/7，相关 stage contract 合计 20/20，全量回归 246 个测试文件 / 1950 个测试全部通过。该批次仍不关闭 Story C，因为 ports 内 legacy DOM 算法和 normalize 算法本体尚未替换。
+
+最新 filter stage 批次已由 Pi 执行、主 Agent 独立验收，尚未提交：新增 `src/stages/filter/pipeline.ts`，把六段 filter 编排从 `src/stages/ports.ts` 迁入 stage-owned helper；专属 filter contract 54/54，全量回归 247 个测试文件 / 1955 个测试全部通过。该批次不改变 filter 算法，只收口编排所有权；Story C 仍为 `in-progress`。

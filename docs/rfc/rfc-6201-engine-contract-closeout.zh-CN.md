@@ -235,6 +235,8 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 该批次仍只完成 Story C 的 application-to-orchestrator 接线边界，不代表五阶段已经摆脱 legacy DOM 算法；Story B/C/D 与 RFC-6201 继续保持 `in-progress`。
 
+本轮后续 filter stage 接线批次已由 Pi 执行、主 Agent 独立验收：`src/stages/filter/pipeline.ts` 接管六个 filter pass 的固定顺序、options gate、profile step 和 removal-sink delta；`src/stages/ports.ts` 只保留 null-root、pipeline 调用、canonical envelope 与 skip。专属 filter contract 54/54，独立全量 `npm test` 为 **247 个测试文件 / 1955 个测试全部通过**；typecheck、六项 lint、`release:check` 与 `release:drill -- --write` 均通过。该批次仍只完成 Story C 的编排边界，filter 算法本体与 normalize 算法本体仍属后续替换范围。
+
 ## 5. 完成判定
 
 只有同时满足以下条件，本 RFC 才能标记 `implemented`：
