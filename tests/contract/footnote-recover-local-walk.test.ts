@@ -7,11 +7,27 @@ import { parseDocument } from '../helpers';
 const footnotePath = join(__dirname, '../../src/stages/recover/footnotes.ts');
 
 describe('RFC-6201 Story C - footnote recover local traversal contract', () => {
-	test('fail-closed: outer footnote cleanup and adoption use local descendant walks', () => {
-		const source = readFileSync(footnotePath, 'utf8');
+	test('fail-closed: footnote recover uses local traversal for scans and guards', () => {
+		const source = readFileSync(footnotePath, 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
 		expect(source).toContain('function collectDescendantElements');
 		expect(source).toContain('childNodes');
 		expect(source).not.toMatch(/\.\s*querySelector(All)?\s*\(/);
+		expect(source).not.toMatch(/\.\s*closest\s*\(/);
+	});
+
+	test('does not run footnote recovery for a root inside template', () => {
+		const document = parseDocument('<template></template>');
+		const template = document.querySelector('template')!;
+		const root = document.createElement('div');
+		root.innerHTML = '<span class="ltx_note_outer">template-owned</span>';
+		template.appendChild(root);
+
+		const result = recoverFootnoteFamily(root, document);
+
+		expect(result.processedCount).toBe(0);
+		expect(root.querySelector('.ltx_note_outer')).not.toBeNull();
 	});
 
 	test('removes nested LaTeXML note marks and unwraps only tagged references', () => {

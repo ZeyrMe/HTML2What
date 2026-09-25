@@ -143,6 +143,22 @@ function hasClassToken(el: Element, token: string): boolean {
 }
 
 /**
+ * RFC-6201 Story C — module-private, self-inclusive template containment
+ * check via `parentElement` ancestor walk (case-insensitive HTML tag name).
+ * Replaces the `root.closest('template')` dependency; semantically
+ * equivalent: returns true when `root` itself is a `<template>` or any
+ * ancestor element is.
+ */
+function isSelfOrAncestorTemplate(root: Element): boolean {
+	let current: Element | null = root;
+	while (current !== null) {
+		if (current.tagName.toLowerCase() === 'template') return true;
+		current = current.parentElement;
+	}
+	return false;
+}
+
+/**
  * Run the Story B footnote recovery pass over `root`: hand the whole
  * content root — exactly once — to the unified `footnote.recover` handler.
  * The handler scans its own subtree for references and definitions and
@@ -156,7 +172,7 @@ export function recoverFootnoteFamily(root: Element, doc: Document): FootnoteRec
 	const context: HandlerContext = { adapter, params: {}, sourceUrl: null };
 
 	// Never scan inside template subtrees.
-	if (root.closest('template') !== null) {
+	if (isSelfOrAncestorTemplate(root)) {
 		return { processedCount: 0 };
 	}
 
