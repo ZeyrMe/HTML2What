@@ -10,6 +10,7 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
 const stagePath = `${repoRoot}/src/stages/normalize/stage.ts`;
 const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
+const urlsPath = `${repoRoot}/src/stages/normalize/urls.ts`;
 
 /**
  * RFC-6201 normalize URL resolution family contract.
@@ -21,6 +22,10 @@ const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
  * in srcset), fragment-only hrefs staying relative, escaped quoted URLs,
  * invalid-URL fallback, no-URL no-op, and the stage wiring owning the call
  * instead of StageHost.
+ *
+ * The rewrite set and the `<base href>` lookup are collected by a
+ * stage-owned explicit element traversal (root-scoped for the subtree,
+ * document-wide pre-order walk for `base`), not root-wide selector scans.
  */
 
 // Compile-time lock: StageHost no longer carries a resolveRelativeUrls capability.
@@ -107,6 +112,55 @@ describe('RFC-6201 normalize URL resolution family', () => {
 		const stage = readFileSync(stagePath, 'utf8');
 		expect(stage).toContain("from './urls'");
 		expect(stage).toContain('resolveRelativeUrls(contentElement, input.host.doc, input.host.effectiveUrl)');
+	});
+
+	test('fail-closed: URL collection uses an explicit local walk, not selector scans', () => {
+		const source = readFileSync(urlsPath, 'utf8');
+		expect(source).not.toContain('querySelectorAll');
+		expect(source).not.toContain("querySelector('base[href]')");
+		expect(source).toMatch(/const\s+walk|function\s+walk/);
+		expect(source).toContain('.children');
+	});
+
+	test('local walk is root-scoped: the injected root element itself is not rewritten', () => {
+		const doc = parseDocument(
+			'<!doctype html><html><body><div href="rel.html" src="rel.png" poster="p.jpg"></div></body></html>',
+			'https://example.com/page'
+		);
+		// The root div carries url-bearing attributes itself; matching the
+		// historical descendant-only querySelectorAll scans, they stay intact.
+		const root = doc.querySelector('div')!;
+		resolveRelativeUrls(root, doc, 'https://example.com/page');
+		expect(root.getAttribute('href')).toBe('rel.html');
+		expect(root.getAttribute('src')).toBe('rel.png');
+		expect(root.getAttribute('poster')).toBe('p.jpg');
+	});
+
+	test('local walk reaches nested descendants in document order, all four families on one element', () => {
+		const el = body(
+			'<section><a href="a.html"><img src="i.png" srcset="s.png 1x, t.png 2x"></a>' +
+			'<video poster="v.jpg"><source src="so.mp4"></video></section>'
+		);
+		resolveRelativeUrls(el, el.ownerDocument!, 'https://example.com/page');
+		expect(el.querySelector('a')!.getAttribute('href')).toBe('https://example.com/a.html');
+		const img = el.querySelector('img')!;
+		expect(img.getAttribute('src')).toBe('https://example.com/i.png');
+		expect(img.getAttribute('srcset')).toBe(
+			'https://example.com/s.png 1x, https://example.com/t.png 2x'
+		);
+		expect(el.querySelector('video')!.getAttribute('poster')).toBe('https://example.com/v.jpg');
+		expect(el.querySelector('source')!.getAttribute('src')).toBe('https://example.com/so.mp4');
+	});
+
+	test('base href lookup is an explicit document walk: base outside the subtree still applies', () => {
+		const doc = parseDocument(
+			'<!doctype html><html><head><title>t</title><base href="/root/"></head>' +
+			'<body><main><a href="x.html">x</a></main></body></html>',
+			'https://example.com/page'
+		);
+		const main = doc.querySelector('main')!;
+		resolveRelativeUrls(main, doc, 'https://example.com/page');
+		expect(main.querySelector('a')!.getAttribute('href')).toBe('https://example.com/root/x.html');
 	});
 
 	test('fail-closed: the extraction session no longer defines a resolveRelativeUrls method', () => {
