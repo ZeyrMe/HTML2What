@@ -23,10 +23,8 @@ import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import {
-	runAsyncExtractor,
 	runSyncExtractor,
-	type SourceExtractorOptions,
-	type ExtractorRunner
+	type SourceExtractorOptions
 } from '../sources/execution';
 import { buildCanonicalExtractorOutput } from '../stages/canonical-extractor-output';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
@@ -183,6 +181,31 @@ export class ExtractionSession {
 			this._schemaOrgExtracted = true;
 		}
 		return this._schemaOrgData;
+	}
+
+	/**
+	 * Cached meta tags across attempts (RFC-6201 Story B: the cache is now
+	 * exposed as an explicit getter for the application async source recovery
+	 * host; extraction runs at most once per session).
+	 */
+	getMetaTags(): MetaTagItem[] {
+		this._metaTags ??= collectMetaTags(this.doc);
+		return this._metaTags;
+	}
+
+	/**
+	 * Cached incumbent metadata across attempts (RFC-6201 Story B: the cache
+	 * is exposed as an explicit getter for the application async source
+	 * recovery host; extraction runs at most once per session).
+	 */
+	getMetadata(): ExtractionMetadataSnapshot {
+		this._metadata ??= MetadataExtractor.extract(
+			this.doc,
+			this.getSchemaOrgData(),
+			this.getMetaTags(),
+			this.options.url || this.doc.URL
+		);
+		return this._metadata;
 	}
 
 	/**
@@ -419,44 +442,6 @@ export class ExtractionSession {
 				Math.round(endTime - startTime)
 			);
 			return extractorStage ? mergeExtractorStageCanonical(canonicalError, extractorStage) : canonicalError;
-		}
-	}
-
-	/**
-	 * Canonical async extractor path. Extractor HTML and metadata stay in the
-	 * canonical stage contract and are returned through the application
-	 * canonical boundary (RFC-6201 Story D).
-	 */
-	async tryAsyncSourceExtractorCanonical(runner: ExtractorRunner): Promise<CanonicalStageExport | null> {
-		try {
-			const url = this.options.url || this.doc.URL;
-			const schemaOrgData = this.getSchemaOrgData();
-			const extractorOpts: SourceExtractorOptions = {
-				includeReplies: this.options.includeReplies ?? 'extractors',
-				language: this.options.language,
-				fetch: this.options.fetch
-			};
-			const startTime = Date.now();
-			const execution = await runner(this.doc, url, schemaOrgData, extractorOpts);
-			if (!execution) return null;
-
-			const pageMetaTags = this._metaTags ?? collectMetaTags(this.doc);
-			this._metaTags = pageMetaTags;
-			const metadata = this._metadata ?? MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
-			this._metadata = metadata;
-			return buildCanonicalExtractorOutput({
-				doc: this.doc,
-				contentHtml: execution.contentHtml,
-				variables: execution.variables,
-				extractorId: execution.extractorId,
-				metadata,
-				startTime,
-				effectiveUrl: this.options.url,
-				debug: this.debug
-			});
-		} catch (error) {
-			console.error('Defuddle', 'Error in canonical async extraction:', error);
-			return null;
 		}
 	}
 

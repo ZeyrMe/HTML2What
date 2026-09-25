@@ -56,6 +56,10 @@ import {
 	type SchemaOrgFallbackHost
 } from './schema-org-fallback';
 import { ExtractionSession } from './extraction-session';
+import {
+	tryAsyncSourceExtraction,
+	type AsyncSourceRecoveryHost
+} from './async-source-recovery';
 
 /**
  * Public handle returned by `createApplicationExtraction`. The facade holds
@@ -118,6 +122,29 @@ function createSchemaOrgFallbackHost(session: ExtractionSession): SchemaOrgFallb
 		sanitizeSchemaHtml: (schemaText: string): string =>
 			sanitizeExtractorHtml(session.doc, schemaText, session.options.url, session.debug),
 		log: (...args: unknown[]): void => session._log(...args)
+	};
+}
+
+/**
+ * Host port for the async source-extractor recovery helper (RFC-6201 Story
+ * B): the explicit, minimal session view the helper may touch — working
+ * document, resolved/explicit effective URL, extractor options, schema.org
+ * data, the metadata cache, and the debug flag. The session itself no
+ * longer owns the async fallback.
+ */
+function createAsyncSourceRecoveryHost(session: ExtractionSession): AsyncSourceRecoveryHost {
+	return {
+		getWorkingDocument: (): Document => session.doc,
+		getResolvedUrl: (): string => session.options.url || session.doc.URL,
+		getExplicitUrl: (): string | undefined => session.options.url,
+		getSchemaOrgData: (): unknown => session.getSchemaOrgData(),
+		getSourceExtractorOptions: () => ({
+			includeReplies: session.options.includeReplies ?? 'extractors',
+			language: session.options.language,
+			fetch: session.options.fetch
+		}),
+		getMetadata: () => session.getMetadata(),
+		isDebug: (): boolean => session.debug
 	};
 }
 
@@ -328,7 +355,8 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			// invariant/dependency errors still throw, matching the retained
 			// policy for unexpected engine contract violations.
 			if (session.options.useAsync !== false) {
-				const preferredCanonical = await session.tryAsyncSourceExtractorCanonical(
+				const preferredCanonical = await tryAsyncSourceExtraction(
+					createAsyncSourceRecoveryHost(session),
 					runPreferredAsyncExtractor,
 				);
 				if (preferredCanonical) return projectCanonicalStageToExtraction(preferredCanonical);
@@ -349,7 +377,10 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 				throw error;
 			}
 			if (result.stage.observability.wordCount === 0 && session.options.useAsync !== false) {
-				const fallbackCanonical = await session.tryAsyncSourceExtractorCanonical(runAsyncExtractor);
+				const fallbackCanonical = await tryAsyncSourceExtraction(
+					createAsyncSourceRecoveryHost(session),
+				runAsyncExtractor
+				);
 				if (fallbackCanonical) return projectCanonicalStageToExtraction(fallbackCanonical);
 			}
 			return projectCanonicalStageToExtraction(result.stage);
