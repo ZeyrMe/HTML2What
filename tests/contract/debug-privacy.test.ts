@@ -7,14 +7,14 @@ import { parseDocument } from '../helpers';
 
 const removalsDirectory = join(__dirname, '../../src/removals');
 const removalModules = [
-	'content-patterns.ts',
 	'scoring.ts'
 ] as const;
 
 /** RFC-6201: hidden-element and selector removal moved to the filter stage. */
 const stageRemovalModules = [
 	join(__dirname, '../../src/stages/filter/hidden.ts'),
-	join(__dirname, '../../src/stages/filter/selectors.ts')
+	join(__dirname, '../../src/stages/filter/selectors.ts'),
+	join(__dirname, '../../src/stages/filter/content-patterns.ts')
 ] as const;
 
 describe('RFC-2203 Story C debug privacy contract', () => {
@@ -30,7 +30,7 @@ describe('RFC-2203 Story C debug privacy contract', () => {
 	});
 
 	test('removal diagnostics contain bounded, credential-free summaries', () => {
-		const source = readFileSync(join(removalsDirectory, 'content-patterns.ts'), 'utf8');
+		const source = readFileSync(join(removalsDirectory, 'scoring.ts'), 'utf8');
 		expect(source).not.toMatch(/outerHTML/);
 		expect(source).not.toMatch(/href\s*:/);
 	});

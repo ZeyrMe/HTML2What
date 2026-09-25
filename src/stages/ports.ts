@@ -63,7 +63,7 @@ import { resolveRelativeUrls } from './normalize/urls';
 import { removeSmallImages } from '../removals/small-images';
 import { removeHiddenElements } from './filter/hidden';
 import { removeBySelector } from './filter/selectors';
-import { removeByContentPattern, removeEyebrowLabel } from '../removals/content-patterns';
+import { removeByContentPattern, removeEyebrowLabel } from './filter/content-patterns';
 import { recoverMetadataBlockFamily } from './recover/metadata-block';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
 import { ContentScorer } from '../removals/scoring';

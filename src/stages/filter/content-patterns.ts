@@ -1,8 +1,17 @@
-import { CONTENT_ELEMENT_SELECTOR } from '../constants';
-import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
-import { countWords, normalizeText } from '../utils';
-import { findContentStart, isAboveContentStart } from '../content-boundary';
-import { isNodeBefore } from '../utils/dom';
+/**
+ * RFC-6201 Story C — content-pattern / eyebrow removal, filter-stage owned.
+ *
+ * Moved verbatim from `src/removals/content-patterns.ts` (deleted, no
+ * forwarder). The filter port wires canonical inputs only: same step keys
+ * (`removeEyebrowLabel` / `removeByContentPattern`), the
+ * `removeContentPatterns` option gate, profile order and diagnostics.
+ * Dependencies point inward to shared constants/utils only.
+ */
+import { CONTENT_ELEMENT_SELECTOR } from '../../constants';
+import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
+import { countWords, normalizeText } from '../../utils';
+import { findContentStart, isAboveContentStart } from '../../content-boundary';
+import { isNodeBefore } from '../../utils/dom';
 
 const CONTENT_DATE_PATTERN = /(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}|\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*|\d{4}[-/]\d{1,2}[-/]\d{1,2})/i;
 const RELATIVE_TIME_PATTERN = /\b\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago\b/i;

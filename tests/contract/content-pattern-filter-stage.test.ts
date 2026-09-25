@@ -1,0 +1,120 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { createRemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink';
+import {
+	removeByContentPattern,
+	removeEyebrowLabel
+} from '../../src/stages/filter/content-patterns';
+import { parseDocument } from '../helpers';
+
+const srcRoot = join(__dirname, '../../src');
+
+/**
+ * RFC-6201 Story C batch — content-pattern removal ownership.
+ *
+ * The legacy content-pattern / eyebrow removal algorithm moved verbatim from
+ * `src/removals/content-patterns.ts` (zero remaining consumers) into the
+ * filter-stage module `src/stages/filter/content-patterns.ts`. The filter
+ * port keeps only canonical input wiring: same `removeEyebrowLabel` /
+ * `removeByContentPattern` profile step keys, same `removeContentPatterns`
+ * gate, same ordering, media/mainContent/footnote/code protection and
+ * diagnostics.
+ */
+
+const longProse = Array.from({ length: 5 }, (_, i) =>
+	`<p>Paragraph ${i} of ordinary article prose that keeps going long enough to establish a real content body for the boundary heuristics used by the removal passes.</p>`
+).join('');
+
+describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
+	test('legacy removals module is deleted and the port imports the stage module', () => {
+		expect(existsSync(join(srcRoot, 'removals/content-patterns.ts'))).toBe(false);
+		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		expect(ports).not.toContain('removals/content-patterns');
+		expect(ports).toContain("from './filter/content-patterns'");
+		expect(ports).toContain("'removeEyebrowLabel'");
+		expect(ports).toContain("'removeByContentPattern'");
+		expect(ports).toContain('input.options.removeContentPatterns');
+		// both gates reuse the same removeContentPatterns option
+		expect(ports.match(/input\.options\.removeContentPatterns/g)).toHaveLength(2);
+	});
+
+	test('removeEyebrowLabel removes a short category label preceding the h1', () => {
+		const doc = parseDocument(
+			`<div id="main"><span>Blog post</span><h1>Title</h1><p>Body prose that follows the heading.</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeEyebrowLabel(doc.querySelector('#main')!, sink);
+		expect(doc.querySelector('span')).toBeNull();
+		expect(doc.querySelector('h1')!.textContent).toBe('Title');
+		const events = sink.snapshot();
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeEyebrowLabel');
+		expect(events[0]!.reason).toBe('eyebrow label');
+	});
+
+	test('removeEyebrowLabel keeps long or punctuated preceding elements', () => {
+		const doc = parseDocument(
+			`<div id="main"><p>This is a long introductory sentence with punctuation, far beyond eyebrow length.</p><h1>Title</h1><p>Body.</p></div>`
+		);
+		removeEyebrowLabel(doc.querySelector('#main')!);
+		expect(doc.querySelector('p')!.textContent).toContain('long introductory');
+	});
+
+	test('removeByContentPattern removes standalone boundary date metadata', () => {
+		const doc = parseDocument(
+			`<div id="main"><time>Mar 4th, 2026</time>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('time')).toBeNull();
+		expect(doc.querySelectorAll('p').length).toBe(5);
+		const reasons = sink.snapshot().map((e) => e.reason);
+		expect(reasons).toContain('standalone date metadata');
+		expect(sink.snapshot().every((e) => e.step === 'removeByContentPattern')).toBe(true);
+	});
+
+	test('removeByContentPattern removes newsletter signup sections', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<div>Subscribe to our newsletter</div></div>`
+		);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '');
+		const divs = [...doc.querySelectorAll('div:not(#main)')];
+		expect(divs.map((d) => d.textContent?.trim())).toEqual([]);
+	});
+
+	test('removeByContentPattern truncates trailing boilerplate but preserves #footnotes', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<p>This article originally appeared in The Old Paper Magazine.</p><section id="footnotes"><ol><li><p>A footnote with enough words to look like real content.</p></li></ol></section></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#footnotes')).not.toBeNull();
+		expect([...doc.querySelectorAll('p')].map((p) => p.textContent)).not.toContain(
+			expect.stringContaining('originally appeared')
+		);
+		const reasons = sink.snapshot().map((e) => e.reason);
+		expect(reasons).toContain('boilerplate text');
+	});
+
+	test('removeByContentPattern protects code subtrees and mid-content media', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<pre><code>Thank you for joining our community of readers</code></pre>` +
+			`<p>Embedded media <audio src="episode.mp3"></audio> inside a paragraph with plenty of surrounding prose words so the player stays part of the article body and is never mistaken for a widget.</p></div>`
+		);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '');
+		expect(doc.querySelector('code')!.textContent).toContain('our community');
+		expect(doc.querySelector('audio')).not.toBeNull();
+	});
+
+	test('disabled sink stays inert while removals still happen', () => {
+		const doc = parseDocument(
+			`<div id="main"><time>Mar 4th, 2026</time>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(false);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(sink.snapshot()).toHaveLength(0);
+		expect(sink.size()).toBe(0);
+		expect(doc.querySelector('time')).toBeNull();
+	});
+});
