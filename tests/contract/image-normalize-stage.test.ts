@@ -86,6 +86,18 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 		expect(/\bexport\b[^\n]*isBase64Placeholder/.test(imagesSource)).toBe(false);
 	});
 
+	test('fail-closed: picture transform uses local descendant traversal', () => {
+		const source = readFileSync(join(srcRoot, 'stages/normalize/images.ts'), 'utf8');
+		const pictureStart = source.indexOf("selector: 'picture'");
+		const nextRule = source.indexOf("selector: 'uni-image-full-width'");
+		expect(pictureStart).toBeGreaterThanOrEqual(0);
+		expect(nextRule).toBeGreaterThan(pictureStart);
+		const pictureTransform = source.slice(pictureStart, nextRule);
+		const executable = stripComments(pictureTransform);
+		expect(executable).toContain('childNodes');
+		expect(executable).not.toMatch(/\.\s*querySelector(All)?\s*\(/);
+	});
+
 	test('behavior: isBase64Placeholder keeps the 133-byte base64 threshold', () => {
 		expect(isBase64Placeholder('data:image/gif;base64,AAAA')).toBe(true);
 		expect(isBase64Placeholder('data:image/png;base64,' + 'A'.repeat(132))).toBe(true);
@@ -142,6 +154,20 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 		expect(img.getAttribute('srcset')).toBe(
 			'https://cdn.example/a-800.jpg 800w, https://cdn.example/a-1600.jpg 1600w'
 		);
+	});
+
+	test('behavior: picture rule finds nested descendants in document order', () => {
+		const document = parseDocument(
+			'<main><picture><span><source srcset="https://cdn.example/first-800.jpg 800w"></span>' +
+			'<div><img src="https://cdn.example/placeholder.jpg"></div>' +
+			'<span><source srcset="https://cdn.example/second-1600.jpg 1600w"></span></picture></main>'
+		);
+		const picture = document.querySelector('picture')!;
+		const rule = findImageRule('picture');
+		rule.transform(picture, document);
+		const img = picture.querySelector('img')!;
+		expect(img.getAttribute('src')).toBe('https://cdn.example/first-800.jpg');
+		expect(picture.querySelectorAll('source').length).toBe(0);
 	});
 
 	test('behavior: span image wrapper with a meaningful caption becomes a figure', () => {

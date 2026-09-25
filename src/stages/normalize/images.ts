@@ -32,10 +32,29 @@ export const imageRules = [
 		selector: 'picture',
 		element: 'picture',
 		transform: (el: Element, doc: Document): Element => {
-			const sourceElements = el.querySelectorAll('source');
-			const imgElement = el.querySelector('img');
+			// Local descendant traversal (childNodes DFS in document order),
+			// matching `querySelectorAll('source')` / `querySelector('img')`
+			// semantics without touching the global DOM query API.
+			const sourceElements: Element[] = [];
+			const found: { img: Element | null } = { img: null };
 
-			if (!imgElement) {
+			const collect = (nodes: NodeListOf<ChildNode>): void => {
+				for (let i = 0; i < nodes.length; i++) {
+					const node = nodes[i];
+					if (!node || !isElement(node)) continue;
+					const tag = node.tagName.toLowerCase();
+					if (tag === 'source') {
+						sourceElements.push(node);
+					} else if (tag === 'img' && !found.img) {
+						found.img = node;
+					}
+					collect(node.childNodes);
+				}
+			};
+			collect(el.childNodes);
+
+			const imgEl = found.img;
+			if (!imgEl) {
 				const bestSource = selectBestSource(sourceElements);
 				if (bestSource) {
 					const srcset = bestSource.getAttribute('srcset');
@@ -63,14 +82,14 @@ export const imageRules = [
 			}
 
 			if (bestSrcset) {
-				imgElement.setAttribute('srcset', bestSrcset);
+				imgEl.setAttribute('srcset', bestSrcset);
 			}
 			if (bestSrc && isValidImageUrl(bestSrc)) {
-				imgElement.setAttribute('src', bestSrc);
-			} else if (!imgElement.hasAttribute('src') || !isValidImageUrl(imgElement.getAttribute('src') || '')) {
-				const firstUrl = extractFirstUrlFromSrcset(imgElement.getAttribute('srcset') || bestSrcset || '');
+				imgEl.setAttribute('src', bestSrc);
+			} else if (!imgEl.hasAttribute('src') || !isValidImageUrl(imgEl.getAttribute('src') || '')) {
+				const firstUrl = extractFirstUrlFromSrcset(imgEl.getAttribute('srcset') || bestSrcset || '');
 				if (firstUrl && isValidImageUrl(firstUrl)) {
-					imgElement.setAttribute('src', firstUrl);
+					imgEl.setAttribute('src', firstUrl);
 				}
 			}
 
@@ -79,7 +98,6 @@ export const imageRules = [
 			return el;
 		}
 	},
-	
 	// Handle custom <uni-image-full-width> elements
 	{
 		selector: 'uni-image-full-width',
@@ -945,7 +963,7 @@ function extractFirstUrlFromSrcset(srcset: string): string | null {
  * Select the best source element from a list of sources
  * based on media queries and srcset values
  */
-function selectBestSource(sources: NodeListOf<Element>): Element | null {
+function selectBestSource(sources: ArrayLike<Element>): Element | null {
 	if (sources.length === 0) {
 		return null;
 	}
