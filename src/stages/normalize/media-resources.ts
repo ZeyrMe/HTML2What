@@ -90,8 +90,8 @@ function urlWidth(img: Element): number {
 
 function pickBestImage(a: Element, b: Element): Element {
 	// Tier 1: prefer images with srcset or inside <picture>
-	const tierA = a.getAttribute('srcset') ? 2 : a.closest('picture') ? 1 : 0;
-	const tierB = b.getAttribute('srcset') ? 2 : b.closest('picture') ? 1 : 0;
+	const tierA = a.getAttribute('srcset') ? 2 : hasAncestorTag(a, 'PICTURE') ? 1 : 0;
+	const tierB = b.getAttribute('srcset') ? 2 : hasAncestorTag(b, 'PICTURE') ? 1 : 0;
 	if (tierA !== tierB) return tierA > tierB ? a : b;
 
 	// Tier 2: compare URL width hints within the same tier
@@ -139,15 +139,6 @@ function noVisibleContentBetween(a: Node, b: Node): boolean {
 	return true;
 }
 
-/**
- * Remove the cover/hero image from content when it matches the page's
- * metadata image (og:image). The image is already captured as the result
- * image; keeping it inline duplicates information.
- * Only removes when the image is not inside a figure with a caption
- * (captioned figures are intentional content references).
- * Returns the highest-resolution URL from the image's srcset (if available)
- * so callers can upgrade the metadata image.
- */
 /** Collect `<img>` descendants of `root` in document order, excluding `root` itself. */
 function collectImgs(root: Element, imgs: Element[] = []): Element[] {
 	for (const child of root.childNodes) {
@@ -158,6 +149,38 @@ function collectImgs(root: Element, imgs: Element[] = []): Element[] {
 		}
 	}
 	return imgs;
+}
+
+/** True when any ancestor of `el` has the given tag (picture semantics, `el` excluded). */
+function hasAncestorTag(el: Element, tag: string): boolean {
+	for (let node = el.parentNode; node; node = node.parentNode) {
+		if (node.nodeType === 1 && (node as Element).tagName === tag) return true;
+	}
+	return false;
+}
+
+/** Collect elements with the given tag among `root`'s descendants in document order (excluding `root`). */
+function collectByTag(root: Element, tag: string, out: Element[] = []): Element[] {
+	for (const child of root.childNodes) {
+		if (child.nodeType === 1) {
+			const el = child as Element;
+			if (el.tagName === tag) out.push(el);
+			collectByTag(el, tag, out);
+		}
+	}
+	return out;
+}
+
+/** True when any descendant of `root` is an `<img>` (never `root` itself). */
+function hasImgDescendant(root: Element): boolean {
+	for (const child of root.childNodes) {
+		if (child.nodeType === 1) {
+			const el = child as Element;
+			if (el.tagName === 'IMG') return true;
+			if (hasImgDescendant(el)) return true;
+		}
+	}
+	return false;
 }
 
 /** True when any descendant of `root` is a `<figcaption>` (never `root` itself). */
@@ -182,6 +205,15 @@ function closestFigure(el: Element): Element | null {
 	return null;
 }
 
+/**
+ * Remove the cover/hero image from content when it matches the page's
+ * metadata image (og:image). The image is already captured as the result
+ * image; keeping it inline duplicates information.
+ * Only removes when the image is not inside a figure with a caption
+ * (captioned figures are intentional content references).
+ * Returns the highest-resolution URL from the image's srcset (if available)
+ * so callers can upgrade the metadata image.
+ */
 export function removeCoverImage(body: Element, metadataImage: string): string | undefined {
 	if (!metadataImage) return;
 
@@ -224,9 +256,10 @@ export function deduplicateMediaImages(
 
 	let removedCount = 0;
 
-	for (const figure of body.querySelectorAll('figure')) {
-		const figImgs = Array.from(figure.querySelectorAll('img'))
-			.filter(img => !img.closest('noscript') && img.parentElement);
+	for (const figure of collectByTag(body, 'FIGURE')) {
+		const figImgs = collectImgs(figure).filter(
+			img => !hasAncestorTag(img, 'NOSCRIPT') && img.parentElement,
+		);
 		if (figImgs.length < 2) continue;
 
 		// Group by alt text; empty-alt images share one group
@@ -257,12 +290,12 @@ export function deduplicateMediaImages(
 	// DOM — distinct article images separated by text are real content even when
 	// they share generic or boilerplate alt text (e.g. alt="image", or a CMS
 	// that reuses the article title as alt), so they must be kept (#286).
-	const imgs = Array.from(body.querySelectorAll('img'));
+	const imgs = collectImgs(body);
 	for (let i = 0; i < imgs.length - 1; i++) {
 		const img = imgs[i];
 		if (!img) continue;
 		if (!img.parentElement) continue; // already removed as a loser
-		if (img.closest('noscript') || img.closest('figure')) continue;
+		if (hasAncestorTag(img, 'NOSCRIPT') || closestFigure(img)) continue;
 
 		const alt = (img.getAttribute('alt') || '').trim();
 		if (!alt) continue;
@@ -272,7 +305,7 @@ export function deduplicateMediaImages(
 		const other = imgs[i + 1];
 		if (!other) continue;
 		if (!other.parentElement) continue;
-		if (other.closest('noscript') || other.closest('figure')) continue;
+		if (hasAncestorTag(other, 'NOSCRIPT') || closestFigure(other)) continue;
 
 		if ((other.getAttribute('alt') || '').trim() !== alt) continue;
 		const otherSrc = other.getAttribute('src') || '';
@@ -289,17 +322,21 @@ export function deduplicateMediaImages(
 	// Remove lightbox duplicate images: a standalone <img> whose src matches
 	// the href of a sibling <a> that already contains its own <img>.
 	// Pattern: <a href="full.jpg"><img src="thumb.jpg"></a><img src="full.jpg">
-	for (const img of Array.from(body.querySelectorAll('img'))) {
+	for (const img of collectImgs(body)) {
 		if (!img.parentElement) continue;
-		if (img.closest('a, figure, noscript')) continue;
+		if (hasAncestorTag(img, 'A') || closestFigure(img) || hasAncestorTag(img, 'NOSCRIPT')) continue;
 
 		const src = img.getAttribute('src') || '';
 		if (!src || src.startsWith('data:')) continue;
 
 		const parent = img.parentElement;
 		const normalizedSrc = normalizeMediaSrc(src);
-		for (const link of parent.querySelectorAll(':scope > a[href]')) {
-			if (!link.querySelector('img')) continue;
+		// `:scope > a[href]` semantics: only direct element children of `parent`.
+		for (const child of parent.childNodes) {
+			if (child.nodeType !== 1) continue;
+			const link = child as Element;
+			if (link.tagName !== 'A' || !link.getAttribute('href')) continue;
+			if (!hasImgDescendant(link)) continue;
 			const href = link.getAttribute('href') || '';
 			if (normalizedSrc === normalizeMediaSrc(href)) {
 				img.remove();
