@@ -5,7 +5,7 @@
 > 当前代码基线：Defuddle `0.19.4`，冻结提交
 > `d4c4bad0dc96ca31b2383328e38061cc1490db47`。
 >
-> 本文是分叉后架构、阶段契约和实施顺序的权威说明。公共 API 已完成硬分叉切换，但 ExtractionSession、DefuddleResponse 和 stage adapter 的内部迁移仍未完成；README 描述当前可用能力，RFC-6201 描述剩余收口工作。
+> 本文说明目标架构与阶段职责；现役公共契约只以 RFC-6201 为准。公共 API 已完成硬分叉切换；ExtractionSession 内部 policy 和 stage adapter/算法仍有迁移项。旧 `DefuddleResponse` projection 已不在生产路径，剩余 canonical extraction mapping 不构成兼容 API。
 
 ## 当前范围
 
@@ -31,7 +31,7 @@
 产品层保留两个主要动词：
 
 - `read()`：理解网页，产出规范文档。
-- `export()`：表达规范文档，产出目标格式。
+- `exportDocument()`：表达规范文档，产出目标格式。
 
 Markdown 是一个输出投影，不是系统的中间真相。
 
@@ -316,7 +316,7 @@ Git 操作要求：
 | async/API extractor | `ExtractorRegistry` 和 source runtime 只在 application boundary 内运行；公共消费者接收 canonical extraction，网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
 | Profile/export | `src/node.ts` / `src/browser.ts` 暴露 `read` 与 `exportDocument`；exporter 只接收 validated Profile，不再由 `src/node.ts` 直接调用 legacy `toMarkdown()` | `tests/contract/public-read-canonical-boundary.test.ts`、exporter contract、canonical fixture golden |
 
-这些入口已经共享 canonical extraction 与 Profile/exporter 边界，并且均不再消费 `DefuddleResponse` 或 `src/defuddle.ts` facade；公共类型面已统一到 `src/hard-fork/*`，website host/docs 也不再暴露 `useAsync`。`src/application/extract.ts` 仍保留一次性的 legacy projection 作为内部过渡实现，五阶段 find/recover/filter/normalize 仍有 legacy DOM 算法待拆解；这些是 RFC-6201 Story B/C 的剩余范围，不是公共兼容能力，也不应重新暴露为 API。
+这些入口已经共享 canonical extraction 与 Profile/exporter 边界，并且均不再消费 `DefuddleResponse` 或 `src/defuddle.ts` facade；公共类型面已统一到 `src/hard-fork/*`，website host/docs 也不再暴露 `useAsync`。`src/application/extract.ts` 仍把 canonical stage export 映射为 canonical extraction result；这不是旧 response projection。五阶段 find/recover/filter/normalize 仍有 legacy DOM 算法待拆解，属于 RFC-6201 Story B/C 的剩余范围，不是公共兼容能力，也不应重新暴露为 API。
 
 ## 11. 当前基线事实
 

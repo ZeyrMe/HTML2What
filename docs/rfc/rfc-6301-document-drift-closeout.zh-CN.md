@@ -16,12 +16,7 @@
 
 ### 2.1 现役公共契约的统一表述
 
-全部现役文档统一以四大核心 contract 表述当前架构：
-
-- **Public API**：`read` / `exportDocument`；package exports 为 `.`、`./browser`、`./node`、`./hardfork`；`compat`/`full` 与 legacy `Defuddle` default class 不是公共 API。
-- **Profile**：`ValidatedDocumentProfile` 与 `src/profile/validation` 的 validator（DOM-free）。
-- **Source**：`SourceDocument` 与结构化 source failure（`src/sources/contracts.ts` 的闭合 `SourceExtractor`/`SourceExtractorOutput`/`SourceExtractorOptions`）。
-- **Exporter**：`commonmark` / `gfm` / `obsidian` / `html` / `plain` 五格式（`src/exporters/`）。
+四大核心 contract 的唯一技术定义是 [RFC-6201 §2](rfc-6201-engine-contract-closeout.zh-CN.md#2-四大核心契约)：Public API、Profile、Source、Exporter。本治理 RFC 和其他文档只引用该定义，不复制类型、格式清单或验收边界；这样收口文档本身不会成为第五份 contract。
 
 ### 2.2 状态与命运分类的唯一来源
 
@@ -39,7 +34,7 @@ RFC-6201 是唯一执行 RFC。所有剩余代码迁移工作（ExtractionSessio
 
 ### 2.4 证据数字与入口的核对纪律
 
-- 审计快照中的全量回归数字必须以当轮 `npm test` 实际输出核对更新；当前核对为 **264 个测试文件 / 2073 个测试全部通过**（2026-09-26，包含 schema.org fallback、normalize URL resolution、normalize SVG、metadata-block、raw-latex、media recover、code recover、math recover、callout recover、footnote recover 局部遍历替换、trailing-heading 局部遍历替换和 host-entry-unification contract）。更早的 251/1981、252/1984、254/2020、255/2024、256/2028、257/2032、258/2036、259/2038、260/2043、261/2048、263/2054、264/2069 等数字只属于历史批次。
+- 全量回归数字与跨 DOM 后端差异只在[现役审计快照](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)维护；2026-09-26 最新独立 `npm test` 为 **264 个测试文件 / 2081 个测试全部通过**。该轮另有 callout local-walk + handler contract 在 Node/JSDOM 各 14/14、release drill 6/6 通过；JSDOM 全量的 9 项既有失败仍列为 pending，不能折算成双后端全绿。历史数字不再在本治理 RFC 中平行维护。
 - README / CLAUDE.md / 三个 docs 索引不得引用已删除模块（`src/defuddle.ts`、`src/standardize.ts`、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`、`src/sources/extractor-adapter.ts` 等）作为现役事实。
 - 旧线文档明确标注为历史证据；不删除任何历史文件。
 

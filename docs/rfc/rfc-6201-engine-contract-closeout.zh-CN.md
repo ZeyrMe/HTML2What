@@ -113,6 +113,19 @@ export -> CanonicalStageExport / ExportResult
 
 执行顺序固定为 A -> B -> C -> D；每个 Story 必须先有专属 contract/golden，再改生产代码，最后由主 Agent 独立验收并以 Conventional Commit 收口。
 
+P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大核心和基础设施里的有序删除批次：
+
+| 退役/替换事项 | 唯一归属 | 执行 Story | 验收边界 |
+| --- | --- | --- | --- |
+| 旧公共入口与 response projection | Public API | D-1 | package exports、类型与运行时均不能重新导入旧入口 |
+| 旧 Markdown/output compatibility layer | Exporter | D-2 | 新 exporter 只消费 validated Profile；旧字节 golden 不再是 gate |
+| 旧 extractor/runtime adapter | Source | B、D-3 | source 直接产出 SourceDocument/结构化 failure；无旧 runtime 转换路径 |
+| 旧版本兼容 gate | 基础设施（仅删除兼容职责） | D-4 | 删除旧 schema/ABI 兼容检查；保留输入安全、validator、错误和确定性门禁 |
+| migration harness、dual-run、迁移回滚材料 | 基础设施（仅删除迁移职责） | D-5 | 删除迁移期双轨工具；正常 release rollback drill 保留 |
+| legacy fixture/intermediate golden | Profile + Exporter | D-6 | 新 Profile/exporter golden、capability/degradation report 成为唯一行为基线 |
+
+此映射把“删兼容”限定为删除特定旧消费者、旧输出与迁移机制，不扩大成删除 sanitizer、DOM ownership、安全校验、可复现构建或正常发布回滚等基础设施。
+
 ### Story A：冻结四大契约与新 golden
 
 状态：`implemented`
