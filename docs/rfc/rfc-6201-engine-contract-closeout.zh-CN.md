@@ -152,6 +152,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 最新 picture-rule 批次将 `imageRules` 的 `picture` transform 改为模块内 `childNodes` DFS，快照收集后代 `source` 与首个 `img`，保留 document order、嵌套 wrapper、srcset/src 提升、最佳 source 选择和 source 删除语义；`image-normalize-stage` contract 在 Node/JSDOM 各 14/14，typecheck、五项 lint、`release:check` 与 release drill 通过；全量 Node 264/2093 通过，JSDOM 2083 通过、1 跳过、同一组 9 项既有失败。剩余是 recover 其余 family、normalize 其他算法本体及 ports 内 residual DOM 语义。
 
+紧接的 image candidate helper 批次将 `containsImage`/`findMainImage` 的后代 selector 扫描改为共享 `childNodes` DFS/tag-set 筛选，保留 root 自身识别、picture → img → video → source → fallback 优先级、占位图过滤、空 alt 规则和 document order；`findCaption`、其他 image rules 和公共 contract 未改。`image-normalize-stage` Node/JSDOM 各 16/16，typecheck、五项 lint、`release:check` 与 release drill 通过；全量 Node 264/2095 通过，JSDOM 2085 通过、1 跳过、同一组 9 项既有失败。剩余仍是 recover family、normalize residual algorithms、Profile/golden rebaseline、subscript/superscript 证据及 JSDOM 既有失败。
+
 ### Story D：退役旧材料并切换最终基线
 
 状态：`in-progress`

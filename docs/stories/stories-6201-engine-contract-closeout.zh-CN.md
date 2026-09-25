@@ -59,6 +59,8 @@
 
 最新 normalize picture-rule 批次：`imageRules` 的 `picture` transform 将 `source`/首个 `img` 的后代收集从 `querySelector(All)` 改为 `childNodes` DFS 快照，保留 document order、嵌套 wrapper、`selectBestSource`、srcset/src 提升和 source 删除语义；其他 image rules 未改。`tests/contract/image-normalize-stage.test.ts` 新增 fail-closed 静态检查和嵌套后代行为回归，Node/JSDOM 各 14/14；typecheck、五项 lint、release check/drill 通过。独立全量 Node 264 文件/2093 测试全部通过；JSDOM 2083 通过、1 跳过、同一组 9 项既有失败，无新增失败。Story C/D 与 P6.1 仍保持 `in-progress`。
 
+紧接的 image candidate helper 批次：同一模块的 `containsImage`/`findMainImage` 改为共享 `childNodes` DFS 与 tag 集合筛选，保留 root 自身识别、picture → img → video → source → fallback 优先级、占位图过滤、空 alt 规则与 document order；`findCaption` 和其他 image rules 未改。`image-normalize-stage` contract 在 Node/JSDOM 各 16/16，typecheck、五项 lint、release check/drill 通过；独立全量 Node 264 文件/2095 测试全部通过；JSDOM 2085 通过、1 跳过、同一组 9 项既有失败，无新增失败。Story C/D 与 P6.1 仍保持 `in-progress`。
+
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 
 ## Story D：旧材料退役与最终基线
