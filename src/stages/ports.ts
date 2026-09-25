@@ -54,13 +54,9 @@ import { deduplicateMediaImages, removeCoverImage } from './normalize/media-reso
 import { normalizeContent } from './normalize/pipeline';
 import { sanitizeStageContent } from './export/sanitize-content';
 import { resolveRelativeUrls } from './normalize/urls';
-import { removeSmallImages } from './filter/small-images';
-import { removeHiddenElements } from './filter/hidden';
-import { removeBySelector } from './filter/selectors';
-import { removeByContentPattern, removeEyebrowLabel } from './filter/content-patterns';
 import { runRecoverPipeline } from './recover/pipeline';
+import { runFilterPipeline } from './filter/pipeline';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
-import { scoreAndRemove } from './filter/scoring';
 import { countHtmlWords } from '../utils';
 import { buildCanonicalFallback } from './canonical-fallback';
 
@@ -223,68 +219,26 @@ export function createStagePorts(
 			if (!contentElement) {
 				return createFilteredContent({ root: null, removedCount: 0 }, previous);
 			}
-			const removalsBefore = input.removalSink.size();
-
-			// Remove small images
-			input.profileStep('removeSmallImages', () => {
-				if (input.options.removeSmallImages) {
-					removeSmallImages(input.clone, input.smallImages, host.debug);
+			// RFC-6201 Story C: the complete filter-step removal sequence
+			// (small images, hidden elements, eyebrow labels, selectors,
+			// scoring, content patterns, plus the sink-delta removedCount
+			// delta) is owned by the filter-stage module
+			// src/stages/filter/pipeline.ts; this adapter only wires the
+			// canonical stage input/output.
+			const payload = runFilterPipeline(contentElement, {
+				clone: input.clone,
+				options: input.options,
+				metadata: input.metadata,
+				smallImages: input.smallImages,
+				removalSink: input.removalSink,
+				profileStep: input.profileStep,
+				host: {
+					debug: host.debug,
+					url: host.options.url || host.doc.URL || ''
 				}
 			});
 
-			// Remove hidden elements using computed styles
-			input.profileStep('removeHiddenElements', () => {
-				if (input.options.removeHiddenElements) {
-					removeHiddenElements(input.clone, host.debug, input.removalSink);
-				}
-			});
-
-			// Remove "eyebrow" category labels before selector removal — these
-			// are anchored on the first <h1>, which some sites strip via class
-			// (e.g. Substack's .post-title) in the selector phase.
-			input.profileStep('removeEyebrowLabel', () => {
-				if (input.options.removeContentPatterns) {
-					removeEyebrowLabel(contentElement, input.removalSink);
-				}
-			});
-
-			// Remove clutter using selectors — deterministic removal of known
-			// non-content elements (nav, footer, .sidebar, etc.) by class/id.
-			// Runs before scoring so the heuristic scorer sees a cleaner DOM.
-			input.profileStep('removeBySelector', () => {
-				if (input.options.removeExactSelectors || input.options.removePartialSelectors) {
-					removeBySelector(
-						input.clone,
-						host.debug,
-						input.options.removeExactSelectors,
-						input.options.removePartialSelectors,
-						contentElement,
-						input.removalSink,
-						input.options.removeHiddenElements === false
-					);
-				}
-			});
-
-			// Remove non-content blocks by scoring — heuristic removal based
-			// on link density, text ratios, and navigation indicators.
-			input.profileStep('removeLowScoring', () => {
-				if (input.options.removeLowScoring) {
-					scoreAndRemove(input.clone, host.debug, input.removalSink, contentElement);
-				}
-			});
-
-			// Remove elements by content patterns (read time, boilerplate, article cards)
-			input.profileStep('removeByContentPattern', () => {
-				if (input.options.removeContentPatterns) {
-					const url = host.options.url || host.doc.URL || '';
-					removeByContentPattern(contentElement, url, input.metadata.title || '', input.metadata.description || '', input.removalSink);
-				}
-			});
-
-			return createFilteredContent(
-				{ root: contentElement, removedCount: input.removalSink.size() - removalsBefore },
-				previous
-			);
+			return createFilteredContent(payload, previous);
 		},
 		// Skipping filter leaves the recovered content untouched.
 		skip: (previous) =>

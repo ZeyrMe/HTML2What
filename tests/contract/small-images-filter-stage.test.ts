@@ -24,10 +24,12 @@ describe('RFC-6201 filter-stage small-image removal ownership', () => {
 		expect(existsSync(join(srcRoot, 'removals/hidden.ts'))).toBe(false);
 
 		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const pipeline = readFileSync(join(srcRoot, 'stages/filter/pipeline.ts'), 'utf8');
 		expect(ports).not.toContain('removals/small-images');
-		expect(ports).toContain("from './filter/small-images'");
-		expect(ports).toContain("'removeSmallImages'");
-		expect(ports).toContain('input.options.removeSmallImages');
+		expect(ports).toContain("from './filter/pipeline'");
+		expect(pipeline).toContain("from './small-images'");
+		expect(pipeline).toContain("'removeSmallImages'");
+		expect(pipeline).toContain('input.options.removeSmallImages');
 
 		const session = readFileSync(
 			join(srcRoot, 'application/extraction-session.ts'),

@@ -22,11 +22,13 @@ describe('RFC-6201 filter-stage selector removal ownership', () => {
 	test('legacy removals module is deleted and the port imports the stage module', () => {
 		expect(existsSync(join(srcRoot, 'removals/selectors.ts'))).toBe(false);
 		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const pipeline = readFileSync(join(srcRoot, 'stages/filter/pipeline.ts'), 'utf8');
 		expect(ports).not.toContain('removals/selectors');
-		expect(ports).toContain("from './filter/selectors'");
-		expect(ports).toContain("'removeBySelector'");
-		expect(ports).toContain('input.options.removeExactSelectors');
-		expect(ports).toContain('input.options.removePartialSelectors');
+		expect(ports).toContain("from './filter/pipeline'");
+		expect(pipeline).toContain("from './selectors'");
+		expect(pipeline).toContain("'removeBySelector'");
+		expect(pipeline).toContain('input.options.removeExactSelectors');
+		expect(pipeline).toContain('input.options.removePartialSelectors');
 	});
 
 	test('exact selectors remove nav/footer clutter', () => {

@@ -30,13 +30,15 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 	test('legacy removals module is deleted and the port imports the stage module', () => {
 		expect(existsSync(join(srcRoot, 'removals/content-patterns.ts'))).toBe(false);
 		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const pipeline = readFileSync(join(srcRoot, 'stages/filter/pipeline.ts'), 'utf8');
 		expect(ports).not.toContain('removals/content-patterns');
-		expect(ports).toContain("from './filter/content-patterns'");
-		expect(ports).toContain("'removeEyebrowLabel'");
-		expect(ports).toContain("'removeByContentPattern'");
-		expect(ports).toContain('input.options.removeContentPatterns');
+		expect(ports).toContain("from './filter/pipeline'");
+		expect(pipeline).toContain("from './content-patterns'");
+		expect(pipeline).toContain("'removeEyebrowLabel'");
+		expect(pipeline).toContain("'removeByContentPattern'");
+		expect(pipeline).toContain('input.options.removeContentPatterns');
 		// both gates reuse the same removeContentPatterns option
-		expect(ports.match(/input\.options\.removeContentPatterns/g)).toHaveLength(2);
+		expect(pipeline.match(/input\.options\.removeContentPatterns/g)).toHaveLength(2);
 	});
 
 	test('removeEyebrowLabel removes a short category label preceding the h1', () => {
