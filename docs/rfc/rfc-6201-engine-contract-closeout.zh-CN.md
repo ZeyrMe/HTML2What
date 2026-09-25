@@ -158,6 +158,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 最新 cover-image helper 批次将 `removeCoverImage` 的后代图片收集、figure 祖先与 figcaption 后代判断改为 root-scoped `childNodes` 局部遍历；保留 querySelector 的 root exclusion、document order、首次匹配、captioned figure 保留和最高分辨率 URL 返回语义。`media-cover-image-local-walk` 与既有 media contract 在 Node/JSDOM 定向集合各 14/14；typecheck、五项 lint、`release:check` 与 release drill 通过。该批未重跑全量 Node/JSDOM，公共 contract 未改变，剩余项和 9 个既有 JSDOM pending 失败不变。
 
+最新 media dedup helper 批次将 `pickBestImage` 的 picture 祖先判断，以及 `deduplicateMediaImages` 的 figure/img/noscript/figure ancestor、相邻 lazy-load 图片和 lightbox sibling anchor 扫描改为 root-scoped `childNodes`/`parentNode` 局部遍历；保留 root exclusion、document order、`:scope > a[href]` 直子语义、figure grouping、noscript/figure 排除、adjacency、lightbox 去重和 resource registry。`media-deduplicate-local-walk` 与 media 相关 contract 在 Node/JSDOM 定向集合各 53/53；typecheck、五项 lint、`release:check` 与 release drill 通过。Pi 的相关全量范围为 1159/1160，唯一失败是预先存在的 LWN 日期断言；本批未新增失败，公共 contract 未改变。
+
 ### Story D：退役旧材料并切换最终基线
 
 状态：`in-progress`

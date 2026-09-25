@@ -65,6 +65,8 @@
 
 最新 cover-image helper 批次：`removeCoverImage` 的图片收集、figure 祖先判断和 figcaption 后代判断改为 root-scoped `childNodes` 局部遍历；保留 querySelector 的 root exclusion、document order、首次匹配、captioned figure 保留和最高分辨率 URL 返回语义。新增 `media-cover-image-local-walk` fail-closed contract；Node/JSDOM 定向集合各 14/14，typecheck、五项 lint、`release:check` 与 release drill 通过。该批未重跑全量 Node/JSDOM；既有 9 项 JSDOM pending 仍不变，Story C/D 与 P6.1 继续为 `in-progress`。
 
+最新 media dedup helper 批次：`pickBestImage` 的 picture 祖先判断，以及 `deduplicateMediaImages` 的 figure/img/noscript/figure ancestor、相邻 lazy-load 图片和 lightbox sibling anchor 扫描均改为 root-scoped `childNodes`/`parentNode` 局部遍历；保留 root exclusion、document order、`:scope > a[href]` 直子语义、figure grouping、noscript/figure 排除、adjacency、lightbox 去重与 resource registry。新增 `media-deduplicate-local-walk` fail-closed contract；Node/JSDOM media 定向集合各 53/53，typecheck、五项 lint、`release:check` 与 release drill 通过。Pi 的相关全量范围为 1159/1160，唯一失败是预先存在的 LWN 日期断言；本轮没有新增失败。Story C/D 与 P6.1 仍为 `in-progress`。
+
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 
 ## Story D：旧材料退役与最终基线
