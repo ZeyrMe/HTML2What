@@ -154,7 +154,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-26：`npm test` 独立基线应以本轮命令实际输出为准；media carrier local-walk 新增 contract 后预计为 **262 个测试文件 / 2051 个测试**。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。早期批次数字只保留在历史快照，不能覆盖本轮输出。
+截至 2026-09-26：`npm test` 独立通过 **262 个测试文件 / 2051 个测试**；media carrier local-walk contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
