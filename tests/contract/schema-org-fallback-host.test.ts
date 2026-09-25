@@ -18,11 +18,12 @@ import { parseDocument } from '../helpers';
  *
  * - the session no longer defines/owns the fallback method (fail-closed);
  * - the production wiring lives in `src/application/extract.ts`;
- * - the helper's host surface is closed (get/replace working document, one
- *   canonical attempt, schema HTML sanitization, log);
- * - the recovery order: sanitized clone swap → plan → selector retry or
- *   sanitized schema text → the original working document is restored in a
- *   `finally`, even when the retry attempt throws;
+ * - the helper's host surface is closed (read working document, run one
+ *   canonical attempt against an explicit document, schema HTML sanitization,
+ *   log);
+ * - the sanitized clone is passed only to the fallback attempt/sanitizer and
+ *   never swapped into mutable ExtractionSession state;
+ * - the working document identity is unchanged on success and throw paths;
  * - the schema-text path preserves incumbent metadata/observability except
  *   `contentHtml`/`wordCount`;
  * - no `DefuddleResponse` / compatibility alias / new public API is
@@ -34,11 +35,10 @@ const read = (p: string): string => readFileSync(`${repoRoot}/${p}`, 'utf8');
 
 const SCHEMA_URL = 'https://example.test/schema-fallback-host';
 
-// Compile-time lock: the host surface is exactly the five explicit ports.
+// Compile-time lock: the host surface is exactly the four explicit ports.
 type _HostKeys = keyof SchemaOrgFallbackHost;
 const _hostKeys: _HostKeys[] = [
 	'getWorkingDocument',
-	'replaceWorkingDocument',
 	'runCanonicalAttempt',
 	'sanitizeSchemaHtml',
 	'log'
@@ -69,8 +69,8 @@ interface RecordedCall {
 }
 
 /**
- * Fake host recording every port call in order. `currentDoc` mirrors the
- * document the engine would see between replace calls.
+ * Fake host recording every port call in order. The current working document
+ * is immutable from this helper; fallback work receives a separate document.
  */
 function recordingHost(options: {
 	liveDoc: Document;
@@ -79,23 +79,18 @@ function recordingHost(options: {
 	sanitized?: string;
 }): { host: SchemaOrgFallbackHost; calls: RecordedCall[] } {
 	const calls: RecordedCall[] = [];
-	let currentDoc = options.liveDoc;
 	const host: SchemaOrgFallbackHost = {
 		getWorkingDocument: () => {
 			calls.push({ op: 'getWorkingDocument', args: [] });
-			return currentDoc;
+			return options.liveDoc;
 		},
-		replaceWorkingDocument: (doc) => {
-			calls.push({ op: 'replaceWorkingDocument', args: [doc] });
-			currentDoc = doc;
-		},
-		runCanonicalAttempt: (overrideOptions) => {
-			calls.push({ op: 'runCanonicalAttempt', args: [overrideOptions] });
+		runCanonicalAttempt: (overrideOptions, document) => {
+			calls.push({ op: 'runCanonicalAttempt', args: [overrideOptions, document] });
 			if (options.attemptError) throw options.attemptError;
 			return options.attemptResult ?? incumbentStage();
 		},
-		sanitizeSchemaHtml: (schemaText) => {
-			calls.push({ op: 'sanitizeSchemaHtml', args: [schemaText, currentDoc] });
+		sanitizeSchemaHtml: (schemaText, document) => {
+			calls.push({ op: 'sanitizeSchemaHtml', args: [schemaText, document] });
 			return options.sanitized ?? `<p>${schemaText}</p>`;
 		},
 		log: (...args) => {
@@ -118,6 +113,9 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 		expect(helper).toContain('export function applySchemaOrgFallback');
 		expect(helper).toContain('export interface SchemaOrgFallbackHost');
 		expect(helper).not.toContain('DefuddleResponse');
+		expect(helper).not.toContain('replaceWorkingDocument');
+		expect(helper).not.toContain('finally');
+		expect(helper).toContain('runCanonicalAttempt(override, safeDoc)');
 		expect(helper).not.toContain("from './extraction-session'");
 		expect(helper).not.toMatch(/^import .*from '\.\.\/application/m);
 
@@ -134,7 +132,7 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 		}
 	});
 
-	test('schema-text path: sanitized clone swap, sanitize, incumbent preserved, restore order', () => {
+	test('schema-text path: sanitize against a local clone without swapping session state', () => {
 		const liveDoc = parseDocument(
 			'<!doctype html><html><body><p>unrelated</p></body></html>',
 			SCHEMA_URL
@@ -152,25 +150,23 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 		expect(result.stage.observability.parseMs).toBe(incumbent.observability.parseMs);
 		expect(result.stage.observability.wordCount).toBe(4);
 
-		// Order: read live doc → swap to sanitized clone → log → sanitize
-		// against the swapped doc → restore the live doc.
+		// Order: read live doc → log → sanitize against an isolated clone.
 		expect(calls.map((c) => c.op)).toEqual([
 			'getWorkingDocument',
-			'replaceWorkingDocument',
 			'log',
-			'sanitizeSchemaHtml',
-			'replaceWorkingDocument'
+			'sanitizeSchemaHtml'
 		]);
-		// The sanitize port must see the sanitized clone, not the live doc.
-		expect(calls[3]!.args[1]).not.toBe(liveDoc);
-		// Restoration restores the exact live document.
-		expect(calls[4]!.args[0]).toBe(liveDoc);
+		// Sanitization receives a sanitized clone, never the live document.
+		const sanitizeCall = calls.find((c) => c.op === 'sanitizeSchemaHtml');
+		const sanitizedDoc = sanitizeCall?.args[1] as Document;
+		expect(sanitizedDoc).not.toBe(liveDoc);
+		expect(sanitizedDoc.body.querySelector('script')).toBeNull();
 		expect(host.getWorkingDocument()).toBe(liveDoc);
 		// No retry attempt on the schema-text path.
 		expect(calls.some((c) => c.op === 'runCanonicalAttempt')).toBe(false);
 	});
 
-	test('selector-retry path: retry runs once against the sanitized clone with the planned selector', () => {
+	test('selector-retry path: retry receives the sanitized clone as explicit attempt input', () => {
 		const liveDoc = parseDocument(
 			`<!doctype html><html><body>
 				<main><article><p>The exact first paragraph phrase of the article lives here fully.</p><p>More text follows the first paragraph to disambiguate.</p></article></main>
@@ -187,17 +183,21 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 		const attemptCall = calls.find((c) => c.op === 'runCanonicalAttempt');
 		expect(attemptCall).toBeDefined();
 		const override = attemptCall?.args[0] as { contentSelector?: string };
+		const retryDocument = attemptCall?.args[1] as Document;
 		expect(typeof override.contentSelector).toBe('string');
 		expect(override.contentSelector?.length).toBeGreaterThan(0);
+		expect(retryDocument).not.toBe(liveDoc);
+		expect(retryDocument.body.querySelector('script')).toBeNull();
+		expect(host.getWorkingDocument()).toBe(liveDoc);
 		// The outcome reports exactly the executed retry override.
 		expect(result.retryOverride).toEqual({ contentSelector: override.contentSelector });
 		// Sanitization port is not used on the retry path.
 		expect(calls.some((c) => c.op === 'sanitizeSchemaHtml')).toBe(false);
-		// The live document is still restored last.
-		expect(calls[calls.length - 1]).toEqual({ op: 'replaceWorkingDocument', args: [liveDoc] });
+		// No session document replacement is needed or permitted.
+		expect(calls.some((c) => c.op === 'replaceWorkingDocument')).toBe(false);
 	});
 
-	test('restore runs in finally: a throwing retry attempt still restores the live document', () => {
+	test('a throwing retry attempt leaves the session working document untouched', () => {
 		const liveDoc = parseDocument(
 			`<!doctype html><html><body><article><p>The exact first paragraph phrase of the article lives here fully.</p><p>More text follows the first paragraph to disambiguate.</p></article></body></html>`,
 			SCHEMA_URL
@@ -213,8 +213,7 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 			)
 		).toThrow(boom);
 
-		const last = calls[calls.length - 1];
-		expect(last).toEqual({ op: 'replaceWorkingDocument', args: [liveDoc] });
+		expect(calls.some((c) => c.op === 'replaceWorkingDocument')).toBe(false);
 		expect(host.getWorkingDocument()).toBe(liveDoc);
 	});
 
@@ -225,7 +224,7 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 		);
 		const { host } = recordingHost({ liveDoc });
 		applySchemaOrgFallback(host, 'nothing matches this text', incumbentStage());
-		// The live body still carries its script node; only the swapped clone
+		// The live body still carries its script node; only the local clone
 		// was sanitized.
 		expect(liveDoc.body.querySelectorAll('script').length).toBe(1);
 		expect(host.getWorkingDocument()).toBe(liveDoc);

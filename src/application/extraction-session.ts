@@ -57,10 +57,9 @@ function normalizeExplicitUrl(url: string | undefined): string | undefined {
 export class ExtractionSession {
 	// this.doc is the engine-owned working document (RFC-2102 Story B):
 	// begin() replaces the caller's document with a clone before the first
-	// mutation, and the application schema.org recovery helper
-	// (src/application/schema-org-fallback.ts) briefly reassigns it to a
-	// sanitized clone during the fallback so re-extraction runs against
-	// stripped content.
+	// mutation. The application schema.org recovery helper
+	// (src/application/schema-org-fallback.ts) passes a sanitized clone as an
+	// explicit retry input; it never reassigns this session-owned document.
 	doc: Document;
 	// Caller-owned, read-only input document. Kept for reads that need the
 	// live document's window (styleSheets, computed layout, shadow roots);
@@ -207,10 +206,17 @@ export class ExtractionSession {
 	 * thin delegating wrapper with the same signature; the session retains
 	 * only state/caches and the narrow host callbacks the helper needs.
 	 */
-	runAttemptCanonical(overrideOptions: Partial<DefuddleOptions> = {}): CanonicalStageExport {
+	runAttemptCanonical(
+		overrideOptions: Partial<DefuddleOptions> = {},
+		attemptDocument?: Document
+	): CanonicalStageExport {
 		const startTime = Date.now();
-		if (!this.doc.documentElement) {
+		const attemptDoc = attemptDocument ?? this.doc;
+		if (!attemptDoc.documentElement) {
 			return buildEmptyDocumentCanonicalExport(Date.now() - startTime);
+		}
+		if (attemptDocument !== undefined) {
+			return executeCanonicalAttempt(this.attemptExecutionHost(attemptDocument), overrideOptions, startTime);
 		}
 		return executeCanonicalAttempt(this.attemptExecutionHost(), overrideOptions, startTime);
 	}
@@ -220,9 +226,12 @@ export class ExtractionSession {
 	 * the session state plus the cross-attempt caches. No other session
 	 * internals are exposed; the helper owns the attempt sequence.
 	 */
-	private attemptExecutionHost(): CanonicalAttemptExecutionHost {
+	private attemptExecutionHost(attemptDocument?: Document): CanonicalAttemptExecutionHost {
+		// RFC-6201 Story B: an explicit attempt document is consumed as a
+		// closed-over explicit input only — `this.doc` is never assigned.
+		const workingDocument = attemptDocument ?? this.doc;
 		return {
-			getWorkingDocument: () => this.doc,
+			getWorkingDocument: () => workingDocument,
 			getSourceDocument: () => this.sourceDoc,
 			getContext: () => this.context,
 			getBaseOptions: () => this.options,

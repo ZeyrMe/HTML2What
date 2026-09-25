@@ -84,18 +84,18 @@ function throwIfAborted(signal: AbortSignal | undefined, boundary: string): void
 /**
  * Host port for the schema.org recovery helper (RFC-6201 Story B): the
  * explicit, minimal session view the helper may touch — working document
- * access/swap, one canonical attempt, schema HTML sanitization, and the
- * debug log. The session itself no longer owns the fallback.
+ * access, one canonical attempt over an explicit sanitized clone, schema
+ * HTML sanitization against that clone, and the debug log. The session
+ * itself no longer owns the fallback, and its working document is never
+ * swapped.
  */
 function createSchemaOrgFallbackHost(session: ExtractionSession): SchemaOrgFallbackHost {
 	return {
 		getWorkingDocument: (): Document => session.doc,
-		replaceWorkingDocument: (doc: Document): void => {
-			session.doc = doc;
-		},
-		runCanonicalAttempt: (overrideOptions) => session.runAttemptCanonical(overrideOptions),
-		sanitizeSchemaHtml: (schemaText: string): string =>
-			sanitizeExtractorHtml(session.doc, schemaText, session.options.url, session.debug),
+		runCanonicalAttempt: (overrideOptions, document) =>
+			session.runAttemptCanonical(overrideOptions, document),
+		sanitizeSchemaHtml: (schemaText: string, document: Document): string =>
+			sanitizeExtractorHtml(document, schemaText, session.options.url, session.debug),
 		log: (...args: unknown[]): void => session._log(...args)
 	};
 }
