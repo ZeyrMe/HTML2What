@@ -42,6 +42,13 @@ describe('RFC-6201 Story C — normalize trailing-heading boundary contract', ()
 		);
 	});
 
+	test('fail-closed: trailing headings use local descendant collection instead of a root selector scan', () => {
+		const source = readFileSync(headingsPath, 'utf8');
+		expect(source).not.toContain("querySelectorAll('h1, h2, h3, h4, h5, h6')");
+		expect(source).toContain('childNodes');
+		expect(source).toMatch(/function\s+collect|const\s+collect/);
+	});
+
 	test('fail-closed: no normalize-stage module imports standardize.ts', () => {
 		const offenders: string[] = [];
 		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {
@@ -79,6 +86,14 @@ describe('RFC-6201 Story C — normalize trailing-heading boundary contract', ()
 		removeTrailingHeadings(root);
 		expect(root.querySelectorAll('h2, h3').length).toBe(0);
 		expect(root.querySelector('p')!.textContent).toBe('Body');
+	});
+
+	test('behavior: the injected root heading itself is preserved', () => {
+		const document = parseDocument('<h2 id="root">Root heading</h2>');
+		const root = document.getElementById('root')!;
+		removeTrailingHeadings(root);
+		expect(root.isConnected).toBe(true);
+		expect(root.tagName.toLowerCase()).toBe('h2');
 	});
 
 	test('behavior: stops at the first heading followed by meaningful content', () => {

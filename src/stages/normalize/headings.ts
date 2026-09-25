@@ -122,8 +122,9 @@ function isHeadingNavElement(node: Element): boolean {
  * (normalize-stage boundary migration); behavior, the bottom-to-top pass,
  * and the `removeTrailingHeadings` step ordering in normalizeContent
  * are unchanged. The debug flag is now an explicit parameter instead of
- * the legacy module-level `_debug`. The algorithm body is unchanged by
- * the move; replacing it is left for later RFC-6201 work.
+ * the legacy module-level `_debug`. The heading collection was replaced
+ * with an explicit childNodes preorder traversal (root excluded), matching
+ * the other RFC-6201 local-recursion migrations.
  */
 export function removeTrailingHeadings(element: Element, debug: boolean = false): void {
 	let removedCount = 0;
@@ -159,9 +160,27 @@ export function removeTrailingHeadings(element: Element, debug: boolean = false)
 		return false;
 	};
 
+	// Explicit local recursion over childNodes: collect descendant h1-h6 of
+	// `element` in document/preorder (the root itself is never a candidate),
+	// then reverse into the original bottom-to-top processing order.
+	const collectHeadings = (root: Element): Element[] => {
+		const found: Element[] = [];
+		const childNodes = root.childNodes;
+		for (let i = 0; i < childNodes.length; i++) {
+			const child = childNodes[i];
+			if (!child || !isElement(child)) continue;
+			const tag = child.tagName.toLowerCase();
+			if (tag === 'h1' || tag === 'h2' || tag === 'h3' ||
+				tag === 'h4' || tag === 'h5' || tag === 'h6') {
+				found.push(child);
+			}
+			found.push(...collectHeadings(child));
+		}
+		return found;
+	};
+
 	// Process all headings from bottom to top
-	const headings = Array.from(element.querySelectorAll('h1, h2, h3, h4, h5, h6'))
-		.reverse();
+	const headings = collectHeadings(element).reverse();
 
 	for (const heading of headings) {
 		if (!hasContentAfter(heading)) {
