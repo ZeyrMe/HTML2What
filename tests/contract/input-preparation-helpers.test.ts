@@ -253,10 +253,11 @@ describe('RFC-6201 input-preparation session routing (source lock)', () => {
 	test('evaluation stays bound to the read-only source document, cached across attempts', () => {
 		const sessionSource = src(sessionPath);
 		expect(sessionSource).toMatch(/evaluateMobileStyles\(\s*this\.sourceDoc,\s*this\.debug\s*\)/);
-		expect(sessionSource).toMatch(/this\._mobileStyles\s*=\s*evaluateMobileStyles/);
-		// RFC-6201 Story B: the per-attempt application moved into the pure
-		// assembly helper; the session forwards the cached changes through the
-		// clone host (`getMobileStyles: () => mobileStyles`).
+		// RFC-6201 Story B: the cache preparation moved into the pure
+		// measurements helper; the session only binds the live-source
+		// measurement host (`measureMobileStyles: () => evaluateMobileStyles(...)`)
+		// and forwards the cached changes through the clone host
+		// (`getMobileStyles: () => mobileStyles`).
 		expect(sessionSource).toMatch(/getMobileStyles:\s*\(\)\s*=>\s*mobileStyles/);
 		const assemblySource = src('../../src/application/canonical-attempt-assembly.ts');
 		expect(assemblySource).toMatch(/applyMobileStyles\(\s*clone,\s*host\.getMobileStyles\(\)\s*\)/);

@@ -26,6 +26,7 @@ import {
 	assembleCanonicalAttemptClone,
 	assembleCanonicalAttemptInput
 } from './canonical-attempt-assembly';
+import { resolveCanonicalLiveMeasurements } from './canonical-live-measurements';
 import { recoverCanonicalAttemptError } from './canonical-error-recovery';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import { type SourceExtractorOptions } from '../sources/execution';
@@ -322,19 +323,25 @@ export class ExtractionSession {
 			// Continue if there is no extractor...
 
 			// Evaluate mobile styles on the live source document: the working
-			// clone carries no CSSOM (styleSheets) of its own (cached across retries).
-			if (!this._mobileStyles) {
-				this._mobileStyles = evaluateMobileStyles(this.sourceDoc, this.debug);
-			}
-			const mobileStyles = this._mobileStyles;
-
-			// Measure small images on the live source document: computed layout
-			// needs the source's window, which clones do not carry (cached across
-			// retries; removal itself runs on the clone by attribute match).
-			if (!this._smallImages) {
-				this._smallImages = findSmallImages(this.sourceDoc, this.debug);
-			}
-			const smallImages = this._smallImages;
+			// clone carries no CSSOM (styleSheets) of its own. Measure small images
+			// on the live source document too: computed layout needs the source's
+			// window, which clones do not carry (removal itself runs on the clone by
+			// attribute match). Both are cached across retries — RFC-6201 Story B:
+			// the cache preparation moved into the pure application helper
+			// (src/application/canonical-live-measurements.ts); measurement still
+			// runs on the caller-owned read-only source document via the host.
+			const { mobileStyles, smallImages } = resolveCanonicalLiveMeasurements({
+				getCachedMobileStyles: () => this._mobileStyles,
+				cacheMobileStyles: (styles) => {
+					this._mobileStyles = styles;
+				},
+				measureMobileStyles: () => evaluateMobileStyles(this.sourceDoc, this.debug),
+				getCachedSmallImages: () => this._smallImages,
+				cacheSmallImages: (images) => {
+					this._smallImages = images;
+				},
+				measureSmallImages: () => findSmallImages(this.sourceDoc, this.debug)
+			});
 
 			// Clone document, apply the cached mobile styles, and assemble the
 			// closed pipeline input: the pure application helper
