@@ -52,7 +52,7 @@
 
 测试：新 SourceDocument adapter、API failure policy、handler/schema rejection、security/no-mutate、完整 package/release smoke；静态搜索确认旧 runtime 零可达。
 
-独立验收（2026-09-24）：删除 `src/sources/legacy-extractor-runtime.ts`、旧 platform adapter/migration inventory、RFC-4401 harness、family switch/diff/manifest scripts、旧 compatibility report 与其 release step；生产路径改用中性 `extractor-runtime`/`extractor-adapter`，package/release exports 仅保留 `.`、`./browser`、`./node`、`./hardfork`。`npm run typecheck`、`npm run build`、`npm test` 与 `npm run test:jsdom` 均为 149 个测试文件 / 1217 个用例通过；`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`release:check`、离线 release drill 全部通过。静态搜索确认生产代码和测试不再引用旧 runtime、迁移 harness、rollback mode 或 compatibility gate。
+独立验收（2026-09-24）：删除 `src/sources/legacy-extractor-runtime.ts`、旧 platform adapter/migration inventory、RFC-4401 harness、family switch/diff/manifest scripts、旧 compatibility report 与其 release step；生产路径当时改用中性 `extractor-runtime`/`extractor-adapter`，package/release exports 仅保留 `.`、`./browser`、`./node`、`./hardfork`。（后续事实：`extractor-runtime`→`extractor-runner`→`src/sources/execution.ts` 已于提交 7b26364 退役改名，`extractor-adapter.ts` 已于提交 dfe2ce6 删除，现由 RFC-6201 的 source contract 验收，此处仅保留历史证据。）`npm run typecheck`、`npm run build`、`npm test` 与 `npm run test:jsdom` 均为 149 个测试文件 / 1217 个用例通过；`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`release:check`、离线 release drill 全部通过。静态搜索确认生产代码和测试不再引用旧 runtime、迁移 harness、rollback mode 或 compatibility gate。
 
 完成条件：生产只剩新 source/orchestrator/profile/exporter 链；所有旧兼容材料有删除记录，P2/P3/P4/P5 规划状态完成审计。
 

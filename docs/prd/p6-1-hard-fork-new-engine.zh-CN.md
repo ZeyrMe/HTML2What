@@ -65,7 +65,7 @@ exporter 只接受新 `ValidatedDocumentProfile`。旧 `legacy-markdown` flavor�
 - `retirement`：旧入口、旧输出、旧 adapter、旧版本 gate、迁移 harness 和 rollback material 删除完成。
 - `rebaseline`：新 golden、性能基线、发布入口和文档已重新验收。
 
-当前状态（2026-09-24）：root/browser/node/hardfork 公共入口已完成硬分叉切换，类型、构建和全量回归通过；公共 `read`、CLI、ConversationExtractor 与 website worker/playground 已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse` 消费，旧 compatibility/migration/legacy-new rollback 材料、application projection 和历史测试 helper 也已退役。source runtime 的 concrete registry 依赖已隔离到 source-local provider，`BaseExtractor` 与全部现役 concrete extractor 输出已改用 `SourceExtractorOutput`，website 搜索/playground 漂移和 release drill 证据已收口。P6.1 仍保持 `in-progress`，因为 RFC-6201 Story D 第 4 批仍有其他 legacy tests/fixtures，且 concrete extractor runtime、五阶段内部和 standardize 仍有 legacy 实现适配。RFC-6201 的四个 Story 完成后，才能把 P6.1 标记为 `implemented`。
+当前状态（2026-09-24，2026-09-25 补充核对）：root/browser/node/hardfork 公共入口已完成硬分叉切换，类型、构建和全量回归通过；公共 `read`、CLI、ConversationExtractor 与 website worker/playground 已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse` 消费，旧 compatibility/migration/legacy-new rollback 材料、application projection 和历史测试 helper 也已退役。source 执行边界已收口：`BaseExtractor`/`_base.ts` 已删除，全部 concrete extractor 直接实现 `SourceExtractor` 结构契约，`extractor-runner.ts` 已退役改名为 `src/sources/execution.ts`（7b26364），旧 `extractor-adapter.ts` 转换层已删除（dfe2ce6）。P6.1 仍保持 `in-progress`，因为 RFC-6201 仍有未完成范围：ExtractionSession 内部拆解、五阶段 ports 内 legacy DOM 算法、normalize 算法本体与 legacy tests/fixtures 基线。RFC-6201 的四个 Story 完成后，才能把 P6.1 标记为 `implemented`。
 
 ## 回滚策略
 
