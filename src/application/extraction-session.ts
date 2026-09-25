@@ -21,20 +21,14 @@ import { MetadataExtractor } from '../metadata';
 import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
-import {
-	mergeExtractorStageCanonical,
-	type ExtractorStageMerge,
-} from '../stages/canonical-extractor-merge';
+import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import {
 	runAsyncExtractor,
 	runSyncExtractor,
 	type SourceExtractorOptions,
 	type ExtractorRunner
 } from '../sources/extractor-runner';
-import {
-	MOBILE_WIDTH,
-	HIDDEN_EXACT_SKIP_SELECTOR
-} from '../constants';
+import { HIDDEN_EXACT_SKIP_SELECTOR } from '../constants';
 import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
 import { buildCanonicalExtractorOutput } from '../stages/canonical-extractor-output';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
@@ -49,20 +43,15 @@ import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
 import { runOrchestrator } from '../core/pipeline/orchestrator';
 import type { CoverImageUpgradeBridge } from '../stages/canonical-input';
-import {
-	createStagePorts,
-	type PipelineAttemptInput
-} from '../stages/ports';
+import { createStagePorts, type PipelineAttemptInput } from '../stages/ports';
 import { prepareDocument } from '../core/input/prepare/runner';
 import { createShadowDomPass } from '../core/input/prepare/shadow-dom';
 import { createStreamingSsrPass } from '../core/input/prepare/streaming-ssr';
+import { normalizeAttributeCasing } from '../core/input/prepare/attribute-casing';
+import { applyMobileStyles, evaluateMobileStyles, type MobileStyleChange } from '../core/input/prepare/mobile-styles';
+import { removeImages } from '../core/input/prepare/remove-images';
 import { cloneDocument } from '../dom/clone-document';
 import { DefuddleCloneError, DefuddleInputError } from './errors';
-
-interface StyleChange {
-	selector: string;
-	styles: string;
-}
 
 /** Metadata fields retained by the session for canonical stage assembly. */
 interface ExtractionMetadataSnapshot {
@@ -110,7 +99,7 @@ export class ExtractionSession {
 	private _schemaOrgExtracted = false;
 	private _metaTags: MetaTagItem[] | undefined;
 	private _metadata: ExtractionMetadataSnapshot | undefined;
-	private _mobileStyles: StyleChange[] | undefined;
+	private _mobileStyles: MobileStyleChange[] | undefined;
 	private _smallImages: Set<string> | undefined;
 	// RFC-2102 Story C: duration (ms) of the entry ownership clone performed
 	// in begin() (source → working document). Folded into the `cloneDocument`
@@ -179,7 +168,7 @@ export class ExtractionSession {
 		// Normalize non-standard attribute casing (e.g. React SSR outputs
 		// "srcSet" instead of "srcset") before any image processing.
 		if (this.doc.body) {
-			this._normalizeAttributes(this.doc.body);
+			normalizeAttributeCasing(this.doc.body);
 		}
 	}
 
@@ -252,7 +241,7 @@ export class ExtractionSession {
 		const metadata = this._metadata;
 
 		if (options.removeImages) {
-			this.removeImages(this.doc);
+			removeImages(this.doc);
 		}
 
 		// RFC-2201 Story C: extractor metadata for the selector/fallback stage
@@ -266,7 +255,9 @@ export class ExtractionSession {
 		// stage collects the recovered primary resources; the normalize-stage
 		// dedup module folds them into the frozen RFC-3102 resource registry.
 		// Migration-only wiring — not part of the public API.
-		const mediaResourceBridge: { inputs: readonly import('../profile/resources').ResourceInput[] } = { inputs: [] };
+		const mediaResourceBridge: {
+			inputs: readonly import('../profile/resources').ResourceInput[];
+		} = { inputs: [] };
 
 		try {
 			// Use site-specific extractor first, if there is one
@@ -274,7 +265,7 @@ export class ExtractionSession {
 			const extractorOpts: SourceExtractorOptions = {
 				includeReplies: options.includeReplies as SourceExtractorOptions['includeReplies'],
 				language: options.language,
-				fetch: options.fetch,
+				fetch: options.fetch
 			};
 			const extractorRun = runSyncExtractor(this.doc, url, schemaOrgData, extractorOpts);
 			if (extractorRun.kind === 'selector-adapt-error') {
@@ -306,7 +297,7 @@ export class ExtractionSession {
 						metadata,
 						startTime,
 						effectiveUrl: this.options.url,
-						debug: this.debug,
+						debug: this.debug
 					});
 				}
 
@@ -326,7 +317,7 @@ export class ExtractionSession {
 					...this.options,
 					contentSelector: stageInput.contentSelector,
 					removeLowScoring: false,
-					removeHiddenElements: false,
+					removeHiddenElements: false
 				};
 			}
 
@@ -335,7 +326,7 @@ export class ExtractionSession {
 			// Evaluate mobile styles on the live source document: the working
 			// clone carries no CSSOM (styleSheets) of its own (cached across retries).
 			if (!this._mobileStyles) {
-				this._mobileStyles = this._evaluateMediaQueries(this.sourceDoc);
+				this._mobileStyles = evaluateMobileStyles(this.sourceDoc, this.debug);
 			}
 			const mobileStyles = this._mobileStyles;
 
@@ -367,7 +358,7 @@ export class ExtractionSession {
 			// is skipped to avoid repeating it on every attempt.
 
 			// Apply mobile styles to clone
-			profileStep('applyMobileStyles', () => this.applyMobileStyles(clone, mobileStyles));
+			profileStep('applyMobileStyles', () => applyMobileStyles(clone, mobileStyles));
 
 			// RFC-2202 Story B / RFC-2401 Story B: from here on, the five extraction
 			// steps (find/recover/filter/normalize/export) are
@@ -381,7 +372,9 @@ export class ExtractionSession {
 			// contract. Cover-image upgrades are threaded through the mutable bridge
 			// and written back to the cached metadata below, preserving the
 			// historical in-place upgrade (including across retries).
-			const coverImage: CoverImageUpgradeBridge = { current: metadata.image };
+			const coverImage: CoverImageUpgradeBridge = {
+				current: metadata.image
+			};
 			const input: PipelineAttemptInput = {
 				clone,
 				options,
@@ -420,17 +413,14 @@ export class ExtractionSession {
 					author: metadata.author,
 					published: metadata.published,
 					site: metadata.site,
-					language: metadata.language,
+					language: metadata.language
 				},
 				countHtmlWords(errorContent),
-				Math.round(endTime - startTime),
+				Math.round(endTime - startTime)
 			);
-			return extractorStage
-				? mergeExtractorStageCanonical(canonicalError, extractorStage)
-				: canonicalError;
+			return extractorStage ? mergeExtractorStageCanonical(canonicalError, extractorStage) : canonicalError;
 		}
 	}
-
 
 	/**
 	 * Schema.org special fallback (historically the schema retry block of
@@ -456,7 +446,9 @@ export class ExtractionSession {
 				// Re-run the full pipeline with the schema-identified element as the
 				// content root so it benefits from the same cleanup as normal extraction.
 				this._log('Schema.org suggests a better content element, retrying with selector:', plan.selector);
-				return this.runAttemptCanonical({ contentSelector: plan.selector });
+				return this.runAttemptCanonical({
+					contentSelector: plan.selector
+				});
 			} else {
 				this._log('Using schema.org text as content (DOM element not found)');
 				const safeSchemaHtml = sanitizeExtractorHtml(this.doc, schemaText, this.options.url, this.debug);
@@ -465,8 +457,8 @@ export class ExtractionSession {
 					contentHtml: safeSchemaHtml,
 					observability: {
 						...incumbent.observability,
-						wordCount: countHtmlWords(safeSchemaHtml),
-					},
+						wordCount: countHtmlWords(safeSchemaHtml)
+					}
 				};
 			}
 		} finally {
@@ -479,16 +471,14 @@ export class ExtractionSession {
 	 * canonical stage contract and are returned through the application
 	 * canonical boundary (RFC-6201 Story D).
 	 */
-	async tryAsyncSourceExtractorCanonical(
-		runner: ExtractorRunner
-	): Promise<CanonicalStageExport | null> {
+	async tryAsyncSourceExtractorCanonical(runner: ExtractorRunner): Promise<CanonicalStageExport | null> {
 		try {
 			const url = this.options.url || this.doc.URL;
 			const schemaOrgData = this.getSchemaOrgData();
 			const extractorOpts: SourceExtractorOptions = {
 				includeReplies: this.options.includeReplies ?? 'extractors',
 				language: this.options.language,
-				fetch: this.options.fetch,
+				fetch: this.options.fetch
 			};
 			const startTime = Date.now();
 			const execution = await runner(this.doc, url, schemaOrgData, extractorOpts);
@@ -506,7 +496,7 @@ export class ExtractionSession {
 				metadata,
 				startTime,
 				effectiveUrl: this.options.url,
-				debug: this.debug,
+				debug: this.debug
 			});
 		} catch (error) {
 			console.error('Defuddle', 'Error in canonical async extraction:', error);
@@ -520,32 +510,11 @@ export class ExtractionSession {
 	// methods; the adapters call them exactly where the inline steps did.
 	// ---------------------------------------------------------------------------
 
-	/**
-	 * Rename non-standard HTML attributes to their canonical lowercase forms.
-	 * React SSR outputs camelCase attributes like "srcSet" that some DOM
-	 * parsers (e.g. linkedom) preserve verbatim instead of lowercasing.
-	 */
-	private _normalizeAttributes(body: Element): void {
-		const renames: [string, string][] = [['srcSet', 'srcset']];
-		const elements = body.querySelectorAll('img, source');
-		for (const el of elements) {
-			for (const [from, to] of renames) {
-				const value = el.getAttribute(from);
-				if (value !== null) {
-					el.removeAttribute(from);
-					el.setAttribute(to, value);
-				}
-			}
-		}
-	}
-
 	findLargestHiddenContentSelector(): string | undefined {
 		const body = this.doc.body;
 		if (!body) return undefined;
 
-		const candidates = Array.from(
-			body.querySelectorAll(HIDDEN_EXACT_SKIP_SELECTOR)
-		).filter(el => {
+		const candidates = Array.from(body.querySelectorAll(HIDDEN_EXACT_SKIP_SELECTOR)).filter((el) => {
 			const className = el.getAttribute('class') || '';
 			return !className.includes('math');
 		});
@@ -566,12 +535,16 @@ export class ExtractionSession {
 
 	private _collectMetaTags(): MetaTagItem[] {
 		const pageMetaTags: MetaTagItem[] = [];
-		this.doc.querySelectorAll('meta').forEach(meta => {
+		this.doc.querySelectorAll('meta').forEach((meta) => {
 			const name = meta.getAttribute('name');
 			const property = meta.getAttribute('property');
 			let content = meta.getAttribute('content');
 			if (content) {
-				pageMetaTags.push({ name, property, content: this._decodeHTMLEntities(content) });
+				pageMetaTags.push({
+					name,
+					property,
+					content: this._decodeHTMLEntities(content)
+				});
 			}
 		});
 		return pageMetaTags;
@@ -586,107 +559,4 @@ export class ExtractionSession {
 			console.log('Defuddle:', ...args);
 		}
 	}
-
-	private _evaluateMediaQueries(doc: Document): StyleChange[] {
-		const mobileStyles: StyleChange[] = [];
-		const maxWidthRegex = /max-width[^:]*:\s*(\d+)/;
-
-		try {
-			if (!doc.styleSheets) return mobileStyles;
-
-			// Get all styles, including inline styles
-			const sheets = Array.from(doc.styleSheets).filter(sheet => {
-				try {
-					// Access rules once to check validity
-					sheet.cssRules;
-					return true;
-				} catch (e) {
-					// Expected error for cross-origin stylesheets or Node.js environment
-					if (e instanceof DOMException && e.name === 'SecurityError') {
-						return false;
-					}
-					return false;
-				}
-			});
-
-			// Process all sheets in a single pass
-			const mediaRules = sheets.flatMap(sheet => {
-				try {
-					// Check if we're in a browser environment where CSSMediaRule is available
-					if (typeof CSSMediaRule === 'undefined') {
-						return [];
-					}
-
-					return Array.from(sheet.cssRules)
-						.filter((rule): rule is CSSMediaRule =>
-							rule instanceof CSSMediaRule &&
-							rule.conditionText.includes('max-width')
-						);
-				} catch (e) {
-					if (this.debug) {
-						console.warn('Defuddle: Failed to process stylesheet:', e);
-					}
-					return [];
-				}
-			});
-
-			// Process all media rules in a single pass
-			mediaRules.forEach(rule => {
-				const match = rule.conditionText.match(maxWidthRegex);
-				if (match?.[1]) {
-					const maxWidth = parseInt(match[1]);
-
-					if (MOBILE_WIDTH <= maxWidth) {
-						// Batch process all style rules
-						const styleRules = Array.from(rule.cssRules)
-							.filter((r): r is CSSStyleRule => r instanceof CSSStyleRule);
-
-						styleRules.forEach(cssRule => {
-							try {
-								mobileStyles.push({
-									selector: cssRule.selectorText,
-									styles: cssRule.style.cssText
-								});
-							} catch (e) {
-								if (this.debug) {
-									console.warn('Defuddle: Failed to process CSS rule:', e);
-								}
-							}
-						});
-					}
-				}
-			});
-		} catch (e) {
-			console.error('Defuddle: Error evaluating media queries:', e);
-		}
-
-		return mobileStyles;
-	}
-
-	private applyMobileStyles(doc: Document, mobileStyles: StyleChange[]) {
-		let appliedCount = 0;
-
-		mobileStyles.forEach(({selector, styles}) => {
-			try {
-				const elements = doc.querySelectorAll(selector);
-				elements.forEach(element => {
-					element.setAttribute('style',
-						(element.getAttribute('style') || '') + styles
-					);
-					appliedCount++;
-				});
-			} catch (e) {
-				console.error('Defuddle', 'Error applying styles for selector:', selector, e);
-			}
-		});
-
-	}
-
-	private removeImages(doc: Document) {
-		const images = doc.getElementsByTagName('img');
-		Array.from(images).forEach(image => {
-			image.remove();
-		});
-	}
-
 }
