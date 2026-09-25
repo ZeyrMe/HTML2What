@@ -146,10 +146,11 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 
 		// Schema-text result: incumbent fields preserved, only content and the
 		// derived word count change.
-		expect(result.contentHtml).toBe('<p>Schema text body words</p>');
-		expect(result.metadata).toEqual(incumbent.metadata);
-		expect(result.observability.parseMs).toBe(incumbent.observability.parseMs);
-		expect(result.observability.wordCount).toBe(4);
+		expect(result.retryOverride).toBeUndefined();
+		expect(result.stage.contentHtml).toBe('<p>Schema text body words</p>');
+		expect(result.stage.metadata).toEqual(incumbent.metadata);
+		expect(result.stage.observability.parseMs).toBe(incumbent.observability.parseMs);
+		expect(result.stage.observability.wordCount).toBe(4);
 
 		// Order: read live doc → swap to sanitized clone → log → sanitize
 		// against the swapped doc → restore the live doc.
@@ -182,12 +183,14 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 		const schemaText = 'The exact first paragraph phrase of the article lives here fully.';
 		const result = applySchemaOrgFallback(host, schemaText, incumbentStage());
 
-		expect(result).toBe(attempt);
+		expect(result.stage).toBe(attempt);
 		const attemptCall = calls.find((c) => c.op === 'runCanonicalAttempt');
 		expect(attemptCall).toBeDefined();
 		const override = attemptCall?.args[0] as { contentSelector?: string };
 		expect(typeof override.contentSelector).toBe('string');
 		expect(override.contentSelector?.length).toBeGreaterThan(0);
+		// The outcome reports exactly the executed retry override.
+		expect(result.retryOverride).toEqual({ contentSelector: override.contentSelector });
 		// Sanitization port is not used on the retry path.
 		expect(calls.some((c) => c.op === 'sanitizeSchemaHtml')).toBe(false);
 		// The live document is still restored last.

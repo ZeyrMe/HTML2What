@@ -154,7 +154,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-26：`npm test` 独立通过 **264 个测试文件 / 2064 个测试**；media carrier、host-entry-unification 与 SourceFallbackPolicy contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
+截至 2026-09-26：`npm test` 独立通过 **264 个测试文件 / 2065 个测试**；media carrier、host-entry-unification、SourceFallbackPolicy 与 schema-org override contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 

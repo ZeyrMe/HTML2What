@@ -30,6 +30,7 @@ import { findLargestHiddenContentSelector } from '../stages/find/hidden-content'
 import { countHtmlWords } from '../utils';
 import type { AttemptSummary, CanonicalAttemptFacts } from './contracts/extraction';
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
+import type { SchemaOrgFallbackOutcome } from './schema-org-fallback';
 
 /** One evaluated attempt: its canonical stage and the schema.org data it ran against. */
 export interface CanonicalAttempt {
@@ -69,9 +70,13 @@ export interface CanonicalAttemptPolicyHost {
 	/**
 	 * Apply the schema.org fallback (document swap + sanitized schema re-run)
 	 * to the incumbent stage; `schemaText` is the same text the rule
-	 * triggered on.
+	 * triggered on. Returns the recovery outcome including the override the
+	 * retry actually executed, so the summary reports it.
 	 */
-	applySchemaOrgFallback(schemaText: string, incumbentStage: CanonicalStageExport): CanonicalStageExport;
+	applySchemaOrgFallback(
+		schemaText: string,
+		incumbentStage: CanonicalStageExport
+	): SchemaOrgFallbackOutcome;
 	/** Debug log port. */
 	log(...args: unknown[]): void;
 	/** Cooperative cancellation boundary (throws before each triggered attempt). */
@@ -122,13 +127,18 @@ export function runCanonicalAttemptPolicy(
 			host.log('Schema.org suggests significantly more content, applying schema fallback');
 			const schemaIncumbentWordCount = result.stage.observability.wordCount;
 			host.throwIfAborted(`before attempt '${rule.id}'`);
+			const fallback = host.applySchemaOrgFallback(schemaText, result.stage);
 			result = {
-				stage: host.applySchemaOrgFallback(schemaText, result.stage),
+				stage: fallback.stage,
 				schemaOrgData: result.schemaOrgData,
 			};
 			attempts.push({
 				rule: rule.id,
-				override: rule.override as Readonly<Record<string, unknown>>,
+				// The override the recovery actually executed: the planned
+				// contentSelector retry when the schema text matched an element,
+				// the frozen (empty) rule override for the sanitized-schema-text
+				// path.
+				override: (fallback.retryOverride ?? rule.override) as Readonly<Record<string, unknown>>,
 				accepted: true,
 				incumbentWordCount: schemaIncumbentWordCount,
 				attemptWordCount: result.stage.observability.wordCount

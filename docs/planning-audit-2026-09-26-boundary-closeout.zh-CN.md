@@ -22,7 +22,7 @@
 - 生产路径不再依赖 `Defuddle` facade、`compat`/`full` 入口、旧 extractor base/adapter、migration harness 或 legacy/new rollback material；CLI、website 与 package exports 已统一消费 `src/hard-fork/*`，`useAsync` 也已从 website host/docs 移除。
 - 五阶段顺序仍为 `find -> recover -> filter -> normalize -> export`；当前若干阶段仍由 legacy DOM 算法通过新边界接线，不能称为完整新引擎。
 - media carrier local-walk 批次已由主 Agent 在 Node/JSDOM 双环境独立验收：4 个相关文件、17 个测试通过，并已提交 `9b14684`。
-- 当前 Node 全量回归基线为 `264 个测试文件 / 2064 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
+- 当前 Node 全量回归基线为 `264 个测试文件 / 2065 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
 
 ## 2. 四大核心 contract

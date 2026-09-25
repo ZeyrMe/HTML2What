@@ -66,7 +66,10 @@ function bindHost(
 			),
 		applySchemaOrgFallback: (schemaText, incumbentStage) => {
 			recorder.schemaFallbacks.push(schemaText);
-			return schemaFallbackStage ?? incumbentStage;
+			const stage = schemaFallbackStage ?? incumbentStage;
+			return {
+				stage
+			};
 		},
 		log: (...args) => {
 			recorder.logs.push(args);
@@ -180,6 +183,39 @@ describe('RFC-6201 canonical attempt retry-policy executor', () => {
 			incumbentWordCount: 10
 		});
 		expect(result.stage).toBe(fallbackStage);
+	});
+
+	test('schema-org summary reports the override the fallback actually executed (selector retry vs rule default)', () => {
+		const recorder = makeRecorder();
+		const attempts: AttemptSummary[] = [];
+		const host = bindHost(recorder, () => makeStage(10));
+		const originalFallback = host.applySchemaOrgFallback;
+		// Selector-retry path: the recovery re-ran the attempt with a planned
+		// contentSelector; the summary must report that executed override, not
+		// the frozen rule's empty default.
+		host.applySchemaOrgFallback = (schemaText, incumbentStage) => {
+			const outcome = originalFallback(schemaText, incumbentStage);
+			return { ...outcome, retryOverride: { contentSelector: 'main article' } };
+		};
+		runCanonicalAttemptPolicy(
+			host,
+			{ stage: makeStage(10), schemaOrgData: { articleBody: 'word '.repeat(60) } },
+			attempts
+		);
+		expect(attempts.find((a) => a.rule === 'schema-org')?.override).toEqual({
+			contentSelector: 'main article'
+		});
+
+		// Schema-text path: no retry ran, so the frozen rule override ({}) is
+		// reported as executed.
+		const attemptsText: AttemptSummary[] = [];
+		const textHost = bindHost(makeRecorder(), () => makeStage(10));
+		runCanonicalAttemptPolicy(
+			textHost,
+			{ stage: makeStage(10), schemaOrgData: { articleBody: 'word '.repeat(60) } },
+			attemptsText
+		);
+		expect(attemptsText.find((a) => a.rule === 'schema-org')?.override).toEqual({});
 	});
 
 	test('abort boundary fires before each triggered attempt with the rule id', () => {
