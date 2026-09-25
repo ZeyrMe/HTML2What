@@ -48,6 +48,7 @@ import type {
 } from './contracts/canonical-extraction';
 import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { getSchemaText } from '../stages/find/schema';
+import { findLargestHiddenContentSelector } from '../stages/find/hidden-content';
 import { countHtmlWords } from '../utils';
 import { ExtractionSession } from './extraction-session';
 
@@ -165,7 +166,7 @@ function runAttemptPolicy(
 			// the current working document before the focused retry can trigger.
 			// Trigger is judged on the shared-gate snapshot; acceptance (below)
 			// is judged on the incumbent as updated by the hidden retry.
-			const selector = session.findLargestHiddenContentSelector() ?? null;
+			const selector = findLargestHiddenContentSelector(session.doc) ?? null;
 			const facts: AttemptFacts = {
 				...incumbentFacts(),
 				wordCount: hiddenGateWordCount ?? incumbentFacts().wordCount,

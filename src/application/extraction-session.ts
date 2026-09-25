@@ -28,15 +28,13 @@ import {
 	type SourceExtractorOptions,
 	type ExtractorRunner
 } from '../sources/extractor-runner';
-import { HIDDEN_EXACT_SKIP_SELECTOR } from '../constants';
 import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
 import { buildCanonicalExtractorOutput } from '../stages/canonical-extractor-output';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
-import { getElementSelector } from '../stages/find/locate';
 import { extractSchemaOrgData } from '../stages/find/schema-org-data';
 import { planSchemaOrgFallback } from '../stages/find/schema-fallback';
 import { findSmallImages } from '../removals/small-images';
-import { countWords, countHtmlWords } from '../utils';
+import { countHtmlWords } from '../utils';
 import { decodeHTMLEntities } from '../utils/dom';
 import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
@@ -509,29 +507,6 @@ export class ExtractionSession {
 	// Bodies are verbatim relocations of the historical Defuddle private
 	// methods; the adapters call them exactly where the inline steps did.
 	// ---------------------------------------------------------------------------
-
-	findLargestHiddenContentSelector(): string | undefined {
-		const body = this.doc.body;
-		if (!body) return undefined;
-
-		const candidates = Array.from(body.querySelectorAll(HIDDEN_EXACT_SKIP_SELECTOR)).filter((el) => {
-			const className = el.getAttribute('class') || '';
-			return !className.includes('math');
-		});
-
-		let best: Element | null = null;
-		let bestWords = 0;
-		for (const el of candidates) {
-			const words = countWords(el.textContent || '');
-			if (words > bestWords) {
-				best = el;
-				bestWords = words;
-			}
-		}
-
-		if (!best || bestWords < 30) return undefined;
-		return getElementSelector(best, this.doc);
-	}
 
 	private _collectMetaTags(): MetaTagItem[] {
 		const pageMetaTags: MetaTagItem[] = [];
