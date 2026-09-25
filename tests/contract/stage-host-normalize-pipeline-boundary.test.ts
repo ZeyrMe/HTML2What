@@ -18,7 +18,6 @@ type _HostCapabilities = Pick<
 	StageHost,
 	| '_log'
 	| 'buildBodyFallbackCanonical'
-	| 'withExtractorStageCanonical'
 >;
 const _hostCapabilities: _HostCapabilities | undefined = undefined;
 void _hostCapabilities;

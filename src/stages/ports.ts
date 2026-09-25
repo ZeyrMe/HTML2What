@@ -69,17 +69,8 @@ import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnos
 import { ContentScorer } from '../removals/scoring';
 import { countHtmlWords } from '../utils';
 
-/**
- * Extractor metadata pending merge into a result produced on the
- * selector/fallback stage path (RFC-2201 Story C). Captured when the source
- * adapter classifies an extractor's output, and applied to whatever this
- * pipeline invocation returns — mirroring the merge the historical recursive
- * attempt wrapper applied to its inner result.
- */
-export interface ExtractorMetadataMerge {
-	readonly variables: { [key: string]: string } | undefined;
-	readonly extractorType: string;
-}
+import { mergeExtractorStageCanonical, type ExtractorStageMerge } from './canonical-extractor-merge';
+
 
 /**
  * Content element threaded through the five-step pipeline. `null` when find
@@ -122,7 +113,7 @@ export interface PipelineAttemptInput {
 	/** Cover image URL holder; the normalize stage records upgrades here. */
 	readonly coverImage: CoverImageUpgradeBridge;
 	/** Extractor metadata merge armed on the selector/fallback path, if any. */
-	readonly extractorStage: ExtractorMetadataMerge | undefined;
+	readonly extractorStage: ExtractorStageMerge | undefined;
 	/** Engine-internal media resources collected during recover. */
 	readonly mediaResourceBridge: { inputs: readonly import('../profile/resources').ResourceInput[] };
 }
@@ -141,7 +132,6 @@ export interface StageHost {
 
 	_log(...args: unknown[]): void;
 	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport;
-	withExtractorStageCanonical(result: CanonicalStageExport, stage: ExtractorMetadataMerge): CanonicalStageExport;
 }
 
 /**
@@ -506,7 +496,7 @@ export function createStagePorts(
 				{
 					format: 'canonical-stage',
 					value: input.extractorStage
-						? host.withExtractorStageCanonical(canonical, input.extractorStage)
+						? mergeExtractorStageCanonical(canonical, input.extractorStage)
 						: canonical
 				},
 				previous

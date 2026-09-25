@@ -21,6 +21,7 @@ import { MetadataExtractor } from '../metadata';
 import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport, buildErrorCanonicalExport } from './canonical-attempt-fallbacks';
+import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import {
 	runAsyncExtractor,
 	runSyncExtractor,
@@ -47,7 +48,6 @@ import { runOrchestrator } from '../core/pipeline/orchestrator';
 import type { CoverImageUpgradeBridge } from '../stages/canonical-input';
 import {
 	createStagePorts,
-	type ExtractorMetadataMerge,
 	type PipelineAttemptInput
 } from '../stages/ports';
 import { prepareDocument } from '../core/input/prepare/runner';
@@ -256,7 +256,7 @@ export class ExtractionSession {
 		// output; merged into whatever this invocation returns (main result,
 		// fallback body, or error result) exactly like the historical
 		// recursive-call wrapper did.
-		let extractorStage: ExtractorMetadataMerge | undefined;
+		let extractorStage: ExtractorStageMerge | undefined;
 
 		// RFC-4404 Story C: engine-internal media resource bridge. The recover
 		// stage collects the recovered primary resources; the normalize-stage
@@ -419,7 +419,7 @@ export class ExtractionSession {
 				Math.round(endTime - startTime),
 			);
 			return extractorStage
-				? this.withExtractorStageCanonical(canonicalError, extractorStage)
+				? mergeExtractorStageCanonical(canonicalError, extractorStage)
 				: canonicalError;
 		}
 	}
@@ -656,27 +656,8 @@ export class ExtractionSession {
 			},
 		};
 		return input.extractorStage
-			? this.withExtractorStageCanonical(result, input.extractorStage)
+			? mergeExtractorStageCanonical(result, input.extractorStage)
 			: result;
-	}
-
-	/** Merge extractor-owned metadata into a canonical stage payload. */
-	withExtractorStageCanonical(result: CanonicalStageExport, stage: ExtractorMetadataMerge): CanonicalStageExport {
-		const variables = this.getExtractorVariables(stage.variables);
-		return {
-			...result,
-			metadata: {
-				...result.metadata,
-				title: stage.variables?.title || result.metadata.title,
-				description: stage.variables?.description || result.metadata.description,
-				author: stage.variables?.author || result.metadata.author,
-				published: stage.variables?.published || result.metadata.published,
-				site: stage.variables?.site || result.metadata.site,
-				language: stage.variables?.language || result.metadata.language,
-			},
-			extractorType: stage.extractorType,
-			...(variables ? { variables } : {}),
-		};
 	}
 
 	_log(...args: unknown[]): void {
