@@ -21,7 +21,7 @@
 - 公共 exports 只有 `.`, `./browser`, `./node`, `./hardfork`；稳定动词为 `read` 和 `exportDocument`。
 - 生产路径不再依赖 `Defuddle` facade、`compat`/`full` 入口、旧 extractor base/adapter、migration harness 或 legacy/new rollback material；CLI、website 与 package exports 已统一消费 `src/hard-fork/*`，`useAsync` 也已从 website host/docs 移除。
 - 五阶段顺序仍为 `find -> recover -> filter -> normalize -> export`；当前若干阶段仍由 legacy DOM 算法通过新边界接线，不能称为完整新引擎。
-- media carrier local-walk 批次已由主 Agent 在 Node/JSDOM 双环境独立验收：4 个相关文件、17 个测试通过，并已提交 `9b14684`。
+- media carrier local-walk 批次已由主 Agent 在 Node/JSDOM 双环境独立验收：4 个相关文件、17 个测试通过，并已提交 `7062477`（代码提交 `16f6c70`）。
 - schema.org fallback 执行契约已完全收口（提交 `adde9a9`）：`AttemptSummary.override` 误报冻结空 override 已由 DOM-free `SchemaOrgFallbackOutcome` 修复；本轮进一步删除 session working-document swap/restore，sanitized clone 只通过显式 `Document` 参数传入 retry/sanitize，live document identity 在成功和异常路径均保持不变。`tests/contract/schema-org-fallback-host.test.ts` 与 `tests/contract/rfc-6201-canonical-attempt-policy.test.ts` 在 Node/JSDOM 各 15/15 通过。
 - normalize URL resolution family（`src/stages/normalize/urls.ts` 的 href/src/srcset/poster 收集与 `<base href>` 查找）已由 root-scoped 局部遍历替换 selector 扫描并提交 `3ae6a4e`，行为逐项保持，由 `tests/contract/normalize-url-resolution.test.ts`（14/14）锁定。
 - normalize SVG family（`src/stages/normalize/svg.ts`）已将 SVG root、descendant、style 和 non-rendered ancestor 扫描改为显式局部遍历，保留 SVG/defs/clipPath/mask/pattern/marker 隔离和 fallback 行为，由 `tests/contract/resolve-svg-colors-normalize-stage.test.ts` Node/JSDOM 14/14 锁定。
