@@ -1,6 +1,6 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
-> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实，提交范围截至当前工作树；独立全量回归 248 个测试文件 / 1965 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
+> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实，提交范围截至当前工作树；独立全量回归 249 个测试文件 / 1972 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
 
@@ -137,7 +137,7 @@ public adapter / CLI / website
 
 ```text
 npm run typecheck
-npm test  # 248 个测试文件 / 1965 个测试全部通过（2026-09-25 独立核对，含异步提取编排、五阶段 orchestrator 接线、filter/normalize pipeline contract、会话拆解、find/recover/filter/export 阶段边界与 release-drill 隔离构建收口增量）
+npm test  # 249 个测试文件 / 1972 个测试全部通过（2026-09-25 独立核对，含异步提取编排、五阶段 orchestrator 接线、filter/normalize/export pipeline contract、会话拆解、find/recover/filter/export 阶段边界与 release-drill 隔离构建收口增量）
 ```
 
 - **extractor registry 结构边界已收口（RFC-6201 Story B/D registry structural boundary 增量，本轮完成；不改变 `in-progress` 状态）**：`src/sources/contracts.ts` 新增 source-owned 结构契约 `SourceExtractor` / `SourceExtractorConstructor`（闭集成员 canExtract/canExtractAsync/prefersAsync/extract/extractAsync/constructor.name），当时的 `src/sources/extractor-runner.ts`（现 `src/sources/execution.ts`，提交 7b26364）的 `ExtractorHandle` 改为该契约的类型别名（不再重复定义接口）；`src/extractor-registry.ts` 不再 import `BaseExtractor`/`ExtractorOptions`，注册、查找与谓词类型全部改用 source 结构契约，行为、注册顺序、错误语义与构造参数完全不变，具体 extractor 仍通过 `BaseExtractor` 实现该结构；`src/extractors/_base.ts` 的 `ExtractorOptions` 改为 `SourceExtractorOptions` 的受控类型引用。fail-closed 证据 `tests/contract/rfc-6201-registry-structural-contract.test.ts`（锁定 registry 零 `_base`/`BaseExtractor` 引用、结构契约闭集成员、runner/provider 不暴露 `BaseExtractor`）。（后续事实：`BaseExtractor`/`_base.ts` 本体及全部 concrete extractor 迁移已在后续批次完成并删除，见漂移清单；ExtractionSession、五阶段 ports 与 normalize 算法仍属剩余范围。）
@@ -162,3 +162,5 @@ Story A 的新增专属 contract tests 与 hard-fork golden 已通过；Story B 
 本轮后续增量（_base.ts 本体删除批次）：`src/extractors/_base.ts` 及其唯一 legacy `BaseExtractor`/`ExtractorOptions` 生产契约已整体删除（全部现役 concrete extractor 此前已直接实现闭合 `SourceExtractor` 结构契约，本轮生产 `src` 零 `BaseExtractor`/`ExtractorOptions`/`_base` 路径引用（含注释），无兼容基类/别名）；仍需 fixture 的测试改为各自本地最小 structural fixture（`tests/youtube-transcript.test.ts`、`tests/bilibili-transcript.test.ts` 改用 `SourceExtractorOptions`，`tests/integration/extractor-stage-contracts.test.ts`、`tests/contract/rfc-6201-canonical-attempt-fallbacks.test.ts`、`tests/contract/rfc-6201-sync-attempt.test.ts` 改为本地 `implements SourceExtractor` fixture），`tests/contract/base-extractor-contract.test.ts` 重写为 fail-closed（`_base.ts` 不存在、生产零引用、`SourceExtractorOptions`/`SourceExtractor` 仍可用、对话本地 contract 断言保留）；ExtractionSession/session 与 stages 未改动，本批仅收口 extractor legacy base；fail-closed 证据 `tests/contract/base-extractor-contract.test.ts`；RFC-6201、Story pack 与 P6.1 状态仍为 in-progress。
 
 最新 normalize stage 接线批次已由 Pi 执行、主 Agent 独立验收，尚未提交：新增 `src/stages/normalize/stage.ts`，把 `normalizeContent`、相对 URL 解析、媒体去重和 cover/hero 更新的固定顺序迁入 stage-owned helper；`src/stages/ports.ts` 只保留 null-root、canonical envelope、skip 和 helper 接线。专属 normalize contract 34/34，独立全量 `npm test` 为 **248 个测试文件 / 1965 个测试全部通过**；typecheck、五项 lint、`release:check`、release-drill 集成 6/6 均通过。该批次只完成 normalize 编排边界，不替换 `normalize/pipeline.ts` 的算法本体，也不完成 legacy fixture/golden 重基线；RFC-6201 Story C/D、P6.1 继续保持 `in-progress`。
+
+最新 export stage 接线批次已由 Pi 执行、主 Agent 独立验收，尚未提交：新增 `src/stages/export/stage.ts`，把 sanitize、canonical payload 组装、word count、parse time、debug removals/diagnostics、profile 和 extractor-stage merge 迁入 stage-owned helper；`src/stages/ports.ts` 只保留 null-root fallback、helper 调用、canonical envelope 和 skip。专属 export contract 31/31，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；typecheck、五项 lint、`release:check`、release-drill 集成 6/6 均通过。该批次只完成 export 编排边界，不改变 sanitize 算法或公共 exporter contract；RFC-6201 Story C/D、P6.1 继续保持 `in-progress`。

@@ -239,6 +239,8 @@ RFC-6201 增量批次（obsolete-element 归属收口）：normalize pipeline �
 
 本轮后续 normalize stage 接线批次已由 Pi 执行、主 Agent 独立验收：新增 `src/stages/normalize/stage.ts`，接管 `normalizeContent`、`resolveRelativeUrls`、`deduplicateMediaImages` 和 `removeCoverImage` 的固定顺序、profile/debug 参数、sourceDoc 与 working doc 分工、media resource bridge 读取及 cover-image commit；`src/stages/ports.ts` 只保留 null-root、canonical envelope、skip 与 helper 接线。专属 normalize contract 34/34，独立全量 `npm test` 为 **248 个测试文件 / 1965 个测试全部通过**；`npm run typecheck`、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`release:check` 与 release-drill 集成 6/6 均通过。该批次仍只完成 normalize 编排边界；`src/stages/normalize/pipeline.ts` 的 legacy 算法本体、ExtractionSession 剩余拆解和 legacy fixture/golden 重基线仍 pending，RFC-6201/P6.1 不得标记完成。
 
+本轮后续 export stage 接线批次已由 Pi 执行、主 Agent 独立验收：新增 `src/stages/export/stage.ts`，接管 sanitize、canonical payload 组装、word count、parse time、debug removals/diagnostics、profile 和 extractor-stage merge；`src/stages/ports.ts` 只保留 null-root fallback、helper 调用、canonical envelope 与 skip。专属 export contract 31/31，独立全量 `npm test` 为 **249 个测试文件 / 1972 个测试全部通过**；`npm run typecheck`、五项 lint、`release:check` 与 release-drill 集成 6/6 均通过。该批次仍只完成 export 编排边界，不改变 sanitize 算法或公共 exporter contract；normalize 算法本体、ExtractionSession 剩余拆解和 legacy fixture/golden 重基线仍 pending，RFC-6201/P6.1 不得标记完成。
+
 ## 5. 完成判定
 
 只有同时满足以下条件，本 RFC 才能标记 `implemented`：
