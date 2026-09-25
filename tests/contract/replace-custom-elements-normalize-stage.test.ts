@@ -41,6 +41,14 @@ describe('RFC-6201 Story C — normalize custom-elements boundary contract', () 
 		expect(standardizeSource).not.toContain('replaceCustomElements = replaceCustomElements');
 	});
 
+	test('fail-closed: custom-element cleanup uses local recursive traversal', () => {
+		const moduleSource = readFileSync(modulePath, 'utf8');
+		expect(moduleSource).not.toContain("querySelectorAll('*')");
+		expect(moduleSource).not.toContain('const customElements = Array.from');
+		expect(moduleSource).toContain('for (const child of Array.from(parent.children))');
+		expect(moduleSource).toContain('processChildren');
+	});
+
 	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
 		const offenders: string[] = [];
 		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {
