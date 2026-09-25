@@ -1,9 +1,10 @@
 /**
  * RFC-6201 Story C — hidden-element removal, filter-stage owned.
  *
- * Moved verbatim from `src/removals/hidden.ts` (deleted, no forwarder).
- * The filter port wires canonical inputs only: same step key, gate and
- * diagnostics. Dependencies point inward to shared utils/diagnostics only.
+ * Replaced the legacy `src/removals/hidden.ts` implementation (deleted, no
+ * forwarder) with a filter-stage-owned local tree walk. The port wires only
+ * canonical inputs: the same step key, gate and diagnostics. Dependencies
+ * point inward to shared utils/diagnostics only.
  */
 import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
 import { hasBrowserLayout, logDebug } from '../../utils';
@@ -21,15 +22,51 @@ export function removeHiddenElements(doc: Document, debug: boolean, sink?: Remov
 	const defaultView = doc.defaultView;
 	const canMeasureLayout = hasBrowserLayout(doc);
 
-	const allElements = doc.querySelectorAll('*');
-	for (const element of allElements) {
-		// Skip elements that contain math — sites like Wikipedia wrap MathML
-		// in display:none spans for accessibility (the visible version is an
-		// image/SVG fallback). We need to preserve these for math extraction.
-		if (element.querySelector('math, [data-mathml], .katex-mathml') ||
-			element.tagName.toLowerCase() === 'math') {
-			continue;
+	// One explicit tree walk: collect elements in document order (preorder)
+	// and, bottom-up, mark whether each element contains a math marker
+	// (math tag, data-mathml attribute, or katex-mathml class) in its subtree.
+	// Mirrors the legacy `querySelector('math, [data-mathml], .katex-mathml')`
+	// semantics: an element is protected when a *descendant* matches, or when
+	// the element itself is a math tag (the old query never matched self).
+	// Marker detection defers to the DOM backend's own CSS class-token
+	// selector semantics instead of re-implementing tokenization.
+	const mathMarkerSelector = 'math, [data-mathml], .katex-mathml';
+	const isMathMarker = (element: Element): boolean =>
+		element.matches(mathMarkerSelector);
+
+	// Iterative walk (no recursion): collect elements in document order
+	// (preorder) using an explicit stack, then sweep bottom-up (reverse
+	// document order) propagating `subtreeHasMarker` from child to parent.
+	const elements: Element[] = [];
+	const stack: Element[] = [...doc.children].reverse();
+	while (stack.length > 0) {
+		const element = stack.pop() as Element;
+		elements.push(element);
+		for (let i = element.children.length - 1; i >= 0; i--) {
+			stack.push(element.children[i] as Element);
 		}
+	}
+
+	const subtreeHasMarker = new Map<Element, boolean>();
+	const protectedFromRemoval = new Set<Element>();
+	for (let i = elements.length - 1; i >= 0; i--) {
+		const element = elements[i];
+		if (!element) continue;
+		const selfHasMarker = isMathMarker(element);
+		const subtreeFlag = subtreeHasMarker.get(element) ?? false;
+		const parent = element.parentElement;
+		if (parent) {
+			if (selfHasMarker || subtreeFlag) subtreeHasMarker.set(parent, true);
+		}
+		// Protected when a *strict descendant* carries a marker, or when the
+		// element itself is a math tag (legacy query never matched self).
+		if (subtreeFlag || element.tagName.toLowerCase() === 'math') {
+			protectedFromRemoval.add(element);
+		}
+	}
+
+	for (const element of elements) {
+		if (protectedFromRemoval.has(element)) continue;
 
 		// Check inline style for hidden patterns
 		const style = element.getAttribute('style');

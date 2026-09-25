@@ -18,6 +18,14 @@ const srcRoot = join(__dirname, '../../src');
  */
 
 describe('RFC-6201 filter-stage hidden-element removal ownership', () => {
+	test('filter algorithm uses one explicit tree walk instead of nested selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/hidden.ts'), 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
+		expect(source).not.toMatch(/\.querySelector(?:All)?\s*\(/);
+		expect(source).not.toMatch(/\.closest\s*\(/);
+	});
+
 	test('legacy removals module is deleted and the port imports the stage module', () => {
 		expect(existsSync(join(srcRoot, 'removals/hidden.ts'))).toBe(false);
 		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
@@ -68,6 +76,48 @@ describe('RFC-6201 filter-stage hidden-element removal ownership', () => {
 		removeHiddenElements(doc, false);
 		expect(doc.querySelector('math')).not.toBeNull();
 		expect(doc.querySelectorAll('p').length).toBe(1);
+	});
+
+	test('every ancestor containing MathML stays intact while unrelated hidden siblings are removed', () => {
+		const doc = parseDocument(`<!doctype html><html><body><main>
+			<section style="display:none"><div><span><math><mi>x</mi></math></span></div></section>
+			<p style="visibility:hidden">unrelated hidden sibling</p>
+			<p>visible content</p>
+		</main></body></html>`);
+		removeHiddenElements(doc, false);
+		expect(doc.querySelector('section')?.textContent).toContain('x');
+		expect(doc.querySelector('math')).not.toBeNull();
+		expect(doc.querySelectorAll('p').length).toBe(1);
+		expect(doc.querySelector('p')?.textContent).toBe('visible content');
+	});
+
+	test('math marker class matching follows DOM class-token whitespace semantics', () => {
+		const doc = parseDocument('<main style="display:none"></main>');
+		const marker = doc.createElement('span');
+		marker.setAttribute('class', 'other\u00a0katex-mathml');
+		doc.querySelector('main')!.appendChild(marker);
+		const legacySelectorMatches = marker.matches('math, [data-mathml], .katex-mathml');
+		removeHiddenElements(doc, false);
+		expect(doc.querySelector('main') !== null).toBe(legacySelectorMatches);
+	});
+
+	// JSDOM itself overflows while constructing a 12k-deep fixture; linkedom
+	// can build it, allowing this test to isolate the algorithm's stack safety.
+	test.skipIf(process.env.DOM === 'jsdom')('deep input does not depend on JavaScript recursion depth', () => {
+		const doc = parseDocument('<!doctype html><html><body></body></html>');
+		const root = doc.createElement('main');
+		root.setAttribute('style', 'display:none');
+		doc.body.appendChild(root);
+		let cursor: Element = root;
+		for (let depth = 0; depth < 12_000; depth++) {
+			const child = doc.createElement('div');
+			cursor.appendChild(child);
+			cursor = child;
+		}
+		cursor.appendChild(doc.createElement('math'));
+
+		expect(() => removeHiddenElements(doc, false)).not.toThrow();
+		expect(doc.querySelector('main')).toBe(root);
 	});
 
 	test('diagnostics sink records step and reason for removed elements', () => {
