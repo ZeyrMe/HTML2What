@@ -1,6 +1,6 @@
 # RFC-6201：新引擎四大契约收口与 legacy 编排退役
 
-状态：`in-progress`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 唯一执行 RFC
+状态：`in-progress`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 唯一执行 RFC  | 当前边界审计：[2026-09-26](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)
 
 替代范围：P2.1-P5.3 中仍有效的契约内容统一并入本 RFC；P2.4、P5.1 及其兼容 RFC 已 `superseded`。
 
@@ -32,8 +32,9 @@ public adapter
 必须满足：
 
 - 结果使用结构化 success/lossy/failure union；旧 `Defuddle` default class、`compat`、`full`、`DefuddleResponse` 和旧 option alias 不可导入、不可运行时恢复。
+- 当前公共 options 闭集仅为 `url`、`diagnostics`、`parseHtml`；`useAsync` 等旧开关必须退役或在 Source policy 中重新定义。当前 RFC 不把 `AbortSignal`/cancellation 暴露为稳定公共字段；内部 cancellation 仍是基础设施能力。
 - `read` 不把 DOM、selector、HTML 中间结果暴露给调用方。
-- package exports、类型消费、CLI、website worker/playground 使用同一公共入口。
+- package exports、类型消费、CLI、website worker/playground 必须使用同一 `src/hard-fork/*` 公共入口；存在第二套 `src/public/*` 消费面即视为未完成。
 
 ### 2.2 Profile
 
@@ -75,6 +76,10 @@ exporter 只接受已验证 Profile，不访问原网页 DOM、站点 extractor�
 - 输出为 success/lossy/failure union。
 - capability matrix 对每个 Profile node 声明 `exact`、`approximate` 或 `unsupported`，loss 必须有 diagnostics。
 - 新 golden 以 Profile 为输入；旧 Markdown expected、209 legacy golden 和 compatibility report 只可作为历史材料。
+
+### 2.5 边界判定
+
+四大 contract 的外部输入、外部输出、可扩展区域和基础设施管线由[2026-09-26 边界审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)统一定义。RFC-6201 不再新增第五种中间真相：DOM 属于 source/stage adapter，Markdown 属于 exporter 输出，诊断、计时、取消、validator、规则编译和 release smoke 属于基础设施。任何新能力必须明确落入 Public API、Profile、Source 或 Exporter 之一，并补齐专属 contract、行为矩阵和 golden/capability 证据。
 
 ## 3. 内部边界与不变式
 
@@ -122,7 +127,7 @@ export -> CanonicalStageExport / ExportResult
 
 完成 ExtractionSession 的剩余 attempt/retry 语义拆解；让 source/extractor 直接产出 SourceDocument/SourceExtractorOutput；删除 application projection、旧 response assembly、旧 runtime/adapter 和隐式重入。
 
-当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；本轮补齐 `readDocument` 的 source URL contract，explicit URL 可规范化无有效 `Document.URL` 的 linkedom 文档，无 URL 身份仍结构化 fail-closed。专属证据为 `tests/contract/read-source-url-fail-closed.test.ts`（linkedom/JSDOM 9/9）。剩余是 session 内仍隐含的 legacy policy 语义及其专属 contract。
+当前已验收：公共 `read`、ConversationExtractor、canonical attempt helpers、`BaseExtractor`/`_base.ts`、`extractor-adapter.ts`、旧 `extractor-runner.ts` 路径均已收口或删除；本轮补齐 `readDocument` 的 source URL contract，explicit URL 可规范化无有效 `Document.URL` 的 linkedom 文档，无 URL 身份仍结构化 fail-closed。专属证据为 `tests/contract/read-source-url-fail-closed.test.ts`（linkedom/JSDOM 9/9）。剩余包括 session 内 legacy policy，以及 CLI/website 仍消费 `src/public/*` 的双公共层漂移。
 
 ### Story C：让五阶段直接使用新 contract
 
@@ -145,11 +150,11 @@ export -> CanonicalStageExport / ExportResult
 5. migration harness、dual-run diff 与 rollback material；
 6. legacy fixture/intermediate golden，迁移到新的 Profile/golden/capability 基线。
 
-前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；Story D 不能完成的原因是第 6 项仍未完成，且还有 residual legacy stage 算法。正常 release rollback 不在删除范围内。
+前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；但宿主入口统一仍未完成。Story D 不能完成的原因是第 6 项、新入口收口和 residual legacy stage 算法仍未完成。正常 release rollback 不在删除范围内。
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-25：`npm test` 独立通过 **261 个测试文件 / 2048 个测试**；metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
+截至 2026-09-26：`npm test` 独立基线应以本轮命令实际输出为准；media carrier local-walk 新增 contract 后预计为 **262 个测试文件 / 2051 个测试**。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。早期批次数字只保留在历史快照，不能覆盖本轮输出。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
@@ -161,6 +166,7 @@ export -> CanonicalStageExport / ExportResult
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
 | subscript/superscript 证据 | 代码路径存在但 fixture/golden/report 未闭合 | 专项 fixture、行为矩阵、capability report |
 | JSDOM 全量回归 | 当前仍有 9 个既有 DOM/fixture contract 失败（属性大小写、空元素/空行、sanitize root、scoring、两条 fixture）；本批 obsolete-element contract 在 JSDOM 下单独通过 | 先修复既有跨 DOM contract，再宣称 Node/JSDOM 双环境全绿 |
+| 公共入口双轨 | package exports 已指向 `src/hard-fork/*`，CLI/website 仍消费 `src/public/*` 与 `useAsync` | 统一宿主入口并增加 fail-closed source scan/consumer contract |
 
 ## 6. 完成判定
 

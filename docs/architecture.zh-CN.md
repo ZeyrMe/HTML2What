@@ -1,6 +1,6 @@
 # HTML2What 规范文档提取引擎设计
 
-> 状态：目标架构与迁移计划，尚未全部实现。当前状态以 [2026-09-24 契约收口审计](planning-audit-2026-09-24-contract-closeout.zh-CN.md) 和 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 为准。
+> 状态：目标架构与迁移计划，尚未全部实现。当前状态以 [2026-09-26 边界与契约审计](planning-audit-2026-09-26-boundary-closeout.zh-CN.md) 和 [RFC-6201](rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 为准。
 >
 > 当前代码基线：Defuddle `0.19.4`，冻结提交
 > `d4c4bad0dc96ca31b2383328e38061cc1490db47`。
@@ -310,13 +310,13 @@ Git 操作要求：
 
 | 入口 | 当前实现 | 现有验证 |
 | --- | --- | --- |
-| 普通 DOM 提取 | 公共 `src/public/read.ts` 经 `createApplicationExtraction` / `extractCanonicalAsync` 驱动 `ExtractionSession`（`src/application/extraction-session.ts`）与唯一 orchestrator；生产 `src/` 不再 import `src/defuddle.ts` facade，公共边界只接收 canonical extraction（RFC-6201 Story B/C） | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
+| 普通 DOM 提取 | 目标公共入口为 package exports 指向的 `src/hard-fork/*`，经 `createApplicationExtraction` / `extractCanonicalAsync` 驱动 `ExtractionSession` 与唯一 orchestrator；生产 `src/` 不再 import `src/defuddle.ts` facade。CLI/website 仍有 `src/public/*` 双轨消费，属于 RFC-6201 Story B pending | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
 | `contentSelector` extractor | 每 attempt 以 `contentSelector` 覆盖选项先选定 DOM 根再走统一清理管线；结果经 `extractCanonicalAsync()` 以 `contentHtml` 和 canonical metadata 传递 | `tests/debug.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、template 安全测试 |
 | 直接 `contentHtml` extractor | extractor 返回 HTML 在 source/stage 边界统一清理并合并 canonical metadata；不再向公共 API 组装 legacy response | `tests/extractor-options.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、各平台 extractor fixture |
 | async/API extractor | `ExtractorRegistry` 和 source runtime 只在 application boundary 内运行；公共消费者接收 canonical extraction，网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
 | Profile/export | `src/node.ts` / `src/browser.ts` 暴露 `read` 与 `exportDocument`；exporter 只接收 validated Profile，不再由 `src/node.ts` 直接调用 legacy `toMarkdown()` | `tests/contract/public-read-canonical-boundary.test.ts`、exporter contract、canonical fixture golden |
 
-这些入口已经共享 canonical extraction 与 Profile/exporter 边界：生产 `read`、CLI、ConversationExtractor、website worker/playground 均不再消费 `DefuddleResponse` 或 `src/defuddle.ts` facade。`src/application/extract.ts` 仍保留一次性的 legacy projection 作为内部过渡实现，五阶段 find/recover/filter/normalize 仍有 legacy DOM 算法待拆解；这两项是 RFC-6201 Story B/C 的剩余范围，不是公共兼容能力，也不应重新暴露为 API。
+这些入口已经共享 canonical extraction 与 Profile/exporter 边界，并且均不再消费 `DefuddleResponse` 或 `src/defuddle.ts` facade；但 package exports 指向 `src/hard-fork/*`，CLI/website 当前仍直接 import `src/public/*`，因此公共类型面尚未真正单一。`src/application/extract.ts` 仍保留一次性的 legacy projection 作为内部过渡实现，五阶段 find/recover/filter/normalize 仍有 legacy DOM 算法待拆解；这些是 RFC-6201 Story B/C 的剩余范围，不是公共兼容能力，也不应重新暴露为 API。
 
 ## 11. 当前基线事实
 

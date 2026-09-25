@@ -2,7 +2,7 @@
 
 > 状态：RFC 按各自文档标注；`implemented` 表示对应 Story A/B/C、专属测试、共同回归和文档证据均已完成。
 >
-> 上游范围由 [PRD 索引](../prd/README.zh-CN.md)定义。本目录把每个 PRD 拆成可以独立评审、实现、测试和回滚的技术决策。当前阶段状态以[2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)为准，其中“规划命运归档”小节给出每个 RFC/PRD/Story pack 的唯一命运分类（keep / merge / deferred / superseded）：merge 线的有效契约内容并入 RFC-6201 的四大 contract 与迁移 backlog，不再作为独立执行线。2026-09-23 的审计文件仅保留为历史快照。
+> 上游范围由 [PRD 索引](../prd/README.zh-CN.md)定义。本目录把每个 PRD 拆成可以独立评审、实现、测试和回滚的技术决策。当前阶段状态以[2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)为准，其中“规划命运归档”小节给出每个 RFC/PRD/Story pack 的唯一命运分类（keep / merge / deferred / superseded）：merge 线的有效契约内容并入 RFC-6201 的四大 contract 与迁移 backlog，不再作为独立执行线。2026-09-23/24 的审计文件仅保留为历史快照。
 
 所有 RFC 都必须遵守 [工程硬约束](../engineering-constraints.zh-CN.md)；RFC 不能以局部设计为由重新引入 `any`、JavaScript 黑魔法或具体 DOM 实现依赖。
 

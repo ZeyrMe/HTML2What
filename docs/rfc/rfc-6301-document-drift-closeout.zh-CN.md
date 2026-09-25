@@ -1,6 +1,6 @@
 # RFC-6301：文档收口与漂移治理
 
-状态：`implemented`（仅基于文档证据，不重新定义任何代码契约）  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 类型：治理 / 文档  | 执行主线：[RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)  | Story pack：[stories-6301](../stories/stories-6301-document-drift-closeout.zh-CN.md)
+状态：`implemented`（仅基于文档证据，不重新定义任何代码契约）  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 类型：治理 / 文档  | 执行主线：[RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)  | 现役快照：[2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)  | Story pack：[stories-6301](../stories/stories-6301-document-drift-closeout.zh-CN.md)
 
 ## 1. 背景与问题
 
@@ -25,7 +25,7 @@
 
 ### 2.2 状态与命运分类的唯一来源
 
-- 当前规划状态的唯一现役快照是 [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)；2026-09-23 审计仅是历史记录。
+- 当前规划状态的唯一现役快照是 [2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)；2026-09-23/24 审计仅是历史记录。
 - 命运分类沿用审计的 keep / merge / deferred / superseded 四分类：
   - **keep（唯一执行线）**：P6.1、RFC-6101、RFC-6201 及其 Story pack；RFC-5304 作为仍适用的发布治理基础保留（`implemented`）。
   - **merge**：P2.1-P2.3、P3.1-P3.3、P4.1-P4.2、P5.2-P5.3 及对应未废弃 RFC/Story，有效契约内容并入 RFC-6201 的四大 contract 与迁移 backlog，原文档仅为历史证据，不再作为独立执行线。

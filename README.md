@@ -4,7 +4,7 @@ This repository is an independent HTML document-extraction engine. It keeps usef
 
 The current public surface and migration status are tracked in:
 
-- [Current planning and contract audit](docs/planning-audit-2026-09-24-contract-closeout.zh-CN.md)
+- [Current boundary and contract audit](docs/planning-audit-2026-09-26-boundary-closeout.zh-CN.md)
 - [Architecture](docs/architecture.zh-CN.md)
 - [PRD index](docs/prd/README.zh-CN.md)
 - [RFC index](docs/rfc/README.zh-CN.md)

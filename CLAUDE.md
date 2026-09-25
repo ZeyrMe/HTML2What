@@ -6,7 +6,7 @@
 - Current package exports are `.`, `./browser`, `./node`, and `./hardfork`.
 - The active public API is `read` plus `exportDocument`. `compat`, `full`, and the legacy default `Defuddle` class are not public entry points.
 - The public surface is hard-forked, but the internal extraction path still contains legacy-compatible session, response, and stage-adapter behavior. Do not describe the whole legacy runtime as retired until RFC-6201 is implemented.
-- The current planning source of truth is [docs/planning-audit-2026-09-24-contract-closeout.zh-CN.md](docs/planning-audit-2026-09-24-contract-closeout.zh-CN.md). The active migration RFC is [RFC-6201](docs/rfc/rfc-6201-engine-contract-closeout.zh-CN.md).
+- The current planning source of truth is [docs/planning-audit-2026-09-26-boundary-closeout.zh-CN.md](docs/planning-audit-2026-09-26-boundary-closeout.zh-CN.md). The active migration RFC is [RFC-6201](docs/rfc/rfc-6201-engine-contract-closeout.zh-CN.md).
 
 ## Boundaries
 

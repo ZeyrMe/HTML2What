@@ -22,7 +22,7 @@
 
 本轮修正：
 
-1. [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)：核对日期说明、全量回归数字（250/1976），漂移清单补入 ExtractionSession 单次 canonical attempt 所有权、find / recover(metadata-block) / filter（hidden、selectors、content-patterns、scoring、small-images）阶段边界、normalize extractor-output 所有权、export sanitize/serialize、异步提取编排 contract 以及隔离 staging release-drill 证据。
+1. [2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)：在历史收口基础上重新核对四大 contract、外部输入输出、基础设施管线、media carrier 新证据和剩余 pending 项；2026-09-24 的数字和清单只保留历史批次。
 2. [RFC 索引](../rfc/README.zh-CN.md)：P6 表新增 RFC-6301 治理条目，明确其状态仅基于文档证据。
 3. [Story 索引](../stories/README.zh-CN.md)：新增 stories-6301 条目（A/B/C）。
 4. 新建 [RFC-6301](../rfc/rfc-6301-document-drift-closeout.zh-CN.md) 与本文件。
@@ -37,7 +37,7 @@
 
 状态：`implemented`
 
-截至 2026-09-25，仍 pending 的代码迁移项全部归入唯一执行 RFC [RFC-6201](../rfc/rfc-6201-engine-contract-closeout.zh-CN.md)（P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`）：
+截至 2026-09-26，仍 pending 的代码迁移项全部归入唯一执行 RFC [RFC-6201](../rfc/rfc-6201-engine-contract-closeout.zh-CN.md)，最新事实以[边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)为准（P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`）：
 
 - ExtractionSession 内部拆解收尾：session 主体虽已大量抽出为 `src/application/canonical-*.ts` helpers，attempt/retry 的 legacy 语义仍待拆解为显式 policy；`src/stages/ports.ts` 仍是 legacy DOM 步骤的接线层。
 - 五阶段 ports 内其余 legacy DOM 算法：find 的 scoring 兑底后续、recover 其余 family，以及 normalize 各模块的算法本体替换（当前多为边界迁移而非算法替换）；filter 五类实现及 content-boundary 均已归属 `src/stages/filter/`。

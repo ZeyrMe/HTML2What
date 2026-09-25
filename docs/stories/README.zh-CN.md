@@ -1,10 +1,10 @@
 # HTML2What Story 索引
 
-> 状态以[2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)为准。当前执行主线是 RFC-6201（`in-progress`），RFC-6301 为已完成的治理性文档收口；历史 RFC Story pack 仅保留依赖和证据索引。
+> 状态以[2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)为准。当前执行主线是 RFC-6201（`in-progress`），RFC-6301 为已完成的治理性文档收口；历史 RFC Story pack 仅保留依赖和证据索引。
 >
 > Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；RFC-6201 的 A/B/C/D 全部验收后才能进入 RFC 的实现验收，其他 RFC 按各自 Story pack 的完成条件执行。
 
-当前状态审计见 [2026-09-24 契约收口审计](../planning-audit-2026-09-24-contract-closeout.zh-CN.md)，其中“规划命运归档”小节给出每个 Story pack 的唯一命运分类（keep / merge / deferred / superseded）；历史 Story pack 继承父 RFC 的命运分类，merge 线并入 RFC-6201 backlog 后不再作为独立执行线。历史 Story 的实现记录与正式接受状态分开维护。
+当前状态审计见 [2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)，其中“规划命运归档”小节给出每个 Story pack 的唯一命运分类（keep / merge / deferred / superseded）；历史 Story pack 继承父 RFC 的命运分类，merge 线并入 RFC-6201 backlog 后不再作为独立执行线。历史 Story 的实现记录与正式接受状态分开维护。
 
 状态以规划审计为准：`deferred` 表示暂缓并等待新契约；`in-progress` 表示有局部实现但父级未闭合；`implemented` 表示专属验收完成；`superseded` 表示历史目标被替代；`planned` 表示尚未开始。Story pack 不重复维护独立总状态；未在单个 Story 文件顶部标注状态的 pack 直接继承审计矩阵，正文中的“已实现/已验收”只表示该 Story 的历史证据，不改变父 RFC 当前状态。
 

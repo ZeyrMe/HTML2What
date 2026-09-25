@@ -3,6 +3,8 @@
 父 RFC：[RFC-6201](../rfc/rfc-6201-engine-contract-closeout.zh-CN.md)  | 顺序：A -> B -> C -> D
 
 > 本 pack 是当前唯一代码执行计划。旧 Story pack 的 `implemented` 段落只保留历史证据；状态继承父 RFC，不得把局部迁移误报为 RFC 完成。
+>
+> 输入输出、可扩展区域和基础设施管线的唯一边界见 [2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)。
 
 ## Story A：冻结四大契约与新 golden
 
@@ -32,7 +34,7 @@
 3. 让 concrete extractor 直接实现 `SourceExtractor`，删除 `_base.ts`、旧 adapter 和旧 runner 名称；
 4. 将保留的 retry/fallback 写成显式 policy，并用 DOM-free contract 固定触发与接受矩阵。
 
-当前已完成：公共 `read`/ConversationExtractor canonical 路径、session 多个 helper 拆分、`BaseExtractor`/`_base.ts` 删除、`src/sources/execution.ts` source-owned execution、旧 `extractor-adapter.ts` 删除；本轮增加 `readDocument` source URL contract：explicit URL 会规范化无有效 `Document.URL` 的 linkedom 文档，缺少显式/文档 URL 的输入仍返回 `READ_INPUT_INVALID`，由 `tests/contract/read-source-url-fail-closed.test.ts` 在 linkedom/JSDOM 下锁定。未完成：session 剩余 legacy policy 语义及其最终 contract。
+当前已完成：公共 `read`/ConversationExtractor canonical 路径、session 多个 helper 拆分、`BaseExtractor`/`_base.ts` 删除、`src/sources/execution.ts` source-owned execution、旧 `extractor-adapter.ts` 删除；本轮增加 `readDocument` source URL contract：explicit URL 会规范化无有效 `Document.URL` 的 linkedom 文档，缺少显式/文档 URL 的输入仍返回 `READ_INPUT_INVALID`，由 `tests/contract/read-source-url-fail-closed.test.ts` 在 linkedom/JSDOM 下锁定。未完成：session 剩余 legacy policy 语义、以及 CLI/website 从 `src/public/*` 统一到 package exports 所指的 `src/hard-fork/*`。
 
 验收：`tests/contract/rfc-6201-canonical-attempt-*.test.ts`、source execution/provider contract、全量 typecheck/test/lint/release checks；最后由主 Agent 独立复跑。
 
@@ -83,6 +85,7 @@
 - recover footnote local-walk evidence：`recoverLatexmlFootnoteMarks` 与 `adoptExternalFootnotes` 已将候选、ref tag 和 heading 收集改为显式 `childNodes` 局部遍历；跨分支 reference/definition 关联仍由 `footnoteRecoverHandler` 保留 root-wide 扫描。detached root、document order、外部脚注筛选、处理计数和幂等语义保持。新增 `tests/contract/footnote-recover-local-walk.test.ts`；相关脚注 contract 共 6 个文件 / 45 个测试，在 Node/JSDOM 均通过，通过独立全量 `npm test` 259 个测试文件 / 2038 个测试。
 - recover metadata-block local-walk evidence：`recoverMetadataBlockFamily` 已将首个 h1、兄弟 subtree 内的 `p/time`、以及 `<wbr>` 候选收集改为 root-scoped 局部 DFS；保留 root exclusion、document order、detached root、metadata gate、单个兄弟块删除、静态快照式批量移除和幂等语义。新增 `tests/contract/metadata-block-recover-local-walk.test.ts`；metadata-block/recover-stage 相关 contract 共 3 个文件 / 15 个测试，在 Node/JSDOM 均通过，独立全量 `npm test` 260 个测试文件 / 2043 个测试。
 - recover raw-latex local-walk evidence：`wrapRawLatexDelimiters` 已将工作 root 内的 mathFastCheck 从 selector 扫描改为显式先序局部遍历，逐项保留 `math`/`mjx-container`、精确 class token、属性存在和 `script[type^="math/"]` 语义；root 外的 MathJax/KaTeX script document-wide gate 保留为基础设施门禁。跨 DOM tag 大小写修正后，detached root、root exclusion、marker 隔离和 raw LaTeX 输出保持。新增 `tests/contract/raw-latex-recover-local-walk.test.ts`；raw-latex/math 相关 contract 在 Node/JSDOM 均为 3 个文件 / 20 个测试，通过独立全量 `npm test` 261 个测试文件 / 2048 个测试。
+- recover media carrier local-walk evidence：`recoveryCarrier` 已删除 `element.querySelector('img')`，改为 root-scoped `childNodes` DFS；root carrier、wrapper subtree 第一个 img、root 外节点隔离由 `tests/contract/media-recover-carrier-local-walk.test.ts` 锁定，Node/JSDOM 17/17 通过。该批次只收口资源 carrier 查询，不改变 media contract。
 - subscript/superscript：待补 fixture、行为矩阵和 capability report。
 
 验收：静态零可达搜索、contract/golden、typecheck、全量测试、Node/JSDOM、CLI/website integration、package/release smoke 和文档链接检查全部通过。正常候选版本 rollback drill 继续保留，不属于迁移材料。
