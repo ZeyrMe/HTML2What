@@ -29,6 +29,7 @@
 - normalize heading family（`src/stages/normalize/headings.ts`）已将 heading title、nav descendant、clone descendant 扫描改为显式 root-scoped preorder 局部遍历；root exclusion、document order、title/permalink text subtraction、navigation text fallback 和序列化行为由 heading contracts 锁定，Node/JSDOM 定向集合 59/59。
 - normalize special-links family（`src/stages/normalize/links.ts`）已将 hash-link 子树 heading 检查改为 root-excluding 局部遍历；只在 href 为 `#…` 且严格后代含 h1-h6 时解包，由 Node/JSDOM 15/15 contract 锁定。
 - 本轮 Node 全量回归为 `264 个测试文件 / 2080 个测试`；JSDOM 全量仍为同一组 9 个既有失败；release-drill 集成测试独立复跑 6/6，`release:check`、typecheck 与静态 lint 全部通过。
+- 2026-09-26 最新 callout recover 保护祖先局部遍历批次：`callout-recover-local-walk` 与 `callout-handler` 定向测试在 Node/JSDOM 各 14/14 通过；typecheck 与静态 lint 通过。该批次不是全量回归，因此不更新上面的全量测试计数。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
 
 ### 1.2 规划命运归档

@@ -50,6 +50,28 @@ function descendantElements(root: Element): Element[] {
 	return out;
 }
 
+/**
+ * Local replacement for `candidate.closest('template, pre, code')`:
+ * checks the candidate itself and every ancestor up to and including the
+ * root/document boundary for a `template`/`pre`/`code` tag, using
+ * case-insensitive HTML tag-name matching (linkedom/JSDOM tag names are
+ * consistently lowercase, but lowercase both sides for parity with
+ * `Element.closest` under HTML parsing). Preserves `closest` semantics
+ * exactly: self-first, then ancestor chain, stopping at the root.
+ */
+function insideVerbatimContainer(candidate: Element): boolean {
+	let current: Node | null = candidate;
+	while (current !== null && current.nodeType === 1 /* ELEMENT_NODE */) {
+		const tag = (current as Element).tagName;
+		const name = typeof tag === 'string' ? tag.toLowerCase() : '';
+		if (name === 'template' || name === 'pre' || name === 'code') {
+			return true;
+		}
+		current = current.parentNode;
+	}
+	return false;
+}
+
 /** Result of one callout recovery pass over the working subtree. */
 export interface CalloutRecoveryStats {
 	/** Candidates the handler reported as applied (standardized or fold-normalized). */
@@ -87,7 +109,7 @@ export function recoverCalloutFamily(root: Element, doc: Document): CalloutRecov
 		// root candidate alive without weakening the detached guard.
 		if (candidate !== root && !root.contains(candidate)) continue;
 		// Never recover callouts inside protected verbatim containers.
-		if (candidate.closest('template, pre, code') !== null) continue;
+		if (insideVerbatimContainer(candidate)) continue;
 
 		const view = adapter.view(candidate);
 		if (!calloutRecoverHandler.applies(view, context)) continue;

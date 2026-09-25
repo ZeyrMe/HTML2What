@@ -9,9 +9,11 @@ const calloutPath = join(__dirname, '../../src/stages/recover/callouts.ts');
 describe('RFC-6201 Story C - callout recover local traversal contract', () => {
 	test('fail-closed: callout recovery does not use whole-tree selector scans', () => {
 		const source = readFileSync(calloutPath, 'utf8');
+		const executableSource = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '');
 		expect(source).toContain('function descendantElements');
 		expect(source).toContain('childNodes');
-		expect(source).not.toMatch(/\.\s*querySelectorAll\s*\(/);
+		expect(executableSource).not.toMatch(/\.\s*querySelectorAll\s*\(/);
+		expect(executableSource).not.toMatch(/\.\s*closest\s*\(/);
 	});
 
 	test('processes a callout when the selected root is the candidate', () => {
@@ -40,6 +42,23 @@ describe('RFC-6201 Story C - callout recover local traversal contract', () => {
 		expect(stats.processedCount).toBe(2);
 		expect(Array.from(root.querySelectorAll('[data-callout]')).map(node => node.getAttribute('data-callout')))
 			.toEqual(['note', 'tip']);
+		expect(root.querySelector('pre [data-callout]')).toBeNull();
+	});
+
+	test('skips candidates under every protected ancestor container', () => {
+		const document = parseDocument(
+			'<main>' +
+				'<template><div class="markdown-alert markdown-alert-note"><p>Template</p></div></template>' +
+				'<pre><code><div class="markdown-alert markdown-alert-tip"><p>Code</p></div></code></pre>' +
+				'<section><div class="markdown-alert markdown-alert-warning"><p>Visible</p></div></section>' +
+			'</main>',
+		);
+		const root = document.querySelector('main')!;
+		const stats = recoverCalloutFamily(root, document);
+
+		expect(stats.processedCount).toBe(1);
+		expect(root.querySelector('[data-callout="warning"]')).not.toBeNull();
+		expect(root.querySelector('template [data-callout]')).toBeNull();
 		expect(root.querySelector('pre [data-callout]')).toBeNull();
 	});
 
