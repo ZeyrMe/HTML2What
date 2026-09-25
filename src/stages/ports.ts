@@ -58,6 +58,7 @@ import { recoverCalloutFamily } from './recover/callouts';
 import { adoptExternalFootnotes, recoverFootnoteFamily } from './recover/footnotes';
 import { deduplicateMediaImages, removeCoverImage } from './normalize/media-resources';
 import { normalizeContent } from './normalize/pipeline';
+import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { resolveRelativeUrls } from './normalize/urls';
 import { removeSmallImages } from '../removals/small-images';
 import { removeHiddenElements } from '../removals/hidden';
@@ -139,7 +140,6 @@ export interface StageHost {
 	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 
 	_log(...args: unknown[]): void;
-	_stripUnsafeElements(body: HTMLElement | null): boolean;
 	_serializeFallbackBody(): string;
 	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport;
 	withExtractorStageCanonical(result: CanonicalStageExport, stage: ExtractorMetadataMerge): CanonicalStageExport;
@@ -473,7 +473,7 @@ export function createStagePorts(
 			// Runs unconditionally — the pipeline steps above are all optional, so
 			// this is the only guaranteed sanitization boundary on this path.
 			// Safe to mutate: mainContent belongs to the clone, not the live document.
-			const unsafeContentRoot = host._stripUnsafeElements(mainContent as HTMLElement);
+			const unsafeContentRoot = stripUnsafeElements(mainContent as HTMLElement);
 
 			// Never serialize an unsafe root, even after neutralization.
 			const content = unsafeContentRoot ? '' : mainContent.outerHTML;

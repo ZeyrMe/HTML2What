@@ -48,7 +48,6 @@ type ExpectedStageHostKeys =
 	| 'context'
 	| 'options'
 	| '_log'
-	| '_stripUnsafeElements'
 	| '_serializeFallbackBody'
 	| 'buildBodyFallbackCanonical'
 	| 'withExtractorStageCanonical';
@@ -189,7 +188,6 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 			'context',
 			'options',
 			'_log(',
-			'_stripUnsafeElements(',
 			'_serializeFallbackBody(',
 			'buildBodyFallbackCanonical(',
 			'withExtractorStageCanonical(',
