@@ -8,12 +8,14 @@ import { parseDocument } from '../helpers';
 const removalsDirectory = join(__dirname, '../../src/removals');
 const removalModules = [
 	'content-patterns.ts',
-	'scoring.ts',
-	'selectors.ts'
+	'scoring.ts'
 ] as const;
 
-/** RFC-6201: hidden-element removal moved to the filter stage. */
-const stageRemovalModules = [join(__dirname, '../../src/stages/filter/hidden.ts')] as const;
+/** RFC-6201: hidden-element and selector removal moved to the filter stage. */
+const stageRemovalModules = [
+	join(__dirname, '../../src/stages/filter/hidden.ts'),
+	join(__dirname, '../../src/stages/filter/selectors.ts')
+] as const;
 
 describe('RFC-2203 Story C debug privacy contract', () => {
 	test('removal functions emit through a diagnostics port instead of a shared debug array', () => {

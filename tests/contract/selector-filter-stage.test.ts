@@ -1,0 +1,108 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { createRemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink';
+import { removeBySelector } from '../../src/stages/filter/selectors';
+import { parseDocument } from '../helpers';
+
+const srcRoot = join(__dirname, '../../src');
+
+/**
+ * RFC-6201 Story C batch — selector removal ownership.
+ *
+ * The legacy selector-based clutter removal algorithm moved verbatim from
+ * `src/removals/selectors.ts` (zero remaining consumers) into the filter-stage
+ * module `src/stages/filter/selectors.ts`. The filter port keeps only canonical
+ * input wiring: same `removeBySelector` profile step key, same
+ * `removeExactSelectors` / `removePartialSelectors` gates, same ordering and
+ * diagnostics.
+ */
+
+describe('RFC-6201 filter-stage selector removal ownership', () => {
+	test('legacy removals module is deleted and the port imports the stage module', () => {
+		expect(existsSync(join(srcRoot, 'removals/selectors.ts'))).toBe(false);
+		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		expect(ports).not.toContain('removals/selectors');
+		expect(ports).toContain("from './filter/selectors'");
+		expect(ports).toContain("'removeBySelector'");
+		expect(ports).toContain('input.options.removeExactSelectors');
+		expect(ports).toContain('input.options.removePartialSelectors');
+	});
+
+	test('exact selectors remove nav/footer clutter', () => {
+		const doc = parseDocument(`<!doctype html><html><body><main><p>content</p></main>
+			<nav>menu</nav>
+			<footer>footer</footer>
+		</body></html>`);
+		removeBySelector(doc, false, true, false);
+		expect(doc.querySelector('nav')).toBeNull();
+		expect(doc.querySelector('footer')).toBeNull();
+		expect(doc.querySelector('main p')!.textContent).toBe('content');
+	});
+
+	test('option gates: disabling exact removal keeps exact-match clutter', () => {
+		const doc = parseDocument(`<!doctype html><html><body><main><p>content</p></main>
+			<nav>menu</nav>
+		</body></html>`);
+		removeBySelector(doc, false, false, false);
+		expect(doc.querySelector('nav')!.textContent).toBe('menu');
+	});
+
+	test('partial selectors remove class-based clutter but skip code subtrees', () => {
+		const doc = parseDocument(`<!doctype html><html><body><main>
+			<div class="advert">clutter</div>
+			<p>content</p>
+			<code><span class="advert">code-clutter</span></code>
+		</main></body></html>`);
+		removeBySelector(doc, false, false, true);
+		expect([...doc.querySelectorAll('div')].map((d) => d.getAttribute('class'))).toEqual([]);
+		expect(doc.querySelector('p')!.textContent).toBe('content');
+		expect(doc.querySelector('code span')!.textContent).toBe('code-clutter');
+	});
+
+	test('delimiter-less content-anchor ids are not partial-matched, delimited ids are', () => {
+		const doc = parseDocument(`<!doctype html><html><body><main>
+			<p id="advertnotes">anchor</p>
+			<p id="advert">removed</p>
+		</main></body></html>`);
+		removeBySelector(doc, false, false, true);
+		const ids = [...doc.querySelectorAll('p')].map((p) => p.id);
+		expect(ids).toEqual(['advertnotes']);
+	});
+
+	test('elements containing mainContent are never removed', () => {
+		const doc = parseDocument(`<!doctype html><html><body>
+			<div class="content"><main><p>content</p></main></div>
+		</body></html>`);
+		const main = doc.querySelector('main')!;
+		removeBySelector(doc, false, true, true, main);
+		expect(doc.querySelector('main p')!.textContent).toBe('content');
+	});
+
+	test('records diagnostics through the removal sink with step and reason', () => {
+		const doc = parseDocument(`<!doctype html><html><body><main><p>content</p></main>
+			<nav>menu</nav>
+			<div class="related-posts">more</div>
+		</body></html>`);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeBySelector(doc, false, true, true, doc.querySelector('main'), sink);
+		const events = sink.snapshot().map((event) => ({ step: event.step, selector: event.selector, reason: event.reason }));
+		expect(events).toContainEqual({ step: 'removeBySelector', selector: 'exact', reason: 'exact selector match' });
+		expect(events.some((event) => event.step === 'removeBySelector' && typeof event.reason === 'string' && event.reason.startsWith('partial match:'))).toBe(true);
+	});
+
+	test('sink is optional and disabled sink stays lazy', () => {
+		const doc = parseDocument(`<!doctype html><html><body><main><p>x</p></main><nav>y</nav></body></html>`);
+		expect(() => removeBySelector(doc, false, true, false, doc.querySelector('main'), undefined)).not.toThrow();
+		expect(doc.querySelector('nav')).toBeNull();
+	});
+
+	test('button with media is unwrapped by extracting the media', () => {
+		const doc = parseDocument(`<!doctype html><html><body><main>
+			<p><button class="advert"><svg></svg><img src="a.png" alt="pic"></button></p>
+		</main></body></html>`);
+		removeBySelector(doc, false, false, true);
+		expect(doc.querySelector('button')).toBeNull();
+		expect(doc.querySelector('img')!.getAttribute('alt')).toBe('pic');
+	});
+});

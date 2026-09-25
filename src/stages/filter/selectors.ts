@@ -1,3 +1,11 @@
+/**
+ * RFC-6201 Story C — selector-based clutter removal, filter-stage owned.
+ *
+ * Moved verbatim from `src/removals/selectors.ts` (deleted, no forwarder).
+ * The filter port wires canonical inputs only: same step key, option gates
+ * (removeExactSelectors / removePartialSelectors), profile order and
+ * diagnostics. Dependencies point inward to shared constants/utils only.
+ */
 import {
 	EXACT_SELECTORS_JOINED,
 	HIDDEN_EXACT_SELECTOR,
@@ -7,10 +15,10 @@ import {
 	PARTIAL_SELECTORS_ANCHORED_REGEX,
 	TEST_ATTRIBUTES_SELECTOR,
 	FOOTNOTE_LIST_SELECTORS
-} from '../constants';
-import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
-import { logDebug } from '../utils';
-import { getClassName, hasResponsiveShowClass } from '../utils/dom';
+} from '../../constants';
+import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
+import { logDebug } from '../../utils';
+import { getClassName, hasResponsiveShowClass } from '../../utils/dom';
 
 export function removeBySelector(doc: Document, debug: boolean, removeExact: boolean = true, removePartial: boolean = true, mainContent?: Element | null, sink?: RemovalDiagnosticsSink, skipHiddenExactSelectors: boolean = false) {
 	const startTime = Date.now();

@@ -62,7 +62,7 @@ import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { resolveRelativeUrls } from './normalize/urls';
 import { removeSmallImages } from '../removals/small-images';
 import { removeHiddenElements } from './filter/hidden';
-import { removeBySelector } from '../removals/selectors';
+import { removeBySelector } from './filter/selectors';
 import { removeByContentPattern, removeEyebrowLabel } from '../removals/content-patterns';
 import { recoverMetadataBlockFamily } from './recover/metadata-block';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
