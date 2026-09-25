@@ -58,7 +58,7 @@ import { recoverCalloutFamily } from './recover/callouts';
 import { adoptExternalFootnotes, recoverFootnoteFamily } from './recover/footnotes';
 import { deduplicateMediaImages, removeCoverImage } from './normalize/media-resources';
 import { normalizeContent } from './normalize/pipeline';
-import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
+import { sanitizeStageContent } from './export/sanitize-content';
 import { resolveRelativeUrls } from './normalize/urls';
 import { removeSmallImages } from './filter/small-images';
 import { removeHiddenElements } from './filter/hidden';
@@ -441,14 +441,12 @@ export function createStagePorts(
 			// Neutralizing an unsafe root strips the selector's id/class.
 			const debugSelector = host.debug ? getElementSelector(mainContent, host.doc) : '';
 
-			// Strip dangerous elements and URI attributes from the final output.
-			// Runs unconditionally — the pipeline steps above are all optional, so
-			// this is the only guaranteed sanitization boundary on this path.
-			// Safe to mutate: mainContent belongs to the clone, not the live document.
-			const unsafeContentRoot = stripUnsafeElements(mainContent as HTMLElement);
-
-			// Never serialize an unsafe root, even after neutralization.
-			const content = unsafeContentRoot ? '' : mainContent.outerHTML;
+			// RFC-6201 Story C increment: the sanitize/serialize sequence
+			// (dangerous element/attribute stripping plus the never-serialize-an-
+			// unsafe-root gate) is owned by the export-stage module
+			// src/stages/export/sanitize-content.ts; this adapter only wires the
+			// canonical export contract.
+			const content = sanitizeStageContent(mainContent as HTMLElement);
 			const endTime = Date.now();
 			const canonical: CanonicalStageExport = {
 				contentHtml: content,

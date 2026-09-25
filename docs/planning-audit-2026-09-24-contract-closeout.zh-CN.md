@@ -1,6 +1,6 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
-> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解与 find/recover/filter 阶段边界收口的最新批次事实，提交范围截至当前工作树；全量回归证据更新为 240 个测试文件 / 1904 个测试）。本次只收口文档规划命运分类与事实漂移，不改变任何代码、测试或历史快照事实。
+> 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter 阶段边界与 export sanitize/serialize 边界收口的最新批次事实，提交范围截至当前工作树；全量回归收集为 241 个测试文件 / 1912 个测试，其中 1911 个通过，1 个 release-drill 确定性断言仍待独立治理）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。
 
@@ -133,7 +133,7 @@ public adapter / CLI / website
 
 ```text
 npm run typecheck
-npm test  # 240 个测试文件 / 1904 个测试全部通过（2026-09-25 核对，含会话拆解、find/recover/filter 阶段边界与 normalize obsolete-element 收口增量）
+npm test  # 241 个测试文件 / 1912 个测试收集；当前 1911 通过，release-drill 确定性断言待独立治理（2026-09-25 核对，含会话拆解、find/recover/filter/export 阶段边界与 normalize obsolete-element 收口增量）
 ```
 
 - **extractor registry 结构边界已收口（RFC-6201 Story B/D registry structural boundary 增量，本轮完成；不改变 `in-progress` 状态）**：`src/sources/contracts.ts` 新增 source-owned 结构契约 `SourceExtractor` / `SourceExtractorConstructor`（闭集成员 canExtract/canExtractAsync/prefersAsync/extract/extractAsync/constructor.name），当时的 `src/sources/extractor-runner.ts`（现 `src/sources/execution.ts`，提交 7b26364）的 `ExtractorHandle` 改为该契约的类型别名（不再重复定义接口）；`src/extractor-registry.ts` 不再 import `BaseExtractor`/`ExtractorOptions`，注册、查找与谓词类型全部改用 source 结构契约，行为、注册顺序、错误语义与构造参数完全不变，具体 extractor 仍通过 `BaseExtractor` 实现该结构；`src/extractors/_base.ts` 的 `ExtractorOptions` 改为 `SourceExtractorOptions` 的受控类型引用。fail-closed 证据 `tests/contract/rfc-6201-registry-structural-contract.test.ts`（锁定 registry 零 `_base`/`BaseExtractor` 引用、结构契约闭集成员、runner/provider 不暴露 `BaseExtractor`）。（后续事实：`BaseExtractor`/`_base.ts` 本体及全部 concrete extractor 迁移已在后续批次完成并删除，见漂移清单；ExtractionSession、五阶段 ports 与 normalize 算法仍属剩余范围。）
