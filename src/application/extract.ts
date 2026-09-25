@@ -25,7 +25,7 @@ import type { DefuddleOptions } from '../types';
 import {
 	runAsyncExtractor,
 	runPreferredAsyncExtractor
-} from '../sources/extractor-runner';
+} from '../sources/execution';
 import {
 	ATTEMPT_POLICY_RULES,
 	acceptAttempt,

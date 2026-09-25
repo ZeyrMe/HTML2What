@@ -1,12 +1,12 @@
 /**
- * Source-local extractor registry provider.
+ * Source-owned extractor registry provider.
  *
  * This is the single module inside `src/sources` that owns the concrete
- * concrete `ExtractorRegistry` dependency (`src/extractor-registry.ts`, and
- * transitively every concrete site extractor it registers). The generic
- * extractor runner contracts/runners in `./extractor-runner` consume only
- * this provider's stable forwarding surface; they must not import the
- * concrete registry directly (enforced by a static boundary test).
+ * `ExtractorRegistry` dependency (`src/extractor-registry.ts`, and
+ * transitively every concrete site extractor it registers). The extractor
+ * execution contracts/runners in `./execution` consume only this
+ * provider's stable forwarding surface; they must not import the concrete
+ * registry directly (enforced by a static boundary test).
  *
  * Every forwarder dereferences the registry static method at call time, so
  * tests that `vi.spyOn(ExtractorRegistry, 'findExtractor' | ...) keep
@@ -15,16 +15,16 @@
 
 import { ExtractorRegistry } from '../extractor-registry';
 import type { SourceExtractorOptions } from './contracts';
-import type { ExtractorHandle } from './extractor-runner';
+import type { ExtractorHandle } from './execution';
 
 /**
- * Stable lookup surface over the concrete legacy registry.
+ * Stable lookup surface over the concrete extractor registry.
  *
- * `extractor-runner` programs against this shape (and its default
- * instance below) only; swapping in an injected registry for tests or a
- * future replacement is a matter of supplying another implementation.
+ * `execution` programs against this shape (and its default instance below)
+ * only; swapping in an injected registry for tests or a future replacement
+ * is a matter of supplying another implementation.
  */
-export interface LegacyExtractorRegistryProvider {
+export interface SourceExtractorRegistryProvider {
 	findExtractor(
 		document: Document,
 		url: string,
@@ -45,8 +45,8 @@ export interface LegacyExtractorRegistryProvider {
 	): ExtractorHandle | null;
 }
 
-/** Default provider backed by the concrete legacy `ExtractorRegistry`. */
-export const extractorRegistryProvider: LegacyExtractorRegistryProvider = {
+/** Default provider backed by the concrete `ExtractorRegistry`. */
+export const sourceExtractorRegistryProvider: SourceExtractorRegistryProvider = {
 	findExtractor(document, url, schemaOrgData, options) {
 		return ExtractorRegistry.findExtractor(document, url, schemaOrgData, options);
 	},

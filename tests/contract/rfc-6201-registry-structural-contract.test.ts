@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import type { ExtractorHandle } from '../../src/sources/extractor-runner';
+import type { ExtractorHandle } from '../../src/sources/execution';
 import type { SourceExtractor } from '../../src/sources/contracts';
 
 /**
@@ -22,7 +22,7 @@ import type { SourceExtractor } from '../../src/sources/contracts';
 
 const REGISTRY_PATH = fileURLToPath(new URL('../../src/extractor-registry.ts', import.meta.url));
 const CONTRACTS_PATH = fileURLToPath(new URL('../../src/sources/contracts.ts', import.meta.url));
-const RUNNER_PATH = fileURLToPath(new URL('../../src/sources/extractor-runner.ts', import.meta.url));
+const RUNNER_PATH = fileURLToPath(new URL('../../src/sources/execution.ts', import.meta.url));
 const PROVIDER_PATH = fileURLToPath(new URL('../../src/sources/extractor-registry-provider.ts', import.meta.url));
 
 describe('RFC-6201 registry structural boundary', () => {

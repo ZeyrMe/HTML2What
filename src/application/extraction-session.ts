@@ -27,7 +27,7 @@ import {
 	runSyncExtractor,
 	type SourceExtractorOptions,
 	type ExtractorRunner
-} from '../sources/extractor-runner';
+} from '../sources/execution';
 import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
 import { buildCanonicalExtractorOutput } from '../stages/canonical-extractor-output';
 import { serializeFallbackBody } from '../stages/normalize/fallback-body';
