@@ -52,6 +52,13 @@ describe('RFC-6201 Story C — normalize bare-span unwrap boundary contract', ()
 		expect(offenders).toEqual([]);
 	});
 
+	test('fail-closed: bare-span removal uses explicit local recursion instead of a root selector scan', () => {
+		const source = readFileSync(spansPath, 'utf8');
+		expect(source).not.toContain("querySelectorAll('span')).reverse()");
+		expect(source).toContain('childNodes');
+		expect(source).toMatch(/function\s+collect|const\s+collect/);
+	});
+
 	test('fail-closed: standardizeContent passes debug explicitly, step name and order unchanged', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		expect(source).toContain(
@@ -78,6 +85,15 @@ describe('RFC-6201 Story C — normalize bare-span unwrap boundary contract', ()
 		unwrapBareSpans(root);
 		expect(root.querySelector('span')).toBeNull();
 		expect(root.querySelector('p')!.textContent).toBe('abc');
+	});
+
+	test('behavior: the injected root itself is preserved', () => {
+		const document = parseDocument('<span id="root">root<span>child</span></span>');
+		const root = document.getElementById('root')!;
+		unwrapBareSpans(root);
+		expect(root.isConnected).toBe(true);
+		expect(root.tagName.toLowerCase()).toBe('span');
+		expect(root.textContent).toBe('rootchild');
 	});
 
 	test('behavior: nested bare spans collapse in one pass', () => {

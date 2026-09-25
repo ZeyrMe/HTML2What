@@ -117,28 +117,39 @@ function unwrapInPlace(el: Element): void {
  * RFC-6201 Story C — unwrap attribute-less spans in place.
  *
  * Migrated verbatim from `src/standardize.ts`; only the module-level `_debug`
- * flag was replaced by an explicit `debug` parameter at the move. Processing is
- * reverse document order so nested bare spans collapse in a single pass, and
+ * flag was replaced by an explicit `debug` parameter at the move. Traversal is
+ * a local postorder walk (descendants only, deepest first) so nested bare
+ * spans collapse in a single pass without a global `querySelectorAll`, and
  * `element.normalize()` merges the adjacent text nodes left behind.
  */
 export function unwrapBareSpans(element: Element, debug: boolean = false): void {
-	// Process deepest spans first so nested bare spans collapse in one pass
-	const spans = Array.from(element.querySelectorAll('span')).reverse();
 	let unwrappedCount = 0;
 
-	for (const span of spans) {
-		if (!span.parentNode) continue;
-		if (span.attributes.length > 0) continue;
-
-		const parent = span.parentNode;
-		if (!parent) continue;
+	// Postorder (deepest-first) over descendants only; the root itself is never
+	// inspected or removed, so callers may pass an ancestor <span> safely.
+	const collect = (node: Element): void => {
+		for (const child of Array.from(node.childNodes)) {
+			if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
+				collect(child as Element);
+			}
+		}
+		if (node.localName !== 'span') return;
+		if (node.attributes.length > 0) return;
+		const parent = node.parentNode;
+		if (!parent) return; // detached guard
 
 		// Replace span with its children
-		while (span.firstChild) {
-			parent.insertBefore(span.firstChild, span);
+		while (node.firstChild) {
+			parent.insertBefore(node.firstChild, node);
 		}
-		span.remove();
+		node.remove();
 		unwrappedCount++;
+	};
+
+	for (const child of Array.from(element.childNodes)) {
+		if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
+			collect(child as Element);
+		}
 	}
 
 	// Merge adjacent text nodes left behind in one pass
