@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { flattenWrapperElements } from '../../src/stages/normalize/flatten';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
 const flattenPath = join(srcRoot, 'stages/normalize/flatten.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -21,10 +21,10 @@ function listSrcFiles(dir: string): string[] {
 describe('RFC-6201 Story C — normalize wrapper-flatten boundary contract', () => {
 	test('fail-closed: function ownership lives in the flatten module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/stage.ts still defines the function body').not.toContain(
 			'function flattenWrapperElements'
 		);
-		expect(standardizeSource, 'normalize/pipeline.ts still defines the helper bodies').not.toContain(
+		expect(standardizeSource, 'normalize/stage.ts still defines the helper bodies').not.toContain(
 			'function hasDirectInlineContent'
 		);
 		expect(standardizeSource).not.toMatch(/const (shouldPreserveElement|isWrapperElement|processElement|processTopLevelElements|processRemainingElements|finalCleanup)\s*=/);

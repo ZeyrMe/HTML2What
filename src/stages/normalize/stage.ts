@@ -3,18 +3,18 @@
  *
  * This module owns the complete normalize-step orchestration sequence that
  * used to live inline in the `normalize` port (src/stages/ports.ts): content
- * standardization (the legacy algorithm body remains in the sibling
- * `pipeline.ts` — `normalizeContent`), relative-URL resolution, media image
- * deduplication, and cover/hero image removal with the cover-image upgrade
- * commit back onto the bridge. The bodies are moved verbatim — same order,
- * same profileStep keys (`normalizeContent`, `resolveRelativeUrls`), same
- * sourceDoc-vs-doc split, same effective URL, same media resource bridge
- * read, same cover-image commit semantics.
+ * standardization (`normalizeContent`, below), relative-URL resolution,
+ * media image deduplication, and cover/hero image removal with the
+ * cover-image upgrade commit back onto the bridge. The bodies are moved
+ * verbatim — same order, same profileStep keys (`normalizeContent`,
+ * `resolveRelativeUrls`), same sourceDoc-vs-doc split, same effective URL,
+ * same media resource bridge read, same cover-image commit semantics.
  *
- * Naming note: this is the stage-owned port wiring. The sibling
- * `pipeline.ts` keeps the legacy normalize algorithm orchestration
- * (`normalizeContent` / `normalizeExtractorOutput`) and is not to be
- * confused with this module's step sequence.
+ * RFC-6201 batch: the legacy `pipeline.ts` module that previously held
+ * `normalizeContent` was dissolved; its step sequence, profiling wrapper,
+ * debug/non-debug branches, and step names moved into this module verbatim
+ * (same steps, same order, same debug/profile semantics, same output). No
+ * compatibility alias, re-export, or second implementation remains.
  *
  * Module constraints:
  * - Depends only on normalize-stage sibling modules, canonical stage input
@@ -31,8 +31,72 @@ import type {
 } from '../canonical-input';
 import type { ResourceInput } from '../../profile/resources';
 import { deduplicateMediaImages, removeCoverImage } from './media-resources';
-import { normalizeContent } from './pipeline';
 import { resolveRelativeUrls } from './urls';
+import { removePermalinkAnchors, removeTrailingHeadings, standardizeHeadingTitles } from './headings';
+import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './cleanup';
+import { removeEmptyLines, standardizeSpaces } from './whitespace';
+import { replaceCustomElements } from './custom-elements';
+import { unwrapLayoutTables, standardizeTables } from './tables';
+import { convertDataAsSpans, convertBlockSpans, unwrapBareSpans, standardizeDropCaps } from './spans';
+import { stripUnwantedAttributes } from './attributes';
+import { resolveSvgColors } from './svg';
+import { flattenWrapperElements } from './flatten';
+import { removeObsoleteElements } from './obsolete-elements';
+import { unwrapSpecialLinks } from './links';
+import { logDebug } from '../../utils';
+import { standardizeElements } from './elements';
+
+export function normalizeContent(element: Element, metadata: { readonly title: string }, doc: Document, debug: boolean = false, subProfile?: Record<string, number>): void {
+	const step = subProfile
+		? <T>(name: string, fn: () => T): T => {
+			const t = performance.now();
+			const r = fn();
+			subProfile[name] = (subProfile[name] ?? 0) + Math.round(performance.now() - t);
+			return r;
+		}
+		: <T>(_: string, fn: () => T): T => fn();
+
+	step('standardizeDropCaps', () => standardizeDropCaps(element, debug));
+	step('standardizeSpaces', () => standardizeSpaces(element));
+	step('removeHtmlComments', () => removeHtmlComments(element, debug));
+	step('standardizeHeadings', () => standardizeHeadingTitles(element, metadata.title, doc));
+	step('standardizeElements', () => standardizeElements(element, doc, debug, subProfile));
+	// RFC-6201 batch: the legacy table branches (empty-table removal,
+	// single-column layout-table unwrap) moved out of the
+	// `standardizeElements` body into the table boundary; they still run
+	// at the same relative point — after the element rules and before
+	// resolveSvgColors. The later `unwrapLayoutTables` step below is a
+	// distinct, later unwrap and is preserved unchanged.
+	step('standardizeTables', () => standardizeTables(element, doc, debug));
+	step('resolveSvgColors', () => resolveSvgColors(element, doc));
+
+	if (!debug) {
+		step('replaceCustomElements', () => replaceCustomElements(element, doc, debug));
+		step('convertDataAsSpans', () => convertDataAsSpans(element, doc, debug));
+		step('convertBlockSpans', () => convertBlockSpans(element, doc, debug));
+		step('unwrapLayoutTables', () => unwrapLayoutTables(element, debug));
+		step('flattenWrapperElements[1]', () => flattenWrapperElements(element, doc, debug));
+		step('removePermalinkAnchors', () => removePermalinkAnchors(element));
+		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
+		step('unwrapBareSpans', () => unwrapBareSpans(element, debug));
+
+		step('unwrapSpecialLinks', () => unwrapSpecialLinks(element, doc));
+
+		step('removeObsoleteElements', () => removeObsoleteElements(element));
+		step('removeEmptyElements', () => removeEmptyElements(element, debug));
+		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
+		step('removeOrphanedDividers[1]', () => removeOrphanedDividers(element));
+		step('flattenWrapperElements[2]', () => flattenWrapperElements(element, doc, debug));
+		step('removeOrphanedDividers[2]', () => removeOrphanedDividers(element));
+		step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
+		step('removeEmptyLines', () => removeEmptyLines(element, doc, debug));
+	} else {
+		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
+		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
+		step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
+		logDebug(debug, 'Debug mode: Skipping div flattening to preserve structure');
+	}
+}
 
 /**
  * Minimal structural host view the normalize sequence needs. `effectiveUrl`

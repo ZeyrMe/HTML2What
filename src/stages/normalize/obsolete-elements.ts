@@ -2,7 +2,8 @@
  * RFC-6201 Story C — normalize-stage obsolete-element removal.
  *
  * `removeObsoleteElements` migrated verbatim from the inline step of the
- * normalize orchestration pipeline (`src/stages/normalize/pipeline.ts`):
+ * normalize orchestration sequence (`src/stages/normalize/stage.ts` —
+ * `normalizeContent`):
  * remove plugin/applet embeds (`object`, `embed`, `applet`) that have no
  * lossless representation in any exporter format. The selector, DOM
  * operation, and call timing are unchanged — only the module ownership

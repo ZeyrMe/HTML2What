@@ -204,7 +204,6 @@ describe('RFC-6201 normalize-stage pipeline boundary', () => {
 			'resolveRelativeUrls(',
 			'deduplicateMediaImages(',
 			'removeCoverImage(',
-			"from './normalize/pipeline'",
 			"from './normalize/urls'",
 			"from './normalize/media-resources'"
 		]) {

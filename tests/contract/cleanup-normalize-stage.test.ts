@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { removeHtmlComments, removeOrphanedDividers } from '../../src/stages/normalize/cleanup';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
 const footnotesPath = join(srcRoot, 'stages/normalize/footnotes.ts');
 const cleanupPath = join(srcRoot, 'stages/normalize/cleanup.ts');
 
@@ -20,9 +20,9 @@ function listSrcFiles(dir: string): string[] {
 }
 
 describe('RFC-6201 Story C — normalize cleanup boundary contract', () => {
-	test('fail-closed: normalize/pipeline.ts no longer defines removeOrphanedDividers', () => {
+	test('fail-closed: normalize/stage.ts no longer defines removeOrphanedDividers', () => {
 		const source = readFileSync(standardizePath, 'utf8');
-		expect(source, 'normalize/pipeline.ts still defines the function body').not.toContain(
+		expect(source, 'normalize/stage.ts still defines the function body').not.toContain(
 			'function removeOrphanedDividers'
 		);
 		expect(source).toContain("from './cleanup'");
@@ -81,9 +81,9 @@ describe('RFC-6201 Story C — normalize cleanup boundary contract', () => {
 		expect(root.innerHTML).toBe('<p>A</p><hr><p>B</p>');
 	});
 
-	test('fail-closed: normalize/pipeline.ts no longer defines removeHtmlComments', () => {
+	test('fail-closed: normalize/stage.ts no longer defines removeHtmlComments', () => {
 		const source = readFileSync(standardizePath, 'utf8');
-		expect(source, 'normalize/pipeline.ts still defines the function body').not.toContain(
+		expect(source, 'normalize/stage.ts still defines the function body').not.toContain(
 			'function removeHtmlComments'
 		);
 		expect(source).toContain("step('removeHtmlComments'");

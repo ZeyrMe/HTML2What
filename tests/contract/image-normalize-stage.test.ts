@@ -64,7 +64,7 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 	});
 
 	test('wiring: the pipeline keeps image rules out of orchestration', () => {
-		const standardizeSource = readFileSync(join(srcRoot, 'stages/normalize/pipeline.ts'), 'utf8');
+		const standardizeSource = readFileSync(join(srcRoot, 'stages/normalize/stage.ts'), 'utf8');
 		const elementsSource = readFileSync(join(srcRoot, 'stages/normalize/elements.ts'), 'utf8');
 		expect(elementsSource).toContain("imageRules");
 		expect(standardizeSource).not.toContain('elements/images');

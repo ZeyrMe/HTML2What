@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { unwrapBareSpans } from '../../src/stages/normalize/spans';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
 const spansPath = join(srcRoot, 'stages/normalize/spans.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -25,7 +25,7 @@ describe('RFC-6201 Story C — normalize bare-span unwrap boundary contract', ()
 
 	test('fail-closed: function ownership lives in the spans module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/stage.ts still defines the function body').not.toContain(
 			'function unwrapBareSpans'
 		);
 		expect(standardizeSource).toContain("} from './spans'");

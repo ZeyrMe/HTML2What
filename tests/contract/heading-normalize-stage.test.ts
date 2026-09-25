@@ -97,8 +97,8 @@ describe('RFC-6201 P6.1 — heading normalize-stage contract', () => {
 		expect(isPermalinkAnchor(q('e'))).toBe(false);
 	});
 
-	test('fail-closed: normalize/pipeline.ts no longer defines standardizeHeadings locally', () => {
-		const standardizeSource = readFileSync(join(srcRoot, 'stages/normalize/pipeline.ts'), 'utf8');
+	test('fail-closed: normalize/stage.ts no longer defines standardizeHeadings locally', () => {
+		const standardizeSource = readFileSync(join(srcRoot, 'stages/normalize/stage.ts'), 'utf8');
 		expect(standardizeSource).not.toMatch(/function\s+standardizeHeadings\b/);
 		expect(standardizeSource).toContain("standardizeHeadingTitles(element, metadata.title, doc)");
 	});
@@ -139,7 +139,7 @@ describe('RFC-6201 P6.1 — heading normalize-stage contract', () => {
 	});
 
 	test('ports: the pipeline imports from the normalize stage boundary', () => {
-		const standardizeSource = readFileSync(join(srcRoot, 'stages/normalize/pipeline.ts'), 'utf8');
+		const standardizeSource = readFileSync(join(srcRoot, 'stages/normalize/stage.ts'), 'utf8');
 		expect(standardizeSource).toContain("'./headings'");
 		expect(standardizeSource).not.toContain('elements/headings');
 	});

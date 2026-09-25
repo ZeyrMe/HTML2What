@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { replaceCustomElements } from '../../src/stages/normalize/custom-elements';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
 const modulePath = join(srcRoot, 'stages/normalize/custom-elements.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -25,7 +25,7 @@ describe('RFC-6201 Story C — normalize custom-elements boundary contract', () 
 
 	test('fail-closed: function ownership lives in the custom-elements module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/stage.ts still defines the function body').not.toContain(
 			'function replaceCustomElements'
 		);
 		expect(standardizeSource).toContain(

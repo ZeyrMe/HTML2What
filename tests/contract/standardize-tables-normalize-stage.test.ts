@@ -3,10 +3,10 @@ import { join } from 'path';
 import { describe, expect, test, vi, afterEach } from 'vitest';
 import { parseDocument } from '../helpers';
 import { standardizeTables } from '../../src/stages/normalize/tables';
-import { normalizeContent } from '../../src/stages/normalize/pipeline';
+import { normalizeContent } from '../../src/stages/normalize/stage';
 
 const srcRoot = join(__dirname, '../../src');
-const pipelinePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const pipelinePath = join(srcRoot, 'stages/normalize/stage.ts');
 const elementsPath = join(srcRoot, 'stages/normalize/elements.ts');
 const tablesPath = join(srcRoot, 'stages/normalize/tables.ts');
 

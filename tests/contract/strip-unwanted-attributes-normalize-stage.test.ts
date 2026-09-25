@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { stripUnwantedAttributes } from '../../src/stages/normalize/attributes';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
 const extractorOutputPath = join(srcRoot, 'stages/normalize/extractor-output.ts');
 const attributesPath = join(srcRoot, 'stages/normalize/attributes.ts');
 
@@ -26,10 +26,10 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 
 	test('fail-closed: function and helper ownership lives in the attributes module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/stage.ts still defines the function body').not.toContain(
 			'function stripUnwantedAttributes'
 		);
-		expect(standardizeSource, 'normalize/pipeline.ts still defines the helper body').not.toContain(
+		expect(standardizeSource, 'normalize/stage.ts still defines the helper body').not.toContain(
 			'function filterExtractorClasses'
 		);
 		expect(standardizeSource).toContain(

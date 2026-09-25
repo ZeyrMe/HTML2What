@@ -6,7 +6,7 @@ import { serializeHTML } from '../../src/utils/dom';
 import { removeEmptyLines } from '../../src/stages/normalize/whitespace';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
 const whitespacePath = join(srcRoot, 'stages/normalize/whitespace.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -31,9 +31,9 @@ afterEach(() => {
 });
 
 describe('RFC-6201 Story C — removeEmptyLines normalize boundary contract', () => {
-	test('fail-closed: normalize/pipeline.ts no longer defines removeEmptyLines or its helpers', () => {
+	test('fail-closed: normalize/stage.ts no longer defines removeEmptyLines or its helpers', () => {
 		const source = readFileSync(standardizePath, 'utf8');
-		expect(source, 'normalize/pipeline.ts still defines the function body').not.toContain(
+		expect(source, 'normalize/stage.ts still defines the function body').not.toContain(
 			'function removeEmptyLines'
 		);
 		expect(source).not.toContain('function moveWhitespaceOutside');

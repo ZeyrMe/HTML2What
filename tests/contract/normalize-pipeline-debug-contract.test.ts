@@ -3,9 +3,9 @@ import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import { normalizeExtractorOutput } from '../../src/stages/normalize/extractor-output';
-import { normalizeContent } from '../../src/stages/normalize/pipeline';
+import { normalizeContent } from '../../src/stages/normalize/stage';
 
-const pipelinePath = join(__dirname, '../../src/stages/normalize/pipeline.ts');
+const pipelinePath = join(__dirname, '../../src/stages/normalize/stage.ts');
 
 describe('RFC-6201 Story C/D — normalize pipeline explicit-debug contract', () => {
 	test('fail-closed: pipeline source has no module-level _debug state', () => {

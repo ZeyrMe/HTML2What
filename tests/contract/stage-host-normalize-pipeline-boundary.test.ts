@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import type { PipelineAttemptInput, StageHost } from '../../src/stages/ports';
 import { normalizeExtractorOutput } from '../../src/stages/normalize/extractor-output';
-import { normalizeContent } from '../../src/stages/normalize/pipeline';
+import { normalizeContent } from '../../src/stages/normalize/stage';
 import { parseDocument } from '../helpers';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
-const pipelinePath = `${repoRoot}/src/stages/normalize/pipeline.ts`;
+const pipelinePath = `${repoRoot}/src/stages/normalize/stage.ts`;
 const extractorOutputPath = `${repoRoot}/src/stages/normalize/extractor-output.ts`;
 const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
 const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
@@ -57,7 +57,7 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		expect(scan(`${repoRoot}/src`)).toEqual([]);
 	});
 
-	test('ownership: normalize/pipeline and extractor-output own separate entry points', () => {
+	test('ownership: normalize/stage and extractor-output own separate entry points', () => {
 		expect(typeof normalizeContent).toBe('function');
 		expect(typeof normalizeExtractorOutput).toBe('function');
 		const source = readFileSync(pipelinePath, 'utf8');
@@ -76,7 +76,13 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		const specifiers = [...source.matchAll(/from\s+'([^']+)'/g)].map(match => match[1]);
 		expect(specifiers.length).toBeGreaterThan(0);
 		for (const specifier of specifiers as string[]) {
-			expect(specifier.startsWith('./') || specifier === '../../utils', `outward import ${specifier}`).toBe(true);
+			expect(
+				specifier.startsWith('./') ||
+				specifier === '../canonical-input' ||
+				specifier === '../../profile/resources' ||
+				specifier === '../../utils',
+				`outward import ${specifier}`
+			).toBe(true);
 		}
 	});
 
@@ -122,9 +128,9 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		expect(source).not.toContain('host.standardizeContent');
 		expect(source).not.toContain("profileStep('standardizeContent'");
 		expect(source).not.toMatch(/from\s+'\.\.\/standardize'/);
-		// The helper owns the pipeline call: live source-doc argument, debug
-		// flag, and sub-profile accumulator.
-		expect(stageSource).toMatch(/import\s*\{\s*normalizeContent\s*\}\s*from\s*'\.\/pipeline'/);
+		// The stage owns the content sequence directly: live source-doc argument,
+		// debug flag, and sub-profile accumulator.
+		expect(stageSource).toContain('export function normalizeContent');
 		expect(stageSource).toContain("input.profileStep('normalizeContent'");
 		expect(stageSource).toContain('input.host.sourceDoc');
 		expect(stageSource).toContain('input.host.debug');

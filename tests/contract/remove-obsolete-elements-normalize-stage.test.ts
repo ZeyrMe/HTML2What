@@ -3,10 +3,10 @@ import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import { removeObsoleteElements } from '../../src/stages/normalize/obsolete-elements';
-import { normalizeContent } from '../../src/stages/normalize/pipeline';
+import { normalizeContent } from '../../src/stages/normalize/stage';
 
 const srcRoot = join(__dirname, '../../src');
-const pipelinePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const pipelinePath = join(srcRoot, 'stages/normalize/stage.ts');
 const obsoletePath = join(srcRoot, 'stages/normalize/obsolete-elements.ts');
 
 function listSrcFiles(dir: string): string[] {
@@ -20,7 +20,7 @@ function listSrcFiles(dir: string): string[] {
 }
 
 describe('RFC-6201 Story C — obsolete-element removal normalize-stage boundary contract', () => {
-	test('fail-closed: normalize/pipeline.ts no longer defines the removal inline', () => {
+	test('fail-closed: normalize/stage.ts no longer defines the removal inline', () => {
 		const source = readFileSync(pipelinePath, 'utf8');
 		expect(source, 'pipeline still inlines the obsolete-element selector').not.toContain(
 			'object, embed, applet'

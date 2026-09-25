@@ -5,7 +5,7 @@ import { parseDocument } from '../helpers';
 import { removeEmptyElements } from '../../src/stages/normalize/cleanup';
 
 const srcRoot = join(__dirname, '../../src');
-const standardizePath = join(srcRoot, 'stages/normalize/pipeline.ts');
+const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
 const extractorOutputPath = join(srcRoot, 'stages/normalize/extractor-output.ts');
 const cleanupPath = join(srcRoot, 'stages/normalize/cleanup.ts');
 
@@ -26,7 +26,7 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 
 	test('fail-closed: function ownership lives in the cleanup module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource, 'normalize/pipeline.ts still defines the function body').not.toContain(
+		expect(standardizeSource, 'normalize/stage.ts still defines the function body').not.toContain(
 			'function removeEmptyElements'
 		);
 		expect(standardizeSource).toContain(
