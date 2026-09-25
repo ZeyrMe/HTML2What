@@ -29,7 +29,27 @@ import { mathRecoverHandler } from '../../handlers/math/recover-handler';
 import { wrapRawLatexDelimiters } from './raw-latex';
 import { StandardDomAdapter } from './standard-dom-adapter';
 
-// ---------------------------------------------------------------------------
+/**
+ * Document-order snapshot of every descendant element of `root` (root
+ * itself excluded), collected by local `childNodes` recursion instead of
+ * a whole-tree `querySelectorAll('*')` scan. Order matches
+ * `querySelectorAll` (pre-order, depth-first).
+ */
+function descendantElements(root: Element): Element[] {
+	const out: Element[] = [];
+	const visit = (parent: Element): void => {
+		for (const child of Array.from(parent.childNodes)) {
+			if (child.nodeType === 1 /* ELEMENT_NODE */) {
+				const el = child as Element;
+				out.push(el);
+				visit(el);
+			}
+		}
+	};
+	visit(root);
+	return out;
+}
+
 // Recovery pass
 // ---------------------------------------------------------------------------
 
@@ -61,11 +81,12 @@ export function recoverMathFamily(root: Element, doc: Document): MathRecoverySta
 	const adapter = new StandardDomAdapter(doc);
 	const context: HandlerContext = { adapter, params: {}, sourceUrl: null };
 
-	// `querySelectorAll('*')` excludes the root itself, so seed the walk with
-	// the root: a working-content root that is itself a math/img candidate
-	// (e.g. a content element that *is* the sole formula container) must be
-	// handed to the handler too.
-	const candidates: Element[] = [root, ...Array.from(root.querySelectorAll('*'))];
+	// `querySelectorAll('*')` semantics kept without the whole-tree selector
+	// scan: a local childNodes recursion collects descendants in document
+	// order, root excluded, then the root is seeded first — a working-content
+	// root that is itself a math/img candidate (e.g. a content element that
+	// *is* the sole formula container) must be handed to the handler too.
+	const candidates: Element[] = [root, ...descendantElements(root)];
 	let processedCount = 0;
 
 	for (const candidate of candidates) {
@@ -108,14 +129,17 @@ export function recoverMathFamily(root: Element, doc: Document): MathRecoverySta
  */
 function collapseLatexmlEquationTables(root: Element, doc: Document): number {
 	let collapsed = 0;
-	const equationTables = Array.from(
-		root.querySelectorAll(
-			'table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'
-		)
+	const equationTables = descendantElements(root).filter(el =>
+		el.tagName === 'TABLE' &&
+		(el.classList.contains('ltx_equation') ||
+			el.classList.contains('ltx_eqn_table') ||
+			el.classList.contains('ltx_equationgroup'))
 	);
 	for (const table of equationTables) {
 		if (!table.parentNode) continue;
-		const markers = Array.from(table.querySelectorAll('[data-defuddle-math="recovered"]'));
+		const markers = descendantElements(table).filter(
+			el => el.getAttribute('data-defuddle-math') === 'recovered'
+		);
 		if (markers.length === 0) continue;
 		const fragment = doc.createDocumentFragment();
 		for (const marker of markers) fragment.appendChild(marker);

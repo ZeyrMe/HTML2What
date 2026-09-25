@@ -51,9 +51,10 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		// re-own it.
 		expect(elementsSource).not.toContain('ltx_equationgroup');
 		const recoverMathSource = readFileSync(join(srcRoot, 'stages/recover/math.ts'), 'utf8');
-		expect(recoverMathSource).toContain(
-			"'table.ltx_equation, table.ltx_eqn_table, table.ltx_equationgroup'"
-		);
+		expect(recoverMathSource).toContain('function descendantElements');
+		expect(recoverMathSource).toContain("el.tagName === 'TABLE'");
+		expect(recoverMathSource).toContain("el.classList.contains('ltx_equation')");
+		expect(recoverMathSource).not.toMatch(/\.\s*querySelectorAll\s*\(/);
 
 		// RFC-6201 batch: the LaTeXML `ltx_note_outer` removal and `ltx_ref`
 		// unwrap moved to the footnote family (src/stages/recover/footnotes.ts);
