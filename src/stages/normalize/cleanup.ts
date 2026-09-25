@@ -37,54 +37,62 @@ export function removeHtmlComments(element: Element, debug: boolean = false): vo
 /**
  * RFC-6201 Story C — normalize-stage divider cleanup.
  *
- * Trims leading/trailing `<hr>` elements and collapses
- * consecutive `<hr>` elements.
+ * Stage-native pass: collapses consecutive `<hr>` elements separated only by
+ * whitespace text into a single divider within the root and every descendant
+ * element, then trims leading/trailing `<hr>` elements from the passed root
+ * only. Nested elements are never trimmed just for starting/ending with an
+ * `<hr>` themselves.
  */
 export function removeOrphanedDividers(element: Element): void {
-	// Remove leading <hr> elements (skipping whitespace text nodes)
-	while (true) {
-		let node = element.firstChild;
-		while (node && isTextNode(node) && !(node.textContent || '').trim()) {
-			node = node.nextSibling;
-		}
-		if (node && isElement(node) && (node as Element).tagName.toLowerCase() === 'hr') {
-			(node as Element).remove();
-		} else {
-			break;
-		}
-	}
+	const isDivider = (node: Node | null): boolean =>
+		!!node && isElement(node) && (node as Element).tagName.toLowerCase() === 'hr';
 
-	// Remove trailing <hr> elements (skipping whitespace text nodes)
-	while (true) {
-		let node = element.lastChild;
-		while (node && isTextNode(node) && !(node.textContent || '').trim()) {
-			node = node.previousSibling;
-		}
-		if (node && isElement(node) && (node as Element).tagName.toLowerCase() === 'hr') {
-			(node as Element).remove();
-		} else {
-			break;
-		}
-	}
+	const isBlankText = (node: Node): boolean =>
+		isTextNode(node) && !(node.textContent || '').trim();
 
-	// Collapse consecutive <hr> elements (skipping whitespace text nodes between them)
-	for (const hr of element.querySelectorAll('hr')) {
-		if (!hr.parentNode) continue;
-		let node: Node | null = hr.nextSibling;
-		while (node) {
-			if (isTextNode(node) && !(node.textContent || '').trim()) {
-				node = node.nextSibling;
-				continue;
+	// Collapse divider runs: within each element, remove any <hr> that is
+	// preceded (ignoring whitespace text) by another <hr> in the same parent.
+	const collapseDividerRuns = (owner: Element): void => {
+		const children = Array.from(owner.childNodes);
+		let seenDivider = false;
+		for (const child of children) {
+			if (isDivider(child)) {
+				if (seenDivider) {
+					child.remove();
+					continue;
+				}
+				seenDivider = true;
+			} else if (!isBlankText(child)) {
+				seenDivider = false;
 			}
-			if (isElement(node) && (node as Element).tagName === 'HR') {
-				const next = node.nextSibling;
-				(node as Element).remove();
-				node = next;
-				continue;
-			}
-			break;
 		}
-	}
+	};
+
+	const walk = (owner: Element): void => {
+		collapseDividerRuns(owner);
+		const children = owner.children;
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			if (!child || child.tagName.toLowerCase() === 'hr') continue;
+			walk(child);
+		}
+	};
+
+	// Trim leading/trailing <hr> elements of the passed root only. Nested
+	// block elements are never removed merely for starting/ending with an <hr>.
+	const trimRootEdges = (): void => {
+		let first: Node | null = element.firstChild;
+		while (first && isBlankText(first)) first = first.nextSibling;
+		if (first && isDivider(first)) first.parentNode?.removeChild(first);
+
+		let last: Node | null = element.lastChild;
+		while (last && isBlankText(last)) last = last.previousSibling;
+		if (last && isDivider(last)) last.parentNode?.removeChild(last);
+	};
+
+	walk(element);
+	trimRootEdges();
+	trimRootEdges();
 }
 
 /**

@@ -52,6 +52,12 @@ describe('RFC-6201 Story C — normalize cleanup boundary contract', () => {
 		expect(typeof removeOrphanedDividers).toBe('function');
 	});
 
+	test('fail-closed: divider cleanup no longer uses the legacy repeated-query loops', () => {
+		const cleanupSource = readFileSync(cleanupPath, 'utf8');
+		expect(cleanupSource).not.toContain('while (true)');
+		expect(cleanupSource).not.toContain("element.querySelectorAll('hr')");
+	});
+
 	test('behavior: leading and trailing <hr> elements are removed', () => {
 		const document = parseDocument(
 			'<div id="root">\n\t<hr><p>Before</p><hr>  <p>After</p>  <hr>\n</div>'
@@ -79,6 +85,26 @@ describe('RFC-6201 Story C — normalize cleanup boundary contract', () => {
 		removeOrphanedDividers(root);
 		expect(root.querySelectorAll('hr').length).toBe(1);
 		expect(root.innerHTML).toBe('<p>A</p><hr><p>B</p>');
+	});
+
+	test('behavior: nested edge dividers are preserved while nested runs collapse', () => {
+		const document = parseDocument(
+			'<div id="root"><section><hr><p>Nested</p><hr> \n <hr></section><p>After</p></div>'
+		);
+		const root = document.getElementById('root')!;
+		removeOrphanedDividers(root);
+		const section = root.querySelector('section')!;
+		expect(section.querySelectorAll('hr').length).toBe(2);
+		expect(section.innerHTML.trim()).toBe('<hr><p>Nested</p><hr>');
+	});
+
+	test('behavior: multiple root-edge divider runs are fully trimmed', () => {
+		const document = parseDocument(
+			'<div id="root"><hr> <hr> <hr><p>Body</p><hr> <hr></div>'
+		);
+		const root = document.getElementById('root')!;
+		removeOrphanedDividers(root);
+		expect(root.innerHTML.trim()).toBe('<p>Body</p>');
 	});
 
 	test('fail-closed: normalize/stage.ts no longer defines removeHtmlComments', () => {
