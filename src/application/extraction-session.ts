@@ -33,6 +33,7 @@ import {
 } from '../constants';
 import { normalizeExtractorOutput } from '../stages/normalize/pipeline';
 import { resolveRelativeUrls } from '../stages/normalize/urls';
+import { serializeFallbackBody } from '../stages/normalize/fallback-body';
 import { getElementSelector } from '../stages/find/locate';
 import { findElementBySchemaText } from '../stages/find/schema';
 import { findSmallImages } from '../removals/small-images';
@@ -402,7 +403,7 @@ export class ExtractionSession {
 			return orchestrated.output.payload.value;
 		} catch (error) {
 			console.error('Defuddle', 'Error processing document:', error);
-			const errorContent = this._serializeFallbackBody();
+			const errorContent = serializeFallbackBody(this.doc, this.options.url);
 			const endTime = Date.now();
 			const canonicalError = buildErrorCanonicalExport(
 				errorContent,
@@ -523,21 +524,6 @@ export class ExtractionSession {
 	// ---------------------------------------------------------------------------
 
 	/**
-	 * Serialize the body for the fallback/error paths, where extraction found
-	 * no content and we return the whole body. Sanitizes a CLONE so the
-	 * caller's live document is never mutated — stripping elements from the
-	 * live page (e.g. its <style> blocks) would destroy its layout. The normal
-	 * extraction pipeline already removes script/style/etc. via EXACT_SELECTORS,
-	 * so only these raw-body paths need to sanitize here.
-	 */
-	_serializeFallbackBody(): string {
-		if (!this.doc.body) return '';
-		const safeBody = this.doc.body.cloneNode(true) as HTMLElement;
-		stripUnsafeElements(safeBody);
-		return this.resolveContentUrls(serializeHTML(safeBody));
-	}
-
-	/**
 	 * Rename non-standard HTML attributes to their canonical lowercase forms.
 	 * React SSR outputs camelCase attributes like "srcSet" that some DOM
 	 * parsers (e.g. linkedom) preserve verbatim instead of lowercasing.
@@ -579,19 +565,6 @@ export class ExtractionSession {
 
 		if (!best || bestWords < 30) return undefined;
 		return getElementSelector(best, this.doc);
-	}
-
-	/**
-	 * Resolve relative URLs in an HTML string
-	 */
-	private resolveContentUrls(html: string): string {
-		const baseUrl = this.options.url || this.doc.URL;
-		if (!baseUrl) return html;
-
-		const container = this.doc.createElement('div');
-		container.appendChild(parseHTML(this.doc, html));
-		resolveRelativeUrls(container, this.doc, baseUrl);
-		return serializeHTML(container);
 	}
 
 	private _extractSchemaOrgData(doc: Document): unknown[] {
@@ -666,7 +639,7 @@ export class ExtractionSession {
 	 * never need to know the old response shape.
 	 */
 	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport {
-		const fallbackContent = this._serializeFallbackBody();
+		const fallbackContent = serializeFallbackBody(this.doc, this.options.url);
 		const result: CanonicalStageExport = {
 			contentHtml: fallbackContent,
 			metadata: {

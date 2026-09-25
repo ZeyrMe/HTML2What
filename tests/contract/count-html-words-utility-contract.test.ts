@@ -48,7 +48,6 @@ type ExpectedStageHostKeys =
 	| 'context'
 	| 'options'
 	| '_log'
-	| '_serializeFallbackBody'
 	| 'buildBodyFallbackCanonical'
 	| 'withExtractorStageCanonical';
 type StageHostSurfaceUnchanged = [StageHostKeySet] extends [ExpectedStageHostKeys]
@@ -188,7 +187,6 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 			'context',
 			'options',
 			'_log(',
-			'_serializeFallbackBody(',
 			'buildBodyFallbackCanonical(',
 			'withExtractorStageCanonical(',
 		];

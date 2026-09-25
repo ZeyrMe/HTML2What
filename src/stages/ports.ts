@@ -140,7 +140,6 @@ export interface StageHost {
 	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 
 	_log(...args: unknown[]): void;
-	_serializeFallbackBody(): string;
 	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport;
 	withExtractorStageCanonical(result: CanonicalStageExport, stage: ExtractorMetadataMerge): CanonicalStageExport;
 }
