@@ -68,6 +68,7 @@ import { removeMetadataBlock } from '../removals/metadata-block';
 import { aggregateRemovalSnapshot, createDiagnosticAggregator } from '../diagnostics/aggregate';
 import { ContentScorer } from '../removals/scoring';
 import { countHtmlWords } from '../utils';
+import { buildCanonicalFallback } from './canonical-fallback';
 
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from './canonical-extractor-merge';
 
@@ -131,7 +132,6 @@ export interface StageHost {
 	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 
 	_log(...args: unknown[]): void;
-	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport;
 }
 
 /**
@@ -450,7 +450,16 @@ export function createStagePorts(
 			if (!mainContent) {
 				// Nothing was located: emit the canonical fallback payload.
 				return createExportedOutput(
-					{ format: 'canonical-stage', value: host.buildBodyFallbackCanonical(input) },
+					{
+						format: 'canonical-stage',
+						value: buildCanonicalFallback({
+							doc: host.doc,
+							effectiveUrl: host.options.url,
+							metadata: input.metadata,
+							startTime: input.startTime,
+							extractorStage: input.extractorStage,
+						}),
+					},
 					previous
 				);
 			}
@@ -506,7 +515,16 @@ export function createStagePorts(
 		// sanitized-body fallback result instead. (Legacy never skips.)
 		skip: (previous) =>
 			createExportedOutput(
-				{ format: 'canonical-stage', value: host.buildBodyFallbackCanonical(input) },
+				{
+					format: 'canonical-stage',
+					value: buildCanonicalFallback({
+						doc: host.doc,
+						effectiveUrl: host.options.url,
+						metadata: input.metadata,
+						startTime: input.startTime,
+						extractorStage: input.extractorStage,
+					}),
+				},
 				previous
 			)
 	};

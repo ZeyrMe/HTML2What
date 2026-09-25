@@ -633,33 +633,6 @@ export class ExtractionSession {
 		return decodeHTMLEntities(this.doc, text);
 	}
 
-	/**
-	 * Build the no-content fallback as a canonical stage payload. The legacy
-	 * response is projected only after the orchestrator returns, so stage ports
-	 * never need to know the old response shape.
-	 */
-	buildBodyFallbackCanonical(input: PipelineAttemptInput): CanonicalStageExport {
-		const fallbackContent = serializeFallbackBody(this.doc, this.options.url);
-		const result: CanonicalStageExport = {
-			contentHtml: fallbackContent,
-			metadata: {
-				title: input.metadata.title,
-				description: input.metadata.description,
-				author: input.metadata.author,
-				published: input.metadata.published,
-				site: input.metadata.site,
-				language: input.metadata.language,
-			},
-			observability: {
-				wordCount: countHtmlWords(fallbackContent),
-				parseMs: Math.round(Date.now() - input.startTime),
-			},
-		};
-		return input.extractorStage
-			? mergeExtractorStageCanonical(result, input.extractorStage)
-			: result;
-	}
-
 	_log(...args: unknown[]): void {
 		if (this.debug) {
 			console.log('Defuddle:', ...args);

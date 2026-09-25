@@ -16,8 +16,7 @@ const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
 // call the normalize-stage pipeline function directly).
 type _HostCapabilities = Pick<
 	StageHost,
-	| '_log'
-	| 'buildBodyFallbackCanonical'
+	'_log'
 >;
 const _hostCapabilities: _HostCapabilities | undefined = undefined;
 void _hostCapabilities;

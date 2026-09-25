@@ -47,8 +47,7 @@ type ExpectedStageHostKeys =
 	| 'sourceDoc'
 	| 'context'
 	| 'options'
-	| '_log'
-	| 'buildBodyFallbackCanonical';
+	| '_log';
 type StageHostSurfaceUnchanged = [StageHostKeySet] extends [ExpectedStageHostKeys]
 	? [ExpectedStageHostKeys] extends [StageHostKeySet]
 		? true
@@ -186,7 +185,6 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 			'context',
 			'options',
 			'_log(',
-			'buildBodyFallbackCanonical(',
 		];
 		for (const member of expectedMembers) {
 			expect(interfaceSource, `StageHost member ${member}`).toContain(member);
