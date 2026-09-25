@@ -11,13 +11,13 @@ import { hasBrowserLayout } from '../../utils';
  * RFC-6201 Story C — normalize-stage SVG color resolution.
  *
  * `resolveSvgColors` (with its SVG-fallback helpers `hasStyleProp`,
- * `applySvgFallbackStyles`, and `resolveTailwindClasses`) migrated verbatim
- * from `src/standardize.ts` as part of the normalize-stage boundary move.
- * Behavior, DOM operations, and the internal call order are unchanged; this
- * is a boundary migration, not an algorithm replacement. These helpers are
- * used only by the resolveSvgColors flow, so they stay private to this
- * module. No module-level debug state is involved: the moved code never
- * read `_debug`, and none was introduced.
+ * `applySvgFallbackStyles`, and `resolveTailwindClasses`) originated in
+ * `src/standardize.ts` and is now owned by the normalize stage. Its tree
+ * scans use explicit local traversal while preserving the established SVG
+ * behavior and call order. These helpers are used only by the
+ * `resolveSvgColors` flow, so they stay private to this module. No
+ * module-level debug state is involved: the moved code never read `_debug`,
+ * and none was introduced.
  */
 
 const LIGHT_DARK_RE = /light-dark\(\s*([^,]+?)\s*,\s*[^)]+?\)/g;
@@ -31,7 +31,7 @@ const SVG_COLOR_ATTRS = ['fill', 'stroke', 'color', 'stop-color', 'flood-color',
  * infers colors from variable names so SVGs remain legible outside the page.
  */
 export function resolveSvgColors(element: Element, doc: Document): void {
-	const svgs = element.querySelectorAll('svg');
+	const svgs = collectSvgRoots(element);
 	if (svgs.length === 0) return;
 
 	const defaultView = doc.defaultView;
@@ -90,10 +90,9 @@ export function resolveSvgColors(element: Element, doc: Document): void {
 		return 'currentColor';
 	};
 
-	for (const svg of Array.from(svgs)) {
+	for (const svg of svgs) {
 		const svgParent = svg.parentElement;
-		const allEls = [svg, ...Array.from(svg.querySelectorAll('*'))];
-		for (const el of allEls) {
+		visitSvgSubtree(svg, el => {
 			for (const attrName of SVG_COLOR_ATTRS) {
 				const val = el.getAttribute(attrName);
 				if (!val || (!val.includes('var(') && !val.includes('light-dark('))) continue;
@@ -106,7 +105,7 @@ export function resolveSvgColors(element: Element, doc: Document): void {
 				el.setAttribute('style', resolved);
 			}
 			resolveTailwindClasses(el);
-		}
+		});
 
 		applySvgFallbackStyles(svg);
 	}
@@ -115,7 +114,7 @@ export function resolveSvgColors(element: Element, doc: Document): void {
 const SVG_FILLED_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon']);
 const SVG_STROKE_TAGS = new Set(['line', 'polyline']);
 const SVG_TEXT_TAGS = new Set(['text', 'tspan']);
-const SVG_NON_RENDERED_ANCESTOR = 'defs, clipPath, mask, pattern, marker';
+const SVG_NON_RENDERED_TAGS = new Set(['defs', 'clippath', 'mask', 'pattern', 'marker']);
 const GRIDLINE_STROKE_OPACITY = '0.2';
 
 /** Check if an inline style attribute sets a specific CSS property. */
@@ -127,44 +126,90 @@ function hasStyleProp(el: Element, prop: string): boolean {
 }
 
 /**
+ * Local traversal helpers (RFC-6201 Story C).
+ *
+ * These replace root-wide selector scans (`querySelectorAll`, `closest`,
+ * `querySelector`) with explicit, root-scoped, document-order traversal of
+ * the element subtree. No selector queries against the document remain;
+ * matching is done locally on `tagName`.
+ */
+
+/** Match `el`'s tag against the non-rendered SVG ancestor set (defs/clipPath/mask/pattern/marker). */
+function isNonRenderedSvgTag(el: Element): boolean {
+	return el.tagName === 'clipPath' || SVG_NON_RENDERED_TAGS.has(el.tagName.toLowerCase());
+}
+
+/** Collect `<svg>` roots in document order within `root`'s subtree (root itself excluded, matching `querySelectorAll`). */
+function collectSvgRoots(root: Element): Element[] {
+	const found: Element[] = [];
+	forEachDescendantInDocOrder(root, el => {
+		if (el.tagName.toLowerCase() === 'svg') found.push(el);
+	});
+	return found;
+}
+
+/** Visit `root` and each descendant in document order. */
+function visitSvgSubtree(root: Element, visit: (el: Element) => void): void {
+	visit(root);
+	forEachDescendantInDocOrder(root, visit);
+}
+
+/** Depth-first, document-order traversal of `root`'s descendants (root itself not visited). */
+function forEachDescendantInDocOrder(root: Element, visit: (el: Element) => void): void {
+	const stack: Element[] = [];
+	pushChildrenReversed(root, stack);
+	while (stack.length > 0) {
+		const el = stack.pop();
+		if (!el) break;
+		visit(el);
+		pushChildrenReversed(el, stack);
+	}
+}
+
+/** Push `parent`'s children onto the stack in reverse order so pops yield document order. */
+function pushChildrenReversed(parent: Element, stack: Element[]): void {
+	const children = parent.children;
+	for (let i = children.length - 1; i >= 0; i--) {
+		const child = children.item(i);
+		if (child) stack.push(child);
+	}
+}
+
+/**
  * Apply fallback fill/stroke to SVG elements that have class attributes
  * but lost their CSS-based styling. Only triggers when at least one
  * filled shape element has a class but no fill — indicating CSS was lost.
  * Elements inside <defs>, <clipPath>, etc. are skipped.
  */
 function applySvgFallbackStyles(svg: Element): void {
-	if (svg.querySelector('style')) return;
+	if (svgSubtreeHasStyle(svg)) return;
 
-	const allEls = Array.from(svg.querySelectorAll('*'));
-
-	// Only apply fallbacks if at least one filled shape has a class but no
-	// fill — indicating CSS-based styling was lost.
 	let hasUnstyled = false;
-	for (const el of allEls) {
+	forEachSvgDescendant(svg, false, (el, nonRendered) => {
+		if (hasUnstyled) return;
 		const tag = el.tagName.toLowerCase();
-		if (!SVG_FILLED_TAGS.has(tag)) continue;
-		if (!el.getAttribute('class')) continue;
-		if (el.closest(SVG_NON_RENDERED_ANCESTOR)) continue;
-		if (el.hasAttribute('fill') || hasStyleProp(el, 'fill')) continue;
+		if (!SVG_FILLED_TAGS.has(tag)) return;
+		if (!el.getAttribute('class')) return;
+		if (nonRendered) return;
+		if (el.hasAttribute('fill') || hasStyleProp(el, 'fill')) return;
 		hasUnstyled = true;
-		break;
-	}
+	});
 	if (!hasUnstyled) return;
 
-	for (const el of allEls) {
+	forEachSvgDescendant(svg, false, (el, nonRendered) => {
 		const tag = el.tagName.toLowerCase();
 		const isFilled = SVG_FILLED_TAGS.has(tag);
 		const isStroke = SVG_STROKE_TAGS.has(tag);
 		const isText = SVG_TEXT_TAGS.has(tag);
-		if (!isFilled && !isStroke && !isText) continue;
-		if (!el.getAttribute('class')) continue;
-		if (el.closest(SVG_NON_RENDERED_ANCESTOR)) continue;
+		if (!isFilled && !isStroke && !isText) return;
+		if (!el.getAttribute('class')) return;
+		if (nonRendered) return;
 
 		if (isText) {
 			if (!el.hasAttribute('fill') && !hasStyleProp(el, 'fill')) {
 				el.setAttribute('fill', 'currentColor');
 			}
-			continue;
+			return;
 		}
 
 		const hasFill = el.hasAttribute('fill') && el.getAttribute('fill') !== 'none';
@@ -188,7 +233,33 @@ function applySvgFallbackStyles(svg: Element): void {
 				}
 			}
 		}
+	});
+}
+
+/**
+ * Traverse `svg`'s descendants in document order, tracking whether each
+ * element is inside (or is itself) a non-rendered ancestor
+ * (defs/clipPath/mask/pattern/marker) — the local equivalent of `closest`.
+ */
+function forEachSvgDescendant(
+	svg: Element,
+	nonRendered: boolean,
+	visit: (el: Element, nonRendered: boolean) => void
+): void {
+	for (const child of Array.from(svg.children)) {
+		const childNonRendered = nonRendered || isNonRenderedSvgTag(child);
+		visit(child, childNonRendered);
+		forEachSvgDescendant(child, childNonRendered, visit);
 	}
+}
+
+/** Local check whether any `<style>` element exists in the SVG subtree. */
+function svgSubtreeHasStyle(svg: Element): boolean {
+	let found = false;
+	forEachDescendantInDocOrder(svg, el => {
+		if (el.tagName.toLowerCase() === 'style') found = true;
+	});
+	return found;
 }
 
 function resolveTailwindClasses(el: Element): void {

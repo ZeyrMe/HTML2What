@@ -154,7 +154,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-26：`npm test` 独立通过 **264 个测试文件 / 2069 个测试**；media carrier、host-entry-unification、SourceFallbackPolicy、schema-org override 与 normalize URL resolution contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
+截至 2026-09-26：`npm test` 独立通过 **264 个测试文件 / 2073 个测试**；media carrier、host-entry-unification、SourceFallbackPolicy、schema-org override、normalize URL resolution 与 normalize SVG contract 已纳入基线。metadata-block、raw-latex、footnote、callout、math、media、code recover local-walk contract 与 trailing-heading contract 均已通过，`typecheck`、静态 lint、`release:check`、release drill 和 `git diff --check` 均通过。全量 JSDOM 仍有 9 个 pending 失败，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
@@ -162,7 +162,7 @@ export -> CanonicalStageExport / ExportResult
 | --- | --- | --- |
 | ExtractionSession 剩余 legacy policy | retry/fallback 仍需显式 policy contract | policy contract + session 零隐式兼容语义 |
 | 五阶段 residual DOM 算法 | find scoring fallback 已收紧并 fail closed；media、code、math、callout、footnote recover 的全树扫描已替换为局部遍历；recover 其余 family 及其他阶段算法仍是 legacy 实现 | stage contract + 行为矩阵 + 新 Profile golden |
-| normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal、trailing-heading collection、URL resolution family（urls.ts root-scoped 子树遍历 + `<base href>` 显式 document 先序遍历）已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
+| normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal、trailing-heading collection、URL resolution family（urls.ts root-scoped 子树遍历 + `<base href>` 显式 document 先序遍历）和 SVG family（svg.ts 的 root/descendant/style/non-rendered ancestor 局部遍历）已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
 | subscript/superscript 证据 | 代码路径存在但 fixture/golden/report 未闭合 | 专项 fixture、行为矩阵、capability report |
 | JSDOM 全量回归 | 当前仍有 9 个既有 DOM/fixture contract 失败（属性大小写、空元素/空行、sanitize root、scoring、两条 fixture）；本批 obsolete-element contract 在 JSDOM 下单独通过 | 先修复既有跨 DOM contract，再宣称 Node/JSDOM 双环境全绿 |

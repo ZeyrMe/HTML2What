@@ -86,6 +86,12 @@ describe('RFC-6201 Story C — normalize svg boundary contract (boundary migrati
 		expect(moduleSource).not.toMatch(/_debug\s*=/);
 	});
 
+	test('fail-closed: SVG traversal does not regress to selector or closest scans', () => {
+		const moduleSource = readFileSync(modulePath, 'utf8');
+		expect(moduleSource).not.toMatch(/querySelector(All)?\s*\(/);
+		expect(moduleSource).not.toMatch(/\.closest\s*\(/);
+	});
+
 	test('the module exports the real function', () => {
 		expect(typeof resolveSvgColors).toBe('function');
 	});
@@ -122,5 +128,51 @@ describe('RFC-6201 Story C — normalize svg boundary contract (boundary migrati
 		const rect = root.querySelector('rect')!;
 		expect(rect.getAttribute('fill')).toBe('rgba(239,68,68,0.5)');
 		expect(rect.hasAttribute('class')).toBe(false);
+	});
+
+	test('behavior: non-rendered SVG containers stay isolated while visible shapes receive fallback styles', () => {
+		const document = parseDocument(
+			'<div id="root"><svg>' +
+			'<defs><path class="shape" d="M0 0"/></defs>' +
+			'<clipPath><path class="shape" d="M0 0"/></clipPath>' +
+			'<mask><path class="shape" d="M0 0"/></mask>' +
+			'<pattern><path class="shape" d="M0 0"/></pattern>' +
+			'<marker><path class="shape" d="M0 0"/></marker>' +
+			'<path class="shape" d="M0 0"/>' +
+			'</svg></div>'
+		);
+		const root = document.getElementById('root')!;
+		resolveSvgColors(root, document);
+		const isolated = root.querySelectorAll('defs path, clipPath path, mask path, pattern path, marker path');
+		for (const path of Array.from(isolated)) {
+			expect(path.hasAttribute('fill')).toBe(false);
+			expect(path.hasAttribute('stroke')).toBe(false);
+		}
+		const visible = root.querySelector('svg > path')!;
+		expect(visible.getAttribute('fill')).toBe('none');
+		expect(visible.getAttribute('stroke')).toBe('currentColor');
+	});
+
+	test('behavior: a nested SVG style element preserves the existing fallback early return', () => {
+		const document = parseDocument(
+			'<div id="root"><svg><defs><style>.shape{fill:red}</style></defs><path class="shape" d="M0 0"/></svg></div>'
+		);
+		const root = document.getElementById('root')!;
+		resolveSvgColors(root, document);
+		const visible = root.querySelector('svg > path')!;
+		expect(visible.hasAttribute('fill')).toBe(false);
+		expect(visible.hasAttribute('stroke')).toBe(false);
+	});
+
+	test('behavior: traversal is scoped to the supplied root and does not touch sibling SVGs', () => {
+		const document = parseDocument(
+			'<div id="outside"><svg><rect fill="var(--color-amber-600)"/></svg></div>' +
+			'<div id="root"><svg><rect fill="var(--color-amber-600)"/></svg></div>'
+		);
+		const root = document.getElementById('root')!;
+		const outside = document.getElementById('outside')!;
+		resolveSvgColors(root, document);
+		expect(root.querySelector('rect')!.getAttribute('fill')).toBe('#d97706');
+		expect(outside.querySelector('rect')!.getAttribute('fill')).toBe('var(--color-amber-600)');
 	});
 });

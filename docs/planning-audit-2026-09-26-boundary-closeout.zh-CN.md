@@ -24,7 +24,8 @@
 - media carrier local-walk 批次已由主 Agent 在 Node/JSDOM 双环境独立验收：4 个相关文件、17 个测试通过，并已提交 `9b14684`。
 - schema.org fallback 执行契约已收口（提交 `795e540`）：审计确认无 session 决策/递归/状态泄漏，唯一残留漂移——`AttemptSummary.override` 误报冻结空 override——已由 DOM-free `SchemaOrgFallbackOutcome`（仅携带实际 `retryOverride`）修复，并由 `tests/contract/schema-org-fallback-host.test.ts` 与 `tests/contract/rfc-6201-canonical-attempt-policy.test.ts` 锁定。
 - normalize URL resolution family（`src/stages/normalize/urls.ts` 的 href/src/srcset/poster 收集与 `<base href>` 查找）已由 root-scoped 局部遍历替换 selector 扫描并提交 `3ae6a4e`，行为逐项保持，由 `tests/contract/normalize-url-resolution.test.ts`（14/14）锁定。
-- 当前 Node 全量回归基线为 `264 个测试文件 / 2069 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
+- normalize SVG family（`src/stages/normalize/svg.ts`）已将 SVG root、descendant、style 和 non-rendered ancestor 扫描改为显式局部遍历，保留 SVG/defs/clipPath/mask/pattern/marker 隔离和 fallback 行为，由 `tests/contract/resolve-svg-colors-normalize-stage.test.ts` Node/JSDOM 14/14 锁定。
+- 当前 Node 全量回归基线为 `264 个测试文件 / 2073 个测试全部通过`；release-drill 报告已重生成并独立验证 6/6。
 - `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
 
 ### 1.2 规划命运归档
@@ -111,7 +112,7 @@ input adapter / SourceDocument
 |---|---|---|---|
 | ExtractionSession retry/fallback policy | pending | synchronous attempt chain 已由 `AttemptPolicy` 固定，source async-first / zero-word fallback 已由 `SourceFallbackPolicy` 固定，schema.org fallback 已审计并收口 override 误报（提交 `795e540`）；session 内 document exchange 等剩余历史 policy 语义仍需 DOM-free contract | RFC-6201 Story B |
 | recover 其余 legacy 算法 | pending | 边界已迁移的 family 仍有算法本体/全树扫描未逐项替换 | RFC-6201 Story C，按 bounded context 分批 |
-| normalize 其余算法本体 | pending | 许多函数已 stage-owned；URL resolution family 已完成算法替换（`3ae6a4e`），其余仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
+| normalize 其余算法本体 | pending | 许多函数已 stage-owned；URL resolution family（`3ae6a4e`）与 SVG family 已完成算法替换，其余仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
 | legacy fixture/intermediate golden | pending | 旧 expected 不能直接当硬分叉基线，需新 Profile/exporter manifest | RFC-6201 Story D |
 | subscript/superscript | pending | 代码路径存在，但缺 fixture、行为矩阵和 capability report | RFC-6201 Story D |
 | JSDOM 全量 9 项失败 | pending | 跨 DOM 后端既有偏差，尚未定位并独立验收 | 单独缺陷批次；未完成前不能宣称双后端全绿 |
