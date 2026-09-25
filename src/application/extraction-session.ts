@@ -21,10 +21,11 @@ import { MetadataExtractor } from '../metadata';
 import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport } from './canonical-attempt-fallbacks';
+import { type ExtractionMetadataSnapshot } from './canonical-stage-metadata';
 import {
-	assembleCanonicalStageMetadata,
-	type ExtractionMetadataSnapshot
-} from './canonical-stage-metadata';
+	assembleCanonicalAttemptClone,
+	assembleCanonicalAttemptInput
+} from './canonical-attempt-assembly';
 import { recoverCanonicalAttemptError } from './canonical-error-recovery';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import { type SourceExtractorOptions } from '../sources/execution';
@@ -36,12 +37,15 @@ import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { routeSyncSourceExtraction } from './sync-source-recovery';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
 import { runOrchestrator } from '../core/pipeline/orchestrator';
-import { createStagePorts, type PipelineAttemptInput } from '../stages/ports';
+import { createStagePorts } from '../stages/ports';
 import { prepareDocument } from '../core/input/prepare/runner';
 import { createShadowDomPass } from '../core/input/prepare/shadow-dom';
 import { createStreamingSsrPass } from '../core/input/prepare/streaming-ssr';
 import { normalizeAttributeCasing } from '../core/input/prepare/attribute-casing';
-import { applyMobileStyles, evaluateMobileStyles, type MobileStyleChange } from '../core/input/prepare/mobile-styles';
+import {
+	evaluateMobileStyles,
+	type MobileStyleChange
+} from '../core/input/prepare/mobile-styles';
 import { removeImages } from '../core/input/prepare/remove-images';
 import { cloneDocument } from '../dom/clone-document';
 import { DefuddleCloneError, DefuddleInputError } from './errors';
@@ -332,27 +336,25 @@ export class ExtractionSession {
 			}
 			const smallImages = this._smallImages;
 
-			// Clone document. When profiling, fold in the entry ownership clone
-			// timed in begin() (RFC-2102 Story C) so `cloneDocument` reports the
-			// total cloning cost behind the returned result.
-			const clone = profileStep('cloneDocument', (): Document => {
-				const clonedDocument = this.doc.cloneNode(true) as Document;
-				// Merge adjacent text nodes that some DOM implementations (e.g. linkedom)
-				// create when parsing HTML entities like &#39;
-				clonedDocument.body?.normalize();
-				return clonedDocument;
+			// Clone document, apply the cached mobile styles, and assemble the
+			// closed pipeline input: the pure application helper
+			// (src/application/canonical-attempt-assembly.ts) performs the same
+			// steps in the same order with the same profileStep keys — the
+			// per-attempt clone folds the entry ownership clone timed in begin()
+			// (RFC-2102 Story C) into `cloneDocument` so the profile reports the
+			// total cloning cost. Shadow DOM flattening and streaming SSR
+			// resolution already ran once on the working document at begin()
+			// (prepareDocument); the per-attempt clone inherits those results, so
+			// per-retry preparation is skipped to avoid repeating it on every
+			// attempt.
+			const clone = assembleCanonicalAttemptClone({
+				getWorkingDocument: () => this.doc,
+				getEntryCloneMs: () => this._entryCloneMs,
+				getMobileStyles: () => mobileStyles,
+				profileStep,
+				getProfile: () => profile,
+				isProfiling: () => doProfile
 			});
-			if (doProfile) {
-				profile.cloneDocument = (profile.cloneDocument ?? 0) + this._entryCloneMs;
-			}
-
-			// Shadow DOM flattening and streaming SSR resolution already ran once
-			// on the working document at begin() (prepareDocument); the
-			// per-attempt clone inherits those results, so per-retry preparation
-			// is skipped to avoid repeating it on every attempt.
-
-			// Apply mobile styles to clone
-			profileStep('applyMobileStyles', () => applyMobileStyles(clone, mobileStyles));
 
 			// RFC-2202 Story B / RFC-2401 Story B: from here on, the five extraction
 			// steps (find/recover/filter/normalize/export) are
@@ -365,31 +367,37 @@ export class ExtractionSession {
 			// view; the internal metadata cache stays outside the canonical stage
 			// contract. RFC-6201 Story B: that view, the cover-image upgrade bridge
 			// and the historical in-place write-back (including across retries) are
-			// assembled by the pure application helper
-			// (src/application/canonical-stage-metadata.ts) and committed explicitly
+			// assembled by the pure application helpers
+			// (src/application/canonical-attempt-assembly.ts over
+			// src/application/canonical-stage-metadata.ts) and committed explicitly
 			// after the orchestrated attempt returns.
-			const stageMetadataAssembly = assembleCanonicalStageMetadata(metadata);
-			const input: PipelineAttemptInput = {
-				clone,
-				options,
-				metadata: stageMetadataAssembly.stageMetadata,
-				schemaOrgData,
-				smallImages,
-				removalSink,
-				profileStep,
-				profile,
-				doProfile,
-				startTime,
-				coverImage: stageMetadataAssembly.coverImage,
-				extractorStage,
-				mediaResourceBridge,
-				// RFC-6201 Story C: explicit log port — same behavior as the
-				// historical session `_log`, but the stage adapters no longer reach
-				// into the host. Delegates to the single `_log` implementation.
-				log: (...args: unknown[]) => this._log(...args)
-			};
-			const orchestrated = runOrchestrator(input, createStagePorts(this, input));
-			stageMetadataAssembly.commitCoverImageUpgrade();
+			const attemptInput = assembleCanonicalAttemptInput(
+				{
+					profileStep,
+					getProfile: () => profile,
+					isProfiling: () => doProfile,
+					getStartTime: () => startTime,
+					// RFC-6201 Story C: explicit log port — same behavior as the
+					// historical session `_log`, but the stage adapters no longer reach
+					// into the host. Delegates to the single `_log` implementation.
+					log: (...args: unknown[]) => this._log(...args),
+					getMetadata: () => metadata,
+					getSchemaOrgData: () => schemaOrgData
+				},
+				{
+					clone,
+					options,
+					smallImages,
+					removalSink,
+					extractorStage,
+					mediaResourceBridge
+				}
+			);
+			const orchestrated = runOrchestrator(
+				attemptInput.input,
+				createStagePorts(this, attemptInput.input)
+			);
+			attemptInput.commitCoverImageUpgrade();
 			return orchestrated.output.payload.value;
 		} catch (error) {
 			// RFC-6201: the canonical error fallback moved into the pure

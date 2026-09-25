@@ -254,7 +254,12 @@ describe('RFC-6201 input-preparation session routing (source lock)', () => {
 		const sessionSource = src(sessionPath);
 		expect(sessionSource).toMatch(/evaluateMobileStyles\(\s*this\.sourceDoc,\s*this\.debug\s*\)/);
 		expect(sessionSource).toMatch(/this\._mobileStyles\s*=\s*evaluateMobileStyles/);
-		expect(sessionSource).toMatch(/applyMobileStyles\(\s*clone,\s*mobileStyles\s*\)/);
+		// RFC-6201 Story B: the per-attempt application moved into the pure
+		// assembly helper; the session forwards the cached changes through the
+		// clone host (`getMobileStyles: () => mobileStyles`).
+		expect(sessionSource).toMatch(/getMobileStyles:\s*\(\)\s*=>\s*mobileStyles/);
+		const assemblySource = src('../../src/application/canonical-attempt-assembly.ts');
+		expect(assemblySource).toMatch(/applyMobileStyles\(\s*clone,\s*host\.getMobileStyles\(\)\s*\)/);
 	});
 
 	test('begin() normalizes attribute casing on the working document only', async () => {
