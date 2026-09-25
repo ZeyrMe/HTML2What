@@ -443,9 +443,40 @@ function containsImage(element: Element): boolean {
 		return true;
 	}
 	
-	// Check if element contains an image
-	const images = element.querySelectorAll('img, video, picture, source');
-	return images.length > 0;
+	// Check if element contains an image via local descendant traversal
+	// (childNodes DFS in document order, matching `querySelectorAll`
+	// semantics without touching the global DOM query API).
+	for (const descendant of collectDescendants(element)) {
+		if (isImageElement(descendant)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Collect all descendant elements in document order via childNodes DFS
+ */
+function collectDescendants(root: Element): Element[] {
+	const result: Element[] = [];
+	const walk = (nodes: NodeListOf<ChildNode>): void => {
+		for (let i = 0; i < nodes.length; i++) {
+			const node = nodes[i];
+			if (!node || !isElement(node)) continue;
+			result.push(node);
+			walk(node.childNodes);
+		}
+	};
+	walk(root.childNodes);
+	return result;
+}
+
+/**
+ * Filter descendant elements by tag name(s), preserving document order
+ */
+function findByTags(element: Element, tags: string[]): Element[] {
+	const tagSet = new Set(tags);
+	return collectDescendants(element).filter(desc => tagSet.has(desc.tagName.toLowerCase()));
 }
 
 /**
@@ -466,7 +497,7 @@ function findMainImage(element: Element): Element | null {
 	}
 	
 	// Look for picture elements first - they often contain the highest quality images
-	const pictureElements = element.querySelectorAll('picture');
+	const pictureElements = findByTags(element, ['picture']);
 	if (pictureElements.length > 0) {
 		// For picture elements, we want to return the picture itself
 		// so we can process all its sources
@@ -474,7 +505,7 @@ function findMainImage(element: Element): Element | null {
 	}
 	
 	// Look for img elements next, but skip placeholder images
-	const imgElements = element.querySelectorAll('img');
+	const imgElements = findByTags(element, ['img']);
 	const filteredImgElements = [];
 	
 	for (let i = 0; i < imgElements.length; i++) {
@@ -508,20 +539,20 @@ function findMainImage(element: Element): Element | null {
 	}
 	
 	// Look for video elements next
-	const videoElements = element.querySelectorAll('video');
+	const videoElements = findByTags(element, ['video']);
 	if (videoElements.length > 0) {
 		return videoElements[0] || null;
 	}
 	
 	// Look for any source elements as a last resort
-	const anySourceElements = element.querySelectorAll('source');
+	const anySourceElements = findByTags(element, ['source']);
 	if (anySourceElements.length > 0) {
 		return anySourceElements[0] || null;
 	}
 	
 	// If we still haven't found an image, try a more aggressive search
 	// This helps with deeply nested structures like Medium articles
-	const allImages = element.querySelectorAll('img, picture, source, video');
+	const allImages = findByTags(element, ['img', 'picture', 'source', 'video']);
 	if (allImages.length > 0) {
 		return allImages[0] || null;
 	}

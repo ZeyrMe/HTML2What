@@ -98,6 +98,20 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 		expect(executable).not.toMatch(/\.\s*querySelector(All)?\s*\(/);
 	});
 
+	test('fail-closed: image candidate helpers use local traversal', () => {
+		const source = readFileSync(join(srcRoot, 'stages/normalize/images.ts'), 'utf8');
+		const containsStart = source.indexOf('function containsImage(');
+		const findStart = source.indexOf('function findMainImage(');
+		const captionStart = source.indexOf('function findCaption(');
+		expect(containsStart).toBeGreaterThanOrEqual(0);
+		expect(findStart).toBeGreaterThan(containsStart);
+		expect(captionStart).toBeGreaterThan(findStart);
+		const helpers = stripComments(source.slice(containsStart, captionStart));
+		expect(helpers).toContain('childNodes');
+		expect(helpers).not.toMatch(/\.\s*querySelector(All)?\s*\(/);
+		expect(helpers).not.toMatch(/\.\s*closest\s*\(/);
+	});
+
 	test('behavior: isBase64Placeholder keeps the 133-byte base64 threshold', () => {
 		expect(isBase64Placeholder('data:image/gif;base64,AAAA')).toBe(true);
 		expect(isBase64Placeholder('data:image/png;base64,' + 'A'.repeat(132))).toBe(true);
@@ -183,5 +197,18 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 		expect(result.querySelector('figcaption')?.textContent?.trim()).toBe(
 			'The lighthouse at dawn, restored 1962'
 		);
+	});
+
+	test('behavior: complex image rule prefers the first nested picture before images', () => {
+		const document = parseDocument(
+			'<main><figure><div><picture><span><img src="https://example.com/hero.jpg"></span></picture>' +
+			'</div><img src="https://example.com/secondary.jpg"><figcaption>Hero image caption</figcaption></figure></main>'
+		);
+		const figure = document.querySelector('figure')!;
+		const rule = findImageRule('figure, p:has');
+		const result = rule.transform(figure, document);
+		expect(result.tagName.toLowerCase()).toBe('figure');
+		expect(result.querySelector('img')?.getAttribute('src')).toBe('https://example.com/hero.jpg');
+		expect(result.querySelector('figcaption')?.textContent?.trim()).toBe('Hero image caption');
 	});
 });
