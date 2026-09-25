@@ -61,6 +61,8 @@
 
 紧接的 image candidate helper 批次：同一模块的 `containsImage`/`findMainImage` 改为共享 `childNodes` DFS 与 tag 集合筛选，保留 root 自身识别、picture → img → video → source → fallback 优先级、占位图过滤、空 alt 规则与 document order；`findCaption` 和其他 image rules 未改。`image-normalize-stage` contract 在 Node/JSDOM 各 16/16，typecheck、五项 lint、release check/drill 通过；独立全量 Node 264 文件/2095 测试全部通过；JSDOM 2085 通过、1 跳过、同一组 9 项既有失败，无新增失败。Story C/D 与 P6.1 仍保持 `in-progress`。
 
+最新 image caption helper 批次：`findCaption` 的 figcaption、caption class/attribute、alt fallback、sibling caption 与文本节点扫描改为 root-scoped `childNodes` DFS；保留 root exclusion、document order、image self-skip、caption 去重和既有 fallback 优先级。新增 `image-normalize-stage` fail-closed contract；Node/JSDOM 定向测试各 17/17，typecheck、五项 lint、`release:check` 与 release drill 通过；独立全量 Node 264 文件/2096 测试全部通过；JSDOM 2086 通过、1 跳过、同一组 9 项既有失败，无新增失败。Story C/D 与 P6.1 仍保持 `in-progress`。
+
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 
 ## Story D：旧材料退役与最终基线

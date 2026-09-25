@@ -154,6 +154,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 紧接的 image candidate helper 批次将 `containsImage`/`findMainImage` 的后代 selector 扫描改为共享 `childNodes` DFS/tag-set 筛选，保留 root 自身识别、picture → img → video → source → fallback 优先级、占位图过滤、空 alt 规则和 document order；`findCaption`、其他 image rules 和公共 contract 未改。`image-normalize-stage` Node/JSDOM 各 16/16，typecheck、五项 lint、`release:check` 与 release drill 通过；全量 Node 264/2095 通过，JSDOM 2085 通过、1 跳过、同一组 9 项既有失败。剩余仍是 recover family、normalize residual algorithms、Profile/golden rebaseline、subscript/superscript 证据及 JSDOM 既有失败。
 
+最新 image caption helper 批次将 `findCaption` 的 figcaption、caption class/attribute、alt fallback、sibling caption 与文本节点扫描改为 root-scoped `childNodes` DFS；保留 root exclusion、document order、image self-skip、caption 去重和既有 fallback 优先级。新增 `image-normalize-stage` fail-closed contract，Node/JSDOM 各 17/17；typecheck、五项 lint、`release:check` 与 release drill 通过；全量 Node 264/2096 通过，JSDOM 2086 通过、1 跳过、同一组 9 项既有失败。该批未改变公共 contract；剩余仍是 recover family、normalize residual algorithms、Profile/golden rebaseline、subscript/superscript 证据及 JSDOM 既有失败。
+
 ### Story D：退役旧材料并切换最终基线
 
 状态：`in-progress`
@@ -171,7 +173,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 ## 5. 当前事实与未完成原因
 
-截至本批：独立全量 Node 回归为 **264 个测试文件 / 2093 个测试全部通过**；全量 JSDOM 为 **2083 通过、1 跳过、9 项既有失败**（属性大小写、sanitize unsafe-root、scoring threshold、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）。picture normalize 定向 contract 在 Node/JSDOM 各 14/14；typecheck、五项静态 lint、`release:check` 与 release drill 通过。全量 JSDOM 的 9 个 pending 失败仍未解决，不能宣称双后端全绿。
+截至本批：独立全量 Node 回归为 **264 个测试文件 / 2096 个测试全部通过**；全量 JSDOM 为 **2086 通过、1 跳过、9 项既有失败**（属性大小写、sanitize unsafe-root、scoring threshold、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）。image caption normalize 定向 contract 在 Node/JSDOM 各 17/17；typecheck、五项静态 lint、`release:check` 与 release drill 通过。全量 JSDOM 的 9 个 pending 失败仍未解决，不能宣称双后端全绿。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
