@@ -21,6 +21,10 @@ import { MetadataExtractor } from '../metadata';
 import { DefuddleOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport } from './canonical-attempt-fallbacks';
+import {
+	assembleCanonicalStageMetadata,
+	type ExtractionMetadataSnapshot
+} from './canonical-stage-metadata';
 import { recoverCanonicalAttemptError } from './canonical-error-recovery';
 import { mergeExtractorStageCanonical, type ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import { type SourceExtractorOptions } from '../sources/execution';
@@ -32,7 +36,6 @@ import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { routeSyncSourceExtraction } from './sync-source-recovery';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
 import { runOrchestrator } from '../core/pipeline/orchestrator';
-import type { CoverImageUpgradeBridge } from '../stages/canonical-input';
 import { createStagePorts, type PipelineAttemptInput } from '../stages/ports';
 import { prepareDocument } from '../core/input/prepare/runner';
 import { createShadowDomPass } from '../core/input/prepare/shadow-dom';
@@ -42,17 +45,6 @@ import { applyMobileStyles, evaluateMobileStyles, type MobileStyleChange } from 
 import { removeImages } from '../core/input/prepare/remove-images';
 import { cloneDocument } from '../dom/clone-document';
 import { DefuddleCloneError, DefuddleInputError } from './errors';
-
-/** Metadata fields retained by the session for canonical stage assembly. */
-interface ExtractionMetadataSnapshot {
-	title: string;
-	description: string;
-	author: string;
-	published: string;
-	site: string;
-	language: string;
-	image: string;
-}
 
 /** Pipeline defaults merged once at the context-creating entry (RFC-2101 Story C). */
 const DEFAULT_PARSE_OPTIONS: DefuddleOptions = {
@@ -371,24 +363,16 @@ export class ExtractionSession {
 			// only the sequencing is owned by the core orchestrator.
 			// RFC-6201 Story C: the stages consume a canonical, closed-set metadata
 			// view; the internal metadata cache stays outside the canonical stage
-			// contract. Cover-image upgrades are threaded through the mutable bridge
-			// and written back to the cached metadata below, preserving the
-			// historical in-place upgrade (including across retries).
-			const coverImage: CoverImageUpgradeBridge = {
-				current: metadata.image
-			};
+			// contract. RFC-6201 Story B: that view, the cover-image upgrade bridge
+			// and the historical in-place write-back (including across retries) are
+			// assembled by the pure application helper
+			// (src/application/canonical-stage-metadata.ts) and committed explicitly
+			// after the orchestrated attempt returns.
+			const stageMetadataAssembly = assembleCanonicalStageMetadata(metadata);
 			const input: PipelineAttemptInput = {
 				clone,
 				options,
-				metadata: {
-					title: metadata.title,
-					description: metadata.description,
-					author: metadata.author,
-					published: metadata.published,
-					site: metadata.site,
-					language: metadata.language,
-					image: metadata.image
-				},
+				metadata: stageMetadataAssembly.stageMetadata,
 				schemaOrgData,
 				smallImages,
 				removalSink,
@@ -396,7 +380,7 @@ export class ExtractionSession {
 				profile,
 				doProfile,
 				startTime,
-				coverImage,
+				coverImage: stageMetadataAssembly.coverImage,
 				extractorStage,
 				mediaResourceBridge,
 				// RFC-6201 Story C: explicit log port — same behavior as the
@@ -405,7 +389,7 @@ export class ExtractionSession {
 				log: (...args: unknown[]) => this._log(...args)
 			};
 			const orchestrated = runOrchestrator(input, createStagePorts(this, input));
-			metadata.image = coverImage.current;
+			stageMetadataAssembly.commitCoverImageUpgrade();
 			return orchestrated.output.payload.value;
 		} catch (error) {
 			// RFC-6201: the canonical error fallback moved into the pure
