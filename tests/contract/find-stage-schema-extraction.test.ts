@@ -168,7 +168,7 @@ describe('RFC-6201 schema extraction wiring locks', () => {
 	test('session routes through the extracted strategies (source lock)', () => {
 		const session = src('../../src/application/extraction-session.ts');
 		expect(session).toContain('extractSchemaOrgData({');
-		expect(session).toContain('decodeHtmlEntities: (text) => this._decodeHTMLEntities(text)');
+		expect(session).toContain("decodeHtmlEntities: (text) => decodeHTMLEntities(this.doc, text)");
 		expect(session).toContain('planSchemaOrgFallback(this.doc, schemaText)');
 		expect(session).not.toContain('_extractSchemaOrgData(');
 	});

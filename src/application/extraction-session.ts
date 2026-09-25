@@ -36,6 +36,7 @@ import { planSchemaOrgFallback } from '../stages/find/schema-fallback';
 import { findSmallImages } from '../removals/small-images';
 import { countHtmlWords } from '../utils';
 import { decodeHTMLEntities } from '../utils/dom';
+import { collectMetaTags } from './meta-tags';
 import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
 import { createRemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
@@ -178,7 +179,7 @@ export class ExtractionSession {
 		if (!this._schemaOrgExtracted) {
 			this._schemaOrgData = extractSchemaOrgData({
 				doc: this.doc,
-				decodeHtmlEntities: (text) => this._decodeHTMLEntities(text),
+				decodeHtmlEntities: (text) => decodeHTMLEntities(this.doc, text),
 				debug: this.debug
 			});
 			this._schemaOrgExtracted = true;
@@ -229,7 +230,7 @@ export class ExtractionSession {
 
 		// Cache meta tags and metadata across retries
 		if (!this._metaTags) {
-			this._metaTags = this._collectMetaTags();
+			this._metaTags = collectMetaTags(this.doc);
 		}
 		const pageMetaTags = this._metaTags;
 
@@ -482,7 +483,7 @@ export class ExtractionSession {
 			const execution = await runner(this.doc, url, schemaOrgData, extractorOpts);
 			if (!execution) return null;
 
-			const pageMetaTags = this._metaTags ?? this._collectMetaTags();
+			const pageMetaTags = this._metaTags ?? collectMetaTags(this.doc);
 			this._metaTags = pageMetaTags;
 			const metadata = this._metadata ?? MetadataExtractor.extract(this.doc, schemaOrgData, pageMetaTags, url);
 			this._metadata = metadata;
@@ -507,27 +508,6 @@ export class ExtractionSession {
 	// Bodies are verbatim relocations of the historical Defuddle private
 	// methods; the adapters call them exactly where the inline steps did.
 	// ---------------------------------------------------------------------------
-
-	private _collectMetaTags(): MetaTagItem[] {
-		const pageMetaTags: MetaTagItem[] = [];
-		this.doc.querySelectorAll('meta').forEach((meta) => {
-			const name = meta.getAttribute('name');
-			const property = meta.getAttribute('property');
-			let content = meta.getAttribute('content');
-			if (content) {
-				pageMetaTags.push({
-					name,
-					property,
-					content: this._decodeHTMLEntities(content)
-				});
-			}
-		});
-		return pageMetaTags;
-	}
-
-	private _decodeHTMLEntities(text: string): string {
-		return decodeHTMLEntities(this.doc, text);
-	}
 
 	_log(...args: unknown[]): void {
 		if (this.debug) {
