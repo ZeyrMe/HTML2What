@@ -4,7 +4,9 @@
  * This module owns the two legacy `standardize.ts` orchestration functions,
  * moved here verbatim when the legacy standardize orchestration shell was
  * deleted (same steps, same order, same debug/profile semantics, same
- * output). No compatibility alias remains for the old names or the old file.
+ * output; the module-level implicit debug flag was removed and the explicit
+ * `debug` parameter is now the only debug state). No compatibility alias
+ * remains for the old names or the old file.
  *
  * Module constraints: the pipeline depends only inward — on its sibling
  * normalize-stage modules and `src/utils` — and never imports anything
@@ -26,9 +28,6 @@ import { unwrapSpecialLinks } from './links';
 import { logDebug } from '../../utils';
 import { standardizeElements } from './elements';
 
-// Module-level debug flag, set by normalizeContent for child functions
-let _debug = false;
-
 /**
  * Cleanup pass for HTML built by a site extractor.
  *
@@ -44,8 +43,6 @@ let _debug = false;
  * that "which steps, and in what order" stays with the module that owns them.
  */
 export function normalizeExtractorOutput(element: Element, debug: boolean = false): void {
-	_debug = debug;
-
 	stripUnwantedAttributes(element, debug, true);
 	// normalizeContent likewise skips this in debug mode, to keep the structure
 	// inspectable.
@@ -54,8 +51,6 @@ export function normalizeExtractorOutput(element: Element, debug: boolean = fals
 }
 
 export function normalizeContent(element: Element, metadata: { readonly title: string }, doc: Document, debug: boolean = false, subProfile?: Record<string, number>): void {
-	_debug = debug;
-
 	const step = subProfile
 		? <T>(name: string, fn: () => T): T => {
 			const t = performance.now();
@@ -103,6 +98,6 @@ export function normalizeContent(element: Element, metadata: { readonly title: s
 		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
 		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
 		step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
-		logDebug(_debug, 'Debug mode: Skipping div flattening to preserve structure');
+		logDebug(debug, 'Debug mode: Skipping div flattening to preserve structure');
 	}
 }
