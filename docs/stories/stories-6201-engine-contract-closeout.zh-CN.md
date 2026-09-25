@@ -49,7 +49,7 @@
 3. 逐个替换 legacy 算法本体，补齐行为矩阵、Profile validator、exporter capability 和 golden；
 4. 删除重复 helper、反向依赖和无生产消费者的 facade。
 
-当前已完成：canonical stage input/export、find/filter/recover/normalize/export 的若干编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts`、`src/stages/normalize/pipeline.ts` 与旧 `src/stages/normalize/index.ts` facade 均已删除，normalize 编排唯一归属 `src/stages/normalize/stage.ts`；本轮删除 `build-content.ts` 的 legacy Markdown token 保护/还原族，九个受影响 canonical fixture 已按新 Profile 行为重基线，并由 `tests/contract/hard-fork-no-legacy-tokens.test.ts` fail-closed 锁定；find scoring fallback 现在复用显式 `minScore=50`，低质量候选结构化返回 `null`，由 `tests/contract/find-stage-locate.test.ts` 锁定；`removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements` 与 `replaceCustomElements` 已改为 stage-native 局部遍历，分别由 normalize contract 锁定行为和旧实现退役。未完成：recover 其余 family、normalize 其他算法本体和 ports residual DOM 语义。
+当前已完成：canonical stage input/export、find/filter/recover/normalize/export 的若干编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts`、`src/stages/normalize/pipeline.ts` 与旧 `src/stages/normalize/index.ts` facade 均已删除，normalize 编排唯一归属 `src/stages/normalize/stage.ts`；本轮删除 `build-content.ts` 的 legacy Markdown token 保护/还原族，九个受影响 canonical fixture 已按新 Profile 行为重基线，并由 `tests/contract/hard-fork-no-legacy-tokens.test.ts` fail-closed 锁定；find scoring fallback 现在复用显式 `minScore=50`，低质量候选结构化返回 `null`，由 `tests/contract/find-stage-locate.test.ts` 锁定；`removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements` 与 `removeObsoleteElements` 已改为 stage-native 局部遍历，分别由 normalize contract 锁定行为和旧实现退役。未完成：recover 其余 family、normalize 其他算法本体和 ports residual DOM 语义。
 
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 
@@ -70,6 +70,7 @@
 - normalize attribute algorithm evidence：`stripUnwantedAttributes` 已改为 root-first 的显式 `walkElements` 局部递归，保留 SVG early-return、normal/debug 白名单、extractor class 与 `data-defuddle` 语义；`tests/contract/strip-unwanted-attributes-normalize-stage.test.ts` 锁定无全树属性扫描，本批通过 15/15 定向 contract。
 - normalize flatten algorithm evidence：`flattenWrapperElements` 的 remaining/final block collection 已改为 deepest-first/postorder 与 document-order/preorder 两个局部递归收集器；`tests/contract/flatten-wrappers-normalize-stage.test.ts` 锁定无全树 block selector 扫描，本批通过 13/13 定向 contract。
 - normalize special-link algorithm evidence：`unwrapSpecialLinks` 的 code/javascript/real-href/hash 四段规则已改用每阶段重收集的 `collectDescendantAnchors`，保留 code ancestor、direct-child heading 和 `#` 条件；`tests/contract/unwrap-special-links-normalize-stage.test.ts` 锁定无 root-level anchor selector 扫描，本批通过 13/13 定向 contract。
+- normalize obsolete-element algorithm evidence：`removeObsoleteElements` 已删除 root-level `querySelectorAll('object, embed, applet')`，改为只遍历注入 root 后代的 `childNodes` 局部递归；root 自身保留，嵌套 obsolete 元素、相邻媒体与幂等语义均锁定。`tests/contract/remove-obsolete-elements-normalize-stage.test.ts` 12/12 通过；Node/JSDOM 定向 contract 均通过。
 - subscript/superscript：待补 fixture、行为矩阵和 capability report。
 
 验收：静态零可达搜索、contract/golden、typecheck、全量测试、Node/JSDOM、CLI/website integration、package/release smoke 和文档链接检查全部通过。正常候选版本 rollback drill 继续保留，不属于迁移材料。

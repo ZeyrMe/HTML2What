@@ -40,6 +40,13 @@ describe('RFC-6201 Story C — obsolete-element removal normalize-stage boundary
 		expect(offenders).toEqual([]);
 	});
 
+	test('fail-closed: removal uses explicit local recursion instead of a root selector scan', () => {
+		const source = readFileSync(obsoletePath, 'utf8');
+		expect(source).not.toContain("querySelectorAll('object, embed, applet')");
+		expect(source).toContain('childNodes');
+		expect(source).toMatch(/function\s+walk|const\s+walk/);
+	});
+
 	test('fail-closed: the stage module depends inward only', () => {
 		const source = readFileSync(obsoletePath, 'utf8');
 		expect(source).not.toMatch(/from\s+'\.\.\/\.\.\//);
@@ -64,6 +71,14 @@ describe('RFC-6201 Story C — obsolete-element removal normalize-stage boundary
 		removeObsoleteElements(root);
 		expect(root.querySelectorAll('object, embed, applet').length).toBe(0);
 		expect(root.querySelectorAll('p').length).toBe(2);
+	});
+
+	test('behavior: the injected root itself is preserved', () => {
+		const document = parseDocument('<object id="root"><p>Fallback</p></object>');
+		const root = document.getElementById('root')!;
+		removeObsoleteElements(root);
+		expect(root.isConnected).toBe(true);
+		expect(root.tagName.toLowerCase()).toBe('object');
 	});
 
 	test('behavior: neighboring media and content are untouched', () => {

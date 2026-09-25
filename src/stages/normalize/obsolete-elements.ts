@@ -20,5 +20,17 @@
  * normalized content subtree.
  */
 export function removeObsoleteElements(element: Element): void {
-	element.querySelectorAll('object, embed, applet').forEach(el => el.remove());
+	const walk = (node: Element): void => {
+		for (const child of Array.from(node.childNodes)) {
+			if (child.nodeType !== 1 /* element */) continue;
+			const childElement: Element = child as Element;
+			const tag = childElement.tagName.toLowerCase();
+			if (tag === 'object' || tag === 'embed' || tag === 'applet') {
+				childElement.remove();
+			} else {
+				walk(childElement);
+			}
+		}
+	};
+	walk(element);
 }
