@@ -43,6 +43,33 @@
 		},
 		"tests/expected/canonical/extractor--chatgpt-citations.html": {
 			"reason": "RFC-6201 conversation extractor no longer re-enters the extraction session on a scratch document; the main path keeps heading <strong> wrappers and does not collapse whitespace the scratch session removed."
+		},
+		"tests/expected/canonical/elements--embedded-videos.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: Vimeo iframe legacy placeholder protection was removed; unsupported iframe content now degrades explicitly instead of leaking a %%DEF token."
+		},
+		"tests/expected/canonical/general--svg-content-preservation.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: ordinary SVG placeholder serialization was removed; SVG content follows canonical unknown-node handling."
+		},
+		"tests/expected/canonical/general--svg-external-css-fallback.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: SVG legacy bridge tokens were removed and the canonical Profile now carries the reachable text fallback."
+		},
+		"tests/expected/canonical/general--www.figma.com-blog-introducing-codex-to-figma.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: data-image placeholder protection was removed; canonical URL policy owns image handling without legacy token leakage."
+		},
+		"tests/expected/canonical/general--x.com-article.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: X Article empty-block legacy placeholder protection was removed; empty metadata blocks are no longer emitted as compatibility tokens."
+		},
+		"tests/expected/canonical/issues--169-svg-classname-crash.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: SVG serialization tokens were removed and the canonical text fallback is now the only output."
+		},
+		"tests/expected/canonical/issues--284-table-cell-header-scoring.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: table-cell code-block placeholder protection was removed; canonical code content remains in the Profile."
+		},
+		"tests/expected/canonical/issues--300-nested-layout-tables.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: layout-break placeholder protection was removed; canonical HTML retains the explicit break element."
+		},
+		"tests/expected/canonical/math--mathjax.html": {
+			"reason": "RFC-6201 Story C hard-fork token retirement: loose MathJax leading-space placeholder protection was removed; math spacing follows the canonical stage output."
 		}
 	}
 }

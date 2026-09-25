@@ -129,6 +129,12 @@ public adapter / CLI / website
 
 在 ExtractionSession、五阶段 ports、normalize 算法本体与剩余 legacy fixtures 清零前，不把 RFC-6201、P6.1 或五阶段 legacy runtime 标记为完成；也不得通过更新旧 compatibility expected/golden 来掩盖漂移。legacy standardize 编排壳已删除（见下）；下一轮实现按 ExtractionSession 拆解、stage ports、normalize/pipeline 算法本体与 fixture/intermediate golden 顺序迁移，并在每组 canonical contract 验收后删除对应旧依赖。
 
+## 2026-09-25 Story C legacy token retirement 复核
+
+Pi 只读审计确认 `src/stages/normalize/build-content.ts` 中的 `%%DEF*%%` 保护/还原族只服务已删除的旧 Markdown bridge，当前没有活的还原消费者。人工收口删除了 Vimeo、data-image、普通 SVG、表格代码、layout break、loose MathJax 和 X Article empty-block token 逻辑及 `inlineRestorations` 字段；保留 `flattenLayoutTables`、Gmail/comment 和 inline-code 等真实 DOM 预清理。新增 `tests/contract/hard-fork-no-legacy-tokens.test.ts`（7/7），并重基线九个 canonical fixture。`npm run typecheck`、`npm run test:update-canonical-fixtures`、`npm run release:drill -- --write` 通过；RFC-6201、Story C/D、P6.1 继续保持 `in-progress`。
+
+独立 JSDOM 复核：`npx vitest run --environment jsdom tests/contract/hard-fork-no-legacy-tokens.test.ts` 7/7 通过；完整 `npm run test:jsdom` 仍有 7 个既有失败（input-preparation 属性大小写、Document URL、scoring 阈值、sanitize unsafe-root、两个 removeEmptyLines spacing、table-layout fixture），不由本批 token 删除引入，需作为后续跨 DOM 基线收口项。
+
 ## 2026-09-25 Story C 接线复核
 
 `src/application/canonical-stage-execution.ts` 已把五阶段唯一 orchestrator 的尾部接线从 `ExtractionSession` 移到显式 application helper；专属 contract 7/7，相关 stage contract 合计 20/20。`src/stages/filter/pipeline.ts` 随后接管六段 filter 编排，专属 filter contract 54/54。上述批次只证明接线边界、一次性 commit、错误传播和 filter 顺序，不证明 ports 内 legacy DOM 算法已替换。Story C、RFC-6201 和 P6.1 继续保持 `in-progress`。
@@ -139,7 +145,7 @@ public adapter / CLI / website
 
 ```text
 npm run typecheck
-npm test  # 252 个测试文件 / 1986 个测试全部通过（2026-09-25 独立复核，含异步提取编排、五阶段 orchestrator 接线、filter/normalize/export pipeline contract、会话拆解、find/recover/filter/export 阶段边界、五个 stage facade dissolution 与 recover changes evidence 批次；历史批次数字 190/1521 至 250/1976 不作为当前状态）
+npm test  # 253 个测试文件 / 1993 个测试全部通过（2026-09-25 独立复核，含 legacy token retirement 与九个 canonical fixture 重基线；历史批次数字 190/1521 至 252/1986 不作为当前状态）
 ```
 
 - **extractor registry 结构边界已收口（RFC-6201 Story B/D registry structural boundary 增量，本轮完成；不改变 `in-progress` 状态）**：`src/sources/contracts.ts` 新增 source-owned 结构契约 `SourceExtractor` / `SourceExtractorConstructor`（闭集成员 canExtract/canExtractAsync/prefersAsync/extract/extractAsync/constructor.name），当时的 `src/sources/extractor-runner.ts`（现 `src/sources/execution.ts`，提交 7b26364）的 `ExtractorHandle` 改为该契约的类型别名（不再重复定义接口）；`src/extractor-registry.ts` 不再 import `BaseExtractor`/`ExtractorOptions`，注册、查找与谓词类型全部改用 source 结构契约，行为、注册顺序、错误语义与构造参数完全不变，具体 extractor 仍通过 `BaseExtractor` 实现该结构；`src/extractors/_base.ts` 的 `ExtractorOptions` 改为 `SourceExtractorOptions` 的受控类型引用。fail-closed 证据 `tests/contract/rfc-6201-registry-structural-contract.test.ts`（锁定 registry 零 `_base`/`BaseExtractor` 引用、结构契约闭集成员、runner/provider 不暴露 `BaseExtractor`）。（后续事实：`BaseExtractor`/`_base.ts` 本体及全部 concrete extractor 迁移已在后续批次完成并删除，见漂移清单；ExtractionSession、五阶段 ports 与 normalize 算法仍属剩余范围。）

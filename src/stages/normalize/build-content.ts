@@ -4,12 +4,10 @@
  * `buildValidatedContentProfile` is the single source of truth for turning
  * normalized content HTML into a validated Profile: parse a private tree,
  * lift DOM-facing evidence markers (footnote definitions, callout titles),
- * protect legacy inline artifacts with placeholder tokens, canonicalize
- * through the restricted standard-DOM adapter and validate at the
- * RFC-5101 exporter boundary. It owns no exporter: both the legacy
- * markdown bridge (`markdown-export-bridge.ts`) and the hard-fork `read`
- * path route through this builder, so the Profile boundary stays a single
- * truth with no duplicated canonicalization.
+ * canonicalize through the restricted standard-DOM adapter and validate at
+ * the RFC-5101 exporter boundary. The hard-fork `read` path is the sole
+ * consumer, so the Profile boundary stays a single truth with no duplicated
+ * canonicalization.
  *
  * Module constraints: DOM-facing only through the caller-supplied standard
  * `Document` (any implementation) and the private tree parsed from it; the
@@ -18,7 +16,7 @@
  * reverse, never an exporter.
  */
 
-import { escapeHtml, parseHTML } from '../../utils/dom';
+import { parseHTML } from '../../utils/dom';
 import {
 	createStandardDomAdapter,
 	standardDomAdapterUnknownHandler,
@@ -57,13 +55,6 @@ function toStaticList<T>(collection: ArrayLike<T>): T[] {
 	}
 	return items;
 }
-
-/** Legacy blank quoted-line run (see `src/markdown.ts`). */
-const BLANK_QUOTE_LINE_RUN = /^([ \t]*>[ \t>]*)(?:\n[ \t]*>[ \t>]*)+$/gm;
-
-/** Placeholder prefix for safe inline image data kept across Profile URL policy. */
-const DATA_IMAGE_TOKEN_PREFIX = '%%DEFDATA-IMAGE-';
-const LAYOUT_BREAK_TOKEN_PREFIX = '%%DEFLAYOUT-BREAK-';
 
 function isElementNode(node: Node | null): node is BridgeElement {
 	return node !== null && node.nodeType === 1;
@@ -109,35 +100,6 @@ function flattenLayoutTables(root: BridgeQueryRoot): void {
 		}
 		table.replaceWith(replacement);
 	}
-}
-
-/** Keep Turndown's two-space hard break after a nested layout-table section. */
-function protectLayoutTableBreaks(
-	root: BridgeQueryRoot,
-	contentHtml: string
-): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const br of toStaticList(root.querySelectorAll('br'))) {
-		let previous: Node | null = br.previousSibling;
-		while (previous !== null && previous.nodeType === 3 && (previous.nodeValue ?? '').trim() === '') {
-			previous = previous.previousSibling;
-		}
-		let next: Node | null = br.nextSibling;
-		while (next !== null && next.nodeType === 3 && (next.nodeValue ?? '').trim() === '') {
-			next = next.nextSibling;
-		}
-		const previousElement = isElementNode(previous) ? previous : undefined;
-		const nextElement = isElementNode(next) ? next : undefined;
-		if (previousElement?.tagName.toLowerCase() !== 'table') continue;
-		if (nextElement === undefined || !['b', 'strong'].includes(nextElement.tagName.toLowerCase())) continue;
-		const token = `${LAYOUT_BREAK_TOKEN_PREFIX}${index}-TOKEN%%`;
-		index += 1;
-		if (contentHtml.includes(token) || br.ownerDocument === null) continue;
-		br.replaceWith(br.ownerDocument.createTextNode(token));
-		restorations.set(token, '  \n');
-	}
-	return restorations;
 }
 
 /** Preserve inline emphasis that legacy Turndown leaves inside code spans. */
@@ -215,25 +177,6 @@ function normalizeGmailCommentContent(root: BridgeQueryRoot): void {
 	}
 }
 
-/** Protect data-image URLs rejected by the Profile URL policy. */
-function protectDataImages(root: BridgeQueryRoot, contentHtml: string): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const image of toStaticList(root.querySelectorAll('img'))) {
-		const src = image.getAttribute('src') ?? '';
-		if (!/^data:image\/[a-z0-9.+-]+;/i.test(src)) continue;
-		const token = `${DATA_IMAGE_TOKEN_PREFIX}${index}-TOKEN%%`;
-		index += 1;
-		if (contentHtml.includes(token) || image.ownerDocument === null) continue;
-		const alt = image.getAttribute('alt') ?? '';
-		const title = image.getAttribute('title');
-		const titleSuffix = title === null ? '' : ` "${title.replace(/"/g, '\\\"')}"`;
-		image.replaceWith(image.ownerDocument.createTextNode(token));
-		restorations.set(token, `![${alt}](${src}${titleSuffix})`);
-	}
-	return restorations;
-}
-
 /**
  * RFC-6201 Story D batch 4: pure-text `<sub>`/`<sup>` no longer degrade to
  * legacy Markdown placeholder tokens. The closed-set inline kinds
@@ -244,296 +187,6 @@ function protectDataImages(root: BridgeQueryRoot, contentHtml: string): Readonly
  * explicit degradation (raw inline HTML for CommonMark/GFM, `~`/`^` for
  * Obsidian, collapsed text for plain text) with stable diagnostics.
  */
-
-/**
- * X Article's extracted author metadata is an empty block to the legacy
- * renderer: its `<meta>` children produce a single space-only line between
- * the title block and the first paragraph. Preserve that narrow legacy
- * artifact through the Profile boundary without carrying DOM or attributes
- * into the exporter.
- */
-const X_ARTICLE_EMPTY_BLOCK_TOKEN_PREFIX = '%%DEFX-EMPTY-BLOCK-';
-
-function protectXArticleEmptyBlocks(
-	root: BridgeQueryRoot,
-	contentHtml: string
-): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const article of toStaticList(root.querySelectorAll('article.x-article'))) {
-		for (const child of toStaticList(article.children)) {
-			if (child.tagName.toLowerCase() !== 'div') continue;
-			if ((child.textContent ?? '').trim() !== '' || child.querySelector('meta') === null) continue;
-			const token = `${X_ARTICLE_EMPTY_BLOCK_TOKEN_PREFIX}${index}-TOKEN%%`;
-			index += 1;
-			if (contentHtml.includes(token)) continue;
-			const owner = child.ownerDocument;
-			if (owner === null) continue;
-			child.replaceWith(owner.createTextNode(token));
-			restorations.set(token, ' ');
-		}
-	}
-	return restorations;
-}
-
-/**
- * Minimal production fix (RFC-5102 Story C legacy parity, Vimeo embeds):
- * the standard DOM adapter canonicalizes only YouTube/Twitter/X embed
- * iframes to images, so a Vimeo player iframe reaches the unknown-node
- * handler and is dropped without any text. To keep the legacy output
- * without extending the ProfileNode union, the bridge swaps each safe
- * Vimeo player iframe (https `player.vimeo.com/video/…` src, no child
- * markup) for a unique ASCII placeholder token and restores a hand-built
- * `<iframe>` at the very end of legacy post-processing. Only the fixed
- * attribute whitelist (src, width, height, frameborder, allow,
- * allowfullscreen) flows back into the output, attribute-escaped from the
- * sanitized DOM; `style`, `srcdoc`, event handlers and any other
- * attribute never do. Tokens are guarded against user text collisions:
- * a token already present in the source HTML voids that substitution
- * (the element then degrades to being dropped, as today).
- */
-const VIMEO_IFRAME_TOKEN_PREFIX = '%%DEFVIMEO-IFRAME-';
-
-/** Preserve the leading space Turndown keeps for loose MathJax runs. */
-const LOOSE_MATHJAX_SPACE_TOKEN_PREFIX = '%%DEFMATHJAX-SPACE-';
-
-function protectLooseMathJaxLeadingSpaces(
-	root: BridgeQueryRoot,
-	contentHtml: string
-): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const container of toStaticList(root.querySelectorAll(
-		'mjx-container, [data-defuddle-math-display="inline"][data-defuddle-math-engine="mathjax-v3"]'
-	))) {
-		if (container.getAttribute('display') === 'true') continue;
-		const ownerElement = container.parentElement;
-		if (ownerElement !== null && ['p', 'li', 'blockquote'].includes(ownerElement.tagName.toLowerCase())) continue;
-		let previous: Node | null = container.previousSibling;
-		while (previous !== null && previous.nodeType === 3 && (previous.nodeValue ?? '').trim() === '') {
-			previous = previous.previousSibling;
-		}
-		if (previous !== null && previous.nodeType === 3) continue;
-		const token = `${LOOSE_MATHJAX_SPACE_TOKEN_PREFIX}${index}-TOKEN%%`;
-		index += 1;
-		if (contentHtml.includes(token)) continue;
-		const owner = container.ownerDocument;
-		if (owner === null) continue;
-		const parent = container.parentNode;
-		if (parent === null) continue;
-		parent.insertBefore(owner.createTextNode(token), container);
-		restorations.set(token, ' ');
-	}
-	return restorations;
-}
-
-const VIMEO_IFRAME_ALLOWED_ATTRIBUTES = [
-	'src',
-	'width',
-	'height',
-	'frameborder',
-	'allow',
-	'allowfullscreen'
-] as const;
-
-function isVimeoPlayerIframeSrc(src: string): boolean {
-	let url: URL;
-	try {
-		url = new URL(src);
-	} catch {
-		return false;
-	}
-	return (
-		url.protocol === 'https:' &&
-		url.hostname === 'player.vimeo.com' &&
-		url.pathname.startsWith('/video/')
-	);
-}
-
-function buildVimeoIframeHtml(iframe: BridgeElement): string {
-	const parts: string[] = [];
-	for (const name of VIMEO_IFRAME_ALLOWED_ATTRIBUTES) {
-		if (!iframe.hasAttribute(name)) continue;
-		parts.push(`${name}="${escapeHtml(iframe.getAttribute(name) ?? '')}"`);
-	}
-	const attributes = parts.length === 0 ? '' : ` ${parts.join(' ')}`;
-	return `<iframe${attributes}></iframe>`;
-}
-
-function protectVimeoIframes(
-	root: BridgeQueryRoot,
-	contentHtml: string
-): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const iframe of toStaticList(root.querySelectorAll('iframe'))) {
-		const src = iframe.getAttribute('src');
-		if (src === null || src === '') continue;
-		if (!isVimeoPlayerIframeSrc(src)) continue;
-		if (iframe.querySelector('*') !== null) continue;
-		const token = `${VIMEO_IFRAME_TOKEN_PREFIX}${index}-TOKEN%%`;
-		index += 1;
-		if (contentHtml.includes(token)) continue;
-		const owner = iframe.ownerDocument;
-		if (owner === null) continue;
-		iframe.replaceWith(owner.createTextNode(token));
-		restorations.set(token, buildVimeoIframeHtml(iframe));
-	}
-	return restorations;
-}
-
-/** Preserve legacy fenced-code rendering for preformatted content in tables. */
-function protectTableCellCodeBlocks(
-	root: BridgeQueryRoot,
-	contentHtml: string
-): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const cell of toStaticList(root.querySelectorAll('td, th'))) {
-		for (const pre of toStaticList(cell.querySelectorAll('pre'))) {
-			if (pre.closest('td, th') !== cell) continue;
-			const code = pre.querySelector('code');
-			const value = (code?.textContent ?? pre.textContent ?? '')
-				.replace(/[ \t\n\r\f]+/g, ' ')
-				.trim();
-			if (value === '') continue;
-			const token = `%%DEFTABLE-CODE-${index}-TOKEN%%`;
-			index += 1;
-			if (contentHtml.includes(token)) continue;
-			const owner = pre.ownerDocument;
-			if (owner === null) continue;
-			pre.replaceWith(owner.createTextNode(token));
-			restorations.set(token, '``` ' + value + ' ```');
-		}
-	}
-	return restorations;
-}
-
-/**
- * MathJax owns its SVG preview and the math evidence reader has a separate
- * recovery path for it. Restoring that preview as raw HTML would bypass the
- * recovered MathML/TeX representation, so only ordinary SVG elements are
- * bridged here.
- */
-function isMathJaxSvg(element: BridgeElement): boolean {
-	for (let current: Element | null = element; current !== null; current = current.parentElement) {
-		const tagName = current.tagName.toLowerCase();
-		if (tagName === 'math' || tagName === 'mjx-container') return true;
-		if (current.getAttribute('jax')?.toLowerCase() === 'svg') return true;
-		const className = current.getAttribute('class') ?? '';
-		if (className.split(/\s+/).some(token => token === 'MathJax' || token === 'MathJax_SVG')) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/** Tiny anonymous SVG separators/icons are presentation chrome, not content. */
-function isDecorativeTinySvg(element: BridgeElement): boolean {
-	if (
-		element.hasAttribute('id') ||
-		element.hasAttribute('class') ||
-		element.hasAttribute('viewBox')
-	) {
-		return false;
-	}
-	const width = Number.parseFloat(element.getAttribute('width') ?? '');
-	const height = Number.parseFloat(element.getAttribute('height') ?? '');
-	return (Number.isFinite(width) && width > 0 && width < 33) ||
-		(Number.isFinite(height) && height > 0 && height < 33);
-}
-
-function escapeSvgText(text: string): string {
-	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-interface SvgSerializationContext {
-	readonly chunks: string[];
-	lastTextChunkIndex: number | undefined;
-	lastTextValue: string | undefined;
-}
-
-function appendSvgText(context: SvgSerializationContext, rawText: string): void {
-	let text = rawText.replace(/[ \r\n\t]+/g, ' ');
-	if (text === '') return;
-	// Match Turndown's collapseWhitespace traversal: leading indentation is
-	// dropped when no meaningful text precedes it, while one space after text
-	// remains between inline SVG elements.
-	if (text.startsWith(' ') && (context.lastTextValue === undefined || context.lastTextValue.endsWith(' '))) {
-		text = text.slice(1);
-	}
-	if (text === '') return;
-	context.chunks.push(escapeSvgText(text));
-	context.lastTextChunkIndex = context.chunks.length - 1;
-	context.lastTextValue = text;
-}
-
-/**
- * Serialize the sanitized SVG subtree deterministically. DOM implementations
- * disagree about whether empty SVG elements use `/>` or explicit end tags;
- * explicit end tags keep the Profile bridge output stable across linkedom and
- * JSDOM while preserving the DOM's sanitized attributes and text.
- */
-function serializeSvgNode(node: Node, context: SvgSerializationContext): void {
-	if (node.nodeType === 3 || node.nodeType === 4) {
-		appendSvgText(context, node.nodeValue ?? '');
-		return;
-	}
-	if (node.nodeType === 8) {
-		context.chunks.push(`<!--${node.nodeValue ?? ''}-->`);
-		return;
-	}
-	if (node.nodeType !== 1) return;
-	const element = node as BridgeElement;
-	const attributes = toStaticList(element.attributes)
-		.map(attribute => ` ${attribute.name}="${escapeHtml(attribute.value)}"`)
-		.join('');
-	const tagName = element.tagName.toLowerCase();
-	context.chunks.push(`<${tagName}${attributes}>`);
-	for (const child of toStaticList(element.childNodes)) serializeSvgNode(child, context);
-	context.chunks.push(`</${tagName}>`);
-}
-
-function serializeSvgElement(element: BridgeElement): string {
-	const context: SvgSerializationContext = {
-		chunks: [],
-		lastTextChunkIndex: undefined,
-		lastTextValue: undefined
-	};
-	serializeSvgNode(element, context);
-	if (context.lastTextChunkIndex !== undefined) {
-		const index = context.lastTextChunkIndex;
-		const chunk = context.chunks[index];
-		if (chunk !== undefined) context.chunks[index] = chunk.replace(/ $/, '');
-	}
-	return context.chunks.join('');
-}
-
-/** Preserve sanitized ordinary SVG markup through the DOM-free Profile path. */
-function protectSvgElements(
-	root: BridgeQueryRoot,
-	contentHtml: string
-): ReadonlyMap<string, string> {
-	const restorations = new Map<string, string>();
-	let index = 0;
-	for (const svg of toStaticList(root.querySelectorAll('svg'))) {
-		// A nested SVG is covered by its outer SVG token. Detached descendants
-		// are also skipped after their ancestor has been replaced.
-		if (svg.parentElement !== null && svg.parentElement.closest('svg') !== null) continue;
-		if (svg.parentNode === null || isMathJaxSvg(svg) || isDecorativeTinySvg(svg)) continue;
-		const token = `%%DEFSVG-${index}-TOKEN%%`;
-		index += 1;
-		if (contentHtml.includes(token)) continue;
-		const owner = svg.ownerDocument;
-		if (owner === null) continue;
-		const markup = serializeSvgElement(svg);
-		svg.replaceWith(owner.createTextNode(token));
-		restorations.set(token, markup);
-	}
-	return restorations;
-}
-
-/** Restore protected bridge tokens in the rendered markdown. */
 
 /** Metadata claims the bridge can lift from a `DefuddleResponse`-shaped bag. */
 export interface ProfileMarkdownMetadataInput {
@@ -703,8 +356,6 @@ export type ContentProfileBuildResult =
 	| {
 			readonly status: 'success';
 			readonly profile: ValidatedDocumentProfile;
-			/** Host inline-token restorations for the legacy markdown post-processor. */
-			readonly inlineRestorations: ReadonlyMap<string, string>;
 		}
 	| { readonly status: 'failure'; readonly issues: readonly ExporterValidationIssue[] };
 
@@ -718,23 +369,7 @@ export function buildValidatedContentProfile(
 	}
 	const claims = metadataClaims(metadata);
 	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
-	const layoutBreakRestorations = protectLayoutTableBreaks(fragment, contentHtml);
 	preClean(fragment);
-	const xArticleEmptyBlockRestorations = protectXArticleEmptyBlocks(fragment, contentHtml);
-	const vimeoIframeRestorations = protectVimeoIframes(fragment, contentHtml);
-	const tableCodeRestorations = protectTableCellCodeBlocks(fragment, contentHtml);
-	const svgRestorations = protectSvgElements(fragment, contentHtml);
-	const dataImageRestorations = protectDataImages(fragment, contentHtml);
-	const looseMathJaxRestorations = protectLooseMathJaxLeadingSpaces(fragment, contentHtml);
-	const inlineRestorations = new Map<string, string>([
-		...xArticleEmptyBlockRestorations,
-		...vimeoIframeRestorations,
-		...tableCodeRestorations,
-		...svgRestorations,
-		...dataImageRestorations,
-		...layoutBreakRestorations,
-		...looseMathJaxRestorations
-	]);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote
 	 * subtree runs and the main content run, so every node minted for this
@@ -758,5 +393,5 @@ export function buildValidatedContentProfile(
 	if (validated.status !== 'success') {
 		return { status: 'failure', issues: validated.issues };
 	}
-	return { status: 'success', profile: validated.profile, inlineRestorations };
+	return { status: 'success', profile: validated.profile };
 }

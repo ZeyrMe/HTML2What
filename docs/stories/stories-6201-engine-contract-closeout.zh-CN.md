@@ -49,7 +49,7 @@
 3. 逐个替换 legacy 算法本体，补齐行为矩阵、Profile validator、exporter capability 和 golden；
 4. 删除重复 helper、反向依赖和无生产消费者的 facade。
 
-当前已完成：canonical stage input/export、find/filter/recover/normalize/export 的若干编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts`、`src/stages/normalize/pipeline.ts` 与旧 `src/stages/normalize/index.ts` facade 均已删除，normalize 编排唯一归属 `src/stages/normalize/stage.ts`，旧 facade 入口由 `tests/contract/stage-facades.test.ts` 与 `tests/contract/normalize-pipeline-dissolution.test.ts` fail-closed 锁定。未完成：find scoring 兜底、recover 其余 family、normalize 算法本体和 ports residual DOM 语义。
+当前已完成：canonical stage input/export、find/filter/recover/normalize/export 的若干编排边界；`src/stages/find/index.ts`、`src/stages/recover/index.ts`、`src/stages/filter/index.ts`、`src/stages/normalize/pipeline.ts` 与旧 `src/stages/normalize/index.ts` facade 均已删除，normalize 编排唯一归属 `src/stages/normalize/stage.ts`；本轮删除 `build-content.ts` 的 legacy Markdown token 保护/还原族，九个受影响 canonical fixture 已按新 Profile 行为重基线，并由 `tests/contract/hard-fork-no-legacy-tokens.test.ts` fail-closed 锁定。未完成：find scoring 兜底、recover 其余 family、normalize 其他算法本体和 ports residual DOM 语义。
 
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 
@@ -65,7 +65,7 @@
 - 旧 exporter/Markdown compatibility：已从生产 gate 退役；
 - 旧 extractor/runtime adapter：`src/sources/execution.ts` 已成为现役边界，旧路径不存在；
 - 旧版本 compatibility gate、dual-run diff、migration harness、legacy-new rollback material：已删除；
-- legacy fixture/intermediate golden：待迁移到新 Profile/golden/capability manifest；
+- legacy fixture/intermediate golden：本轮已迁移九个 token 相关 canonical fixture；其余历史 expected 仍需按新 Profile/golden/capability manifest 分批清理；
 - subscript/superscript：待补 fixture、行为矩阵和 capability report。
 
 验收：静态零可达搜索、contract/golden、typecheck、全量测试、Node/JSDOM、CLI/website integration、package/release smoke 和文档链接检查全部通过。正常候选版本 rollback drill 继续保留，不属于迁移材料。
