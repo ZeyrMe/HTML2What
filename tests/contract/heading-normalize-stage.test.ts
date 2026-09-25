@@ -38,6 +38,13 @@ describe('RFC-6201 P6.1 — heading normalize-stage contract', () => {
 		expect(offenders).toEqual([]);
 	});
 
+	test('fail-closed: permalink cleanup uses explicit local recursion instead of a root selector scan', () => {
+		const source = readFileSync(join(srcRoot, 'stages/normalize/headings.ts'), 'utf8');
+		expect(source).not.toContain("'h1 a, h2 a, h3 a, h4 a, h5 a, h6 a, a.permalink, a.anchor-link, a.heading-anchor'");
+		expect(source).toContain('childNodes');
+		expect(source).toMatch(/function\s+collect|const\s+collect/);
+	});
+
 	test('behavior: heading rule rewrites heading with lowercase tag, allowed attrs, and no permalink anchors', () => {
 		const document = parseDocument(
 			'<main><h2 id="section" aria-label="keep" data-x="drop-me"><a href="#section">#</a> Keep what matters</h2></main>'
@@ -79,6 +86,24 @@ describe('RFC-6201 P6.1 — heading normalize-stage contract', () => {
 		expect(heading.querySelectorAll('a').length).toBe(1);
 		expect(heading.querySelector('a')?.getAttribute('href')).toBe('https://example.com/page');
 		expect(heading.textContent?.trim()).toBe('Title real link');
+	});
+
+	test('behavior: permalink cleanup preserves an injected root anchor', () => {
+		const document = parseDocument('<a id="root" class="permalink" href="#root">root</a>');
+		const root = document.getElementById('root')!;
+		removePermalinkAnchors(root);
+		expect(root.isConnected).toBe(true);
+		expect(root.tagName.toLowerCase()).toBe('a');
+	});
+
+	test('behavior: class-like substrings outside headings are not selector matches', () => {
+		const document = parseDocument(
+			'<div id="root"><a class="notpermalink" href="./keep">keep</a>' +
+			'<a class="anchor-link-extra" href="./keep-too">keep too</a></div>'
+		);
+		const root = document.getElementById('root')!;
+		removePermalinkAnchors(root);
+		expect(root.querySelectorAll('a')).toHaveLength(2);
 	});
 
 	test('behavior: isPermalinkAnchor classification is unchanged', () => {

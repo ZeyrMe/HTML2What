@@ -47,9 +47,41 @@ export function standardizeHeadingTitles(element: Element, title: string, doc: D
  * Handles symbols (#, ¶, §, 🔗), empty links, and class-based anchors.
  */
 export function removePermalinkAnchors(element: Element): void {
-	Array.from(element.querySelectorAll(
-		'h1 a, h2 a, h3 a, h4 a, h5 a, h6 a, a.permalink, a.anchor-link, a.heading-anchor'
-	)).forEach(link => {
+	const isHeadingTag = (node: Element): boolean => {
+		const tag = node.tagName.toLowerCase();
+		return tag === 'h1' || tag === 'h2' || tag === 'h3' ||
+			tag === 'h4' || tag === 'h5' || tag === 'h6';
+	};
+
+	const hasPermalinkClass = (node: Element): boolean => {
+		const className = (node.getAttribute('class') || '').toLowerCase();
+		const tokens = className.split(/\s+/).filter(Boolean);
+		return tokens.includes('permalink') ||
+			tokens.includes('anchor-link') ||
+			tokens.includes('heading-anchor');
+	};
+
+	// Explicit local recursion over childNodes: `element` itself is never a
+	// candidate, and only headings that are descendants of `element` scope
+	// their inner links (ancestors outside the root are ignored).
+	const collect = (root: Element, inHeading: boolean): Element[] => {
+		const candidates: Element[] = [];
+		const childNodes = root.childNodes;
+		for (let i = 0; i < childNodes.length; i++) {
+			const child = childNodes[i];
+			if (child && isElement(child)) {
+				const childInHeading = inHeading || isHeadingTag(child);
+				if (child.tagName.toLowerCase() === 'a' &&
+					(hasPermalinkClass(child) || childInHeading)) {
+					candidates.push(child);
+				}
+				candidates.push(...collect(child, childInHeading));
+			}
+		}
+		return candidates;
+	};
+
+	collect(element, false).forEach(link => {
 		if (isPermalinkAnchor(link)) {
 			link.remove();
 		}

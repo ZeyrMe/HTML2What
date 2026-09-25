@@ -149,7 +149,7 @@ export -> CanonicalStageExport / ExportResult
 
 ## 5. 当前事实与未完成原因
 
-截至 2026-09-25：`npm test` 独立通过 **254 个测试文件 / 2015 个测试**；`typecheck`、定向 Node/JSDOM source contract、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
+截至 2026-09-25：`npm test` 独立通过 **254 个测试文件 / 2018 个测试**；`typecheck`、定向 Node/JSDOM source contract、`release:check`、release drill 和 `git diff --check` 均通过。这个数字是当前基线，早期批次数字只保留在历史快照。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
@@ -157,7 +157,7 @@ export -> CanonicalStageExport / ExportResult
 | --- | --- | --- |
 | ExtractionSession 剩余 legacy policy | retry/fallback 仍需显式 policy contract | policy contract + session 零隐式兼容语义 |
 | 五阶段 residual DOM 算法 | find scoring fallback 已收紧并 fail closed；recover 及其他阶段算法仍是 legacy 实现 | stage contract + 行为矩阵 + 新 Profile golden |
-| normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion 已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
+| normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal 已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
 | subscript/superscript 证据 | 代码路径存在但 fixture/golden/report 未闭合 | 专项 fixture、行为矩阵、capability report |
 | JSDOM 全量回归 | 当前仍有 9 个既有 DOM/fixture contract 失败（属性大小写、空元素/空行、sanitize root、scoring、两条 fixture）；本批 obsolete-element contract 在 JSDOM 下单独通过 | 先修复既有跨 DOM contract，再宣称 Node/JSDOM 双环境全绿 |
