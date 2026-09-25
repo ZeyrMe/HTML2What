@@ -42,6 +42,13 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 		expect(standardizeSource).not.toContain('removeEmptyElements = removeEmptyElements');
 	});
 
+	test('fail-closed: empty-element cleanup no longer uses the legacy reverse query scan', () => {
+		const cleanupSource = readFileSync(cleanupPath, 'utf8');
+		expect(cleanupSource).not.toContain("element.querySelectorAll('*')");
+		expect(cleanupSource).not.toContain('.reverse()');
+		expect(cleanupSource).not.toContain('algorithm itself is unchanged');
+	});
+
 	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
 		const offenders: string[] = [];
 		for (const file of listSrcFiles(join(srcRoot, 'stages/normalize'))) {
@@ -77,6 +84,15 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 		const root = document.getElementById('root')!;
 		removeEmptyElements(root);
 		expect(root.innerHTML).toBe('<p>A</p>');
+	});
+
+	test('behavior: adjacent empty siblings are not skipped during post-order deletion', () => {
+		const document = parseDocument(
+			'<div id="root"><span></span><span></span><i></i><p>keep</p></div>'
+		);
+		const root = document.getElementById('root')!;
+		removeEmptyElements(root);
+		expect(root.innerHTML).toBe('<p>keep</p>');
 	});
 
 	test('behavior: ALLOWED_EMPTY_ELEMENTS are preserved even when empty', () => {

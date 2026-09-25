@@ -142,15 +142,24 @@ export function removeEmptyElements(element: Element, debug: boolean = false): v
 		return true;
 	};
 
-	// Process deepest-first in a single pass by reversing the element list
-	// (querySelectorAll returns document order, reverse gives deepest last → first)
-	const allElements = Array.from(element.querySelectorAll('*')).reverse();
-	for (const el of allElements) {
-		if (el.parentNode && isEmptyElement(el)) {
-			el.remove();
-			removedCount++;
+	// Post-order traversal: children are processed (and possibly removed)
+	// before their parent is evaluated, so empty parents become removable
+	// in the same pass. Only descendants of the passed root are visited;
+	// the root itself is never removed.
+	const removeEmptyDescendants = (owner: Element): void => {
+		const children = owner.children;
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			if (!child) continue;
+			removeEmptyDescendants(child);
+			if (isEmptyElement(child)) {
+				child.remove();
+				removedCount++;
+			}
 		}
-	}
+	};
+
+	removeEmptyDescendants(element);
 
 	logDebug(debug, 'Removed empty elements:', removedCount);
 }
