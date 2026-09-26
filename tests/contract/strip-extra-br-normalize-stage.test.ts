@@ -120,6 +120,25 @@ describe('RFC-6201 Story C — normalize br cleanup boundary contract', () => {
 		expect(root.innerHTML).toBe('<pre>a<br>b<br><br>c</pre><code>x<br><br>y</code>');
 	});
 
+	test('behavior: trailing br runs inside transparent inline wrappers collapse after spacer handling', () => {
+		const document = parseDocument(
+			'<div id="root"><p><font>Thanks<br> <br> <br> <br><b>Related:</b><br></font></p></div>'
+		);
+		const root = document.getElementById('root')!;
+		stripExtraBrElements(root);
+		const font = root.querySelector('font')!;
+		expect(font.querySelectorAll('br')).toHaveLength(2);
+		expect(font.querySelector('b')?.nextElementSibling).toBeNull();
+	});
+
+	test('behavior: detached inline roots still remove only redundant trailing br', () => {
+		const document = parseDocument('<font id="root">text<br> </font>');
+		const root = document.getElementById('root')!;
+		stripExtraBrElements(root);
+		expect(root.querySelector('br')).toBeNull();
+		expect(root.textContent).toBe('text ');
+	});
+
 	test('behavior: whitespace-only siblings are skipped when scanning for block context', () => {
 		const document = parseDocument(
 			'<div id="root"><p>A</p> \n<br>\n <p>B</p></div>'
