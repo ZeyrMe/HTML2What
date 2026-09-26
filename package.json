@@ -65,7 +65,8 @@
 		"release:check": "node scripts/release/check-metadata.mjs --write && node scripts/release/check-pack.mjs",
 		"release:pipeline": "node scripts/release/pipeline.mjs",
 		"release:drill": "node scripts/release/release-drill.mjs --write",
-		"test:update-hardfork-goldens": "UPDATE_HARD_FORK_GOLDENS=1 TZ=UTC vitest run tests/contract/hard-fork-golden.test.ts"
+		"test:update-hardfork-goldens": "UPDATE_HARD_FORK_GOLDENS=1 TZ=UTC vitest run tests/contract/hard-fork-golden.test.ts",
+		"test:update-hardfork-full-manifest": "UPDATE_HARD_FORK_FULL_MANIFEST=1 TZ=UTC vitest run tests/contract/hard-fork-full-manifest.test.ts"
 	},
 	"keywords": [
 		"readability",
