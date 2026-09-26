@@ -320,10 +320,10 @@ function firstDescendantElement(root: Element, predicate: ElementPredicate): Ele
 // never the document tree outside the stage root.
 function hasTrailingMeaningfulContent(el: Element, root: Element): boolean {
 	for (let checkEl: Element | null = el; checkEl && checkEl !== root; checkEl = checkEl.parentElement) {
-		const parent = checkEl.parentElement;
+		const parent: Element | null = checkEl.parentElement;
 		if (!parent) break;
 		let afterEl = false;
-		for (const child of Array.from(parent.children)) {
+		for (const child of Array.from(parent.children) as Element[]) {
 			if (!afterEl) {
 				if (child === checkEl) afterEl = true;
 				continue;
