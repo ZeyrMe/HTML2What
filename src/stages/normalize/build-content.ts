@@ -182,9 +182,27 @@ function normalizeInlineCodeMarkup(root: BridgeQueryRoot): void {
 	}
 }
 
+/** Collect `.comment-content` elements with a `.gmail` ancestor, in document order, without a root-wide selector scan. */
+function collectGmailCommentContents(root: BridgeQueryRoot): Element[] {
+	const found: Element[] = [];
+	const walk = (node: Element, insideGmail: boolean): void => {
+		const gmailHere = insideGmail || node.classList.contains('gmail');
+		for (const child of toStaticList(node.children)) {
+			if (
+				gmailHere && child.classList.contains('comment-content')
+			) {
+				found.push(child);
+			}
+			walk(child, gmailHere);
+		}
+	};
+	for (const child of toStaticList(root.children)) walk(child, false);
+	return found;
+}
+
 /** Preserve Gmail's div-delimited comment lines as real paragraphs. */
 function normalizeGmailCommentContent(root: BridgeQueryRoot): void {
-	for (const content of toStaticList(root.querySelectorAll('.gmail .comment-content'))) {
+	for (const content of collectGmailCommentContents(root)) {
 		const directDivs = toStaticList(content.children).filter(child => child.tagName.toLowerCase() === 'div');
 		if (directDivs.length === 0) continue;
 		const blocks: Node[][] = [];
