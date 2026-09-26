@@ -310,13 +310,12 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 		}
 	};
 
-	// Explicit per-parent recursion over a childNodes snapshot: deep nodes are
-	// processed before their own parent's br runs are handled. childNodes is a
-	// live collection and JSDOM foster-parenting / sibling removals can
-	// reparent or detach nodes mid-walk, so snapshot first and filter to
-	// elements explicitly instead of relying on `children` recursion.
+	// Explicit per-parent recursion over a children snapshot: deep nodes are
+	// processed before their own parent's br runs are handled. The live
+	// collection is snapshotted so removals or reparenting during cleanup do not
+	// change which element descendants are visited.
 	const processParent = (parent: Element): void => {
-		const childElements = Array.from(parent.childNodes).filter(isElement);
+		const childElements = Array.from(parent.children);
 		for (const child of childElements) {
 			processParent(child);
 		}
