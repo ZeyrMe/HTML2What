@@ -242,6 +242,8 @@ const isAnchorElement: ElementPredicate = (el) => el.tagName === 'A';
 const isBreadcrumbForbiddenElement: ElementPredicate = (el) =>
 	el.tagName === 'IMG' || el.tagName === 'P' || el.tagName === 'FIGURE' || el.tagName === 'BLOCKQUOTE';
 const isListElement: ElementPredicate = (el) => el.tagName === 'UL' || el.tagName === 'OL';
+const isDescriptionListElement: ElementPredicate = (el) => el.tagName === 'DL';
+const isDdItem: ElementPredicate = (el) => el.tagName === 'DD';
 const isH1Element: ElementPredicate = (el) => el.tagName === 'H1';
 const isLinkWithHref: ElementPredicate = (el) => el.tagName === 'A' && el.hasAttribute('href');
 const isDivElement: ElementPredicate = (el) => el.tagName === 'DIV';
@@ -774,14 +776,16 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// none contain sentence-ending punctuation, and the total text is minimal.
 	// <dl> elements are also checked: they often appear as author metadata
 	// blocks in Next.js/Tailwind blog templates (avatar + name + social handle).
-	const metadataLists = mainContent.querySelectorAll('ul, ol, dl');
+	const metadataLists = collectDescendantElements(mainContent, (el) =>
+		isListElement(el) || isDescriptionListElement(el)
+	);
 	for (const list of metadataLists) {
 		if (!list.parentNode) continue;
 		// Skip the standardized footnotes list
-		if (list.closest('#footnotes')) continue;
-		const isDl = list.tagName === 'DL';
+		if (isInsideFootnotes(list, mainContent)) continue;
+		const isDl = isDescriptionListElement(list);
 		const items = Array.from(list.children).filter(el =>
-			isDl ? el.tagName === 'DD' : el.tagName === 'LI'
+			isDl ? isDdItem(el) : isListItem(el)
 		);
 		// For description lists, allow single-item (e.g. one author block);
 		// for ul/ol require at least 2 items to avoid removing single-item content lists.

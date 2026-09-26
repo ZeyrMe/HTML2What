@@ -380,6 +380,84 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(boundary[1]!.text).toBe('Mar 4th, 2026');
 	});
 
+	test('metadata list block uses stage-local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove blog post metadata lists');
+		const end = source.indexOf('// Remove section breadcrumbs', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('collectDescendantElements(mainContent');
+		expect(body).toContain('isInsideFootnotes(list, mainContent)');
+		expect(body).toContain('isListItem(el)');
+	});
+
+	test('metadata list block removes a short ul of label+value pairs at the start', () => {
+		const doc = parseDocument(
+			`<div id="main"><ul><li>Mar 4th, 2026</li><li>6 min read</li></ul>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('ul')).toBeNull();
+		expect(doc.querySelectorAll('p').length).toBe(5);
+		const events = sink.snapshot().filter((e) => e.reason === 'blog metadata list');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('metadata list block collects lists through nested wrappers in document order', () => {
+		const doc = parseDocument(
+			`<div id="main"><ol><li>Filed under News</li><li>Tagged meta</li></ol>${longProse}<div><section><ul><li>6 min read</li><li>By YunFeng Tanaka</li></ul></section></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelectorAll('ul, ol')).toHaveLength(0);
+		const events = sink.snapshot().filter((e) => e.reason === 'blog metadata list');
+		expect(events).toHaveLength(2);
+	});
+
+	test('metadata list block removes a single-item dl but not single-item ul', () => {
+		const doc = parseDocument(
+			`<div id="main"><dl><dd>YunFeng \u00b7 @yunfeng</dd></dl>${longProse}<ul><li>Just one short item</li></ul></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('dl')).toBeNull();
+		expect(doc.querySelector('ul')).not.toBeNull();
+	});
+
+	test('metadata list block skips a list inside #footnotes via parent-walk bounded by root', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<div id="footnotes"><ul><li>See note one</li><li>See note two</li></ul></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#footnotes ul')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('blog metadata list');
+	});
+
+	test('metadata list block preserves a content list introduced by a heading wrapper or colon', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<p>Ingredients:</p><ul><li>Flour and water mix</li><li>Salt to taste ratio</li></ul><div class="markdown-heading"><h2>Notes</h2></div><ol><li>First observed fact</li><li>Second observed fact</li></ol></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelectorAll('ul, ol')).toHaveLength(2);
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('blog metadata list');
+	});
+
+	test('metadata list block preserves a list with sentence-ending items or too many words', () => {
+		const doc = parseDocument(
+			`<div id="main"><ul><li>Mar 4th, 2026 settled everything.</li><li>6 min read was needed.</li></ul>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('ul')).not.toBeNull();
+	});
+
 	test('disabled sink stays inert while removals still happen', () => {
 		const doc = parseDocument(
 			`<div id="main"><time>Mar 4th, 2026</time>${longProse}</div>`
