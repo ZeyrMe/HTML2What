@@ -148,7 +148,7 @@
 - normalize generic footnote matching local-walk evidence（2026-09-26）：`findMatchingFootnoteElements` 的 LI/P/DIV 候选收集改为 root-excluding、document-order `childNodes` DFS；保留 id/fragment 匹配、child-anchor fallback、去重与返回顺序语义。新增 `tests/contract/matching-footnote-elements-local-walk.test.ts`；Node/JSDOM 脚注定向集合 48/48；typecheck、五项 lint、`release:check` 通过；提交 `926e7e2`，Story C/D 与 P6.1 继续为 `in-progress`。
 - normalize child-anchor-id local-walk evidence（2026-09-26）：`getChildAnchorId` 的首个后代 anchor 收集改为 root-excluding、document-order `childNodes` DFS；保留 id 优先、name fallback、小写化和空字符串语义。新增 `tests/contract/child-anchor-id-local-walk.test.ts`；Node/JSDOM 脚注定向集合 50/50；typecheck、五项 lint、`release:check` 通过；提交 `88ffccb`，Story C/D 与 P6.1 继续为 `in-progress`。
 - normalize list-item extraction local-walk evidence（2026-09-26）：`extractListItemIdAndContent` 的 citations/citation-content 后代收集改为 root-excluding、document-order `childNodes` DFS；保留 citation id gate、content fallback、bib/fn/data-counter/cite_note 解析与返回语义。新增 `tests/contract/extract-list-item-local-walk.test.ts`；Node/JSDOM 脚注定向集合 52/52；typecheck、五项 lint、`release:check` 通过；提交 `2d6d151`，Story C/D 与 P6.1 继续为 `in-progress`。
-- subscript/superscript：待补 fixture、行为矩阵和 capability report。
+- subscript/superscript 证据已完成（提交 `c663bda`）：新增独立 `inline-typography` fixture、五种 exporter Profile/golden、hard-fork manifest entry 和 fail-closed `inline-typography-profile-contract`；Node/JSDOM golden 各 11/11，exporter/capability contract 14/14，typecheck、五项静态 lint、`release:check` 与 release drill 通过。该证据进入最终 capability/degradation 汇总前，Story D 仍保持 `in-progress`。
 
 验收：静态零可达搜索、contract/golden、typecheck、全量测试、Node/JSDOM、CLI/website integration、package/release smoke 和文档链接检查全部通过。正常候选版本 rollback drill 继续保留，不属于迁移材料。
 

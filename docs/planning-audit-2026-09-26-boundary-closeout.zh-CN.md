@@ -148,8 +148,8 @@ input adapter / SourceDocument
 | recover family 算法本体 | pending | media/code/math/callout/footnote 的候选与保护性 selector 已局部化；`raw-latex.ts` 的跨 root script 环境门禁是基础设施保留项，其余家族算法仍需逐项对齐新 Profile 行为矩阵 | RFC-6201 Story C，按 bounded context 分批 |
 | normalize 其余算法本体 | pending | 许多函数已 stage-owned；URL resolution family（`3ae6a4e`）与 SVG family 已完成算法替换，其余仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
 | legacy fixture/intermediate golden | pending | 旧 expected 不能直接当硬分叉基线，需新 Profile/exporter manifest | RFC-6201 Story D |
-| subscript/superscript | pending | 代码路径存在，但缺 fixture、行为矩阵和 capability report | RFC-6201 Story D |
-| JSDOM table-layout fixture 输出漂移 | pending | whitespace cleanup 已改变 linkedom canonical 输出；JSDOM 仍保留额外 `<br>`，需决定统一序列化语义或显式 backend variance | RFC-6201 Story D 的 golden/rebaseline 缺口；未完成前不能宣称双后端全绿 |
+| subscript/superscript | implemented | 已补独立 `inline-typography` fixture、五种 exporter Profile/golden、manifest entry 和 fail-closed capability contract；Node/JSDOM golden 各 11/11，exporter/capability contract 14/14 | RFC-6201 Story D；并入最终 capability/degradation 汇总 |
+| JSDOM table-layout fixture 输出漂移 | implemented-with-skip | 当前串行全量 Node 305/305 文件、2261/2261 测试通过；JSDOM 305/305 文件、2260 通过，唯一 12,000 层深树 fixture 因 JSDOM 构造能力跳过，无失败 | 最终 rebaseline 保留 skip 原因和 backend capability 边界 |
 | P2/P3/P4/P5 历史条目 | deferred/merge | 不是缺代码这么简单，而是父级 contract 已被硬分叉重新定义 | 不补旧验收；RFC-6201 完成后按能力重新验收 |
 | P2.4/P5.1 兼容目标 | superseded | 与无上游用户的硬分叉产品边界冲突 | 只保留历史证据和替代链接 |
 
@@ -167,7 +167,7 @@ input adapter / SourceDocument
 
 1. Story B 已完成：session retry/fallback 语义均通过显式 policy 或 document 输入 contract，且不再交换 working document。
 2. 继续完成 Story C：把剩余 recover/normalize 算法逐个迁入新 bounded context，并以 Node/JSDOM contract 验收。
-3. 最后完成 Story D：迁移所有新 golden、行为矩阵、capability report，确认旧 runtime/门禁/迁移材料零可达。
+3. 最后完成 Story D：迁移所有新 golden、行为矩阵、capability/degradation report，确认旧 runtime/门禁/迁移材料零可达；subscript/superscript 专项证据已不再是待办。
 4. 每轮由 Pi 执行生产代码和自测，主 Agent 编写/运行独立测试；验收通过后使用 `英文类型(英文作用域): 中文句子` 提交。
 
 只有同时满足以下条件，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：

@@ -209,7 +209,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 5. migration harness、dual-run diff 与 rollback material；
 6. legacy fixture/intermediate golden，迁移到新的 Profile/golden/capability 基线。
 
-前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；本轮已完成宿主入口统一。Story D 不能完成的原因是第 6 项、residual legacy stage 算法、subscript/superscript 证据和 JSDOM 全量回归仍未完成。正常 release rollback 不在删除范围内。
+前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；本轮已完成宿主入口统一。Story D 不能完成的原因是第 6 项 legacy fixture/intermediate golden、residual legacy stage 算法与 capability/degradation report 尚未闭合。subscript/superscript 专项证据和当前 Node/JSDOM 回归已通过，不再是阻塞项。正常 release rollback 不在删除范围内。
 
 ## 5. 当前事实与未完成原因
 
@@ -222,8 +222,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 | 五阶段 residual 算法 | find scoring fallback 已收紧并 fail closed；media、code、math、callout、footnote recover 的候选/保护性 selector 扫描已替换为局部遍历；`raw-latex.ts` 仅保留跨工作 root 的 document-wide MathJax/KaTeX script 环境门禁。recover family 算法本体、其他阶段 residual algorithms 与新 Profile 行为矩阵/golden 仍未闭合 | stage contract + 行为矩阵 + 新 Profile golden |
 | normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor/heading collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal、heading title/nav processing、trailing-heading collection、URL resolution family（urls.ts root-scoped 子树遍历 + `<base href>` 显式 document 先序遍历）、SVG family（svg.ts 的 root/descendant/style/non-rendered ancestor 局部遍历）和 tables family（tables.ts 的 descendant/structural-cell 局部遍历）已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
-| subscript/superscript 证据 | 代码路径存在但 fixture/golden/report 未闭合 | 专项 fixture、行为矩阵、capability report |
-| JSDOM 全量回归 | 最新串行全量为 2260 通过、1 个 12,000 层深树 fixture 跳过、无失败；跳过原因是 JSDOM 自身无法构造该深度，不是生产行为失败 | 保留 skip 原因证据，并在最终 rebaseline 中明确深树 fixture 的后端能力边界 |
+| subscript/superscript 证据 | 已补齐独立 fixture、五种 exporter Profile/golden、manifest entry 和 fail-closed capability contract；Node/JSDOM 各 11/11，exporter/capability contract 14/14 | 已满足 Story D 专项证据；仍需并入最终 capability/degradation 汇总 |
+| JSDOM 全量回归 | 当前串行全量为 2260 通过、1 个 12,000 层深树 fixture 跳过、无失败；跳过原因是 JSDOM 自身无法构造该深度，不是生产行为失败 | 保留 skip 原因证据，并在最终 rebaseline 中明确深树 fixture 的后端能力边界 |
 
 ## 6. 完成判定
 
