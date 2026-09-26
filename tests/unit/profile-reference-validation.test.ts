@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+	PROFILE_SCHEMA_VERSION,
 	validateDocumentProfile,
 	validateProfileGlobalInvariants,
 	type ProfileGlobalContext
@@ -10,6 +11,7 @@ type UnknownRecord = Record<string, unknown>;
 
 function baseProfile(overrides: UnknownRecord = {}): UnknownRecord {
 	return {
+		schemaVersion: PROFILE_SCHEMA_VERSION,
 		metadata: { claims: [] },
 		content: {
 			kind: 'document',
@@ -143,6 +145,16 @@ describe('RFC-3103 Story B profile reference validation', () => {
 		expect(issuePaths[0]).toBe('duplicate-node-id:/content/children/0/id');
 		expect(issuePaths.at(-1)).toMatch(/^depth-exceeded:\/content(?:\/children\/0)+$/);
 		expect(result.length).toBeLessThan(260);
+	});
+
+	test('fails closed when schemaVersion is missing (RFC-6201)', () => {
+		const { schemaVersion: _version, ...profileWithoutVersion } = baseProfile() as {
+			schemaVersion?: unknown;
+		};
+		void _version;
+		expect(
+			validateDocumentProfile(profileWithoutVersion).map((entry) => `${entry.code}:${entry.path}`)
+		).toEqual(['missing-field:/schemaVersion']);
 	});
 
 	test('keeps the public document validator bounded for cyclic content', () => {

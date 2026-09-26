@@ -22,10 +22,11 @@
  * Story C adds the Profile data-contract schema version (independent of the
  * NPM package version): {@link PROFILE_SCHEMA_VERSION} declares the version
  * this validator implements, {@link checkProfileSchemaVersion} is the stable
- * compatibility check, `schemaVersion` is an optional top-level profile field
- * (absent means "written by the current engine" for backward compatibility),
- * and unknown majors / incompatible future minors report stable codes at the
- * stable path `/schemaVersion`. Story C also turns the depth guard into an
+ * compatibility check, and `schemaVersion` is a required top-level profile
+ * field — an absent version fails closed with `missing-field` at the stable
+ * path `/schemaVersion` (no "absent means current" backward-compatibility
+ * escape hatch). Unknown majors / incompatible future minors report stable
+ * codes at the same path. Story C also turns the depth guard into an
  * explicit, configurable gate pair — `maxDepth` and `maxNodes` via
  * {@link ProfileValidationLimits} — so random or hostile Profiles cannot
  * cause unbounded work or stack overflow, while default limits keep
@@ -1419,7 +1420,9 @@ function checkClosedProperties(
  * Checks the profile object shape (`metadata.claims`, `content`,
  * `resources`/`diagnostics`/`provenance` arrays), requires `content` to be a
  * valid `document` root node, and reuses {@link validateProfileNode} for the
- * content tree. Returns a frozen, deterministic issue list.
+ * content tree. Returns a frozen, deterministic issue list. RFC-6201:
+ * `schemaVersion` is required — a missing version fails closed with
+ * `missing-field` at `/schemaVersion`.
  */
 export function validateDocumentProfile(
 	input: unknown,
@@ -1435,13 +1438,22 @@ export function validateDocumentProfile(
 		return Object.freeze(issues);
 	}
 
-	// Story C schema version contract: a present but invalid or unsupported
-	// version fails closed with a stable code at the stable path
-	// `/schemaVersion`. RFC-6101 Story D deleted the RFC-5303 compatibility
-	// gate; the supported set is exactly the engine's current version, with
-	// no minor-range compatibility interval.
+	// RFC-6201 schema version contract: `schemaVersion` is required — an
+	// absent version fails closed with `missing-field` at the stable path
+	// `/schemaVersion`; a present but invalid or unsupported version fails
+	// with its stable code at the same path. RFC-6101 Story D deleted the
+	// RFC-5303 compatibility gate; the supported set is exactly the engine's
+	// current version, with no minor-range compatibility interval.
 	const schemaVersion = propertyOf(profile, "schemaVersion");
-	if (schemaVersion !== undefined) {
+	if (schemaVersion === undefined) {
+		issues.push(
+			issue(
+				"missing-field",
+				"/schemaVersion",
+				"missing required field 'schemaVersion'",
+			),
+		);
+	} else {
 		const compatibility = checkProfileSchemaVersion(schemaVersion);
 		if (!compatibility.compatible && compatibility.issue !== undefined) {
 			issues.push(compatibility.issue);

@@ -5,11 +5,9 @@
  * This is the single boundary through which untrusted input becomes the
  * formal P5 exporter contract:
  *
- * - {@link validateExporterProfile} first runs the existing DOM-free
- *   `validateDocumentProfile` (RFC-3103, including the schema-version
- *   contract at `/schemaVersion`) and additionally requires an *explicit*
- *   `schemaVersion` (the profile validator alone allows omission for
- *   legacy-engine compatibility; the export boundary does not). Only a
+ * - {@link validateExporterProfile} runs the existing DOM-free
+ *   `validateDocumentProfile` (RFC-3103, including the RFC-6201 required
+ *   `schemaVersion` contract at `/schemaVersion`). Only a
  *   zero-issue profile is minted as a `ValidatedDocumentProfile`: the brand
  *   key is module-private here and never exported, and minting deep-copies
  *   then deep-freezes the validated JSON-shaped tree, so the caller's input
@@ -170,7 +168,7 @@ const validatedProfileBrand = Symbol("defuddle.ValidatedDocumentProfile");
 
 /**
  * A `DocumentProfile` that passed `validateDocumentProfile` with zero
- * issues (explicit schema version included). Opaque: plain `DocumentProfile`
+ * issues (required explicit schema version included). Opaque: plain `DocumentProfile`
  * objects, `NormalizedHtml` strings and DOM `Document` values are not
  * assignable here — a renderer can never be asked to guess-repair an
  * invalid profile, invalid input fails at the boundary instead.
@@ -603,14 +601,13 @@ function validateOptionsSchema(
 /**
  * Validate one untrusted value as an exporter input profile.
  *
- * Runs the existing DOM-free `validateDocumentProfile` (which already
- * checks the `schemaVersion` contract when present) and additionally
- * requires an explicit `schemaVersion` — the profile validator's
- * "absent means legacy-engine" escape hatch does not apply at the export
- * boundary. Any reported issue returns the frozen issues under the
- * `failure` discriminant without minting a brand; only a zero-issue profile
- * becomes a `ValidatedDocumentProfile` (deep-copied and deeply frozen; the
- * input is untouched). No renderer is called from here.
+ * Runs the existing DOM-free `validateDocumentProfile`, which (per
+ * RFC-6201) requires an explicit `schemaVersion` and strictly checks it
+ * against the engine's current Profile schema version. Any reported issue
+ * returns the frozen issues under the `failure` discriminant without
+ * minting a brand; only a zero-issue profile becomes a
+ * `ValidatedDocumentProfile` (deep-copied and deeply frozen; the input is
+ * untouched). No renderer is called from here.
  */
 export function validateExporterProfile(
 	input: unknown,
@@ -633,19 +630,6 @@ export function validateExporterProfile(
 	const profileIssues = validateDocumentProfile(input);
 	for (const entry of profileIssues) {
 		issues.push(entry);
-	}
-	// RFC-6101 Story D: the RFC-5303 compatibility gate was deleted. The
-	// export boundary relies on the RFC-3103 validator's strict schema-version
-	// check (only the engine's current Profile schema version is supported)
-	// plus the explicit presence requirement below.
-	if (!hasOwnKey(record, "schemaVersion")) {
-		issues.push(
-			makeIssue(
-				"missing-field",
-				"/schemaVersion",
-				"missing required field 'schemaVersion' (an explicit schema version is required at the export boundary)",
-			),
-		);
 	}
 	if (issues.length > 0) {
 		return Object.freeze({
@@ -686,9 +670,9 @@ export function validateExporterOptions(
  * boundary. The input is fully `unknown` — this is the trust boundary.
  *
  * Both halves are always checked so a single failure result explains
- * everything: profile issues keep the RFC-3103 codes (plus the explicit
- * `schemaVersion` requirement) and are re-rooted under `/profile`; option
- * issues are re-rooted under `/options` (only when an `options` own key is
+ * everything: profile issues keep the RFC-3103 codes (including the
+ * RFC-6201 required explicit `schemaVersion`) and are re-rooted under
+ * `/profile`; option issues are re-rooted under `/options` (only when an `options` own key is
  * present — a request that omits `options` entirely uses the defaults).
  * Success mints the brand and canonicalizes the options; failure creates no
  * brand.
@@ -743,15 +727,6 @@ export function validateExporterRequest(
 							: `/profile${entry.path}`,
 					message: entry.message,
 				}),
-			);
-		}
-		if (!hasOwnKey(profileRecord, "schemaVersion")) {
-			issues.push(
-				makeIssue(
-					"missing-field",
-					"/profile/schemaVersion",
-					"missing required field 'schemaVersion' (an explicit schema version is required at the export boundary)",
-				),
 			);
 		}
 	}

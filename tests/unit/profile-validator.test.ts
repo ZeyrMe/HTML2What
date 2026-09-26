@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { describe, expect, test } from 'vitest';
 import {
+	PROFILE_SCHEMA_VERSION,
 	validateDocumentProfile,
 	validateProfileNode,
 	type ProfileValidationIssue
@@ -58,6 +59,7 @@ describe('RFC-3103 Story A profile validator', () => {
 
 	test('accepts a complete document profile and preserves empty/null distinctions', () => {
 		const profile = {
+			schemaVersion: PROFILE_SCHEMA_VERSION,
 			metadata: {
 				claims: [
 					{ key: 'title', value: null, source: 'og:title', confidence: 0.5 },
@@ -173,6 +175,7 @@ describe('RFC-3103 Story A profile validator', () => {
 
 	test('rejects document schema omissions and unknown fields', () => {
 		const profile = {
+			schemaVersion: PROFILE_SCHEMA_VERSION,
 			metadata: { claims: [], extra: true },
 			content: { kind: 'document', id: 'n1', children: [] },
 			resources: [],
@@ -185,11 +188,25 @@ describe('RFC-3103 Story A profile validator', () => {
 			'unexpected-property:/metadata/extra'
 		]);
 		expect(issuePaths(validateDocumentProfile({}))).toEqual([
+			'missing-field:/schemaVersion',
 			'missing-field:/metadata',
 			'invalid-field-type:/content',
 			'missing-field:/resources',
 			'missing-field:/diagnostics',
 			'missing-field:/provenance'
+		]);
+	});
+
+	test('fails closed when schemaVersion is missing (RFC-6201)', () => {
+		const profileWithoutVersion = {
+			metadata: { claims: [] },
+			content: { kind: 'document', id: 'n1', children: [] },
+			resources: [],
+			diagnostics: [],
+			provenance: []
+		};
+		expect(issuePaths(validateDocumentProfile(profileWithoutVersion))).toEqual([
+			'missing-field:/schemaVersion'
 		]);
 	});
 

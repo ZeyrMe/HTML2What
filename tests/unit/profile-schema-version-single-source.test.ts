@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PROFILE_SCHEMA_VERSION as DOCUMENT_VERSION } from '../../src/profile/document';
-import { PROFILE_SCHEMA_VERSION as VALIDATOR_VERSION } from '../../src/profile/validation/validator';
+import { PROFILE_SCHEMA_VERSION as VALIDATOR_VERSION, validateDocumentProfile } from '../../src/profile/validation/validator';
 
 /**
  * RFC-3103 Story C audit fix: the profile schema version used to be defined
@@ -32,5 +32,19 @@ describe('RFC-3103 profile schema version single source', () => {
 			JSON.parse(JSON.stringify(profile)) as unknown,
 		);
 		expect(issues).toEqual([]);
+	});
+
+	test('a profile without the version stamp fails closed at /schemaVersion (RFC-6201)', () => {
+		const profileWithoutVersion = {
+			metadata: { claims: [] },
+			content: { kind: 'document', id: 'n1', children: [] },
+			resources: [],
+			diagnostics: [],
+			provenance: []
+		};
+		const issues = validateDocumentProfile(profileWithoutVersion);
+		expect(issues).toHaveLength(1);
+		expect(issues[0]?.code).toBe('missing-field');
+		expect(issues[0]?.path).toBe('/schemaVersion');
 	});
 });
