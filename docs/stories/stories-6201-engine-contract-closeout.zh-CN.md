@@ -89,6 +89,8 @@
 
 最新 filter selector removal 局部遍历批次（2026-09-26）：`removeBySelector` 的移除 pass 已将 heading ancestor、footnote descendant/backref、button media promotion 与 inline button unwrap 的 `closest/querySelector*` 查询替换为模块私有 parent-chain/`childNodes` DFS；保留 `Element.matches` selector 定义、document order、统一 mutation pass、diagnostics、footnote 保护和 button 输出语义。新增 `tests/contract/selector-filter-local-walk.test.ts` 的 fail-closed 静态检查与行为回归；selector/filter/pipeline 相关 Node/JSDOM 共 18/18 通过，typecheck、边界 lint 通过。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
+最新 filter scoring candidate/guard 局部遍历批次（2026-09-26）：`scoreAndRemove` 的 block 候选收集从 root-wide `querySelectorAll` 改为 root-excluding `childNodes` DFS，`pre`、`data-defuddle`、table-cell ancestor guard 与 `scoreNonContentBlock` footnote self/descendant/ancestor 保护改为局部匹配/parent walk；保留 `BLOCK_ELEMENTS_SELECTOR` 的 `Element.matches` 定义、document order、mutation 前快照、评分公式和阈值。`tests/contract/scoring-content-guards-local-walk.test.ts` 新增 fail-closed contract；scoring/filter/pipeline/debug 相关 Node/JSDOM 共 22/22 通过。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
 目标：删除旧公共入口、旧输出兼容层、旧 extractor/runtime 适配层、旧版本兼容门禁、migration harness/rollback material，并切换到 canonical golden。
 
 分批交付：
