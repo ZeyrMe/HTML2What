@@ -179,6 +179,7 @@
 - normalize whitespace inline-boundary evidence（2026-09-26）：`removeEmptyLines` 的分隔符判断改为相邻子节点的 block/inline 语义，使用 `BLOCK_LEVEL_ELEMENTS` 与 computed display fallback；block 父节点内的 inline children 仍插入空格，block siblings 不插入，保留 tight sub/sup/code、footnote marker 前紧后松、标点抑制和两阶段清理顺序。新增 `tests/contract/whitespace-inline-boundary.test.ts`；whitespace/cleanup 相关 Node/JSDOM `42/42`，typecheck、五项静态 lint、`release:check` 通过；该批消除了 2 项已知 JSDOM spacing 失败，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
 
 - find scoring local-walk evidence（2026-09-26）：`scoreElement` 的段落、图片、表格、单元格、链接和脚注候选扫描改为 root-scoped `childNodes` DFS；表格父级和 link-density 保持原语义，祖先判断改为局部 `parentElement` walk。新增 `scoring-filter-stage` fail-closed contract，Node/JSDOM find/scoring 定向集合 `25/25`，typecheck 与五项 lint 通过；提交 `963e116`。Story C、RFC-6201 与 P6.1 继续为 `in-progress`。
+- find hidden-content local-walk evidence（2026-09-26）：`findLargestHiddenContentSelector` 的 body 候选扫描改为 root-excluding、document-order `childNodes` DFS + `Element.matches`，保留嵌套候选、math 排除、tie-first 和 30-word gate。新增嵌套行为及 fail-closed source contract，Node/JSDOM 定向集合 `13/13`，typecheck 与五项 lint 通过；提交 `906405f`。Story C、RFC-6201 与 P6.1 继续为 `in-progress`。
 
 ## 统一完成门禁
 

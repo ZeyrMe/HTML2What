@@ -155,6 +155,8 @@ input adapter / SourceDocument
 
 2026-09-26 `find/scoring` 局部遍历收口：`scoreElement` 的段落、图片、表格、单元格、链接和脚注候选扫描改为 root-scoped `childNodes` DFS，表格父级判断改为局部 `parentElement` walk；新增 fail-closed contract。Node/JSDOM find/scoring 定向集合 `25/25`，typecheck 与五项静态 lint 通过，提交 `963e116`。本批不改变 Story C/D 或 P6.1 的整体状态，仍为 `in-progress`。
 
+2026-09-26 `find/hidden-content` 局部遍历收口：`findLargestHiddenContentSelector` 的 body 候选扫描改为 root-excluding、document-order `childNodes` DFS + `Element.matches`，保留嵌套候选、math 排除、tie-first 和 30-word gate；新增 fail-closed contract。Node/JSDOM 定向集合 `13/13`，typecheck 与五项静态 lint 通过，提交 `906405f`。本批不改变 Story C/D 或 P6.1 的整体状态，仍为 `in-progress`。
+
 ## 5. 完成顺序与终止条件
 
 1. Story B 已完成：session retry/fallback 语义均通过显式 policy 或 document 输入 contract，且不再交换 working document。
