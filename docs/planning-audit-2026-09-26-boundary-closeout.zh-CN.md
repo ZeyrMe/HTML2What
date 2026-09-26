@@ -202,3 +202,5 @@ input adapter / SourceDocument
 2026-09-26 `normalize` generic footnote matching 局部遍历已完成：`findMatchingFootnoteElements` 的 LI/P/DIV 候选收集改为 root-excluding、document-order `childNodes` DFS，既有 fragment/id、child-anchor、去重和顺序语义保持。新增 `tests/contract/matching-footnote-elements-local-walk.test.ts`；Node/JSDOM 脚注定向集合 48/48，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `926e7e2`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
 2026-09-26 `normalize` child-anchor-id 局部遍历已完成：`getChildAnchorId` 的首个后代 anchor 收集改为 root-excluding、document-order `childNodes` DFS，既有 id/name 优先级、小写化和空值语义保持。新增 `tests/contract/child-anchor-id-local-walk.test.ts`；Node/JSDOM 脚注定向集合 50/50，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `88ffccb`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
+2026-09-26 `normalize` list-item extraction 局部遍历已完成：`extractListItemIdAndContent` 的 citations/citation-content 后代收集改为 root-excluding、document-order `childNodes` DFS，既有 citation、bib/fn、data-counter 和 cite_note 语义保持。新增 `tests/contract/extract-list-item-local-walk.test.ts`；Node/JSDOM 脚注定向集合 52/52，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `2d6d151`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
