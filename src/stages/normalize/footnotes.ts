@@ -446,7 +446,21 @@ class FootnoteHandler {
 	// Generic fallback: detect footnotes by numeric anchor text referencing an in-container id.
 	private tryGenericIdDetection(element: Element, state: CollectState): void {
 		const candidateRefs = new Map<string, Element[]>();
-		element.querySelectorAll('a[href*="#"]').forEach(a => {
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting anchors whose href contains '#'.
+		const anchors: Element[] = [];
+		const visitAnchors = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)
+					&& child.tagName.toLowerCase() === 'a'
+					&& (child.getAttribute('href') || '').includes('#')) {
+					anchors.push(child);
+				}
+				visitAnchors(child);
+			}
+		};
+		visitAnchors(element);
+		anchors.forEach(a => {
 			const fragment = getHrefFragment(a);
 			if (!fragment) return;
 			const text = a.textContent?.trim() || '';
@@ -459,19 +473,29 @@ class FootnoteHandler {
 		if (candidateRefs.size < 2) return;
 
 		const fragmentSet = new Set(candidateRefs.keys());
-		const containers = element.querySelectorAll('div, section, aside, footer, ol, ul');
+		// Local depth-first walk over element descendants (root excluded) in
+		// document order, collecting potential footnote containers by tag name.
+		const containerTags = new Set(['div', 'section', 'aside', 'footer', 'ol', 'ul']);
+		const containers: Element[] = [];
+		const visitContainers = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child) && containerTags.has(child.tagName.toLowerCase())) {
+					containers.push(child);
+				}
+				visitContainers(child);
+			}
+		};
+		visitContainers(element);
 		let bestContainer: Element | null = null;
 		let bestMatchCount = 0;
 
 		containers.forEach(container => {
-			if (container === element) return;
 			const matchCount = this.findMatchingFootnoteElements(container, fragmentSet).length;
 			if (matchCount >= 2 && matchCount >= bestMatchCount) {
 				bestMatchCount = matchCount;
 				bestContainer = container;
 			}
 		});
-
 		if (!bestContainer) return;
 
 		// Validate: require >=75% of external candidate refs (anchors outside the container,
@@ -494,14 +518,27 @@ class FootnoteHandler {
 			const contentDiv = element.ownerDocument.createElement('div');
 			const clone = cloneElement(el);
 
+			// Local depth-first walk (clone excluded) finding the first descendant
+		// anchor in document order.
+			const findFirstAnchor = (node: Node, pred: (a: Element) => boolean): Element | null => {
+				for (const child of Array.from(node.childNodes)) {
+					if (isElement(child)) {
+						if (child.tagName.toLowerCase() === 'a' && pred(child)) return child;
+						const nested = findFirstAnchor(child, pred);
+						if (nested) return nested;
+					}
+				}
+				return null;
+			};
+
 			// Remove empty/numeric ID anchors (e.g. <a id="r1"></a> or <a id="r1">1.</a>)
-			const idAnchor = clone.querySelector(`a[id="${id}"]`);
+			const idAnchor = findFirstAnchor(clone, a => a.id === id);
 			if (idAnchor && (!idAnchor.textContent?.trim() || /^\d+[.)]*\s*$/.test(idAnchor.textContent.trim()))) {
 				idAnchor.remove();
 			}
 
 			// Remove named anchor footnote marker (e.g. Gutenberg)
-			const namedAnchor = clone.querySelector('a[name]');
+			const namedAnchor = findFirstAnchor(clone, a => a.hasAttribute('name'));
 			if (namedAnchor && namedAnchor.getAttribute('name')?.toLowerCase() === id) {
 				namedAnchor.remove();
 			}
