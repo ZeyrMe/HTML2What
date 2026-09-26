@@ -1362,20 +1362,24 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// Remove trailing tag/category link blocks — short blocks near the end of
 	// content containing only links (e.g. "Features", "Amazon", "Amazon Kindle").
 	// These are tag clouds or category link sections appended after the article body.
-	for (const el of mainContent.querySelectorAll('div')) {
+	// RFC-6201 Story C: stage-local root-scoped traversal — candidate divs, the
+	// content-element shield and the link collection use the childNodes DFS
+	// helpers instead of selector scans; the filter root itself is never a
+	// candidate, matching the legacy descendant-only semantics.
+	for (const el of collectDescendantElements(mainContent, isDivElement)) {
 		if (!el.parentNode) continue;
 		const text = el.textContent?.trim() || '';
 		const words = countWords(text);
 		if (words < 1 || words > 10) continue;
 		if (/[.!?]/.test(text)) continue;
-		if (el.querySelector(CONTENT_ELEMENT_SELECTOR)) continue;
+		if (hasDescendantElement(el, isContentElement)) continue;
 
 		const pos = contentText.indexOf(text);
 		if (pos < 0) continue;
 		const distFromEnd = contentText.length - (pos + text.length);
 		if (distFromEnd > 300) continue;
 
-		const links = el.querySelectorAll('a[href]');
+		const links = collectDescendantElements(el, isLinkWithHref);
 		if (links.length === 0) continue;
 		let linkTextLen = 0;
 		for (const link of links) linkTextLen += (link.textContent?.trim() || '').length;

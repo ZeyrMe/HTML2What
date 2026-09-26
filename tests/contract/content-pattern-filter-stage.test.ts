@@ -1104,3 +1104,98 @@ describe('RFC-6201 social engagement counters sub-block (Story C narrow batch)',
 		expect(main.textContent).not.toContain('3 Comments');
 	});
 });
+
+describe('RFC-6201 trailing tag/category link block sub-block (Story C narrow batch)', () => {
+	const subStart = '// Remove trailing tag/category link blocks';
+
+	test('fail-closed: tag/category link sub-block avoids selector-engine scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf(subStart);
+		expect(start).toBeGreaterThan(-1);
+		const body = source.slice(start);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('hasDescendantElement');
+		expect(body).toContain("reason: 'trailing tag link block'");
+	});
+
+	test('removes a trailing tag link block with diagnostics', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="tags"><a href="/tag/features">Features</a> <a href="/tag/amazon">Amazon</a> <a href="/tag/kindle">Amazon Kindle</a></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#tags')).toBeNull();
+		expect(doc.querySelector('#main')!.textContent).toContain('Paragraph 4');
+		const events = sink.snapshot().filter((e) => e.reason === 'trailing tag link block');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('keeps link blocks containing a content element', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="keep"><a href="/tag/a">Tag A</a><blockquote>real quote</blockquote></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#keep')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('trailing tag link block');
+	});
+
+	test('keeps mid-body link blocks beyond the 300-char near-end gate', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1><div id="mid"><a href="/tag/a">Tag A</a> <a href="/tag/b">Tag B</a></div>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#mid')).not.toBeNull();
+	});
+
+	test('keeps link blocks with sentence punctuation', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="punct"><a href="/a">Read this now!</a></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#punct')).not.toBeNull();
+	});
+
+	test('keeps link blocks below the 0.8 link-density gate', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="sparse">filed under some filler words here <a href="/a">Amazon</a></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#sparse')).not.toBeNull();
+	});
+
+	test('root-excluded: the filter root div itself is never a removal candidate', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const main = doc.createElement('div');
+		main.innerHTML = `<h1>Title</h1>${longProse}<a href="/tag/a">Tag A</a> <a href="/tag/b">Tag B</a>`;
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect(main.textContent).toContain('Tag A');
+		expect(main.textContent).toContain('Tag B');
+	});
+
+	test('root-scoped: content elements above the filter root do not shield removal', () => {
+		const doc = parseDocument(
+			`<blockquote><div id="main"><h1>Title</h1>${longProse}<div id="tags"><a href="/tag/a">Tag A</a> <a href="/tag/b">Tag B</a></div></div></blockquote>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#tags')).toBeNull();
+	});
+
+	test('works on a detached root', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const main = doc.createElement('div');
+		main.innerHTML = `<h1>Title</h1>${longProse}<div id="tags"><a href="/tag/a">Tag A</a> <a href="/tag/b">Tag B</a></div>`;
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect(main.querySelector('#tags')).toBeNull();
+	});
+});
