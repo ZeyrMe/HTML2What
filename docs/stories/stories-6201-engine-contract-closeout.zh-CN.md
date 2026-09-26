@@ -160,6 +160,8 @@
 
 - normalize uni-image local-walk evidence（2026-09-26）：`uni-image-full-width` transform 的第一个后代 `img`/`figcaption` 与 `.rich-text p` 收集改为局部 `childNodes` DFS 和 class-token ancestor walk，保留 root exclusion、document order、desktop `data-loading` 优先级、alt fallback、caption length gate、`transferContent` 与 figure 输出。新增 `tests/contract/uni-image-full-width-local-walk.test.ts`；image/media 相关 15 个 contract 在 Node/JSDOM 各 107/107，typecheck、五项静态 lint、`release:check` 通过；提交 `pending`，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
 
+- normalize inline-reference extractor local-walk evidence（2026-09-26）：`INLINE_REF_EXTRACTORS` 的 `sup.footnoteref` 首个 anchor、MediaWiki `sup.reference` 全部 anchor、`sup.footnote-reference` 首个 fragment anchor 改为模块私有 `childNodes` DFS；保留 root exclusion、document order、首个/最后一个匹配语义与 fragment 提取。新增 `tests/contract/inline-reference-extractors-local-walk.test.ts`；脚注相关 27 个 contract 在 Node/JSDOM 各 94/94，typecheck、五项静态 lint、`release:check` 通过；提交 `pending`，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
