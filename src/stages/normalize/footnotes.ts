@@ -746,16 +746,51 @@ class FootnoteHandler {
 	// prose is not mistaken for footnotes.
 	private tryBrSeparatedFootnotes(element: Element, state: CollectState): void {
 		const linkedFragments = new Set<string>();
-		element.querySelectorAll('a[href^="#"]').forEach(a => {
-			if (FOOTNOTE_MARKER_RE.test(a.textContent?.trim() || '')) {
-				const fragment = getHrefFragment(a);
-				if (fragment) linkedFragments.add(fragment);
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting fragment anchors whose text is a numeric footnote marker.
+		const visitAnchors = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					if (child.tagName.toLowerCase() === 'a'
+						&& (child.getAttribute('href') || '').startsWith('#')
+						&& FOOTNOTE_MARKER_RE.test(child.textContent?.trim() || '')) {
+						const fragment = getHrefFragment(child);
+						if (fragment) linkedFragments.add(fragment);
+					}
+					visitAnchors(child);
+				}
 			}
-		});
+		};
+		visitAnchors(element);
 		if (linkedFragments.size < 2) return;
 
-		for (const block of Array.from(element.querySelectorAll('p, div'))) {
-			if (!block.querySelector('br')) continue;
+		// Local depth-first walk returning the first descendant BR (block itself
+		// excluded) in document order.
+		const hasDescendantBreak = (node: Node): boolean => {
+			for (const child of Array.from(node.childNodes)) {
+				if (!isElement(child)) continue;
+				if (child.tagName.toLowerCase() === 'br') return true;
+				if (hasDescendantBreak(child)) return true;
+			}
+			return false;
+		};
+
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting candidate P/DIV blocks.
+		const blocks: Element[] = [];
+		const visitBlocks = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					const tag = child.tagName.toLowerCase();
+					if (tag === 'p' || tag === 'div') blocks.push(child);
+					visitBlocks(child);
+				}
+			}
+		};
+		visitBlocks(element);
+
+		for (const block of blocks) {
+			if (!hasDescendantBreak(block)) continue;
 
 			const defs: Array<{ id: string; nodes: Node[] }> = [];
 			for (const nodes of this.splitOnBreaks(block)) {
