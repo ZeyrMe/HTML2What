@@ -610,10 +610,20 @@ class FootnoteHandler {
 	// or a minimum count, so even a single footnote is detected.
 	private tryClassFootnote(element: Element, state: CollectState): void {
 		const footnoteParagraphs: Array<{num: number; el: Element}> = [];
-		element.querySelectorAll('p.footnote').forEach(p => {
-			const num = this.parseFootnoteNum(p);
-			if (num !== null) footnoteParagraphs.push({ num, el: p });
-		});
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// matching P elements whose class attribute contains the exact token "footnote".
+		const visit = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)
+					&& child.tagName.toLowerCase() === 'p'
+					&& child.classList?.contains('footnote')) {
+					const num = this.parseFootnoteNum(child);
+					if (num !== null) footnoteParagraphs.push({ num, el: child });
+				}
+				visit(child);
+			}
+		};
+		visit(element);
 
 		for (const { num, el: defPara } of footnoteParagraphs) {
 			this.addFootnote(state, String(num), this.stripMarkerAndWrap(defPara));
