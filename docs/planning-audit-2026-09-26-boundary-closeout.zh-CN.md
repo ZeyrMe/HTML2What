@@ -242,3 +242,5 @@ input adapter / SourceDocument
 2026-09-26 filter content-pattern eyebrow/hero-header 局部遍历收口：`removeEyebrowLabel` 的首个 h1/h2 与禁止后代检查、`removeHeroHeader` 的 time/heading/metadata 收集改为 root-excluding `children` DFS，保留 h1 优先、document order、metadata Set 去重、content-boundary gate、prose word gate 与 diagnostics。新增 content-pattern-filter-stage fail-closed contract；content-pattern/pipeline Node/JSDOM 共 14/14。该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态。
 
 2026-09-26 filter breadcrumb navigation 局部遍历收口：`isBreadcrumbList` 的 li/link/forbidden-content 检查与 `removeByContentPattern` 的 first-list 选择改为复用 stage-local root-excluding DFS，保留 document order、数量边界、internal href/浅路径判定、短文本 gate、wrapper walk-up 与 diagnostics；content-pattern/pipeline Node/JSDOM 共 16/16。该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态。
+
+2026-09-26 filter promotional-banner 局部遍历收口：`removeByContentPattern` 的首个 h1、pre-heading `a[href]` 收集及 div/media 后代 guard 改为 stage-local DFS/精确 tag predicate，保留 `isNodeBefore`、word/punctuation gate、document order、移除与 diagnostics；content-pattern/pipeline Node/JSDOM 共 18/18。该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态。

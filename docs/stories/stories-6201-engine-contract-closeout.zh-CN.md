@@ -95,6 +95,8 @@
 
 最新 filter breadcrumb navigation 局部遍历批次（2026-09-26）：`isBreadcrumbList` 的 li/link/forbidden-content 检查与 `removeByContentPattern` 的 first-list 选择改为复用 stage-local root-excluding DFS，保留 document order、数量边界、internal href/浅路径判定、短文本 gate、wrapper walk-up 和 diagnostics。content-pattern contract 新增静态检查与 breadcrumb 行为回归；content-pattern/pipeline Node/JSDOM 共 16/16 通过。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
+最新 filter promotional-banner 局部遍历批次（2026-09-26）：`removeByContentPattern` 的首个 h1、pre-heading `a[href]` 收集及 div/media 后代 guard 改为 stage-local DFS/精确 tag predicate，保留 `isNodeBefore`、word/punctuation gate、document order、移除和 diagnostics 语义。content-pattern contract 新增静态检查与 banner 行为回归；content-pattern/pipeline Node/JSDOM 共 18/18 通过。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
 目标：删除旧公共入口、旧输出兼容层、旧 extractor/runtime 适配层、旧版本兼容门禁、migration harness/rollback material，并切换到 canonical golden。
 
 分批交付：
