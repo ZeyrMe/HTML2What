@@ -147,7 +147,9 @@ export function removeEmptyElements(element: Element, debug: boolean = false): v
 	// in the same pass. Only descendants of the passed root are visited;
 	// the root itself is never removed.
 	const removeEmptyDescendants = (owner: Element): void => {
-		const children = owner.children;
+		// RFC-6201 Story C — snapshot the live children collection so removals
+		// do not shift indices and skip adjacent empty descendants.
+		const children = Array.from(owner.children);
 		for (let i = 0; i < children.length; i++) {
 			const child = children[i];
 			if (!child) continue;
