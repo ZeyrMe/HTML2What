@@ -152,6 +152,8 @@
 
 - normalize generic-id detection local-walk evidence（2026-09-26）：`tryGenericIdDetection` 的候选引用、容器选择和 clone 内 id/name anchor 清理改为 root-scoped `childNodes` DFS，保持 fragment/marker 过滤、best-container tie-break、75% 外部验证、sibling 聚合、内容转移和 pending removal 语义。新增 `tests/contract/generic-id-detection-local-walk.test.ts`；Node/JSDOM 脚注定向集合 63/63，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `11773fd`，Story C/D 与 P6.1 继续为 `in-progress`。
 
+- normalize collect-footnotes local-walk evidence（2026-09-26）：`collectFootnotes` 的脚注列表、Wikidot/Hugo/Easy/Texinfo/Substack/通用 list-item 各来源扫描统一改为方法内 root-excluding `childNodes` DFS helper，保留 `FOOTNOTE_LIST_SELECTORS`/`matches` 定义、来源分支顺序、state/addFootnote/pending removal 和内容语义。新增 `tests/contract/collect-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 82/82，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `77baff8`，Story C/D 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
