@@ -237,6 +237,22 @@ function hasDescendantElement(root: Element, predicate: ElementPredicate): boole
 const isTimeElement: ElementPredicate = (el) => el.tagName === 'TIME';
 const isMajorHeadingElement: ElementPredicate = (el) => el.tagName === 'H1' || el.tagName === 'H2';
 
+const isListItem: ElementPredicate = (el) => el.tagName === 'LI';
+const isAnchorElement: ElementPredicate = (el) => el.tagName === 'A';
+const isBreadcrumbForbiddenElement: ElementPredicate = (el) =>
+	el.tagName === 'IMG' || el.tagName === 'P' || el.tagName === 'FIGURE' || el.tagName === 'BLOCKQUOTE';
+const isListElement: ElementPredicate = (el) => el.tagName === 'UL' || el.tagName === 'OL';
+
+// First matching descendant in document order (root itself excluded).
+function firstDescendantElement(root: Element, predicate: ElementPredicate): Element | null {
+	for (const child of Array.from(root.children)) {
+		if (predicate(child)) return child;
+		const found = firstDescendantElement(child, predicate);
+		if (found) return found;
+	}
+	return null;
+}
+
 /**
  * Remove "hero header" blocks — wrappers that group a heading, a <time>, and
  * typically a hero image/byline at the top of a blog post. Individual metadata
@@ -312,12 +328,12 @@ function removeHeroHeader(mainContent: Element, contentStart: Element | null, si
 // of the article body with no semantic class — identified by internal-only links where at
 // least one targets the site root or a shallow path (/archive, /posts, /blog).
 function isBreadcrumbList(list: Element): boolean {
-	const listItems = list.querySelectorAll('li');
+	const listItems = collectDescendantElements(list, isListItem);
 	if (listItems.length < 2 || listItems.length > 8) return false;
 
-	const listLinks = Array.from(list.querySelectorAll('a'));
+	const listLinks = collectDescendantElements(list, isAnchorElement);
 	if (listLinks.length < 1 || listLinks.length >= listItems.length) return false;
-	if (list.querySelector('img, p, figure, blockquote')) return false;
+	if (hasDescendantElement(list, isBreadcrumbForbiddenElement)) return false;
 
 	// Breadcrumb items are short labels (e.g. "Home", "Blog", "Post Title").
 	// Content lists have longer prose items — reject if any item exceeds 8 words.
@@ -385,7 +401,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	const isPreContent = (el: Element): boolean => isAboveContentStart(el, contentStart);
 	const normalizedTitle = normalizeText(title);
 	const normalizedDesc = normalizeText(description);
-	const firstList = mainContent.querySelector('ul, ol');
+	const firstList = firstDescendantElement(mainContent, isListElement);
 	if (firstList && isBreadcrumbList(firstList)) {
 		let target: Element = firstList;
 		while (target.parentElement && target.parentElement !== mainContent &&
