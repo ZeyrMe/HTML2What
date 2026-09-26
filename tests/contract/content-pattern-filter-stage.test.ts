@@ -27,6 +27,24 @@ const longProse = Array.from({ length: 5 }, (_, i) =>
 ).join('');
 
 describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
+	test('eyebrow and hero-header families use local descendant traversal', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const heroStart = source.indexOf('function removeHeroHeader');
+		const heroEnd = source.indexOf('function isBreadcrumbList', heroStart);
+		const eyebrowStart = source.indexOf('export function removeEyebrowLabel');
+		const eyebrowEnd = source.indexOf('export function removeByContentPattern', eyebrowStart);
+		expect(heroStart).toBeGreaterThan(-1);
+		expect(heroEnd).toBeGreaterThan(heroStart);
+		expect(eyebrowStart).toBeGreaterThan(-1);
+		expect(eyebrowEnd).toBeGreaterThan(eyebrowStart);
+		for (const body of [source.slice(heroStart, heroEnd), source.slice(eyebrowStart, eyebrowEnd)]) {
+			expect(body).not.toMatch(/querySelector(?:All)?\(/);
+			expect(body).not.toContain('.closest(');
+			expect(body).toContain('collectDescendantElements');
+			expect(body).toContain('hasDescendantElement');
+		}
+	});
+
 	test('legacy removals module is deleted and the port imports the stage module', () => {
 		expect(existsSync(join(srcRoot, 'removals/content-patterns.ts'))).toBe(false);
 		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
