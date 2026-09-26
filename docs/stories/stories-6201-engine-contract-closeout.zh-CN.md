@@ -195,6 +195,8 @@
 
 2026-09-27 filter trailing-thin-section 跨 DOM 修正：独立 JSDOM 验收发现 SVG `tagName` 大小写差异，`isSvgElement` 改用 `localName.toLowerCase() === 'svg'` 并补 fail-closed 回归，提交 `a4e327a`。主 Agent 独立串行全量 Node `305/305` 文件、`2261/2261` 测试通过；JSDOM `305/305` 文件、`2260` 通过、`1` 个深树 fixture 跳过；release drill、typecheck、五项静态 lint 与 `release:check` 全部通过。Story C、RFC-6201 与 P6.1 仍为 `in-progress`。
 
+2026-09-27 filter boilerplate/trailing-non-content 局部遍历收口：`removeByContentPattern` 的该子块将 `p/div/span/section` 候选从 root-wide selector 改为 root-scoped `childNodes` DFS，并将 `pre/code` 保护改为 bounded `parentElement` walk；保留 boilerplate regex、root exclusion、target-position gate、trailing cascade、diagnostics 与 removal timing。新增 fail-closed 静态与行为 contract；Node/JSDOM 定向 contract 各 `61/61`，fixtures/intermediate golden 各 `211/211`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过；提交 `ccac04b`。Story C/D 与 P6.1 仍为 `in-progress`。
+
 当前最新独立全量基线覆盖旧批次记录的 9 项 JSDOM pending：现在无失败，仅保留 JSDOM 无法构造 12,000 层深树的 1 个明确 skip；旧数字作为历史批次证据保留，不再代表当前状态。
 
 ## 统一完成门禁

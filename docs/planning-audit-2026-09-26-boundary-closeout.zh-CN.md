@@ -272,3 +272,5 @@ input adapter / SourceDocument
 2026-09-27 filter trailing-thin-section local-walk evidence：尾部瘦节子块的 SVG 后代收集、标题后代和内容元素判断改为 stage-local `childNodes` predicate，提交 `5d81e17`；独立 Node/JSDOM 定向 contract 各 `56/56`，fixtures/intermediate golden 各 `211/211`，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 通过。
 
 2026-09-27 filter trailing-thin-section cross-DOM correction：`isSvgElement` 改用 `localName.toLowerCase() === 'svg'`，提交 `a4e327a`；独立串行全量 Node `305/305` 文件、`2261/2261` 测试通过，JSDOM `305/305` 文件、`2260` 通过、1 个 12,000 层深树 fixture 跳过、无失败；release drill、typecheck、五项静态 lint 与 `release:check` 全部通过。Story C/D 与 P6.1 仍为 `in-progress`。
+
+2026-09-27 filter boilerplate/trailing-non-content 局部遍历收口：`removeByContentPattern` 的该子块将候选收集从 root-wide selector 改为 root-scoped `childNodes` DFS，并将 `pre/code` 保护改为 bounded `parentElement` walk，保留原 regex、root exclusion、target-position gate、trailing cascade、diagnostics 与 removal timing。主 Agent 独立验收 Node/JSDOM 定向 contract 各 `61/61`、fixtures/intermediate golden 各 `211/211`；typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过，提交 `ccac04b`。该批只推进 Story C，不改变 RFC-6201、P6.1 或 Story D 的 `in-progress` 状态。
