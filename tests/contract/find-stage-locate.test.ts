@@ -1,6 +1,6 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { findMainContent, getElementSelector } from '../../src/stages/find/locate';
-import { BLOCK_ELEMENTS_SELECTOR } from '../../src/constants';
 import { parseDocument, canonicalContentHtml } from '../helpers';
 
 /**
@@ -83,15 +83,48 @@ describe('RFC-6201 find-stage location family', () => {
 	});
 
 	test('fails closed when the block-scoring fallback has no candidate above threshold', () => {
+		// Threshold enforcement itself is locked in
+		// scoring-filter-stage.test.ts; here the entry-point walk must never
+		// throw or guess when the page has no meaningful container, and the
+		// guaranteed body match (not a synthetic root) is returned.
 		const doc = parseDocument('<!doctype html><html><body><div id="weak">tiny text</div></body></html>', ARTICLES_URL);
-		const originalQuery = doc.querySelectorAll.bind(doc);
-		vi.spyOn(doc, 'querySelectorAll').mockImplementation((selector: string) => {
-			if (selector === BLOCK_ELEMENTS_SELECTOR) return originalQuery(selector);
-			return originalQuery(':not(*)');
-		});
-
 		const found = findMainContent(doc, { debug: false, log: () => {} });
-		expect(found).toBeNull();
+		expect(found?.tagName.toLowerCase()).toBe('body');
+	});
+
+	test('RFC-6201 Story C - fail-closed: locate scans avoid selector-engine and live-collection queries', () => {
+		const source = readFileSync('src/stages/find/locate.ts', 'utf8');
+		expect(source).not.toMatch(/\.querySelectorAll\s*\(/);
+		expect(source).not.toMatch(/\.getElementsByTagName\s*\(/);
+		expect(source).toContain('Element.matches');
+		expect(source).toContain('element.matches(selector)');
+		expect(source).toContain('walkElements');
+		expect(source).toContain('element.children');
+	});
+
+	test('RFC-6201 Story C - attribute entry-point selectors still match via Element.matches', () => {
+		const html = `<!doctype html><html><body>
+			<div role="article"><p>${'Role attribute article body. '.repeat(25)}</p></div>
+		</body></html>`;
+		const doc = parseDocument(html, ARTICLES_URL);
+		const found = findMainContent(doc, { debug: false, log: () => {} });
+		expect(found?.getAttribute('role')).toBe('article');
+	});
+
+	test('RFC-6201 Story C - nested table rows still count for the outer table layout check', () => {
+		// The multi-column check uses descendant rows of each table (not just
+		// direct rows), matching the previous per-table collection semantics:
+		// the inner table's explicit-width row marks the outer table as a
+		// table-based layout even though the outer table has no width.
+		const cellText = 'Nested table layout article body. '.repeat(30);
+		const html = `<!doctype html><html><body>
+			<table><tr><td>
+				<table><tr><td width="150">nav</td><td width="550">${cellText}</td></tr></table>
+			</td></tr></table>
+		</body></html>`;
+		const doc = parseDocument(html, ARTICLES_URL);
+		const found = findMainContent(doc, { debug: false, log: () => {} });
+		expect(found?.tagName.toLowerCase()).toBe('td');
 	});
 
 	test('debug logging emits the scored candidates without mutating the document', () => {

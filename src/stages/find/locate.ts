@@ -20,7 +20,7 @@
  */
 
 import {
-	BLOCK_ELEMENTS_SELECTOR,
+	BLOCK_ELEMENTS_SET,
 	ENTRY_POINT_ELEMENTS
 } from '../../constants';
 import { findBestElement, scoreElement } from './scoring';
@@ -49,8 +49,11 @@ export function findMainContent(doc: Document, options: FindStageOptions): Eleme
 	const candidates: { element: Element; score: number; selectorIndex: number }[] = [];
 
 	ENTRY_POINT_ELEMENTS.forEach((selector, index) => {
-		const elements = doc.querySelectorAll(selector);
-		elements.forEach(element => {
+		// Root-scoped local walk instead of a whole-document selector-engine
+		// scan: filter the same candidate set with Element.matches so the
+		// CSS selector semantics and document order are unchanged.
+		for (const element of walkElements(doc)) {
+			if (!element.matches(selector)) continue;
 			// Base score from selector priority (earlier = higher)
 			let score = (ENTRY_POINT_ELEMENTS.length - index) * 40;
 
@@ -58,7 +61,7 @@ export function findMainContent(doc: Document, options: FindStageOptions): Eleme
 			score += scoreElement(element);
 
 			candidates.push({ element, score, selectorIndex: index });
-		});
+		}
 	});
 
 	if (candidates.length === 0) {
@@ -126,8 +129,32 @@ export function findMainContent(doc: Document, options: FindStageOptions): Eleme
 }
 
 function findTableBasedContent(doc: Document): Element | null {
+	// Root-scoped local walk (document order) instead of live
+	// getElementsByTagName whole-document scans.
+	const tables: Element[] = [];
+	const rowsByTable = new Map<Element, Element[]>();
+	const cells: Element[] = [];
+	for (const element of walkElements(doc)) {
+		const tag = element.tagName;
+		if (tag === 'TABLE') {
+			tables.push(element);
+			rowsByTable.set(element, []);
+		} else if (tag === 'TR') {
+			// Attribute rows to every ancestor table (descendant semantics,
+			// matching the previous per-table getElementsByTagName('tr') scan)
+			let scope: Element | null = element.parentElement;
+			while (scope) {
+				if (scope.tagName === 'TABLE') {
+					rowsByTable.get(scope)?.push(element);
+				}
+				scope = scope.parentElement;
+			}
+		} else if (tag === 'TD') {
+			cells.push(element);
+		}
+	}
+
 	// First check if this looks like an old-style table-based layout
-	const tables = Array.from(doc.getElementsByTagName('table'));
 	const hasTableLayout = tables.some(table => {
 		const width = parseInt(table.getAttribute('width') || '0');
 		const style = getComputedStyle(table);
@@ -138,9 +165,9 @@ function findTableBasedContent(doc: Document): Element | null {
 			tableClass.includes('content') ||
 			tableClass.includes('article') ||
 			// Multi-column layout: a row with 2+ cells where at least one has an explicit width
-			Array.from(table.getElementsByTagName('tr')).some(row => {
-				const cells = Array.from(row.children).filter(c => c.tagName === 'TD');
-				return cells.length >= 2 && cells.some(c => c.getAttribute('width'));
+			(rowsByTable.get(table) ?? []).some(row => {
+				const rowCells = Array.from(row.children).filter(c => c.tagName === 'TD');
+				return rowCells.length >= 2 && rowCells.some(c => c.getAttribute('width'));
 			});
 	});
 
@@ -148,7 +175,6 @@ function findTableBasedContent(doc: Document): Element | null {
 		return null; // Don't try table-based extraction for modern layouts
 	}
 
-	const cells = Array.from(doc.getElementsByTagName('td'));
 	const bestCell = findBestElement(cells);
 	if (!bestCell) return null;
 
@@ -168,7 +194,32 @@ function findContentByScoring(doc: Document): Element | null {
 	// Reuse findBestElement's explicit fail-closed threshold (minScore=50)
 	// so the fallback never selects an arbitrary low-quality candidate
 	// that merely scores above zero.
-	return findBestElement(Array.from(doc.querySelectorAll(BLOCK_ELEMENTS_SELECTOR)));
+	return findBestElement(
+		walkElements(doc).filter(el => BLOCK_ELEMENTS_SET.has(el.tagName.toLowerCase()))
+	);
+}
+
+/**
+ * Depth-first, document-order walk of every element under (and
+ * including) the document's root element. Local childNodes/children
+ * traversal only — no selector-engine or live-collection scans.
+ */
+function walkElements(doc: Document): Element[] {
+	const out: Element[] = [];
+	const stack: Element[] = [];
+	if (doc.documentElement) stack.push(doc.documentElement);
+	while (stack.length > 0) {
+		const element = stack.pop();
+		if (!element) break;
+		// Push children reversed so they are visited in document order.
+		const children = element.children;
+		for (let i = children.length - 1; i >= 0; i--) {
+			const child = children.item(i);
+			if (child) stack.push(child);
+		}
+		out.push(element);
+	}
+	return out;
 }
 
 /**
