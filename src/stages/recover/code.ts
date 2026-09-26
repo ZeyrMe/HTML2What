@@ -5,7 +5,7 @@
  * content subtree through the shared RFC-4201 `StandardDomAdapter` (the
  * same adapter the math recover pass uses — no concrete linkedom/JSDOM
  * import, no host globals, no exporter dependency). This replaces the
- * legacy code branches that used to live in `standardizeElements`
+ * legacy code branches that used to live in the element-standardization dispatch (`normalizeElements`)
  * (`codeBlockRules` from `src/elements/code.ts`, `wrapPreformattedCode`,
  * the `code > pre` nesting fix and `mergeAdjacentVersoCodeBlocks`).
  *

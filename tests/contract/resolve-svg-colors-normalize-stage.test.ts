@@ -70,7 +70,7 @@ describe('RFC-6201 Story C — normalize svg boundary contract (boundary migrati
 		expect(source).toContain(
 			"step('resolveSvgColors', () => resolveSvgColors(element, doc));"
 		);
-		const elementsIdx = source.indexOf("step('standardizeElements'");
+		const elementsIdx = source.indexOf("step('normalizeElements'");
 		const svgIdx = source.indexOf("step('resolveSvgColors'");
 		const replaceIdx = source.indexOf("step('replaceCustomElements'");
 		expect(elementsIdx).toBeGreaterThan(-1);

@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
-import { standardizeElements } from '../../src/stages/normalize/elements';
+import { normalizeElements } from '../../src/stages/normalize/elements';
 
 const sourcePath = join(__dirname, '../../src/stages/normalize/elements.ts');
 
@@ -15,7 +15,7 @@ function stripComments(text: string): string {
 describe('RFC-6201 Story C - standardize elements local walk', () => {
 	test('fail-closed: rule discovery does not use root-wide selector scans', () => {
 		const source = stripComments(readFileSync(sourcePath, 'utf8'));
-		const start = source.indexOf('export function standardizeElements');
+		const start = source.indexOf('export function normalizeElements');
 		expect(start).toBeGreaterThanOrEqual(0);
 		const body = source.slice(start);
 		expect(body).toContain('childNodes');
@@ -29,7 +29,7 @@ describe('RFC-6201 Story C - standardize elements local walk', () => {
 		);
 		const root = document.getElementById('root')!;
 
-		standardizeElements(root, document);
+		normalizeElements(root, document);
 
 		expect(root.tagName.toLowerCase()).toBe('div');
 		expect(root.getAttribute('role')).toBe('paragraph');
@@ -45,7 +45,7 @@ describe('RFC-6201 Story C - standardize elements local walk', () => {
 		);
 		const root = document.getElementById('root')!;
 
-		standardizeElements(root, document);
+		normalizeElements(root, document);
 
 		const list = root.querySelector('ol');
 		expect(list).not.toBeNull();

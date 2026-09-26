@@ -44,7 +44,7 @@ import { flattenWrapperElements } from './flatten';
 import { removeObsoleteElements } from './obsolete-elements';
 import { unwrapSpecialLinks } from './links';
 import { logDebug } from '../../utils';
-import { standardizeElements } from './elements';
+import { normalizeElements } from './elements';
 
 export function normalizeContent(element: Element, metadata: { readonly title: string }, doc: Document, debug: boolean = false, subProfile?: Record<string, number>): void {
 	const step = subProfile
@@ -60,10 +60,10 @@ export function normalizeContent(element: Element, metadata: { readonly title: s
 	step('normalizeSpaces', () => normalizeSpaces(element));
 	step('removeHtmlComments', () => removeHtmlComments(element, debug));
 	step('standardizeHeadings', () => standardizeHeadingTitles(element, metadata.title, doc));
-	step('standardizeElements', () => standardizeElements(element, doc, debug, subProfile));
+	step('normalizeElements', () => normalizeElements(element, doc, debug, subProfile));
 	// RFC-6201 batch: the legacy table branches (empty-table removal,
 	// single-column layout-table unwrap) moved out of the
-	// `standardizeElements` body into the table boundary; they still run
+	// element-standardization dispatch (`normalizeElements`) into the table boundary; they still run
 	// at the same relative point — after the element rules and before
 	// resolveSvgColors. The later `unwrapLayoutTables` step below is a
 	// distinct, later unwrap and is preserved unchanged.

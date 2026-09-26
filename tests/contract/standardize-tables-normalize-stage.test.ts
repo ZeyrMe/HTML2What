@@ -41,7 +41,7 @@ describe('RFC-6201 incremental batch — legacy table standardization boundary c
 		expect(source).not.toContain(':scope');
 	});
 
-	test('fail-closed: pipeline wires standardizeTables at the old standardizeElements body point', () => {
+	test('fail-closed: pipeline wires standardizeTables at the old element-standardization dispatch body point', () => {
 		const source = readFileSync(pipelinePath, 'utf8');
 		expect(source).toContain(
 			"import { unwrapLayoutTables, standardizeTables } from './tables';"
@@ -51,7 +51,7 @@ describe('RFC-6201 incremental batch — legacy table standardization boundary c
 		);
 
 		// runs after the element rules and before resolveSvgColors
-		const elementsIdx = source.indexOf("step('standardizeElements'");
+		const elementsIdx = source.indexOf("step('normalizeElements'");
 		const tablesIdx = source.indexOf("step('standardizeTables'");
 		const svgIdx = source.indexOf("step('resolveSvgColors'");
 		expect(elementsIdx).toBeGreaterThan(-1);
@@ -180,7 +180,7 @@ describe('RFC-6201 incremental batch — legacy table standardization boundary c
 
 		// the single combined legacy debug line (message + shared count)
 		// still exists in the table module, preserving the processed-count
-		// semantics of the old standardizeElements tail.
+		// semantics of the old element-standardization dispatch tail.
 		const tablesSource = readFileSync(tablesPath, 'utf8');
 		expect(tablesSource).toContain("logDebug(debug, 'Converted embedded elements:', processedCount);");
 		expect(tablesSource).not.toContain('standardizeTables(element, doc, debug, subProfile)');

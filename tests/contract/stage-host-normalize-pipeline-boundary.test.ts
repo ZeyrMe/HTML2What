@@ -151,7 +151,7 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 			'normalizeSpaces',
 			'removeHtmlComments',
 			'standardizeHeadings',
-			'standardizeElements',
+			'normalizeElements',
 			'resolveSvgColors',
 			'replaceCustomElements',
 			'convertDataAsSpans',

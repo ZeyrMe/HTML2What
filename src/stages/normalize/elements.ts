@@ -17,7 +17,8 @@ const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
 /**
  * RFC-6201 Story C — normalize-stage element standardization.
  *
- * `standardizeElements` migrated verbatim from `src/standardize.ts` as
+ * `normalizeElements` (the element-standardization dispatch) migrated
+ * verbatim from `src/standardize.ts` as
  * part of the normalize-stage boundary move. Behavior and DOM operations
  * are unchanged: rule iteration over `ELEMENT_STANDARDIZATION_RULES`,
  * step names (`se:` sub-profile keys included). The table-specific
@@ -34,7 +35,7 @@ const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
  * algorithm itself is unchanged in this move; replacing it is left for
  * later RFC-6201 work.
  */
-export function standardizeElements(
+export function normalizeElements(
 	element: Element,
 	doc: Document,
 	debug: boolean = false,

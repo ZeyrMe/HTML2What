@@ -114,7 +114,7 @@ export function runRecoverPipeline(
 	// RFC-4402 Story C: recover the math family through the unified
 	// `math.recover` handler before hidden-element removal so hidden
 	// semantic copies are read while they still exist. This replaces the
-	// legacy math branches that used to run in standardizeElements.
+	// legacy math branches that used to run in the element-standardization dispatch (`normalizeElements`).
 	input.profileStep('recoverMath', () => {
 		if (recoverMathFamily(contentElement, input.clone).processedCount > 0) {
 			changes.push('math');
@@ -126,7 +126,7 @@ export function runRecoverPipeline(
 	// class-based removals strip highlighter classes — that is when the
 	// Story A evidence (language, gutters, captions) is still observable.
 	// This replaces the legacy code branches that used to run in
-	// standardizeElements (codeBlockRules, wrapPreformattedCode, the
+	// the element-standardization dispatch `normalizeElements` (codeBlockRules, wrapPreformattedCode, the
 	// code > pre nesting fix and mergeAdjacentVersoCodeBlocks).
 	input.profileStep('recoverCode', () => {
 		if (recoverCodeFamily(contentElement, input.clone).processedCount > 0) {

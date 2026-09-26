@@ -5,7 +5,7 @@
  * subtree through an RFC-4201 `DomAdapter` implemented on top of the standard
  * DOM `Document` interface — no concrete linkedom/JSDOM import, no host
  * globals, no exporter dependency. This replaces the legacy math branches
- * that used to live in `standardizeElements` (`mathRules`, the LaTeX image
+ * that used to live in the element-standardization dispatch (`normalizeElements`) (`mathRules`, the LaTeX image
  * conversion and the LaTeXML equation-table rewrite, the latter migrated
  * here as the RFC-6201 equation-table collapse step).
  *
@@ -14,7 +14,7 @@
  * hidden semantic copies (`.katex-mathml`, `mjx-assistive-mml`,
  * `.MJX_Assistive_MathML`) are read while they still exist. Raw `$...$` /
  * `$$...$$` delimiter wrapping still feeds the handler: it runs first here
- * because the handler — not `standardizeElements` — now owns the resulting
+ * because the handler — not the element-standardization dispatch (`normalizeElements`) — now owns the resulting
  * `<math data-latex>` elements.
  *
  * Fail-closed: any adapter-level rejection aborts the whole recovery pass
@@ -64,7 +64,7 @@ export interface MathRecoveryStats {
  *
  * 1. wrap raw `$...$` / `$$...$$` / `\[...\]` / `\(...\)` delimiters in
  *    `<math data-latex>` elements (unchanged legacy helper, moved here from
- *    `standardizeElements` so the handler owns the whole math family);
+ *    the element-standardization dispatch (`normalizeElements`) so the handler owns the whole math family);
  * 2. walk the subtree in document order and hand every element that
  *    `applies` to the unified `math.recover` handler;
  * 3. skip elements that earlier candidate runs already detached, and skip
@@ -106,7 +106,7 @@ export function recoverMathFamily(root: Element, doc: Document): MathRecoverySta
 	}
 
 	// RFC-6201: arXiv LaTeXML equation tables collapse to their recovered math
-	// payloads (migrated from `standardizeElements`). The engine-specific
+	// payloads (migrated from the element-standardization dispatch, `normalizeElements`). The engine-specific
 	// evidence reading is owned by the `math.recover` handler above (it rebuilt
 	// each <math> into a data-defuddle-math marker); what remains is the
 	// structural collapse of the equation-group table wrapper.

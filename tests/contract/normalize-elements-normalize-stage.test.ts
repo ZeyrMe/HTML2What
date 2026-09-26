@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, test, vi, afterEach } from 'vitest';
 import { parseDocument } from '../helpers';
-import { standardizeElements } from '../../src/stages/normalize/elements';
+import { normalizeElements } from '../../src/stages/normalize/elements';
 
 const srcRoot = join(__dirname, '../../src');
 const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
@@ -26,14 +26,14 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 	test('fail-closed: function ownership lives in the elements module, not the normalize pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource, 'normalize/stage.ts still defines the function body').not.toContain(
-			'function standardizeElements'
+			'function normalizeElements'
 		);
 		expect(standardizeSource).not.toMatch(/const ELEMENT_STANDARDIZATION_RULES/);
 		expect(standardizeSource).toContain(
-			"import { standardizeElements } from './elements'"
+			"import { normalizeElements } from './elements'"
 		);
 		const elementsSource = readFileSync(elementsPath, 'utf8');
-		expect(elementsSource).toContain('export function standardizeElements');
+		expect(elementsSource).toContain('export function normalizeElements');
 		expect(elementsSource).toContain('const ELEMENT_STANDARDIZATION_RULES');
 
 		// RFC-6201 batch: the table-specific branches (empty-table removal
@@ -80,8 +80,8 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 
 	test('fail-closed: no compatibility alias remains in the pipeline', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource).not.toMatch(/const standardizeElements\s*=/);
-		expect(standardizeSource).not.toContain('standardizeElements = standardizeElements');
+		expect(standardizeSource).not.toMatch(/const normalizeElements\s*=/);
+		expect(standardizeSource).not.toContain('normalizeElements = normalizeElements');
 	});
 
 	test('fail-closed: no normalize-stage module imports standardize.ts (zero reverse imports)', () => {
@@ -95,33 +95,47 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		expect(offenders).toEqual([]);
 	});
 
+	// RFC-6201 Story C canonical rename: the legacy dispatch name
+	// `standardizeElements` is fully retired from production source —
+	// identifiers, step names, and comments alike.
+	test('fail-closed: no production src file contains the retired standardizeElements name', () => {
+		const offenders: string[] = [];
+		for (const file of listSrcFiles(srcRoot)) {
+			const text = readFileSync(file, 'utf8');
+			if (text.includes('standardizeElements')) {
+				offenders.push(file);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
 	test('fail-closed: debug is an explicit parameter, no module-level debug state in elements.ts', () => {
 		const elementsSource = readFileSync(elementsPath, 'utf8');
 		expect(elementsSource).toContain('debug: boolean = false');
 		expect(elementsSource).not.toMatch(/let _debug/);
 		expect(elementsSource).toContain('logDebug(debug,');
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource).not.toMatch(/standardizeElements\(element, doc, subProfile\)/);
+		expect(standardizeSource).not.toMatch(/normalizeElements\(element, doc, subProfile\)/);
 	});
 
 	test('fail-closed: standardizeContent step name and order unchanged, debug passed explicitly', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		expect(source).toContain(
-			"step('standardizeElements', () => standardizeElements(element, doc, debug, subProfile));"
+			"step('normalizeElements', () => normalizeElements(element, doc, debug, subProfile));"
 		);
 		// between standardizeHeadings and resolveSvgColors
 		const headingsIdx = source.indexOf("step('standardizeHeadings'");
-		const elementsIdx = source.indexOf("step('standardizeElements'");
+		const elementsIdx = source.indexOf("step('normalizeElements'");
 		const svgIdx = source.indexOf("step('resolveSvgColors'");
 		expect(headingsIdx).toBeGreaterThan(-1);
 		expect(elementsIdx).toBeGreaterThan(headingsIdx);
 		expect(svgIdx).toBeGreaterThan(elementsIdx);
 		// exactly one step call site
-		expect(source.indexOf("step('standardizeElements'", elementsIdx + 1)).toBe(-1);
+		expect(source.indexOf("step('normalizeElements'", elementsIdx + 1)).toBe(-1);
 	});
 
 	test('the module exports the real function', () => {
-		expect(typeof standardizeElements).toBe('function');
+		expect(typeof normalizeElements).toBe('function');
 	});
 
 	// RFC-6201 batch: the equation-table collapse moved to the recover stage
@@ -132,7 +146,7 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 			'<div id="root"><table class="ltx_equation"><tr><td><p>x</p></td><td><p>y</p></td></tr></table></div>'
 		);
 		const root = document.getElementById('root')!;
-		standardizeElements(root, document);
+		normalizeElements(root, document);
 		expect(root.querySelector('table.ltx_equation')).not.toBeNull();
 	});
 
@@ -146,7 +160,7 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 				'<a class="ltx_ref" href="#bib"><span class="ltx_text ltx_ref_tag">[1]</span></a></div>'
 		);
 		const root = document.getElementById('root')!;
-		standardizeElements(root, document);
+		normalizeElements(root, document);
 		expect(root.querySelector('span.ltx_note_outer')).not.toBeNull();
 		expect(root.querySelector('a.ltx_ref')).not.toBeNull();
 		expect(root.textContent).toContain('[1]');
@@ -158,7 +172,7 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 	// coverage lives in tests/contract/standardize-tables-normalize-stage.test.ts.
 	test('behavior: empty tables are no longer removed by element standardization', () => {
 		const document = parseDocument('<div id="root"><table><tr><td></td><td> </td></tr></table></div>');
-		standardizeElements(document.getElementById('root')!, document);
+		normalizeElements(document.getElementById('root')!, document);
 		expect(document.querySelector('table')).not.toBeNull();
 	});
 
@@ -166,7 +180,7 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		const document = parseDocument(
 			'<div id="root"><table><tr><td><p>a</p></td></tr><tr><td><p>b</p></td></tr></table></div>'
 		);
-		standardizeElements(document.getElementById('root')!, document);
+		normalizeElements(document.getElementById('root')!, document);
 		expect(document.querySelector('table')).not.toBeNull();
 	});
 
@@ -177,7 +191,7 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 	test('behavior: video without controls is no longer touched by the normalize stage', () => {
 		const document = parseDocument('<div id="root"><video src="a.mp4"></video></div>');
 		const root = document.getElementById('root')!;
-		standardizeElements(root, document);
+		normalizeElements(root, document);
 		expect(root.querySelector('video')!.hasAttribute('controls')).toBe(false);
 	});
 
@@ -186,7 +200,7 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 			'<div id="root"><lite-youtube videoid="dQw4w9WgXcQ" videotitle="Rick"></lite-youtube></div>'
 		);
 		const root = document.getElementById('root')!;
-		standardizeElements(root, document);
+		normalizeElements(root, document);
 		expect(root.querySelector('iframe')).toBeNull();
 		expect(root.querySelector('lite-youtube')).not.toBeNull();
 	});
@@ -198,14 +212,14 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 			'<div id="root"><code><pre>let x = 1;</pre></code></div>'
 		);
 		const root = document.getElementById('root')!;
-		standardizeElements(root, document);
+		normalizeElements(root, document);
 		expect(root.querySelector('code > pre')).not.toBeNull();
 	});
 
 	test('behavior: standardization rules are wired (heading rule from blocks/headings module)', () => {
 		const document = parseDocument('<div id="root"><div style="font-weight:bold">big</div></div>');
 		const root = document.getElementById('root')!;
-		standardizeElements(root, document);
+		normalizeElements(root, document);
 		// blockRules/headingRules wiring: the rule loop must have run without
 		// throwing on :has()-style selectors in this DOM.
 		expect(root.textContent).toContain('big');

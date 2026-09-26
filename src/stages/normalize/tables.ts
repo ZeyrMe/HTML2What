@@ -7,7 +7,7 @@ import { isDirectTableChild } from '../../utils/dom';
  * boundary.
  *
  * `standardizeTables` owns the two table-specific legacy branches that used
- * to live at the tail of the `standardizeElements` body (empty-table removal
+ * to live at the tail of the element-standardization dispatch (`normalizeElements`) body (empty-table removal
  * and single-column layout-table unwrap). Behavior, DOM operations, order
  * (removal first, then unwrap), and the combined processed-count/debug
  * semantics (`Converted embedded elements:`) are unchanged from the legacy
@@ -95,7 +95,7 @@ function collectDirectStructuralCells(table: Element): Element[] {
 
 /**
  * Remove tables whose cells carry no meaningful text and no media in any
- * cell. Migrated verbatim from the `standardizeElements` body.
+ * cell. Migrated verbatim from the element-standardization dispatch (`normalizeElements`) body.
  */
 function removeEmptyTables(element: Element): number {
 	let count = 0;
@@ -115,7 +115,7 @@ function removeEmptyTables(element: Element): number {
 /**
  * Unwrap single-column layout tables (used for styling/positioning, not
  * data), detected via direct-child cells/rows so nested tables are not
- * matched. Migrated verbatim from the `standardizeElements` body; tables
+ * matched. Migrated verbatim from the element-standardization dispatch (`normalizeElements`) body; tables
  * with direct header cells are data tables and are skipped.
  */
 function unwrapSingleColumnTables(element: Element, doc: Document): number {

@@ -55,7 +55,7 @@ export interface FootnoteRecoveryStats {
 
 /**
  * RFC-6201 batch — arXiv LaTeXML footnote/cross-reference mark cleanup,
- * migrated verbatim from the normalize stage (`standardizeElements`):
+ * migrated verbatim from the normalize stage (`normalizeElements`):
  *
  * - Remove hidden `span.ltx_note_outer` spans (CSS display:none on
  *   arxiv.org); they contain duplicated footnote marks and

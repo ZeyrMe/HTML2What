@@ -57,7 +57,7 @@ describe('RFC-6201 Story C — normalize pipeline dissolution', () => {
 			'normalizeSpaces',
 			'removeHtmlComments',
 			'standardizeHeadings',
-			'standardizeElements',
+			'normalizeElements',
 			'standardizeTables',
 			'resolveSvgColors',
 			'replaceCustomElements',
