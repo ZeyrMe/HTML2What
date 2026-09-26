@@ -6,6 +6,13 @@
 
 ## 1. 现役结论
 
+### 2026-09-27 收口补充
+
+- `ports.ts` 与 `src/application/*` 已由 Pi 按 Story C 窄批次逐行审计：运行时代码是 canonical stage adapter、attempt/fallback 基础设施和显式 `CanonicalStageExport` 装配；没有发现可安全迁移的旧编排器职责。剩余 retry/fallback 行为矩阵属于冻结行为，必须等待 Profile/golden 证据，不以删除基础设施方式清理。
+- 本轮已独立验收并提交 `ac07c6a`（中性错误/日志契约与 release drill evidence）和 `1808dbd`（删除 6 个零引用迁移期 intermediate golden，并新增退役 fail-closed contract）。
+- 当前独立验证：Story D 定向 5 文件/21 测试、typecheck、release:check、release:drill、git diff --check 全部通过；全量 Node/JSDOM 回归尚未作为本轮证据完成，不能据此关闭 Story D。
+- 知识治理事实面：代码 `changed-and-verified`；运行态 `not-applicable`（无部署面）；文档 `changed-and-verified`；规则 `verified-current`；记忆 `generated-read-only`；工作区当前无未提交改动。
+
 | 对象 | 当前状态 | 结论 |
 |---|---|---|
 | P6.1 独立硬分叉 | `in-progress` | 公共包面已硬分叉；内部 legacy 编排、算法本体和最终新基线仍未收口 |

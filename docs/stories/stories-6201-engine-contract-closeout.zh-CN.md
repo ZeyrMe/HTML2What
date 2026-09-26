@@ -85,6 +85,12 @@
 
 状态：`in-progress`
 
+### 2026-09-27 batch-6 evidence
+
+- 删除 `tests/expected/footnotes--numeric-anchor-id.html`、`issues--sidebar-toggle-checkbox.html`、`math--equation-table-mathml.html`、`small-images--svg-icon-viewbox.html` 及 `tests/expected/intermediate/author-contact-block.{html,profile.json}`；grep/contract 证明它们无测试、脚本、CI 或发布入口引用，属于迁移期 intermediate golden，不是正常 rollback 材料。
+- 新增 `tests/contract/rfc-6201-intermediate-golden-retirement.test.ts`，与 release-pipeline、legacy-compat、no-legacy-test-helpers、hard-fork-full-manifest 定向集合共 21/21 通过；typecheck、静态 lint、release:check、release:drill 通过。
+- 本批提交：`1808dbd refactor(test): 退役零引用迁移期 golden`。Story D 仍为 `in-progress`，待全量 Node/JSDOM 回归和 capability/degradation 汇总后再关闭。
+
 最新 normalize cleanup children-snapshot 批次（2026-09-26）：`removeEmptyElements` 的递归清理改为对每个 owner 的 `children` 建立静态快照，再执行后代移除，避免 live HTMLCollection 在相邻空 descendant 删除时发生索引漂移。新增 `tests/contract/cleanup-children-snapshot.test.ts`，覆盖 fail-closed 静态检查与相邻节点回归；cleanup、remove-empty-elements、remove-obsolete-elements、whitespace 与 tight-inline spacing 相关 Node/JSDOM contract 共 56/56 通过。七项全局门禁（typecheck、五项 lint、release:check）均通过；该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
 
 最新双后端缺口收口批次（2026-09-26）：`normalizeAttributeCasing` 改为精确匹配实际存储的 `srcSet` 属性，避免大小写折叠 DOM 对规范 `srcset` 重复改写；`sanitizeStageContent` 对 null 根 fail-closed 返回空序列化。相应测试将属性断言改为检查实际属性名，并将 scoring fixture 改为合法 table 结构以消除 JSDOM foster-parenting 漂移。相关 Node/JSDOM contract 共 42/42；typecheck、五项静态 lint 通过。顺序全量 Node `304/2198` 全绿，JSDOM 仅剩 table-layout fixture 的 1 项输出漂移；release-drill evidence 已按正式脚本重写并单独 `6/6` 通过。该 pending 不改变 Story C/D、RFC-6201 或 P6.1 的整体状态。

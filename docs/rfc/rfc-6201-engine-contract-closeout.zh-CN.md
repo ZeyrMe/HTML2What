@@ -202,6 +202,12 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 状态：`in-progress`
 
+### 2026-09-27 审计补充
+
+- Story C 的 `ports/application` 审计没有发现可安全删除的实际 legacy 编排运行时代码；retry/fallback 矩阵、schema.org fallback、sync/async source routing 和 error/empty-document shape 仍属于现役基础设施或冻结行为，需由后续 Profile/golden 证据裁决。
+- Story D 已删除 6 个零引用的迁移期 intermediate golden，并以 `tests/contract/rfc-6201-intermediate-golden-retirement.test.ts` 锁定目录、引用和 pipeline 不可达；正常 release rollback drill 保留。
+- 本轮独立验收 5 个 contract 文件/21 测试、typecheck、五项静态 lint、release:check、release:drill 全部通过；全量回归仍为 pending，因此 RFC 状态继续为 `in-progress`。
+
 按以下顺序删除并锁定：
 
 1. 旧公共入口与旧 response projection；
