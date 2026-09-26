@@ -72,6 +72,65 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		}
 	});
 
+	test('metadata single-pass loop uses local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('const candidates =');
+		const end = source.indexOf('// Remove standalone time/date elements', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('hasDescendantElement');
+		expect(body).toContain('hasAncestorElement');
+	});
+
+	test('metadata single-pass protects pre/code subtrees bounded by the filter root', () => {
+		const doc = parseDocument(
+			`<div id="main"><pre><span>Current time in</span></pre>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('pre span')!.textContent).toBe('Current time in');
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('timezone widget');
+	});
+
+	test('metadata single-pass ignores pre/code ancestors above the filter root (root exclusion)', () => {
+		const doc = parseDocument(
+			`<pre><code><div id="main"><span>Current time in</span>${longProse}</div></code></pre>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#main span')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('timezone widget');
+	});
+
+	test('metadata single-pass removes category badges and honors document order for bylines', () => {
+		const doc = parseDocument(
+			`<div id="main"><div><a href="/cat"><img src="badge.png">Politics</a></div><h1>Title</h1>` +
+			`<span>By First Author</span><span>By Second Author</span>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		const reasons = sink.snapshot().map((e) => e.reason);
+		expect(reasons).toContain('category badge');
+		expect(reasons).toContain('author byline');
+		// Document order: only the first byline is removed (bylineFound latch)
+		expect(doc.querySelector('span')!.textContent).toBe('By Second Author');
+	});
+
+	test('metadata single-pass removes read-time metadata with a date and no block children', () => {
+		const doc = parseDocument(
+			`<div id="main"><span>Mar 4th 2026 | 3 min read</span>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('span')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('read time metadata');
+	});
+
 	test('legacy removals module is deleted and the port imports the stage module', () => {
 		expect(existsSync(join(srcRoot, 'removals/content-patterns.ts'))).toBe(false);
 		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');

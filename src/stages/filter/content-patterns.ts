@@ -253,6 +253,27 @@ const isMediaElement: ElementPredicate = (el) =>
 const isAudioVideoElement: ElementPredicate = (el) => el.tagName === 'AUDIO' || el.tagName === 'VIDEO';
 const isSourceElement: ElementPredicate = (el) => el.tagName === 'SOURCE';
 
+// RFC-6201 Story C: metadata single-pass predicates for removeByContentPattern.
+// Tag comparisons use DOM uppercase tagName semantics (JSDOM/linkedom alike).
+const isMetadataCandidateElement: ElementPredicate = (el) =>
+	el.tagName === 'P' || el.tagName === 'SPAN' || el.tagName === 'DIV' || el.tagName === 'TIME';
+const isPreOrCodeElement: ElementPredicate = (el) => el.tagName === 'PRE' || el.tagName === 'CODE';
+const isProseOrHeadingElement: ElementPredicate = (el) =>
+	el.tagName === 'P' || HEADING_TAG_PATTERN.test(el.tagName);
+const isImgElement: ElementPredicate = (el) => el.tagName === 'IMG';
+const isProseBlockElement: ElementPredicate = (el) =>
+	el.tagName === 'P' || el.tagName === 'DIV' || el.tagName === 'SECTION' || el.tagName === 'ARTICLE';
+
+// Self-inclusive ancestor walk bounded by the filter root (replaces
+// `closest()` ancestor scans that could escape mainContent into the document
+// tree). Ancestors above the filter root are not the stage's to inspect.
+function hasAncestorElement(el: Element, root: Element, predicate: ElementPredicate): boolean {
+	for (let current: Element | null = el; current && current !== root.parentElement; current = current.parentElement) {
+		if (predicate(current)) return true;
+	}
+	return false;
+}
+
 // Mirrors CONTENT_ELEMENT_SELECTOR (tags, [data-mathml], and the KaTeX/MathJax
 // class names) without the selector engine. Keep in sync with the constant.
 const CONTENT_ELEMENT_CLASS_PATTERN = /(?:^|\s)(?:katex|katex-mathml|katex-display|MathJax|MathJax_Display|MathJax_SVG)(?:$|\s)/;
@@ -561,7 +582,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		break;
 	}
 
-	const candidates = Array.from(mainContent.querySelectorAll('p, span, div, time'));
+	const candidates = collectDescendantElements(mainContent, isMetadataCandidateElement);
 
 	// Single pass over candidates for all metadata-removal checks.
 	// Shared work (text extraction, word count, closest check, indexOf) is computed
@@ -578,8 +599,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		// All checks target short metadata elements; skip anything clearly too long.
 		if (words > 15 || words === 0) continue;
 
-		if (el.closest('pre, code')) continue;
-
+		if (hasAncestorElement(el, mainContent, isPreOrCodeElement)) continue;
 		const tag = el.tagName;
 		const hasDate = CONTENT_DATE_PATTERN.test(text);
 		if (hasDate && isLabeledMetadata(el, mainContent)) continue;
@@ -626,7 +646,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		// Catches Tailwind-based blog layouts with non-semantic date+category divs,
 		// and news site eyebrows with relative timestamps (e.g. "21 hours ago - Politics & Policy").
 		if ((tag === 'DIV' || tag === 'P') && words >= 1 && words <= 10 && (hasDate || RELATIVE_TIME_PATTERN.test(text)) && !METADATA_LABEL_PATTERN.test(text) && !/[.!?]/.test(text) && isPreContent(el)) {
-			if (!Array.from(el.querySelectorAll('p, h1, h2, h3, h4, h5, h6')).some(b => countWords(b.textContent || '') > 8)) {
+			if (!collectDescendantElements(el, isProseOrHeadingElement).some(b => countWords(b.textContent || '') > 8)) {
 				sink?.record(el, { step: 'removeByContentPattern', reason: 'article metadata header block' });
 				el.remove();
 				continue;
@@ -635,8 +655,8 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 
 		// Remove category/topic badge blocks near the start of content.
 		// These are small containers holding only an image link and a category name link.
-		if (tag === 'DIV' && words >= 1 && words <= 5 && !/[.!?]/.test(text) && isPreContent(el) && el.querySelector('img')) {
-			const links = el.querySelectorAll('a[href]');
+		if (tag === 'DIV' && words >= 1 && words <= 5 && !/[.!?]/.test(text) && isPreContent(el) && hasDescendantElement(el, isImgElement)) {
+			const links = collectDescendantElements(el, isLinkWithHref);
 			if (links.length > 0) {
 				let linkTextLen = 0;
 				for (const link of links) linkTextLen += (link.textContent?.trim() || '').length;
@@ -660,7 +680,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		// Remove read time metadata (e.g. "8 min read", "Mar 4th 2026 | 3 min read").
 		// With a date: any position, no block children. Without: short text near the start.
 		if (CONTENT_READ_TIME_PATTERN.test(text) &&
-			(hasDate ? el.querySelectorAll('p, div, section, article').length === 0
+			(hasDate ? !hasDescendantElement(el, isProseBlockElement)
 			         : words <= 5 && isPreContent(el))) {
 			let cleaned = text;
 			for (const pattern of READ_TIME_STRIP_PATTERNS) {
