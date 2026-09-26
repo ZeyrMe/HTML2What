@@ -1196,7 +1196,22 @@ class FootnoteHandler {
 	findMatchingFootnoteElements(container: Element, fragmentSet: Set<string>): Array<{el: Element, id: string}> {
 		const results: Array<{el: Element, id: string}> = [];
 		const seen = new Set<string>();
-		container.querySelectorAll('li, p, div').forEach(el => {
+		// Local depth-first walk over descendants (container excluded) in document order,
+		// collecting LI/P/DIV candidates without selector-engine scans.
+		const candidates: Element[] = [];
+		const visit = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					const tag = child.tagName.toLowerCase();
+					if (tag === 'li' || tag === 'p' || tag === 'div') {
+						candidates.push(child);
+					}
+					visit(child);
+				}
+			}
+		};
+		visit(container);
+		for (const el of candidates) {
 			let id = '';
 			if (el.id && fragmentSet.has(el.id.toLowerCase())) {
 				id = el.id.toLowerCase();
@@ -1208,7 +1223,7 @@ class FootnoteHandler {
 				results.push({ el, id });
 				seen.add(id);
 			}
-		});
+		}
 		return results;
 	}
 
