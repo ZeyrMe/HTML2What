@@ -180,3 +180,7 @@ input adapter / SourceDocument
 | 规则 | `verified-current` | `CLAUDE.md` 与工程硬约束保持一致 |
 | 记忆 | `not-applicable` | 项目无获准写入的长期 Agent memory |
 | 工作区 | `pending` | 不删除历史快照、生成报告或 worktree；保留复核现场等待用户确认 |
+
+## 7. 本轮新增证据
+
+2026-09-26 `normalize` 脚注列表局部遍历已完成：`collectSectionList` 的首个后代 `ol` 收集改为 root-excluding、document-order `childNodes` DFS，直属 `li`、位置编号、id、clone/add 与布尔返回语义保持。新增 `tests/contract/section-list-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 40/40，typecheck、五项静态 lint 与 `release:check` 均通过。该批次不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
