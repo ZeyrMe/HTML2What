@@ -248,6 +248,8 @@ const isBreadcrumbCandidateElement: ElementPredicate = (el) =>
 	el.tagName === 'DIV' || el.tagName === 'SPAN' || el.tagName === 'P' || isLinkWithHref(el);
 const isBreadcrumbHeadingElement: ElementPredicate = (el) =>
 	el.tagName === 'H1' || el.tagName === 'H2' || el.tagName === 'H3';
+const isTrailingLinkHeadingElement: ElementPredicate = (el) =>
+	el.tagName === 'H2' || el.tagName === 'H3' || el.tagName === 'H4' || el.tagName === 'H5' || el.tagName === 'H6';
 const isParagraphElement: ElementPredicate = (el) => el.tagName === 'P';
 
 const isH1Element: ElementPredicate = (el) => el.tagName === 'H1';
@@ -310,6 +312,26 @@ function firstDescendantElement(root: Element, predicate: ElementPredicate): Ele
 		if (found) return found;
 	}
 	return null;
+}
+
+// RFC-6201 Story C: trailing-content check for the trailing external-link-list
+// block. Walks ancestor links bounded by the filter root and scans each
+// parent's static children snapshot after `el` for any non-empty text —
+// never the document tree outside the stage root.
+function hasTrailingMeaningfulContent(el: Element, root: Element): boolean {
+	for (let checkEl: Element | null = el; checkEl && checkEl !== root; checkEl = checkEl.parentElement) {
+		const parent = checkEl.parentElement;
+		if (!parent) break;
+		let afterEl = false;
+		for (const child of Array.from(parent.children)) {
+			if (!afterEl) {
+				if (child === checkEl) afterEl = true;
+				continue;
+			}
+			if ((child.textContent?.trim() || '').length > 0) return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -887,37 +909,26 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// off-site links as the last content block (affiliate picks, product
 	// roundups, etc.). Only removed when nothing meaningful follows.
 	if (pageHost) {
-		const headings = mainContent.querySelectorAll('h2, h3, h4, h5, h6');
+		// RFC-6201 Story C: stage-local root-scoped traversal — headings, list
+		// items, item links and the trailing sibling/ancestor check all use
+		// parent/child walks bounded by the filter root, never selector scans.
+		const headings = collectDescendantElements(mainContent, isTrailingLinkHeadingElement);
 		for (const heading of headings) {
 			if (!heading.parentNode) continue;
 			const list = heading.nextElementSibling;
-			if (!list || (list.tagName !== 'UL' && list.tagName !== 'OL')) continue;
-			const items = Array.from(list.children).filter(el => el.tagName === 'LI');
+			if (!list || !isListElement(list)) continue;
+			const items = Array.from(list.children).filter(isListItem);
 			if (items.length < 2) continue;
 
 			// The list must be the last meaningful block — nothing after it
-			// except whitespace or empty elements. Walk up through ancestors
-			// to check siblings at each level up to mainContent.
-			let trailingContent = false;
-			let checkEl: Element | null = list;
-			while (checkEl && checkEl !== mainContent) {
-				let sibling = checkEl.nextElementSibling;
-				while (sibling) {
-					if ((sibling.textContent?.trim() || '').length > 0) {
-						trailingContent = true;
-						break;
-					}
-					sibling = sibling.nextElementSibling;
-				}
-				if (trailingContent) break;
-				checkEl = checkEl.parentElement;
-			}
-			if (trailingContent) continue;
+			// except whitespace or empty elements, at every ancestor level up
+			// to (but not beyond) mainContent.
+			if (hasTrailingMeaningfulContent(list, mainContent)) continue;
 
 			// Every list item must be primarily a link pointing off-site
 			let allExternalLinks = true;
 			for (const item of items) {
-				const links = item.querySelectorAll('a[href]');
+				const links = collectDescendantElements(item, isLinkWithHref);
 				if (links.length === 0) { allExternalLinks = false; break; }
 				const itemText = item.textContent?.trim() || '';
 				let linkTextLen = 0;

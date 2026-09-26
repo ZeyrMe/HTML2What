@@ -458,6 +458,46 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(doc.querySelector('ul')).not.toBeNull();
 	});
 
+	test('trailing external-link-list block uses stage-local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove trailing external link lists');
+		const end = source.indexOf('// Remove trailing "related posts" blocks', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('collectDescendantElements(mainContent, isTrailingLinkHeadingElement)');
+		expect(body).toContain('Array.from(list.children).filter(isListItem)');
+		expect(body).toContain('collectDescendantElements(item, isLinkWithHref)');
+		expect(body).toContain('hasTrailingMeaningfulContent(list, mainContent)');
+	});
+
+	test('trailing external-link-list block removes heading + off-site list at content end', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<h3>Our favorite gear</h3><ul><li><a href="https://shop.example.org/item1">Item one</a></li><li><a href="https://shop.example.org/item2">Item two</a></li></ul></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://blog.example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('h3')).toBeNull();
+		expect(doc.querySelector('ul')).toBeNull();
+		const events = sink.snapshot().filter((e) => e.reason === 'trailing external link list');
+		expect(events.length).toBeGreaterThanOrEqual(2);
+		expect(events.every((e) => e.step === 'removeByContentPattern')).toBe(true);
+	});
+
+	test('trailing external-link-list block keeps lists followed by meaningful content', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<h3>Our favorite gear</h3><ul><li><a href="https://shop.example.org/item1">Item one</a></li><li><a href="https://shop.example.org/item2">Item two</a></li></ul><p>Closing prose paragraph that makes the section non-trailing for the heuristic.</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://blog.example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('h3')).not.toBeNull();
+		expect(doc.querySelector('ul')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('trailing external link list');
+	});
+
 	test('breadcrumb back-navigation block uses stage-local traversal, not selector scans', () => {
 		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
 		const start = source.indexOf('const urlPath = parsedPageUrl');
