@@ -183,6 +183,7 @@
 - find locate-content ancestor local-walk evidence（2026-09-27）：`locateMainContentElement` 的 `[data-defuddle]` 容器扩展改为 self-inclusive、bounded `parentElement` walk，保留最近祖先、无容器 no-op 和用户 `contentSelector` 查询契约。新增行为/source contract，Node/JSDOM 定向测试 `9/9`，typecheck 通过；提交 `4789b0c`。Story C、RFC-6201 与 P6.1 继续为 `in-progress`。
 - find schema-text local-walk evidence（2026-09-27）：`findElementBySchemaText` 的候选元素收集改为 root-excluding、document-order、静态 `childNodes` DFS，保留 phrase、80% threshold、最小匹配和 detached-root 语义。新增 source/detached contract，Node/JSDOM 定向测试 `14/14`，typecheck 通过；提交 `e8cb278`。Story C、RFC-6201 与 P6.1 继续为 `in-progress`。
 - filter small-images local-walk evidence（2026-09-27）：`findSmallImages`/`removeSmallImages` 的 img/svg 候选与移除改为静态 root-scoped DFS，picture 保护改为局部祖先遍历；随后修正 tagName 大小写差异，Node/JSDOM 四组 contract 共 `34/34`，typecheck 通过。提交 `9beb40c`、`b0a9343`。Story C、RFC-6201 与 P6.1 继续为 `in-progress`。
+- filter audio/ToC local-walk evidence（2026-09-27）：`removeByContentPattern` 的 audio/video widget、`source` 后代、顶部 `ul/ol`、footnotes ancestor、anchor 和 content-element 检查改为 root-scoped `childNodes` DFS 与有界 `parentElement` walk，保留 media source gate、ToC 位置/链接阈值、footnotes 排除和 `CONTENT_ELEMENT_SELECTOR` 语义。Node/JSDOM 定向 contract 各 `19/19`；typecheck、五项静态 lint、`release:check` 与 `git diff --check` 通过；提交 `ae1e896`。Story C、RFC-6201 与 P6.1 继续为 `in-progress`。
 
 ## 统一完成门禁
 

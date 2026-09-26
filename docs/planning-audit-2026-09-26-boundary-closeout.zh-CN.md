@@ -254,3 +254,5 @@ input adapter / SourceDocument
 2026-09-26 filter breadcrumb navigation 局部遍历收口：`isBreadcrumbList` 的 li/link/forbidden-content 检查与 `removeByContentPattern` 的 first-list 选择改为复用 stage-local root-excluding DFS，保留 document order、数量边界、internal href/浅路径判定、短文本 gate、wrapper walk-up 与 diagnostics；content-pattern/pipeline Node/JSDOM 共 16/16。该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态。
 
 2026-09-26 filter promotional-banner 局部遍历收口：`removeByContentPattern` 的首个 h1、pre-heading `a[href]` 收集及 div/media 后代 guard 改为 stage-local DFS/精确 tag predicate，保留 `isNodeBefore`、word/punctuation gate、document order、移除与 diagnostics；content-pattern/pipeline Node/JSDOM 共 18/18。该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态。
+
+2026-09-27 filter audio/ToC 局部遍历收口：`removeByContentPattern` 的 audio/video widget、`source` 后代、顶部 `ul/ol`、footnotes ancestor、anchor 和 content-element 检查改为 root-scoped `childNodes` DFS 与有界 `parentElement` walk，保留 media source gate、ToC 位置/链接阈值、footnotes 排除和 `CONTENT_ELEMENT_SELECTOR` 语义。Node/JSDOM 定向 contract 各 `19/19`；typecheck、五项静态 lint、`release:check` 与 `git diff --check` 通过，提交 `ae1e896`。本批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
