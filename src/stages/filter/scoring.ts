@@ -207,6 +207,60 @@ export function scoreAndRemove(doc: Document, debug: boolean = false, sink?: Rem
 }
 
 /**
+ * Depth-first walk over a node's descendant elements in document order
+ * (the root itself is never visited). Returns false as soon as `visit`
+ * returns false, short-circuiting the walk.
+ *
+ * Uses the numeric element nodeType (1) so the helper works in DOM-free
+ * environments without depending on a `Node.ELEMENT_NODE` instance member.
+ */
+function visitDescendants(node: Node, visit: (el: Element) => boolean): boolean {
+	for (const child of Array.from(node.childNodes)) {
+		if (child.nodeType === 1) {
+			if (!visit(child as Element)) {
+				return false;
+			}
+		}
+		if (!visitDescendants(child, visit)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function hasDescendant(root: Element, predicate: (el: Element) => boolean): boolean {
+	let found = false;
+	visitDescendants(root, (el) => {
+		if (predicate(el)) {
+			found = true;
+			return false;
+		}
+		return true;
+	});
+	return found;
+}
+
+function findDescendant(root: Element, predicate: (el: Element) => boolean): Element | null {
+	let match: Element | null = null;
+	visitDescendants(root, (el) => {
+		if (predicate(el)) {
+			match = el;
+			return false;
+		}
+		return true;
+	});
+	return match;
+}
+
+function forEachDescendant(
+	root: Element,
+	predicate: (el: Element) => boolean,
+	visit: (el: Element) => boolean
+): void {
+	visitDescendants(root, (el) => (predicate(el) ? visit(el) : true));
+}
+
+/**
  * Determines if an element is likely to be content based on its structure and attributes.
  */
 function isLikelyContent(element: Element): boolean {
@@ -227,7 +281,10 @@ function isLikelyContent(element: Element): boolean {
 	}
 
 	// Elements containing code blocks, tables, or figures are likely content
-	if (element.querySelector('pre, table, figure, picture')) {
+	// (local childNodes walk, document order, root excluded)
+	const isEmbedLike = (el: Element): boolean =>
+		el.tagName === 'PRE' || el.tagName === 'TABLE' || el.tagName === 'FIGURE' || el.tagName === 'PICTURE';
+	if (hasDescendant(element, isEmbedLike)) {
 		return true;
 	}
 
@@ -238,7 +295,8 @@ function isLikelyContent(element: Element): boolean {
 	// (common in page builders like Elementor). These are section headings,
 	// not widgets, even if the wrapper class contains "widget".
 	// Exclude navigation headings (e.g. "Related articles") and ToC labels.
-	const headingChild = element.querySelector('h1, h2, h3, h4, h5, h6');
+	const isHeading = (el: Element): boolean => /^H[1-6]$/.test(el.tagName);
+	const headingChild = findDescendant(element, isHeading);
 	if (headingChild) {
 		const headingText = (headingChild.textContent || '').trim();
 		if (headingText && headingText === text.trim()) {
@@ -254,15 +312,15 @@ function isLikelyContent(element: Element): boolean {
 	// even if the element has enough text/paragraphs to otherwise look like content.
 	// Skip very large elements (1000+ words) as they are likely page-level wrappers.
 	if (words < 1000) {
-		const headings = element.querySelectorAll('h1, h2, h3, h4, h5, h6');
 		let hasNavigationHeading = false;
-		for (const heading of Array.from(headings)) {
+		forEachDescendant(element, isHeading, (heading) => {
 			const headingText = (heading.textContent || '').toLowerCase().trim();
 			if (navigationHeadingPattern.test(headingText)) {
 				hasNavigationHeading = true;
-				break;
+				return false;
 			}
-		}
+			return true;
+		});
 
 		if (hasNavigationHeading) {
 			if (words < 200) {
