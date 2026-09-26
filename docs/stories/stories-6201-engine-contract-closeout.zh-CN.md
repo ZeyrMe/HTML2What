@@ -138,6 +138,8 @@
 
 验收：静态零可达搜索、contract/golden、typecheck、全量测试、Node/JSDOM、CLI/website integration、package/release smoke 和文档链接检查全部通过。正常候选版本 rollback drill 继续保留，不属于迁移材料。
 
+ - normalize inline-sidenote local-walk evidence（2026-09-26）：`collectInlineSidenotes` 的容器、Org footref、leading sup、footer footdef、standalone sidenote 与嵌套内容收集改为 root-excluding、document-order `childNodes` DFS；保留 Tufte/inline 与 Org Mode 语义、兄弟 input 处理、引用替换、footer 清理、编号和返回集合。新增 `tests/contract/inline-sidenotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 55/55，typecheck、五项 lint、`release:check` 与 `git diff --check` 均通过；提交 `pending`，Story C/D 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
