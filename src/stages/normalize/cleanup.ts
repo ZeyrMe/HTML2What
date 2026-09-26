@@ -204,7 +204,12 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 		while (current) {
 			if (skipWhitespace(scope, 'next')) return false;
 			const tag = current.tagName.toLowerCase();
-			if (BLOCK_LEVEL_ELEMENTS.has(tag) || tag === 'body') return true;
+			if (BLOCK_LEVEL_ELEMENTS.has(tag)) return true;
+			// Legacy DOM semantics: `body` is not in BLOCK_LEVEL_ELEMENTS, so a
+			// <br> whose nearest block-level boundary is the body itself (e.g. a
+			// trailing <br><br> pair closing a body-level inline run) does not
+			// inherit trailing-spacer semantics.
+			if (tag === 'body') return false;
 			if (!isTransparentInline(current)) return false;
 			scope = current;
 			current = current.parentElement;
