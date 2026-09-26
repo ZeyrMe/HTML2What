@@ -164,6 +164,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 最新 build-content inline-code 批次将 `normalizeInlineCodeMarkup` 的 code、pre ancestor 与 styled descendant 扫描改为 `childNodes` DFS 和 `parentElement` 祖先遍历；保留 root exclusion、document order、pre 保护、marker 序列化和 inline code 改写语义。新增 `build-content-inline-code-local-walk` fail-closed contract；Node/JSDOM 与 hard-fork/code 定向集合均 13/13 通过，typecheck、五项 lint、`release:check` 通过。提交 `6f505ae`；本批未重跑全量 Node/JSDOM，Story C/D 与 P6.1 仍为 `in-progress`。
 
+最新 build-content Gmail comment 批次将 `normalizeGmailCommentContent` 的 `.gmail .comment-content` 收集改为基于 `childNodes`/静态 children 快照的显式 DFS，保留严格 Gmail ancestor、root exclusion、document order、direct-div 分块和 DOM 重建语义。新增 `build-content-gmail-local-walk` fail-closed contract；Node/JSDOM 与 source/golden 定向集合均 13/13 通过，typecheck、五项 lint、`release:check` 通过。提交 `4700d60`；本批未重跑全量 Node/JSDOM，Story C/D 与 P6.1 仍为 `in-progress`。
+
 ### Story D：退役旧材料并切换最终基线
 
 状态：`in-progress`
