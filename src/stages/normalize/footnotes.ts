@@ -1018,7 +1018,18 @@ class FootnoteHandler {
 		element: Element
 	): { paragraphs: Array<{num: number; el: Element}>; toRemove: Element[] } | null {
 		// Use parent of last <p> as scan container for nested layouts (e.g. Next.js)
-		const allPs = Array.from(element.querySelectorAll('p'));
+		// Collect <p> elements in document order via childNodes DFS, excluding the root itself.
+		const allPs: Element[] = [];
+		const collect = (node: Element): void => {
+			for (let i = 0; i < node.childNodes.length; i++) {
+				const child = node.childNodes[i];
+				if (!child || child.nodeType !== 1 /* Node.ELEMENT_NODE */) continue;
+				const el = child as Element;
+				if (el.tagName.toLowerCase() === 'p') allPs.push(el);
+				collect(el);
+			}
+		};
+		collect(element);
 		const lastParagraph = allPs.length > 0 ? allPs[allPs.length - 1] : undefined;
 		const container = lastParagraph?.parentElement ?? element;
 		const children = Array.from(container.children);
