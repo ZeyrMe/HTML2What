@@ -210,6 +210,33 @@ function removeThinPrecedingSection(target: Element, sink?: RemovalDiagnosticsSi
 	prevSib.remove();
 }
 
+// RFC-6201 Story C: module-private root-excluding childNodes DFS helpers
+// (document order preserved) replacing selector-engine descendant scans in
+// eyebrow/hero removal.
+type ElementPredicate = (el: Element) => boolean;
+
+function collectDescendantElements(root: Element, predicate: ElementPredicate): Element[] {
+	const found: Element[] = [];
+	const walk = (el: Element): void => {
+		for (const child of Array.from(el.children)) {
+			if (predicate(child)) found.push(child);
+			walk(child);
+		}
+	};
+	walk(root);
+	return found;
+}
+
+function hasDescendantElement(root: Element, predicate: ElementPredicate): boolean {
+	for (const child of Array.from(root.children)) {
+		if (predicate(child) || hasDescendantElement(child, predicate)) return true;
+	}
+	return false;
+}
+
+const isTimeElement: ElementPredicate = (el) => el.tagName === 'TIME';
+const isMajorHeadingElement: ElementPredicate = (el) => el.tagName === 'H1' || el.tagName === 'H2';
+
 /**
  * Remove "hero header" blocks — wrappers that group a heading, a <time>, and
  * typically a hero image/byline at the top of a blog post. Individual metadata
@@ -221,7 +248,7 @@ function removeThinPrecedingSection(target: Element, sink?: RemovalDiagnosticsSi
  * < 30 non-metadata words).
  */
 function removeHeroHeader(mainContent: Element, contentStart: Element | null, sink?: RemovalDiagnosticsSink) {
-	const timeElements = mainContent.querySelectorAll('time');
+	const timeElements = collectDescendantElements(mainContent, isTimeElement);
 	if (timeElements.length === 0) return;
 
 	for (const time of timeElements) {
@@ -235,7 +262,9 @@ function removeHeroHeader(mainContent: Element, contentStart: Element | null, si
 
 		while (current && current !== mainContent) {
 			// Must contain both a heading and a time element
-			const hasHeadingAndTime = current.querySelector('h1, h2') && current.querySelector('time');
+			const hasHeadingAndTime =
+				hasDescendantElement(current, isMajorHeadingElement) &&
+				hasDescendantElement(current, isTimeElement);
 			if (hasHeadingAndTime) {
 				const blockText = current.textContent?.trim() || '';
 				const totalWords = countWords(blockText);
@@ -243,7 +272,10 @@ function removeHeroHeader(mainContent: Element, contentStart: Element | null, si
 				// Count words in metadata elements (headings, time, tagged lists).
 				// Use a Set to avoid double-counting nested elements.
 				const metadataEls = new Set<Element>();
-				for (const el of current.querySelectorAll('h1, h2, h3, time, [aria-label]')) {
+				for (const el of collectDescendantElements(current, (el) =>
+					el.tagName === 'H1' || el.tagName === 'H2' || el.tagName === 'H3' ||
+					el.tagName === 'TIME' || el.hasAttribute('aria-label')
+				)) {
 					// Skip if this element is inside another metadata element
 					let dominated = false;
 					for (const existing of metadataEls) {
@@ -305,12 +337,19 @@ function isBreadcrumbList(list: Element): boolean {
 	return allInternal && hasBreadcrumbLink && shortLinkTexts;
 }
 
+const EYEBROW_FORBIDDEN_TAGS = new Set([
+	'IMG', 'PICTURE', 'VIDEO', 'IFRAME', 'FIGURE', 'TABLE', 'PRE', 'CODE', 'TIME',
+	'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE',
+]);
+
 // Remove "eyebrow" elements — short category/taxonomy labels immediately preceding
 // the first <h1> (e.g. "Blog post", "Off-nominal", "Announcements"). These are
 // presentational and don't belong in extracted content. Runs before selector removal
 // so the h1 anchor is still present on pages that strip title classes (e.g. Substack).
 export function removeEyebrowLabel(mainContent: Element, sink?: RemovalDiagnosticsSink) {
-	const firstHeading = mainContent.querySelector('h1') || mainContent.querySelector('h2');
+	const headings = collectDescendantElements(mainContent, isMajorHeadingElement);
+	// Priority: first h1 in document order, else first h2 (legacy semantics).
+	const firstHeading = headings.find((el) => el.tagName === 'H1') ?? headings[0];
 	if (!firstHeading) return;
 
 	// Walk up through wrappers where the heading (or its ancestor) is the
@@ -330,9 +369,8 @@ export function removeEyebrowLabel(mainContent: Element, sink?: RemovalDiagnosti
 	if (text.length > 40) return;
 	if (/[.!?]/.test(text)) return;
 	if (CONTENT_DATE_PATTERN.test(text)) return;
-	if (prev.querySelector(
-		'img, picture, video, iframe, figure, table, pre, code, time, [datetime], ' +
-		'h1, h2, h3, h4, h5, h6, ul, ol, blockquote'
+	if (hasDescendantElement(prev, (el) =>
+		EYEBROW_FORBIDDEN_TAGS.has(el.tagName) || el.hasAttribute('datetime')
 	)) return;
 
 	sink?.record(prev, { step: 'removeEyebrowLabel', reason: 'eyebrow label' });
