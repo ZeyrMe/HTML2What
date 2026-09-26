@@ -267,6 +267,10 @@ const isShareAuthorCandidateElement: ElementPredicate = (el) =>
 	el.tagName === 'P' || el.tagName === 'SPAN' || el.tagName === 'DIV';
 const isContentNoImgElement: ElementPredicate = (el) =>
 	isContentElement(el) && el.tagName !== 'IMG' && el.tagName !== 'PICTURE';
+// RFC-6201 Story C: social counter sub-block — stage-local candidate predicate
+// mirroring the legacy 'a, p, div, span' selector.
+const isSocialCounterCandidateElement: ElementPredicate = (el) =>
+	el.tagName === 'A' || el.tagName === 'P' || el.tagName === 'DIV' || el.tagName === 'SPAN';
 const isAuthorContactCandidateElement: ElementPredicate =
 	(el) => el.tagName === 'DIV' || el.tagName === 'SECTION';
 
@@ -1336,7 +1340,11 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 
 	// Remove social engagement counters ("9 Likes", "3 Comments", etc.)
 	// Check block elements near the end of content, and bare <a> elements (no href) anywhere
-	for (const el of mainContent.querySelectorAll('a, p, div, span')) {
+	// RFC-6201 Story C: stage-local root-scoped traversal — candidate scan uses
+	// the childNodes DFS helpers instead of the legacy 'a, p, div, span'
+	// selector scan. Document order (anchors before their containers) matches
+	// the legacy selector engine output.
+	for (const el of collectDescendantElements(mainContent, isSocialCounterCandidateElement)) {
 		if (!el.parentNode) continue;
 		const text = el.textContent?.trim() || '';
 		if (!SOCIAL_COUNTER_PATTERN.test(text)) continue;

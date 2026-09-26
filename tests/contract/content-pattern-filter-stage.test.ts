@@ -1047,3 +1047,60 @@ describe('RFC-6201 author/share widget sub-block (Story C narrow batch)', () => 
 		expect(main.querySelector('#widget')).toBeNull();
 	});
 });
+
+describe('RFC-6201 social engagement counters sub-block (Story C narrow batch)', () => {
+	test('counter sub-block uses local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove social engagement counters');
+		const end = source.indexOf('// Remove trailing tag/category link blocks', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('walkUpToWrapper');
+		expect(body).toContain("reason: 'social engagement counter'");
+	});
+
+	test('removes a trailing counter block with diagnostics', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="counters"><span>3 Comments</span></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#counters')).toBeNull();
+		const events = sink.snapshot().filter((e) => e.reason === 'social engagement counter');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('bare anchor counter anywhere is removed; anchor with href is kept', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<p><a id="bare">12 Likes</a> <a id="linked" href="/comments">4 Comments</a></p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#bare')).toBeNull();
+		expect(doc.querySelector('#linked')).not.toBeNull();
+	});
+
+	test('mid-body non-anchor counters beyond the 200-char near-end gate are kept', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1><div id="mid"><span>9 Likes</span></div>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#mid')).not.toBeNull();
+		expect(doc.querySelector('#mid')!.textContent).toContain('9 Likes');
+	});
+
+	test('works on a detached root', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const main = doc.createElement('div');
+		main.innerHTML = `<h1>Title</h1>${longProse}<span>3 Comments</span>`;
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect(main.textContent).not.toContain('3 Comments');
+	});
+});
