@@ -1158,6 +1158,26 @@ class FootnoteHandler {
 		return CITE_REF_RE.test(href);
 	}
 
+	// Remove all descendant elements matching FOOTNOTE_LIST_SELECTORS via an explicit
+	// childNodes DFS (root excluded), preserving document order. Candidates are tested
+	// with Element.matches and removed from a static snapshot so mutations during
+	// removal can't affect traversal.
+	private removeFootnoteLists(element: Element): void {
+		const candidates: Element[] = [];
+		const visit = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					candidates.push(child);
+				}
+				visit(child);
+			}
+		};
+		visit(element);
+		candidates.forEach(candidate => {
+			if (candidate.matches(FOOTNOTE_LIST_SELECTORS)) candidate.remove();
+		});
+	}
+
 	removeBackrefs(el: Element): void {
 		// Local depth-first walk over descendants (root excluded) in document order,
 		// collecting anchors before any mutation so removals can't affect traversal.
@@ -1875,7 +1895,7 @@ class FootnoteHandler {
 			orderedList.appendChild(this.createFootnoteItem(parseInt(number), data.content, data.refs));
 		});
 
-		element.querySelectorAll(FOOTNOTE_LIST_SELECTORS).forEach(list => list.remove());
+		this.removeFootnoteLists(element);
 		this.pendingRemovals.forEach(el => { if (el.parentNode) el.remove(); });
 
 		removeOrphanedDividers(element);
