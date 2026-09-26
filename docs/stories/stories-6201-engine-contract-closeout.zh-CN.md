@@ -71,6 +71,8 @@
 
 最新 build-content layout-table 批次：`flattenLayoutTables` 的 table/row/cell 收集从 root-wide `querySelector*`/`closest` 改为 `childNodes` DFS 与 `parentElement` ownership 判断；保留 root exclusion、document order、嵌套 data table 隔离、single-column 判定和 replacement 语义。新增 `tests/contract/build-content-layout-table-local-walk.test.ts` fail-closed contract；Node/JSDOM 三个 layout-table contract 共 28/28 通过，typecheck、五项 lint、`release:check` 与 release drill 通过。提交 `286dc64`；Story C/D 与 P6.1 仍保持 `in-progress`，全量回归基线未因本批次改写。
 
+最新 build-content inline-code 批次：`normalizeInlineCodeMarkup` 的 code、pre ancestor 与 styled descendant 扫描改为 `childNodes` DFS 和 `parentElement` 祖先遍历；保留 root exclusion、document order、pre 保护、marker 序列化和 inline code 改写语义。新增 `tests/contract/build-content-inline-code-local-walk.test.ts` fail-closed contract；Node/JSDOM 与 hard-fork/code 定向集合均 13/13 通过，typecheck、五项 lint、`release:check` 通过。提交 `6f505ae`；本批未重跑全量 Node/JSDOM，Story C/D 与 P6.1 仍保持 `in-progress`。
+
 ## Story D：旧材料退役与最终基线
 
 状态：`in-progress`
