@@ -1,5 +1,3 @@
-import type { DiagnosticAggregate } from './diagnostics/aggregate';
-
 export interface ExtractionMetadata {
 	title: string;
 	description: string;
@@ -21,28 +19,22 @@ export interface MetaTagItem {
 	content: string | null;
 }
 
-export interface DebugRemoval {
-	step: string;
-	selector?: string;
-	reason?: string;
-	text: string;
+/**
+ * Credential-free removal summary (RFC-2203) — the canonical snapshot
+ * entry produced by the removal diagnostics sink and carried by stage
+ * observability. Structurally identical to `CanonicalStageRemoval`.
+ */
+export interface RemovalSnapshotEntry {
+	readonly step: string;
+	readonly selector?: string;
+	readonly reason?: string;
+	readonly text: string;
 	/**
 	 * Deterministic element path summary of the removed target
 	 * (e.g. `html > body > div.sidebar`). Bounded and credential-free
 	 * (RFC-2203 Story C).
 	 */
-	path: string;
-}
-
-export interface DebugInfo {
-	contentSelector: string;
-	removals: DebugRemoval[];
-	/**
-	 * Aggregated diagnostics (RFC-3301 Story C): removal records grouped by
-	 * code + location + handler with stable `count` and first-seen order.
-	 * Optional and additive; `removals` remains the legacy projection.
-	 */
-	diagnostics?: readonly DiagnosticAggregate[];
+	readonly path: string;
 }
 
 export interface ExtractionOptions {

@@ -10,7 +10,7 @@
  * Story C boundary:
  * - Lives here: the aggregation key, count accumulation, first-seen
  *   ordering, the entry budget, stable serialization of one aggregated
- *   record, and the projection of legacy removal snapshots into catalog
+ *   record, and the aggregation of canonical removal snapshots into catalog
  *   diagnostics (`PIPELINE_REMOVAL_RECORDED`).
  * - Does NOT live here: catching/mapping thrown values (Story B), DOM
  *   description of removal targets (RFC-2203 removal sink), or any decision
@@ -278,14 +278,14 @@ export function serializeDiagnosticAggregate(aggregate: DiagnosticAggregate): st
 }
 
 // ---------------------------------------------------------------------------
-// Legacy removal snapshot -> diagnostics projection
+// Removal snapshot -> diagnostics aggregation
 // ---------------------------------------------------------------------------
 
-/** Catalog code used for removal diagnostics projected from the legacy sink. */
+/** Catalog code used for removal diagnostics aggregated from the sink snapshot. */
 export const REMOVAL_DIAGNOSTIC_CODE: DiagnosticCode = 'PIPELINE_REMOVAL_RECORDED';
 
-/** Minimal shape needed from the legacy removal snapshot (subset of `DebugRemoval`). */
-export interface RemovalSnapshotEntry {
+/** Minimal shape needed from a removal snapshot entry (structural subset). */
+export interface RemovalSnapshotLike {
 	readonly step: string;
 	readonly selector?: string;
 	readonly reason?: string;
@@ -293,7 +293,7 @@ export interface RemovalSnapshotEntry {
 }
 
 /**
- * Feed a legacy removal snapshot (RFC-2203 sink `snapshot()` output) into an
+ * Feed a removal diagnostics snapshot (RFC-2203 sink `snapshot()` output) into an
  * aggregator as `PIPELINE_REMOVAL_RECORDED` diagnostics.
  *
  * Each snapshot entry becomes one record keyed by step/selector/reason with
@@ -306,7 +306,7 @@ export interface RemovalSnapshotEntry {
  */
 export function aggregateRemovalSnapshot(
 	aggregator: DiagnosticAggregator,
-	removals: readonly RemovalSnapshotEntry[]
+	removals: readonly RemovalSnapshotLike[]
 ): void {
 	for (const removal of removals) {
 		aggregator.record({

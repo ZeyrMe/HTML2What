@@ -19,8 +19,8 @@
  * - Does NOT live here: recoverable diagnostics (those are emitted by the
  *   pipeline itself through the catalog, never by catching exceptions — an
  *   exception that reaches this boundary is terminal by definition);
- *   deduplication/aggregation and the legacy `DebugInfo` projection
- *   (Story C); per-site or per-stage recovery decisions.
+ *   deduplication/aggregation and the canonical removal snapshot
+ *   projection (Story C); per-site or per-stage recovery decisions.
  *
  * Privacy/serialization rules (RFC-3301 acceptance):
  * - `cause` is retained by reference for in-memory diagnostics (callers may

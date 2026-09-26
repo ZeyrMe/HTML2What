@@ -1,5 +1,5 @@
 /**
- * Removal diagnostics sink — aggregation and legacy projection
+ * Removal diagnostics sink — aggregation and canonical snapshot
  * (RFC-2203 Story C).
  *
  * This is the single diagnostics port injected into the removal functions
@@ -20,11 +20,12 @@
  *   once the budget is exhausted, new targets are ignored, so `size` and
  *   `snapshot` never exceed it;
  * - {@link RemovalDiagnosticsSink.snapshot} projects the collected events
- *   back onto the legacy `DebugRemoval` shape (`step`/`selector`/`reason`/
- *   `text`, plus the new `path`) consumed by `DebugInfo`.
+ *   onto the canonical {@link RemovalSnapshotEntry} shape
+ *   (`step`/`selector`/`reason`/`text`/`path`) carried by stage
+ *   observability (`CanonicalStageRemoval`).
  *
  * When constructed disabled (debug off) the sink is fully inert: `record`
- * extracts no path and no text and `snapshot` stays empty — the legacy
+ * extracts no path and no text and `snapshot` stays empty — the
  * no-debug performance path is preserved.
  *
  * Module constraints: reads the injected element through the standard DOM API
@@ -39,7 +40,7 @@ import {
 	type RemovalDiagnosticEvent,
 	type RemovalRecord
 } from '../core/pipeline/removal-events';
-import type { DebugRemoval } from '../types';
+import type { RemovalSnapshotEntry } from '../types';
 import { getClassName } from '../utils/dom';
 
 /** Diagnostics port injected into the removal functions. */
@@ -50,8 +51,8 @@ export interface RemovalDiagnosticsSink {
 	 * are ignored once the {@link MAX_REMOVAL_EVENTS} budget is exhausted.
 	 */
 	record(target: Element, record: RemovalRecord): void;
-	/** Project the collected events onto the legacy debug snapshot. */
-	snapshot(): DebugRemoval[];
+	/** Canonical removal snapshot of the collected events. */
+	snapshot(): readonly RemovalSnapshotEntry[];
 	/** Number of distinct recorded removal targets. */
 	size(): number;
 }
@@ -69,8 +70,8 @@ const MAX_PATH_CLASSES = 3;
 /** Ancestor levels walked per path — bounds traversal cost. */
 const MAX_PATH_DEPTH = 32;
 
-/** Projects one event onto the legacy `DebugRemoval` shape (plus `path`). */
-function projectRemoval(event: RemovalDiagnosticEvent): DebugRemoval {
+/** Projects one event onto the canonical {@link RemovalSnapshotEntry} shape. */
+function projectRemoval(event: RemovalDiagnosticEvent): RemovalSnapshotEntry {
 	return {
 		step: event.step,
 		...(event.selector !== undefined ? { selector: event.selector } : {}),

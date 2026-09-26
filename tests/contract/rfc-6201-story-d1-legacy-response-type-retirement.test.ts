@@ -4,9 +4,11 @@
  * The legacy `DefuddleResponse` interface is removed from src/types.ts and
  * the internal `DefuddleMetadata` type is renamed to `ExtractionMetadata`, and
  * `DefuddleOptions` is renamed to `ExtractionOptions` (narrow naming closeout).
+ * Follow-up closeout: the legacy `DebugInfo`/`DebugRemoval` projection types
+ * are also retired; removal snapshots now use the canonical
+ * `RemovalSnapshotEntry` (aliased as `CanonicalStageRemoval`).
  * This must not change runtime behavior: `MetadataExtractor.extract` keeps
- * its shape, and `MetaTagItem` / `ExtractionOptions` / `DebugInfo` /
- * `DebugRemoval` are intentionally untouched in this batch.
+ * its shape, and `MetaTagItem` / `ExtractionOptions` remain untouched.
  */
 
 import { readFileSync } from 'node:fs';
@@ -34,8 +36,29 @@ describe('RFC-6201 Story D-1: legacy response type retirement', () => {
 		expect(typesSource).toMatch(/export\s+interface\s+ExtractionOptions\s*\{/);
 		expect(typesSource).not.toMatch(/interface\s+DefuddleOptions\b/);
 		expect(typesSource).not.toMatch(/type\s+DefuddleOptions\b/);
-		expect(typesSource).toMatch(/export\s+interface\s+DebugInfo\s*\{/);
-		expect(typesSource).toMatch(/export\s+interface\s+DebugRemoval\s*\{/);
+	});
+
+	test('src/types.ts no longer defines the legacy DebugInfo/DebugRemoval projection', () => {
+		expect(typesSource).not.toMatch(/interface\s+DebugInfo\b/);
+		expect(typesSource).not.toMatch(/interface\s+DebugRemoval\b/);
+	});
+
+	test('removal snapshots use the canonical RemovalSnapshotEntry terminology', () => {
+		expect(typesSource).toMatch(/export\s+interface\s+RemovalSnapshotEntry\s*\{/);
+		const contractsSource = readFileSync(
+			join(SRC_ROOT, 'application/contracts/canonical-extraction.ts'),
+			'utf8'
+		);
+		expect(contractsSource).toMatch(
+			/export\s+type\s+CanonicalStageRemoval\s*=\s*RemovalSnapshotEntry/
+		);
+		const sinkSource = readFileSync(
+			join(SRC_ROOT, 'diagnostics/removal-sink.ts'),
+			'utf8'
+		);
+		expect(sinkSource).toMatch(/snapshot\(\):\s*readonly\s+RemovalSnapshotEntry\[\]/);
+		expect(sinkSource).not.toMatch(/DebugRemoval/);
+		expect(sinkSource).not.toMatch(/DebugInfo/);
 	});
 
 	test('src/metadata.ts references ExtractionMetadata and no legacy metadata type', () => {

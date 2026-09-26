@@ -70,7 +70,8 @@ export type StageContentElement = Element | null;
  * settled. Accumulators (`removalSink`, `profile`) are the same objects the
  * inline steps wrote to, so timings and debug records keep their historical
  * shape (RFC-2203 Story C: removal records now arrive as deduplicated
- * diagnostics events projected back onto `DebugInfo.removals`); nothing here
+ * diagnostics events and are projected onto the canonical
+ * `CanonicalStageRemoval` snapshot at export); nothing here
  * is replaced while the orchestrator runs.
  */
 export interface PipelineAttemptInput {

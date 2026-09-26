@@ -17,8 +17,8 @@
  * What deliberately does NOT live here yet (Story B/C boundaries):
  * - mapping thrown values to diagnostics (Story B: error boundary, cause
  *   retention, stack stripping);
- * - deduplication/aggregation by code/location/handler and the legacy
- *   `DebugInfo` projection (Story C).
+ * - deduplication/aggregation by code/location/handler and the canonical
+ *   removal snapshot projection (Story C).
  *
  * Module constraints:
  * - Pure and DOM-free: no imports, no DOM types, no clock, no logger, no

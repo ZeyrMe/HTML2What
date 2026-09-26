@@ -63,7 +63,7 @@ export interface ExportStageInput {
 	>;
 	/** Attempt start time, used for `parseMs`. */
 	readonly startTime: number;
-	/** Removal diagnostics sink projected onto debug removals. */
+	/** Removal diagnostics sink projected onto the canonical removal snapshot. */
 	readonly removalSink: RemovalDiagnosticsSink;
 	/** Profile accumulator when profiling is enabled; undefined otherwise. */
 	readonly profile: Record<string, number> | undefined;

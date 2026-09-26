@@ -123,7 +123,8 @@ export function executeCanonicalAttempt(
 	// RFC-2203 Story C: removal diagnostics are collected through an injected
 	// sink instead of a shared debug array. Disabled (debug off) it is fully
 	// inert; enabled it aggregates bounded, credential-free events and
-	// projects them back onto the legacy `DebugInfo.removals` shape at export.
+	// projects them onto the canonical `CanonicalStageRemoval` snapshot at
+	// export.
 	const removalSink = createRemovalDiagnosticsSink(host.isDebug());
 
 	// Extract schema.org data, cache meta tags/metadata across retries, and

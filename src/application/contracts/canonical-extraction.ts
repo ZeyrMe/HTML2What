@@ -1,3 +1,4 @@
+import type { RemovalSnapshotEntry } from '../../types';
 import type { DiagnosticAggregate } from '../../diagnostics/aggregate';
 
 /**
@@ -86,14 +87,11 @@ export interface CanonicalStageObservability {
 	readonly profile?: Readonly<Record<string, number>>;
 }
 
-/** Credential-free removal summary used by stage observability. */
-export interface CanonicalStageRemoval {
-	readonly step: string;
-	readonly selector?: string;
-	readonly reason?: string;
-	readonly text: string;
-	readonly path: string;
-}
+/**
+ * Credential-free removal summary used by stage observability — the
+ * canonical {@link RemovalSnapshotEntry} projected by the RFC-2203 sink.
+ */
+export type CanonicalStageRemoval = RemovalSnapshotEntry;
 
 /**
  * Canonical value emitted by the five-stage export port.
