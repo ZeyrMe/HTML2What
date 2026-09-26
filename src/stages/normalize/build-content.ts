@@ -306,6 +306,28 @@ interface FootnoteEvidence {
  * `#footnotes` ordered list (its content lives on the profile's `footnotes`
  * collection now).
  */
+/**
+ * Collect matching descendant elements of `node` (excluding `node` itself)
+ * in document order using a strictly local `childNodes` walk — the local
+ * equivalent of a descendant selector scan without selector engine support.
+ */
+function collectDescendantsLocal(
+	node: Node,
+	accept: (element: Element) => boolean
+): Element[] {
+	const found: Element[] = [];
+	const visit = (current: Node): void => {
+		for (const child of toStaticList(current.childNodes)) {
+			const element = asBridgeElement(child as HostNodeLike);
+			if (element === undefined) continue;
+			if (accept(element)) found.push(element);
+			visit(child);
+		}
+	};
+	visit(node);
+	return found;
+}
+
 function liftFootnotes(
 	root: BridgeQueryRoot,
 	claims: readonly MetadataClaim[],
@@ -314,20 +336,25 @@ function liftFootnotes(
 	const definitions: FootnoteDefinition[] = [];
 	const refMap = new Map<string, string>();
 	const refKeys: string[] = [];
-	for (const ref of toStaticList(root.querySelectorAll('sup[id^="fnref:"]'))) {
+	for (const ref of collectDescendantsLocal(root, (element) => {
+		if (element.nodeName.toLowerCase() !== 'sup') return false;
+		const id = element.getAttribute('id');
+		return id !== null && id.startsWith('fnref:');
+	})) {
 		const id = ref.getAttribute('id');
 		if (id === null) continue;
 		const key = id.replace('fnref:', '').split('-')[0] ?? '';
 		if (key !== '') refKeys.push(key);
 	}
 	// The legacy definition list: `ol` whose parent carries id "footnotes".
-	const lists = toStaticList(root.querySelectorAll('ol')).filter((list) => {
-		const parent = list.parentNode;
-		const parentElement = typeof parent === 'object' && parent !== null
-			? asBridgeElement(parent as HostNodeLike)
-			: undefined;
-		return parentElement !== undefined && parentElement.getAttribute('id') === 'footnotes';
-	});
+	const lists = collectDescendantsLocal(root, (element) => element.nodeName.toLowerCase() === 'ol').filter(
+		(list) => {
+			const parent = list.parentNode;
+			const parentElement = typeof parent === 'object' && parent !== null
+				? asBridgeElement(parent as HostNodeLike)
+				: undefined;
+			return parentElement !== undefined && parentElement.getAttribute('id') === 'footnotes';
+		});
 	for (const list of lists) {
 		// Only direct list children are definitions. Descendant `<li>` nodes
 		// belong to nested lists inside a definition and must remain content,
@@ -350,10 +377,20 @@ function liftFootnotes(
 				label = match?.[1] ?? liId;
 			}
 			// Remove the leading sup marker and backlink anchors inside the li.
-			for (const sup of toStaticList(item.querySelectorAll('sup'))) {
+			// Both collections are gathered in document order before any removal,
+			// mirroring the static descendant lists of the legacy selector scan.
+			const sups = collectDescendantsLocal(
+				item,
+				(element) => element.nodeName.toLowerCase() === 'sup'
+			);
+			const backlinkAnchors = collectDescendantsLocal(
+				item,
+				(element) => element.nodeName.toLowerCase() === 'a'
+			);
+			for (const sup of sups) {
 				if ((sup.textContent ?? '').trim() === (label ?? '')) sup.remove();
 			}
-			for (const anchor of toStaticList(item.querySelectorAll('a'))) {
+			for (const anchor of backlinkAnchors) {
 				const href = anchor.getAttribute('href');
 				if (href !== null && href.includes('#fnref')) anchor.remove();
 			}
