@@ -209,6 +209,8 @@
 
 2026-09-27 filter trailing-tag/category link block 局部遍历收口：候选 div、content-element shield 和 `a[href]` link collection 改为 root-scoped `childNodes` DFS，保留 1–10 词、标点、近末尾 300 字符、0.8 link-density、root exclusion、diagnostics 和 removal timing。新增 fail-closed 与 8 个行为 contract；Node/JSDOM 各 `98/98`，fixtures/intermediate golden 各 `213/213`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过；提交 `334adc1`。Story C/D 与 P6.1 仍为 `in-progress`。
 
+2026-09-27 filter related-heading/orphan-intro/card-grid 局部遍历收口：related heading、orphan intro 和无 heading card-grid 子块的候选、图片/标题/链接后代检查改为 stage-local `childNodes` DFS 与精确 tag predicate，保留 CTA/related regex、500 字符位置门、`hasFollowingProse`、card ratio、fallback、root exclusion、document order、diagnostics 和 removal timing。新增 fail-closed 与 8 个行为 contract；Node/JSDOM 各 `107/107`，fixtures/intermediate golden 各 `213/213`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过；提交 `faa852c`。Story C/D 与 P6.1 仍为 `in-progress`。
+
 当前最新独立全量基线覆盖旧批次记录的 9 项 JSDOM pending：现在无失败，仅保留 JSDOM 无法构造 12,000 层深树的 1 个明确 skip；旧数字作为历史批次证据保留，不再代表当前状态。
 
 ## 统一完成门禁
