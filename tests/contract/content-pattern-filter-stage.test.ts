@@ -654,7 +654,14 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(events[0]!.step).toBe('removeByContentPattern');
 	});
 
-	test('trailing thin-section block excludes SVG text from word counts', () => {
+	test(`trailing thin-section block excludes SVG text from word counts (${process.env.DOM === 'jsdom' ? 'jsdom' : 'linkedom'})`, () => {
+		// Cross-DOM regression: JSDOM reports SVG tagName in lowercase ('svg'),
+		// while linkedom reports 'SVG'. The stage-local predicate must compare
+		// localName so SVG path/text words are excluded under both engines.
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		expect(source).toMatch(/isSvgElement[^\n]*localName\??\.toLowerCase\(\)\s*===\s*'svg'/);
+		expect(source).not.toMatch(/isSvgElement[^\n]*tagName\s*===\s*'SVG'/);
+
 		const svgWords = Array.from({ length: 30 }, (_, i) => `w${i}`).join(' ');
 		const doc = parseDocument(
 			`<div id="main"><h1>Title</h1>${thickProse}<div><h3>Share</h3><svg><text>${svgWords}</text></svg></div></div>`

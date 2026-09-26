@@ -234,7 +234,9 @@ function hasDescendantElement(root: Element, predicate: ElementPredicate): boole
 	return false;
 }
 
-const isSvgElement: ElementPredicate = (el) => el.tagName === 'SVG';
+// RFC-6201 Story C: cross-DOM tag check — JSDOM reports SVG tagName in
+// lowercase, so compare localName (stable in linkedom and JSDOM).
+const isSvgElement: ElementPredicate = (el) => el.localName?.toLowerCase() === 'svg';
 const isHeadingElement: ElementPredicate = (el) => HEADING_TAG_PATTERN.test(el.tagName);
 const isTimeElement: ElementPredicate = (el) => el.tagName === 'TIME';
 const isMajorHeadingElement: ElementPredicate = (el) => el.tagName === 'H1' || el.tagName === 'H2';
