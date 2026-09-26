@@ -70,7 +70,7 @@ export async function tryAsyncSourceExtraction(
 			debug: host.isDebug()
 		});
 	} catch (error) {
-		console.error('Defuddle', 'Error in canonical async extraction:', error);
+		console.error('Error in canonical async extraction:', error);
 		return null;
 	}
 }

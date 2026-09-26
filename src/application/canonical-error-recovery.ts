@@ -56,8 +56,9 @@ export type FallbackWordCounter = typeof countHtmlWords;
  *
  * Semantics frozen from the inline canonical catch branch:
  * - the processing error is logged through `console.error` with the
- *   historical `'Defuddle', 'Error processing document:'` prefix before any
- *   fallback work;
+ *   engine-neutral `'Error processing document:'` prefix (the historical
+ *   `'Defuddle'` brand argument was removed by the RFC-6201 Story C
+ *   closeout) before any fallback work;
  * - the fallback body is serialized from the working document and the
  *   session base explicit URL (attempt overrides do not affect resolution);
  * - the error export carries the incumbent metadata (no image), the fallback
@@ -71,7 +72,7 @@ export function recoverCanonicalAttemptError(
 	serialize: FallbackBodySerializer = serializeFallbackBody,
 	countWords: FallbackWordCounter = countHtmlWords
 ): CanonicalStageExport {
-	console.error('Defuddle', 'Error processing document:', error);
+	console.error('Error processing document:', error);
 	const errorContent = serialize(host.getWorkingDocument(), host.getExplicitUrl());
 	const canonicalError = buildErrorCanonicalExport(
 		errorContent,

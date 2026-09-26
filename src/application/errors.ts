@@ -37,3 +37,19 @@ export class WorkingDocumentCloneError extends Error {
 		this.code = error.code;
 	}
 }
+
+/**
+ * Structured fail-closed error thrown at the application boundary when a
+ * five-stage export payload violates the closed `CanonicalStageExport`
+ * contract (RFC-6201 Story C). The boundary never projects an invalid stage
+ * shape onto the canonical extraction result; the error propagates to the
+ * caller as an engine contract violation (no silent fallback).
+ */
+export class CanonicalStageContractError extends Error {
+	readonly code = 'invalid-stage-export' as const;
+
+	constructor(detail: string) {
+		super(`canonical-stage invalid-stage-export: ${detail}`);
+		this.name = 'CanonicalStageContractError';
+	}
+}

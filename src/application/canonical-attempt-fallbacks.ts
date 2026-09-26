@@ -1,12 +1,11 @@
 /**
  * RFC-6201 Story C: canonical attempt fallback/error builders.
  *
- * The canonical attempt path (`runAttemptCanonical`) must not assemble a
- * legacy `DefuddleResponse` first and project it through
- * `projectLegacyResponseToCanonicalStage`. These pure helpers construct the
+ * The canonical attempt path (`runAttemptCanonical`) produces the
+ * `CanonicalStageExport` contract directly; no legacy response shape is
+ * ever assembled or projected. These pure helpers construct the
  * empty-document and processing-error results directly in the
- * `CanonicalStageExport` contract, mirroring exactly what the legacy
- * projection produced for those branches. DOM-free by construction.
+ * `CanonicalStageExport` contract. DOM-free by construction.
  */
 
 import type { CanonicalStageExport } from './contracts/canonical-extraction';

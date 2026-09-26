@@ -113,7 +113,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		const session = read('src/application/extraction-session.ts');
 		expect(session).not.toContain('buildErrorCanonicalExport(');
 		expect(session).not.toContain('serializeFallbackBody');
-		expect(session).not.toContain("console.error('Defuddle', 'Error processing document:'");
+		expect(session).not.toContain("console.error('Defuddle'");
 		expect(session).not.toMatch(/\bmergeExtractorStageCanonical\(/);
 		expect(session).toContain('executeCanonicalAttempt(');
 		const helper = read('src/application/canonical-attempt-execution.ts');
@@ -146,7 +146,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		recoverCanonicalAttemptError(host, error, serialize);
 
 		expect(consoleError).toHaveBeenCalledTimes(1);
-		expect(consoleError).toHaveBeenCalledWith('Defuddle', 'Error processing document:', error);
+		expect(consoleError).toHaveBeenCalledWith('Error processing document:', error);
 		// Serialization only happens after the log call.
 		const logOrder = consoleError.mock.invocationCallOrder[0] ?? 0;
 		expect(serialize.mock.invocationCallOrder[0] ?? 0).toBeGreaterThan(logOrder);
@@ -224,7 +224,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		session.begin();
 		const result = session.runAttemptCanonical();
 
-		expect(consoleError).toHaveBeenCalledWith('Defuddle', 'Error processing document:', expect.objectContaining({ message: 'boom' }));
+		expect(consoleError).toHaveBeenCalledWith('Error processing document:', expect.objectContaining({ message: 'boom' }));
 		expect(result.contentHtml).toContain('fallback body');
 		expect(result.observability.wordCount).toBeGreaterThan(0);
 	});

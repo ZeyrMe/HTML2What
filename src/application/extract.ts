@@ -39,6 +39,8 @@ import type {
 	CanonicalExtractionSuccess,
 	CanonicalStageExport,
 } from './contracts/canonical-extraction';
+import { isCanonicalStageExport } from './contracts/canonical-extraction';
+import { CanonicalStageContractError } from './errors';
 import { getDiagnosticDefinition } from '../diagnostics/catalog';
 import { sanitizeExtractorHtml } from '../stages/normalize/extractor-output';
 import {
@@ -151,7 +153,7 @@ function createCanonicalAttemptPolicyHost(
  * DOM-free source fallback policy (the RFC-6201 §2.1 redefinition of the
  * legacy `useAsync` switch), both async source-extraction runners, and the
  * synchronous canonical attempt chain. The use-case boundary keeps only the
- * single legacy-to-canonical projection and the abort failure mapping.
+ * fail-closed stage-payload guard and the abort failure mapping.
  */
 function createCanonicalAsyncExtractionHost(
 	session: ExtractionSession,
@@ -176,10 +178,23 @@ function createCanonicalAsyncExtractionHost(
 }
 
 /**
- * Project a canonical stage payload without reconstructing DefuddleResponse. */
-function projectCanonicalStageToExtraction(
-	stage: CanonicalStageExport,
+ * Assemble the canonical extraction result from a canonical stage payload.
+ * RFC-6201 Story C: the pipeline is canonical end-to-end — there is no legacy
+ * response shape or legacy-to-canonical projection on this path. The
+ * boundary is fail-closed: a stage payload that violates the closed
+ * `CanonicalStageExport` contract throws `CanonicalStageContractError`
+ * instead of becoming a malformed success result.
+ *
+ * Exported for contract tests of the fail-closed boundary; not public API.
+ */
+export function assembleCanonicalExtractionResult(
+	stage: unknown,
 ): CanonicalExtractionResult {
+	if (!isCanonicalStageExport(stage)) {
+		throw new CanonicalStageContractError(
+			'the five-stage export payload failed the closed CanonicalStageExport guard'
+		);
+	}
 	const diagnostics: CanonicalExtractionDiagnostic[] = [];
 	for (const record of stage.observability.diagnostics ?? []) {
 		diagnostics.push(
@@ -246,8 +261,8 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			// orchestration moved into the pure application helper
 			// (src/application/canonical-async-extraction.ts) — same order, same
 			// gates, same error-swallowing async runners. The in-flight P2
-			// extraction is reused internally, and the single legacy-to-canonical
-			// projection happens exactly once here. Abort (cooperative
+			// extraction is reused internally, and the fail-closed stage-payload
+			// guard runs exactly once here. Abort (cooperative
 			// cancellation) becomes the union's `aborted` member; invariant/
 			// dependency errors still throw, matching the retained policy for
 			// unexpected engine contract violations.
@@ -269,7 +284,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 				}
 				throw error;
 			}
-			return projectCanonicalStageToExtraction(result);
+			return assembleCanonicalExtractionResult(result);
 		},
 		get effectiveUrl(): string | undefined {
 			return session.effectiveUrl;

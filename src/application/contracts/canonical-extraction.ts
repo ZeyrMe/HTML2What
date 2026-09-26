@@ -11,12 +11,11 @@ import type { DiagnosticAggregate } from '../../diagnostics/aggregate';
  * shape and must never see the legacy response type.
  *
  * Boundaries:
- * - No import of `DefuddleResponse` or any type that depends on it; the
- *   legacy-to-canonical projection lives once, at the application boundary
- *   (`src/application/extract.ts`), and is the only place that touches the
- *   legacy shape. When the pipeline itself is replaced (later RFC-6201
- *   stories) the projection is removed and the pipeline produces this
- *   contract directly.
+ * - No import of `DefuddleResponse` or any type that depends on it. Since
+ *   RFC-6201 Story C the pipeline produces this contract directly; the
+ *   application boundary only assembles the canonical result and validates
+ *   the stage payload against the closed guard below, failing closed on
+ *   violation.
  * - Fail-closed union: `success` carries the content payload plus the
  *   canonical metadata; `failure` carries a code from the closed set
  *   below. Unknown codes are rejected by the runtime guard.
@@ -74,9 +73,9 @@ export interface CanonicalExtractionTiming {
 }
 
 /**
- * Structured observability retained for the legacy facade projection.
- * These fields describe one stage attempt; they are not a public response
- * shape and are intentionally grouped away from canonical content metadata.
+ * Structured observability of one stage attempt. These fields describe one
+ * stage attempt; they are not a public response shape and are intentionally
+ * grouped away from canonical content metadata.
  */
 export interface CanonicalStageObservability {
 	readonly wordCount: number;
@@ -97,8 +96,8 @@ export type CanonicalStageRemoval = RemovalSnapshotEntry;
  * Canonical value emitted by the five-stage export port.
  *
  * The stage boundary carries normalized content and canonical metadata only;
- * the legacy `DefuddleResponse` projection is confined to the application
- * transition boundary while legacy response assembly is removed.
+ * the application boundary guards this closed shape before assembling the
+ * canonical extraction result.
  */
 export interface CanonicalStageExport {
 	readonly contentHtml: string;

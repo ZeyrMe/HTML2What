@@ -194,9 +194,9 @@ export class ExtractionSession {
 	 *
 	 * RFC-6201 Story D: the attempt body is canonical-only. Every branch
 	 * (empty document, extractor html stage, orchestrated pipeline, error
-	 * fallback) builds a `CanonicalStageExport` directly; the retained legacy
-	 * `Defuddle` facade projects only at the application boundary
-	 * (src/application/extract.ts).
+	 * fallback) builds a `CanonicalStageExport` directly; the application
+	 * boundary (src/application/extract.ts) guards the closed stage contract
+	 * before assembling the canonical extraction result.
 	 *
 	 * RFC-6201 Story B: after the empty-document guard the whole attempt
 	 * body — merged options, removal sink, pre-context, sync source routing,

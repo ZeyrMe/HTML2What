@@ -12,7 +12,7 @@
  * function over an explicit, minimal host port: the gates themselves are
  * the frozen, DOM-free `SourceFallbackPolicy` evaluators
  * (src/sources/fallback-policy.ts) — this helper contains no inline
- * fallback conditions. The single legacy-to-canonical projection and the
+ * fallback conditions. The fail-closed stage-payload guard and the
  * cooperative-abort failure mapping stay at the use-case boundary; aborts
  * thrown by the synchronous chain propagate unchanged.
  *
