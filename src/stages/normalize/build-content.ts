@@ -383,35 +383,93 @@ function liftFootnotes(
  * Pre-clean the private tree exactly where the legacy renderer applied DOM
  * removals before rendering: `wbr`, `style`/`script`, footnote backlink
  * anchors and task-list checkboxes (the checkbox marker has no Profile
- * representation).
+ * representation). Traversal is strictly local (childNodes / parentElement /
+ * classList / attributes) — no root-wide selector scans and no `closest`;
+ * the query root itself stays excluded, matching `querySelectorAll` on the
+ * root, and everything is collected in document order before removal.
  */
+/** First `.callout-title` descendant in document order, found by local child traversal. */
+function findCalloutTitleLocal(callout: Element): Element | undefined {
+	let found: Element | undefined;
+	const scan = (node: Element): void => {
+		for (const child of toStaticList(node.children)) {
+			if (found === undefined && child.classList.contains('callout-title')) {
+				found = child;
+				continue;
+			}
+			scan(child);
+		}
+	};
+	scan(callout);
+	return found;
+}
+
+/** First `.callout-title-inner` descendant in document order, found by local child traversal. */
+function findCalloutTitleInnerLocal(title: Element): Element | undefined {
+	let found: Element | undefined;
+	const scan = (node: Element): void => {
+		for (const child of toStaticList(node.children)) {
+			if (found === undefined && child.classList.contains('callout-title-inner')) {
+				found = child;
+				continue;
+			}
+			scan(child);
+		}
+	};
+	scan(title);
+	return found;
+}
+
 function preClean(root: BridgeQueryRoot): void {
-	for (const tag of ['wbr', 'style', 'script']) {
-		for (const el of toStaticList(root.querySelectorAll(tag))) el.remove();
-	}
-	for (const anchor of toStaticList(root.querySelectorAll('a'))) {
-		const href = anchor.getAttribute('href');
-		if (href !== null && href.includes('#fnref')) anchor.remove();
-	}
-	for (const input of toStaticList(root.querySelectorAll('input[type="checkbox"]'))) {
-		input.remove();
-	}
+	const removals: Element[] = [];
+	const calloutTitles: { callout: Element; title: Element }[] = [];
+	const walk = (node: Node): void => {
+		for (const child of toStaticList(node.childNodes)) {
+			const element = asBridgeElement(child);
+			if (element === undefined) continue;
+			const tag = element.tagName.toLowerCase();
+			if (tag === 'wbr' || tag === 'style' || tag === 'script') {
+				removals.push(element);
+				continue;
+			}
+			if (tag === 'a') {
+				const href = element.getAttribute('href');
+				if (href !== null && href.includes('#fnref')) {
+					removals.push(element);
+					continue;
+				}
+			}
+			if (tag === 'input') {
+				const type = element.getAttribute('type');
+				if (type !== null && type.toLowerCase() === 'checkbox') {
+					removals.push(element);
+					continue;
+				}
+			}
+			if (element.hasAttribute('data-callout')) {
+				const title = findCalloutTitleLocal(element);
+				if (title !== undefined) calloutTitles.push({ callout: element, title });
+			}
+			walk(element);
+		}
+	};
+	walk(root);
+	for (const element of removals) element.remove();
 	// Callouts: the title subtree is presentation chrome (icon SVGs, fold
 	// chevron) in the Profile path; its text is lifted into the safe
 	// `data-callout-title` evidence marker first (RFC-5102 Story C: the
 	// title is no longer unconditionally discarded) and the element is
 	// then removed so only `.callout-content` (or the remainder) carries
 	// content.
-	for (const callout of toStaticList(root.querySelectorAll('[data-callout]'))) {
-		const title = callout.querySelector('.callout-title');
-		if (title !== null) {
-			const inner = title.querySelector('.callout-title-inner');
-			if (inner !== null && callout.getAttribute('data-callout-title') === null) {
+	for (const { callout, title } of calloutTitles) {
+		if (callout.getAttribute('data-callout-title') === null) {
+			const inner = findCalloutTitleInnerLocal(title);
+			if (inner !== undefined) {
 				const text = (inner.textContent ?? '').trim();
 				if (text !== '') callout.setAttribute('data-callout-title', text);
 			}
-			title.remove();
 		}
+		title.remove();
 	}
 	flattenLayoutTables(root);
 	normalizeGmailCommentContent(root);
