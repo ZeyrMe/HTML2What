@@ -242,6 +242,11 @@ const isAnchorElement: ElementPredicate = (el) => el.tagName === 'A';
 const isBreadcrumbForbiddenElement: ElementPredicate = (el) =>
 	el.tagName === 'IMG' || el.tagName === 'P' || el.tagName === 'FIGURE' || el.tagName === 'BLOCKQUOTE';
 const isListElement: ElementPredicate = (el) => el.tagName === 'UL' || el.tagName === 'OL';
+const isH1Element: ElementPredicate = (el) => el.tagName === 'H1';
+const isLinkWithHref: ElementPredicate = (el) => el.tagName === 'A' && el.hasAttribute('href');
+const isDivElement: ElementPredicate = (el) => el.tagName === 'DIV';
+const isMediaElement: ElementPredicate = (el) =>
+	el.tagName === 'IMG' || el.tagName === 'PICTURE' || el.tagName === 'VIDEO';
 
 // First matching descendant in document order (root itself excluded).
 function firstDescendantElement(root: Element, predicate: ElementPredicate): Element | null {
@@ -415,13 +420,13 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// Remove promotional block <a> elements appearing before the first heading.
 	// These are announcement banners (e.g. "You're Invited: ...") injected above the article.
 	// Identified by: appears before the first <h1>, has block children (a <div>), short text.
-	const firstH1 = mainContent.querySelector('h1');
+	const firstH1 = firstDescendantElement(mainContent, isH1Element);
 	if (firstH1) {
-		for (const link of mainContent.querySelectorAll('a[href]')) {
+		for (const link of collectDescendantElements(mainContent, isLinkWithHref)) {
 			if (!link.parentNode) continue;
 			if (!isNodeBefore(link, firstH1)) continue;
-			if (!link.querySelector('div')) continue;
-			if (link.querySelector('img, picture, video')) continue;
+			if (!hasDescendantElement(link, isDivElement)) continue;
+			if (hasDescendantElement(link, isMediaElement)) continue;
 			const text = link.textContent?.trim() || '';
 			if (countWords(text) > 25) continue;
 			if (/[.!?]\s/.test(text)) continue;
