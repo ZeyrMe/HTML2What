@@ -567,12 +567,23 @@ class FootnoteHandler {
 
 	// Google Docs/Sites: p[id^="ftnt"] with back-link a[href*="#ftnt_ref"]
 	private tryGoogleDocs(element: Element, state: CollectState): void {
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting P elements whose id starts with "ftnt"; the exact id pattern
+		// is filtered below.
 		const gdocPairs: Array<{num: number, el: Element}> = [];
-		element.querySelectorAll('p[id^="ftnt"]').forEach(p => {
-			const match = (p.id || '').match(/^ftnt(\d+)$/);
-			const number = match?.[1];
-			if (number) gdocPairs.push({ num: parseInt(number), el: p });
-		});
+		const visitFootnotes = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)
+					&& child.tagName.toLowerCase() === 'p'
+					&& (child.id || '').startsWith('ftnt')) {
+					const match = child.id.match(/^ftnt(\d+)$/);
+					const number = match?.[1];
+					if (number) gdocPairs.push({ num: parseInt(number), el: child });
+				}
+				visitFootnotes(child);
+			}
+		};
+		visitFootnotes(element);
 
 		if (gdocPairs.length < 2) return;
 
@@ -582,7 +593,22 @@ class FootnoteHandler {
 			if (state.processedIds.has(originalId)) return;
 
 			const clone = el.cloneNode(true) as Element;
-			clone.querySelector('a[href*="#ftnt_ref"]')?.remove();
+			// Local depth-first walk (clone excluded) finding the first descendant
+			// anchor whose href contains a Google Docs backref fragment.
+			const findBackref = (node: Node): Element | null => {
+				for (const child of Array.from(node.childNodes)) {
+					if (isElement(child)) {
+						if (child.tagName.toLowerCase() === 'a'
+							&& (child.getAttribute('href') || '').includes('#ftnt_ref')) {
+							return child;
+						}
+						const nested = findBackref(child);
+						if (nested) return nested;
+					}
+				}
+				return null;
+			};
+			findBackref(clone)?.remove();
 
 			const contentDiv = element.ownerDocument.createElement('div');
 			contentDiv.appendChild(clone);
