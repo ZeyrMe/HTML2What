@@ -1,9 +1,9 @@
-import { DefuddleMetadata, MetaTagItem } from './types';
+import { ExtractionMetadata, MetaTagItem } from './types';
 import { isRecord } from './utils/unknown';
 import { countWords } from './utils';
 
 export class MetadataExtractor {
-	static extract(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[], pageUrl?: string): DefuddleMetadata {
+	static extract(doc: Document, schemaOrgData: unknown, metaTags: MetaTagItem[], pageUrl?: string): ExtractionMetadata {
 		let domain = '';
 		let url = '';
 

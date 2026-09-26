@@ -5,7 +5,7 @@
  * in src/stages/ports.ts. It extends the canonical stage metadata contract
  * with the only additional field the stages touch — the cover/hero image URL
  * — and deliberately carries nothing else from the legacy
- * `DefuddleMetadata` (domain, favicon, parseTime, wordCount, …). Legacy
+ * `ExtractionMetadata` (formerly `DefuddleMetadata`; domain, favicon, parseTime, wordCount, …). Legacy
  * metadata stays confined to the old projection/facade boundary
  * (src/application/extraction-session.ts) rather than a legacy response.
  *

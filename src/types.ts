@@ -1,6 +1,6 @@
 import type { DiagnosticAggregate } from './diagnostics/aggregate';
 
-export interface DefuddleMetadata {
+export interface ExtractionMetadata {
 	title: string;
 	description: string;
 	domain: string;
@@ -43,16 +43,6 @@ export interface DebugInfo {
 	 * Optional and additive; `removals` remains the legacy projection.
 	 */
 	diagnostics?: readonly DiagnosticAggregate[];
-}
-
-export interface DefuddleResponse extends DefuddleMetadata {
-	content: string;
-	contentMarkdown?: string;
-	extractorType?: string;
-	metaTags?: MetaTagItem[];
-	debug?: DebugInfo;
-	profile?: Record<string, number>;
-	variables?: { [key: string]: string };
 }
 
 export interface DefuddleOptions {
