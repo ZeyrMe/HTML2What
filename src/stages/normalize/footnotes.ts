@@ -971,16 +971,47 @@ class FootnoteHandler {
 	crossValidate(element: Element, paragraphs: Array<{num: number; el: Element}>): boolean {
 		const numberedNums = new Set(paragraphs.map(p => p.num));
 		const matchedNums = new Set<number>();
-		element.querySelectorAll('sup').forEach(sup => {
-			if (paragraphs.some(fn => fn.el.contains(sup))) return;
-			if (sup.querySelector('a')) return; // already standardized or linked
-			const text = sup.textContent?.trim() || '';
-			const n = parseInt(text, 10);
-			if (!isNaN(n) && n >= 1 && String(n) === text && numberedNums.has(n)) {
-				matchedNums.add(n);
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting SUP elements without selector-engine scans.
+		const visitSups = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					if (child.tagName.toLowerCase() === 'sup') {
+						this.checkSupMarker(child, paragraphs, numberedNums, matchedNums);
+					}
+					visitSups(child);
+				}
 			}
-		});
+		};
+		visitSups(element);
 		return matchedNums.size >= 2;
+	}
+
+	// Examine one inline <sup> candidate: skip if it sits inside a footnote paragraph
+	// or contains an anchor descendant (already standardized or linked), found via a
+	// local depth-first walk over the sup's descendants (sup itself excluded).
+	private checkSupMarker(
+		sup: Element,
+		paragraphs: Array<{num: number; el: Element}>,
+		numberedNums: Set<number>,
+		matchedNums: Set<number>
+	): void {
+		if (paragraphs.some(fn => fn.el.contains(sup))) return;
+		const hasAnchor = (node: Node): boolean => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					if (child.tagName.toLowerCase() === 'a') return true;
+					if (hasAnchor(child)) return true;
+				}
+			}
+			return false;
+		};
+		if (hasAnchor(sup)) return; // already standardized or linked
+		const text = sup.textContent?.trim() || '';
+		const n = parseInt(text, 10);
+		if (!isNaN(n) && n >= 1 && String(n) === text && numberedNums.has(n)) {
+			matchedNums.add(n);
+		}
 	}
 
 	findLooseFootnoteParagraphs(
