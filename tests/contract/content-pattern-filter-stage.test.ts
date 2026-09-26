@@ -26,6 +26,11 @@ const longProse = Array.from({ length: 5 }, (_, i) =>
 	`<p>Paragraph ${i} of ordinary article prose that keeps going long enough to establish a real content body for the boundary heuristics used by the removal passes.</p>`
 ).join('');
 
+// >300 words so the trailing thin-section totalWords gate opens.
+const thickProse = Array.from({ length: 18 }, (_, i) =>
+	`<p>Paragraph ${i} of ordinary article prose that keeps going long enough to establish a real content body for the boundary heuristics used by the removal passes.</p>`
+).join('');
+
 describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 	test('breadcrumb family uses local traversal for list, link, and forbidden-content checks', () => {
 		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
@@ -616,6 +621,77 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
 		expect(doc.querySelector('div:not(#main)')).not.toBeNull();
 		expect(sink.snapshot().map((e) => e.reason)).not.toContain('trailing related posts block');
+	});
+
+	test('trailing thin-section block uses stage-local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove trailing thin sections');
+		const end = source.indexOf('// Remove boilerplate sentences', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('collectDescendantElements(child, isSvgElement)');
+		expect(body).toContain('hasDescendantElement(el, isHeadingElement)');
+		expect(body).toContain('hasDescendantElement(el, isContentElement)');
+		expect(body).toContain("child.id === 'footnotes'");
+		expect(body).toContain("child.tagName === 'HR'");
+		expect(body).toContain('totalWords > 300');
+		expect(body).toContain("reason: 'trailing thin section'");
+	});
+
+	test('trailing thin-section block removes a thin heading CTA tail after long content', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${thickProse}<section><h3>Subscribe</h3><p>Get our newsletter</p></section></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('section')).toBeNull();
+		const events = sink.snapshot().filter((e) => e.reason === 'trailing thin section');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('trailing thin-section block excludes SVG text from word counts', () => {
+		const svgWords = Array.from({ length: 30 }, (_, i) => `w${i}`).join(' ');
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${thickProse}<div><h3>Share</h3><svg><text>${svgWords}</text></svg></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('svg')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('trailing thin section');
+	});
+
+	test('trailing thin-section block stops at HR boundary and skips footnotes', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${thickProse}<section><h3>Follow us</h3><p>Bye</p></section><hr><div id="footnotes"><p>note</p></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#footnotes')).not.toBeNull();
+		expect(doc.querySelector('section')).toBeNull();
+		expect(doc.querySelector('hr')).toBeNull();
+	});
+
+	test('trailing thin-section block keeps tails with content elements or two prose paragraphs', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${thickProse}<section><h3>Gallery</h3><img src="/a.png"></section></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('section')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('trailing thin section');
+
+		const doc2 = parseDocument(
+			`<div id="main"><h1>Title</h1>${thickProse}<h3>Wrap</h3><p>real prose words here my friend</p><p>more prose words again dear pal</p></div>`
+		);
+		const sink2 = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc2.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink2);
+		expect(doc2.querySelector('h3')).not.toBeNull();
+		expect(sink2.snapshot().map((e) => e.reason)).not.toContain('trailing thin section');
 	});
 
 	test('disabled sink stays inert while removals still happen', () => {

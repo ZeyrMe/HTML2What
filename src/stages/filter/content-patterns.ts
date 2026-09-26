@@ -234,6 +234,8 @@ function hasDescendantElement(root: Element, predicate: ElementPredicate): boole
 	return false;
 }
 
+const isSvgElement: ElementPredicate = (el) => el.tagName === 'SVG';
+const isHeadingElement: ElementPredicate = (el) => HEADING_TAG_PATTERN.test(el.tagName);
 const isTimeElement: ElementPredicate = (el) => el.tagName === 'TIME';
 const isMajorHeadingElement: ElementPredicate = (el) => el.tagName === 'H1' || el.tagName === 'H2';
 
@@ -1013,8 +1015,10 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 				break;
 			}
 			// Count prose words, excluding SVG path data which inflates word counts
+			// RFC-6201 Story C: svg descendant collection via stage-local childNodes
+			// DFS predicates (no selector engine), same document order.
 			let svgWords = 0;
-			for (const svg of child.querySelectorAll('svg')) {
+			for (const svg of collectDescendantElements(child, isSvgElement)) {
 				svgWords += countWords(svg.textContent || '');
 			}
 			const words = countWords(child.textContent?.trim() || '') - svgWords;
@@ -1027,9 +1031,14 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		// Skip if trailing elements contain content indicators (math, code, tables, images)
 		// or multiple prose paragraphs (which indicate a real content section like a conclusion).
 		if (trailingEls.length >= 1 && trailingWords < totalWords * 0.15) {
-			const hasHeading = trailingEls.some(el => isOrContainsHeading(el));
+			// RFC-6201 Story C: heading/content descendant checks are stage-local
+			// childNodes predicates — isContentElement mirrors CONTENT_ELEMENT_SELECTOR
+			// without the selector engine.
+			const hasHeading = trailingEls.some(el =>
+				HEADING_TAG_PATTERN.test(el.tagName) || hasDescendantElement(el, isHeadingElement)
+			);
 			const hasContent = trailingEls.some(el =>
-				el.querySelector(CONTENT_ELEMENT_SELECTOR)
+				hasDescendantElement(el, isContentElement)
 			);
 			// Multiple prose paragraphs indicate a conclusion, not a CTA/promo block.
 			let proseParagraphs = 0;
