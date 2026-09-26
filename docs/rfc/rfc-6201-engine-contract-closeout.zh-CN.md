@@ -168,6 +168,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 最新 build-content pre-clean 批次将 `preClean` 的 wbr/style/script、脚注 backlink、checkbox 和 callout title 收集从 root-wide selector 改为单次 `childNodes` 局部遍历与静态 removal batch；保留 root exclusion、document order、checkbox 大小写语义、callout title evidence 和后续三个 normalize helper 的调用顺序。新增 `build-content-pre-clean-local-walk` fail-closed contract；Node/JSDOM 与 callout/golden 定向集合均 16/16 通过，typecheck、五项 lint、`release:check` 通过。提交 `00320d8`；本批未重跑全量 Node/JSDOM，Story C/D 与 P6.1 仍为 `in-progress`。
 
+最新 build-content footnote 批次将 `liftFootnotes` 的 fnref、definition list、definition sup/backlink 收集改为共享 `childNodes` 前序局部遍历；保留 root exclusion、`#footnotes` 直属 ol、直属 li 定义、nested li 内容、label/refMap 和 canonicalize 顺序。新增 `build-content-footnotes-local-walk` fail-closed contract；Node/JSDOM 与 footnote/golden 定向集合均 32/32 通过，typecheck、五项 lint、`release:check` 通过。提交 `fdeb69e`；本批未重跑全量 Node/JSDOM，Story C/D 与 P6.1 仍为 `in-progress`。
+
 ### Story D：退役旧材料并切换最终基线
 
 状态：`in-progress`
