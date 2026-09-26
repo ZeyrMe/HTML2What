@@ -63,7 +63,7 @@ interface GoldenManifest {
 }
 
 function listFixtures(): string[] {
-	return ['basic-article', 'lists-and-quotes', 'table-data'];
+	return ['basic-article', 'lists-and-quotes', 'table-data', 'inline-typography'];
 }
 
 function outputFileName(fixture: string, format: HardForkExportFormat): string {

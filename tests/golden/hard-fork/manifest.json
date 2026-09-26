@@ -3,7 +3,8 @@
 	"fixtures": [
 		"basic-article",
 		"lists-and-quotes",
-		"table-data"
+		"table-data",
+		"inline-typography"
 	],
 	"formats": [
 		"commonmark",
@@ -132,6 +133,46 @@
 			"mediaType": "text/plain",
 			"outputFile": "expected/table-data.plain.txt",
 			"sha256": "be8b20e0501d3b9da05e83de5183ed8b9e2d0df187d121b446264d66d3f5bd6f"
+		},
+		{
+			"fixture": "inline-typography",
+			"format": "commonmark",
+			"status": "lossy",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/inline-typography.commonmark.md",
+			"sha256": "a7124568216861eea568ec750429d3733bb6e46efff58f2941aa469c2e79cef8"
+		},
+		{
+			"fixture": "inline-typography",
+			"format": "gfm",
+			"status": "lossy",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/inline-typography.gfm.md",
+			"sha256": "a7124568216861eea568ec750429d3733bb6e46efff58f2941aa469c2e79cef8"
+		},
+		{
+			"fixture": "inline-typography",
+			"format": "obsidian",
+			"status": "success",
+			"mediaType": "text/markdown",
+			"outputFile": "expected/inline-typography.obsidian.md",
+			"sha256": "b2a5ef47a605c07e5f045f46302b189cc6adb95c26461b48edfc14dc17c69692"
+		},
+		{
+			"fixture": "inline-typography",
+			"format": "html",
+			"status": "success",
+			"mediaType": "text/html",
+			"outputFile": "expected/inline-typography.html.html",
+			"sha256": "3c9a0efe12f79d066fff1c301dc946e04e6eb9ffcc313bfd2571cac81bf7f3e5"
+		},
+		{
+			"fixture": "inline-typography",
+			"format": "plain",
+			"status": "success",
+			"mediaType": "text/plain",
+			"outputFile": "expected/inline-typography.plain.txt",
+			"sha256": "97768a3436160a04ca89372e96aeed62cc5b6aca1d5d1fdea74f0479087a3e92"
 		}
 	]
 }
