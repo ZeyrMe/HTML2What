@@ -150,6 +150,8 @@
 
 - normalize footnote-list cleanup local-walk evidence（2026-09-26）：新增 `removeFootnoteLists` stage-local 清理器，以 root-excluding `childNodes` DFS 静态快照配合现有 `FOOTNOTE_LIST_SELECTORS` 的 `Element.matches` 定义，替换 `standardizeFootnotes` 尾部 root-wide query；保持 document order、root 自身不删除和匹配容器移除语义。新增 `tests/contract/remove-footnote-lists-local-walk.test.ts`；Node/JSDOM 脚注定向集合 61/61，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `fe11e69`，Story C/D 与 P6.1 继续为 `in-progress`。
 
+- normalize generic-id detection local-walk evidence（2026-09-26）：`tryGenericIdDetection` 的候选引用、容器选择和 clone 内 id/name anchor 清理改为 root-scoped `childNodes` DFS，保持 fragment/marker 过滤、best-container tie-break、75% 外部验证、sibling 聚合、内容转移和 pending removal 语义。新增 `tests/contract/generic-id-detection-local-walk.test.ts`；Node/JSDOM 脚注定向集合 63/63，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `11773fd`，Story C/D 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
