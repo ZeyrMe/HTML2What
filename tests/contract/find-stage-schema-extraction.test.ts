@@ -87,7 +87,7 @@ describe('RFC-6201 find-stage schema.org data extraction', () => {
 		expect(data).toEqual([{ text: 'still parsed' }]);
 		expect(errorSpy).toHaveBeenCalledTimes(1);
 		const firstCall = errorSpy.mock.calls[0];
-		expect(firstCall?.[0]).toBe('Defuddle: Error parsing schema.org data:');
+		expect(firstCall?.[0]).toBe('html2md: Error parsing schema.org data:');
 		// Debug off: the offending JSON content is not logged.
 		expect(firstCall?.[1]).toBeInstanceOf(Error);
 	});
@@ -105,7 +105,7 @@ describe('RFC-6201 find-stage schema.org data extraction', () => {
 		expect(data).toEqual([]);
 		expect(errorSpy).toHaveBeenCalledTimes(2);
 		expect(errorSpy.mock.calls[1]).toEqual([
-			'Defuddle: Problematic JSON content:',
+			'html2md: Problematic JSON content:',
 			'{ broken'
 		]);	});
 

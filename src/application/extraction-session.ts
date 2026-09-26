@@ -273,7 +273,7 @@ export class ExtractionSession {
 
 	_log(...args: unknown[]): void {
 		if (this.debug) {
-			console.log('Defuddle:', ...args);
+			console.log('html2md:', ...args);
 		}
 	}
 }

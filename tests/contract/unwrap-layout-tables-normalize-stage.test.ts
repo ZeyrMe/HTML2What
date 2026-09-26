@@ -181,6 +181,6 @@ describe('RFC-6201 Story C — normalize layout-table unwrap boundary contract',
 		const loudDoc = parseDocument('<div id="root"><table><tr><td><p>a</p></td></tr></table></div>');
 		unwrapLayoutTables(loudDoc.getElementById('root')!, true);
 		expect(spy).toHaveBeenCalledTimes(1);
-		expect(spy.mock.calls[0]).toEqual(['Defuddle:', 'Unwrapped layout tables:', 1]);
+		expect(spy.mock.calls[0]).toEqual(['html2md:', 'Unwrapped layout tables:', 1]);
 	});
 });

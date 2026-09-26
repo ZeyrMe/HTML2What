@@ -160,7 +160,7 @@ describe('RFC-6201 Story C — normalize br cleanup boundary contract', () => {
 		stripExtraBrElements(loud.getElementById('root')!, true);
 		expect(spy).toHaveBeenCalledTimes(1);
 		const [prefix, message, detail] = spy.mock.calls[0]!;
-		expect(prefix).toBe('Defuddle:');
+		expect(prefix).toBe('html2md:');
 		expect(message).toBe('Standardized br elements:');
 		expect(detail.removed).toBe(1);
 	});

@@ -69,9 +69,9 @@ export function extractSchemaOrgData(input: ExtractSchemaOrgDataInput): unknown[
 				rawSchemaItems.push(jsonData);
 			}
 		} catch (error) {
-			console.error('Defuddle: Error parsing schema.org data:', error);
+			console.error('html2md: Error parsing schema.org data:', error);
 			if (debug) {
-				console.error('Defuddle: Problematic JSON content:', jsonContent);
+				console.error('html2md: Problematic JSON content:', jsonContent);
 			}
 		}
 	});

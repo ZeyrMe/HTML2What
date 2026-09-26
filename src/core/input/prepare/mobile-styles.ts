@@ -83,7 +83,7 @@ export function evaluateMobileStyles(doc: Document, debug: boolean): MobileStyle
 				);
 			} catch (e) {
 				if (debug) {
-					console.warn('Defuddle: Failed to process stylesheet:', e);
+					console.warn('html2md: Failed to process stylesheet:', e);
 				}
 				return [];
 			}
@@ -109,7 +109,7 @@ export function evaluateMobileStyles(doc: Document, debug: boolean): MobileStyle
 							});
 						} catch (e) {
 							if (debug) {
-								console.warn('Defuddle: Failed to process CSS rule:', e);
+								console.warn('html2md: Failed to process CSS rule:', e);
 							}
 						}
 					});
@@ -117,7 +117,7 @@ export function evaluateMobileStyles(doc: Document, debug: boolean): MobileStyle
 			}
 		});
 	} catch (e) {
-		console.error('Defuddle: Error evaluating media queries:', e);
+		console.error('html2md: Error evaluating media queries:', e);
 	}
 
 	return mobileStyles;
@@ -139,7 +139,7 @@ export function applyMobileStyles(doc: Document, mobileStyles: readonly MobileSt
 				appliedCount++;
 			});
 		} catch (e) {
-			console.error('Defuddle', 'Error applying styles for selector:', selector, e);
+			console.error('html2md', 'Error applying styles for selector:', selector, e);
 		}
 	});
 }

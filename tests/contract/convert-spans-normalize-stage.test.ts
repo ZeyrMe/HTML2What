@@ -211,7 +211,7 @@ describe('RFC-6201 Story C — normalize span conversion boundary contract', () 
 		convertDataAsSpans(loudRoot, loudDoc, true);
 		convertBlockSpans(loudRoot, loudDoc, true);
 		expect(spy).toHaveBeenCalledTimes(2);
-		expect(spy.mock.calls[0]).toEqual(['Defuddle:', 'Converted data-as spans:', 1]);
-		expect(spy.mock.calls[1]).toEqual(['Defuddle:', 'Converted block spans to paragraphs:', 1]);
+		expect(spy.mock.calls[0]).toEqual(['html2md:', 'Converted data-as spans:', 1]);
+		expect(spy.mock.calls[1]).toEqual(['html2md:', 'Converted block spans to paragraphs:', 1]);
 	});
 });

@@ -151,7 +151,7 @@ describe('RFC-6201 Story C — normalize drop-caps boundary contract', () => {
 		);
 		const root = document.getElementById('root')!;
 		standardizeDropCaps(root, true);
-		expect(debugSpy).toHaveBeenCalledWith('Defuddle:', 'Standardized drop caps:', 2);
+		expect(debugSpy).toHaveBeenCalledWith('html2md:', 'Standardized drop caps:', 2);
 		expect(root.querySelectorAll('span')).toHaveLength(0);
 	});
 

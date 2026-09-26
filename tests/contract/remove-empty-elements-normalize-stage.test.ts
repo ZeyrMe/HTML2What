@@ -156,7 +156,7 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 		removeEmptyElements(loud.getElementById('root')!, true);
 		expect(spy).toHaveBeenCalledTimes(1);
 		const [prefix, message, count] = spy.mock.calls[0]!;
-		expect(prefix).toBe('Defuddle:');
+		expect(prefix).toBe('html2md:');
 		expect(message).toBe('Removed empty elements:');
 		expect(count).toBe(1);
 	});

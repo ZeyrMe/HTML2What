@@ -135,7 +135,7 @@ describe('RFC-6201 Story C — normalize custom-elements boundary contract', () 
 		replaceCustomElements(loud.getElementById('root')!, loud, true);
 		expect(spy).toHaveBeenCalledTimes(1);
 		const [prefix, message, detail] = spy.mock.calls[0]!;
-		expect(prefix).toBe('Defuddle:');
+		expect(prefix).toBe('html2md:');
 		expect(message).toBe('Replaced custom elements with divs:');
 		expect(detail).toBe(2);
 	});

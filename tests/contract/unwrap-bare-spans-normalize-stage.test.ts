@@ -135,7 +135,7 @@ describe('RFC-6201 Story C — normalize bare-span unwrap boundary contract', ()
 		const document = parseDocument('<div id="root"><p><span>a</span><span>b</span></p></div>');
 		const root = document.getElementById('root')!;
 		unwrapBareSpans(root, true);
-		expect(debugSpy).toHaveBeenCalledWith('Defuddle:', 'Unwrapped bare spans:', 2);
+		expect(debugSpy).toHaveBeenCalledWith('html2md:', 'Unwrapped bare spans:', 2);
 		expect(root.querySelectorAll('span')).toHaveLength(0);
 	});
 

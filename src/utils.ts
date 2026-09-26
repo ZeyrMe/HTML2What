@@ -49,7 +49,7 @@ export function hasBrowserLayout(doc: Document): boolean {
 
 export function logDebug(debug: boolean, message: string, ...args: unknown[]): void {
 	if (debug) {
-		console.log('Defuddle:', message, ...args);
+		console.log('html2md:', message, ...args);
 	}
 }
 

@@ -131,7 +131,7 @@ describe('RFC-6201 Story C — normalize trailing-heading boundary contract', ()
 		const doc = parseDocument('<div id="root"><p>Body</p><h2>Tail</h2></div>');
 		removeTrailingHeadings(doc.getElementById('root')!, true);
 		expect(logSpy).toHaveBeenCalledTimes(1);
-		expect(logSpy).toHaveBeenCalledWith('Defuddle:', 'Removed trailing headings:', 1);
+		expect(logSpy).toHaveBeenCalledWith('html2md:', 'Removed trailing headings:', 1);
 
 		logSpy.mockClear();
 		const quiet = parseDocument('<div id="root"><p>Body</p><h2>Keep</h2><p>More</p></div>');

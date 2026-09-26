@@ -123,9 +123,9 @@ describe('RFC-6201 filter-stage small-image removal ownership', () => {
 				'<main><img src="tiny.png" width="8" height="8"><img src="big.png" width="400" height="300"></main>'
 			);
 			const small = findSmallImages(doc, true);
-			expect(spy).toHaveBeenCalledWith('Defuddle:', 'Found small elements:', 1);
+			expect(spy).toHaveBeenCalledWith('html2md:', 'Found small elements:', 1);
 			removeSmallImages(doc, small, true);
-			expect(spy).toHaveBeenCalledWith('Defuddle:', 'Removed small elements:', 1);
+			expect(spy).toHaveBeenCalledWith('html2md:', 'Removed small elements:', 1);
 			expect(doc.querySelectorAll('img').length).toBe(1);
 		} finally {
 			spy.mockRestore();
