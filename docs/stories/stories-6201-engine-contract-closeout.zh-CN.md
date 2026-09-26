@@ -213,6 +213,8 @@
 
 2026-09-27 filter content-pattern 共享 helper 局部遍历收口：`isOrContainsHeading`、`isNewsletterElement`、`hasFollowingProse`、`precedingProseWords` 和 `removeThinPrecedingSection` 的后代 selector 扫描改为 stage-local `childNodes` DFS/tag predicate，保留 heading/content 语义、newsletter gate、嵌套 prose 计数、root exclusion、document order、heading guard 和 removal timing。新增剥除注释后的 fail-closed 静态契约及 helper 行为回归；Node/JSDOM 各 `112/112`，fixtures/intermediate golden `213/213`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过；提交 `54d5af4`。Story C/D 与 P6.1 仍为 `in-progress`。
 
+2026-09-27 normalize flatten callout ancestor 局部遍历收口：`shouldPreserveElement` 的 `data-callout` 自身/祖先检查从 `closest` 改为以 flatten root 为界的 self-inclusive `parentElement` walk，明确 above-root callout 不影响当前 stage，保留空属性、detached root、nested wrapper 与 preserve 语义。新增 fail-closed 与 8 个行为 contract；Node/JSDOM 各 `31/31`，fixtures/intermediate golden `213/213`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过；提交 `cc40b42`。Story C/D 与 P6.1 仍为 `in-progress`。
+
 当前最新独立全量基线覆盖旧批次记录的 9 项 JSDOM pending：现在无失败，仅保留 JSDOM 无法构造 12,000 层深树的 1 个明确 skip；旧数字作为历史批次证据保留，不再代表当前状态。
 
 ## 统一完成门禁
