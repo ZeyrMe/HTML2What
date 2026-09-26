@@ -93,6 +93,8 @@
 
 最新 filter content-pattern eyebrow/hero-header 局部遍历批次（2026-09-26）：`removeEyebrowLabel` 的首个 h1/h2 和禁止后代检查、`removeHeroHeader` 的 time/heading/metadata 收集改为 root-excluding `children` DFS，保留 h1 优先、document order、metadata Set 去重、content-boundary gate、prose word gate 和 diagnostics。`tests/contract/content-pattern-filter-stage.test.ts` 新增 fail-closed 静态 contract；content-pattern/pipeline Node/JSDOM 共 14/14 通过，typecheck 与静态 lint 由 Pi 自测通过，主 Agent 将在下一门禁批次复核。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
+最新 filter breadcrumb navigation 局部遍历批次（2026-09-26）：`isBreadcrumbList` 的 li/link/forbidden-content 检查与 `removeByContentPattern` 的 first-list 选择改为复用 stage-local root-excluding DFS，保留 document order、数量边界、internal href/浅路径判定、短文本 gate、wrapper walk-up 和 diagnostics。content-pattern contract 新增静态检查与 breadcrumb 行为回归；content-pattern/pipeline Node/JSDOM 共 16/16 通过。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
 目标：删除旧公共入口、旧输出兼容层、旧 extractor/runtime 适配层、旧版本兼容门禁、migration harness/rollback material，并切换到 canonical golden。
 
 分批交付：
