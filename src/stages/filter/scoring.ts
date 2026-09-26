@@ -443,12 +443,35 @@ function scoreNonContentBlock(element: Element): number {
  */
 function isCardGrid(element: Element, words: number): boolean {
 	if (words < 3 || words >= 500) return false;
-	const headings = element.querySelectorAll('h2, h3, h4');
+
+	// Collect h2/h3/h4 headings and img elements via a local DFS over
+	// childNodes, skipping the root itself, preserving document order.
+	const headings: Element[] = [];
+	const images: Element[] = [];
+	const stack: Node[] = [];
+	for (let i = element.childNodes.length - 1; i >= 0; i--) {
+		stack.push(element.childNodes.item(i));
+	}
+	while (stack.length > 0) {
+		const node = stack.pop() as Node;
+		if (node.nodeType === 1) {
+			const child = node as Element;
+			const tag = child.tagName.toLowerCase();
+			if (tag === 'h2' || tag === 'h3' || tag === 'h4') {
+				headings.push(child);
+			} else if (tag === 'img') {
+				images.push(child);
+			}
+			for (let i = child.childNodes.length - 1; i >= 0; i--) {
+				stack.push(child.childNodes.item(i));
+			}
+		}
+	}
+
 	if (headings.length < 3) return false;
-	const images = element.querySelectorAll('img');
 	if (images.length < 2) return false;
 	let headingWordCount = 0;
-	for (const heading of Array.from(headings)) {
+	for (const heading of headings) {
 		headingWordCount += countWords(heading.textContent || '');
 	}
 	const prosePerHeading = (words - headingWordCount) / headings.length;
