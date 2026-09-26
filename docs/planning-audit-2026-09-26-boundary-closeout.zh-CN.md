@@ -157,6 +157,8 @@ input adapter / SourceDocument
 
 2026-09-26 `find/hidden-content` 局部遍历收口：`findLargestHiddenContentSelector` 的 body 候选扫描改为 root-excluding、document-order `childNodes` DFS + `Element.matches`，保留嵌套候选、math 排除、tie-first 和 30-word gate；新增 fail-closed contract。Node/JSDOM 定向集合 `13/13`，typecheck 与五项静态 lint 通过，提交 `906405f`。本批不改变 Story C/D 或 P6.1 的整体状态，仍为 `in-progress`。
 
+2026-09-27 `find/locate-content` 祖先遍历收口：`[data-defuddle]` 容器扩展从 `closest` 改为 self-inclusive、bounded `parentElement` walk，保留最近祖先、无容器 no-op 和用户 `contentSelector` 查询契约；新增 fail-closed contract。Node/JSDOM 定向测试 `9/9`，typecheck 通过，提交 `4789b0c`。本批不改变 Story C/D 或 P6.1 的整体状态，仍为 `in-progress`。
+
 ## 5. 完成顺序与终止条件
 
 1. Story B 已完成：session retry/fallback 语义均通过显式 policy 或 document 输入 contract，且不再交换 working document。
