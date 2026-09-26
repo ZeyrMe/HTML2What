@@ -27,6 +27,19 @@ const longProse = Array.from({ length: 5 }, (_, i) =>
 ).join('');
 
 describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
+	test('breadcrumb family uses local traversal for list, link, and forbidden-content checks', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('function isBreadcrumbList');
+		const end = source.indexOf('const EYEBROW_FORBIDDEN_TAGS', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('hasDescendantElement');
+	});
+
 	test('eyebrow and hero-header families use local descendant traversal', () => {
 		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
 		const heroStart = source.indexOf('function removeHeroHeader');
@@ -92,6 +105,16 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		const reasons = sink.snapshot().map((e) => e.reason);
 		expect(reasons).toContain('standalone date metadata');
 		expect(sink.snapshot().every((e) => e.step === 'removeByContentPattern')).toBe(true);
+	});
+
+	test('removeByContentPattern removes a shallow breadcrumb list before the article', () => {
+		const doc = parseDocument(
+			`<div id="main"><ul><li><a href="/">Home</a></li><li><a href="/blog">Blog</a></li><li>Current article</li></ul><h1>Title</h1>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/blog/post', 'Title', '', sink);
+		expect(doc.querySelector('ul')).toBeNull();
+		expect(sink.snapshot().map(event => event.reason)).toContain('breadcrumb navigation list');
 	});
 
 	test('removeByContentPattern removes newsletter signup sections', () => {
