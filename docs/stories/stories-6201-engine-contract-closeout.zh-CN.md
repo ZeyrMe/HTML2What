@@ -156,6 +156,8 @@
 
 - normalize standardize-footnotes local-walk evidence（2026-09-26）：`standardizeFootnotes` 的 inline reference、Arxiv cite、fragment-link、numeric fallback 后代收集改为 root-excluding `childNodes` DFS；`fnref`/`#footnotes` 保护改为 self-inclusive `parentElement` 祖先遍历，保留 document order、`supGroups`、重复引用去重、pending-removal、fragment/numeric fallback、`findOuterFootnoteContainer`、`assignRef` 与 canonical output。新增 `tests/contract/standardize-footnotes-local-walk.test.ts`；脚注相关 26 个 contract 在 Node/JSDOM 各 92/92，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `pending`，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
 
+- normalize element-dispatch local-walk evidence（2026-09-26）：`standardizeElements` 的规则存在性检查与候选收集改为 root-excluding `childNodes` DFS + `Element.matches`，先建立 document-order 快照再执行 transform；保留规则顺序、`:has()` 不支持时跳过规则、root exclusion、`se:` subProfile、`processedCount`、替换顺序和 debug 语义。新增 `tests/contract/standardize-elements-local-walk.test.ts`；elements 相关 6 个 contract 在 Node/JSDOM 各 70/70，typecheck、五项静态 lint、`release:check` 通过；全量 Node 299/300 文件、2186/2188 测试通过（既有 release-drill evidence 漂移），JSDOM 既有 11 项失败集合不变；提交 `pending`，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
