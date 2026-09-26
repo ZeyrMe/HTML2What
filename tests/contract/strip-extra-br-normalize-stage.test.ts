@@ -132,8 +132,9 @@ describe('RFC-6201 Story C — normalize br cleanup boundary contract', () => {
 	});
 
 	test('behavior: detached inline roots still remove only redundant trailing br', () => {
-		const document = parseDocument('<font id="root">text<br> </font>');
-		const root = document.getElementById('root')!;
+		const document = parseDocument('<div></div>', 'https://example.test/');
+		const root = document.createElement('font');
+		root.innerHTML = 'text<br> ';
 		stripExtraBrElements(root);
 		expect(root.querySelector('br')).toBeNull();
 		expect(root.textContent).toBe('text ');
