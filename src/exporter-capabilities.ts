@@ -57,4 +57,16 @@ export type {
 	CapabilityFallback,
 	CapabilityGranularity,
 } from './exporters/capabilities/types';
+export {
+	buildCapabilityDegradationFinalSummary,
+	type CapabilityDegradationFinalSummary,
+	type FinalSummaryDegradationRow,
+	type FinalSummaryEntryInput,
+	type FinalSummaryFormatMatrixRow,
+	type FinalSummaryIssue,
+	type FinalSummaryIssueCode,
+	type FinalSummaryManifestInput,
+	type FinalSummaryResult,
+	type FinalSummarySummaryInput,
+} from './exporters/capabilities/final-summary';
 export type { CapabilityRegistry } from './exporters/capabilities/registry';
