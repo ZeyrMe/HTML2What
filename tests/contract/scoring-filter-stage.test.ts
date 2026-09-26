@@ -131,7 +131,9 @@ describe('RFC-6201 filter-stage content scoring ownership', () => {
 
 	test('findBestElement returns null below the minimum score threshold', () => {
 		const doc = parseDocument(`<!doctype html><html><body>
-			<td><p>tiny</p></td><td><p>${'Dense content cell with commas and long prose text. '.repeat(12)}</p></td>
+			<table><tbody><tr>
+				<td><p>tiny</p></td><td><p>${'Dense content cell with commas and long prose text. '.repeat(12)}</p></td>
+			</tr></tbody></table>
 		</body></html>`);
 		const cells = [...doc.querySelectorAll('td')];
 		const best = findBestElement(cells);

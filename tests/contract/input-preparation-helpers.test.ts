@@ -94,7 +94,9 @@ describe('RFC-6201 input-preparation attribute casing', () => {
 		const source = targets[1] as Element;
 		const third = targets[2] as Element;
 		expect(first.getAttribute('srcset')).toBe('a.png 1x, b.png 2x');
-		expect(first.hasAttribute('srcSet')).toBe(false);
+		// HTML DOMs may ASCII-case-fold hasAttribute() queries. Inspect the
+		// stored attribute names so this asserts the actual canonical output.
+		expect(Array.from(first.attributes).some(attribute => attribute.name === 'srcSet')).toBe(false);
 		expect(source.getAttribute('srcset')).toBe('v.webm');
 		expect(third.getAttribute('srcset')).toBe(null);
 	});
