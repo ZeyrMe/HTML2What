@@ -144,6 +144,8 @@
 
 - normalize aside-footnote local-walk evidence（2026-09-26）：`collectAsideFootnotes` 的 `aside > ol[start]` 与列表项收集改为 root-scoped `childNodes` preorder 遍历，保持直属 ol 边界、嵌套 aside 后代语义、列表项顺序、单/多项内容构造、编号和 aside 移除。新增 `tests/contract/aside-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 42/42，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `5e6afa0`，Story C/D 与 P6.1 继续为 `in-progress`。
 
+- normalize hidden-aside-footnote local-walk evidence（2026-09-26）：`collectHiddenAsideFootnotes` 的 `span[data-definition]` 引用与 `aside[id]` 定义收集改为 root-scoped `childNodes` DFS，保持文档顺序、属性存在/精确 id 关联、缺失定义跳过、内容转移、引用替换和定义移除。新增 `tests/contract/hidden-aside-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 45/45，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `bb53982`，Story C/D 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
