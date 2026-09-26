@@ -6,6 +6,7 @@ import {
 	buildBuiltinCapabilityMatrix,
 	BUILTIN_CAPABILITY_CLAIMS,
 	CAPABILITY_FORMATS,
+	isCapabilityFormat,
 	type BuiltinBehaviorSeed,
 } from '../../src/exporter-capabilities';
 import { builtinCapabilityRegistry } from '../../src/exporter-capabilities';
@@ -17,7 +18,7 @@ const behaviorKinds = new Set(behaviors.map((behavior) => behavior.profileKind))
 describe('RFC-5201 Story B built-in exporter capability coverage', () => {
 	test('covers every registered behavior in every built-in format exactly once', () => {
 		const descriptors = builtinCapabilityRegistry.listCapabilities();
-		expect(CAPABILITY_FORMATS).toHaveLength(6);
+		expect(CAPABILITY_FORMATS).toEqual(['commonmark', 'gfm', 'obsidian', 'html', 'plain']);
 		expect(descriptors).toHaveLength(behaviors.length * CAPABILITY_FORMATS.length);
 
 		const keys = descriptors.map((descriptor) => `${descriptor.format}::${descriptor.behaviorId}`);
@@ -56,18 +57,10 @@ describe('RFC-5201 Story B built-in exporter capability coverage', () => {
 		}
 	});
 
-	test('legacy Markdown claims native Profile semantics as exact', () => {
-		for (const behaviorId of [
-			'behavior.mathBlock.default',
-			'behavior.mathInline.default',
-			'behavior.callout.default',
-			'behavior.table.default',
-			'behavior.footnoteRef.default',
-		]) {
-			const descriptor = builtinCapabilityRegistry.getCapability('markdown', behaviorId);
-			expect(descriptor?.level).toBe('exact');
-			expect(descriptor?.lossDetails).toEqual([]);
-		}
+	test('the capability format set fails closed on the removed legacy markdown format', () => {
+		expect(isCapabilityFormat('markdown')).toBe(false);
+		expect(CAPABILITY_FORMATS).not.toContain('markdown');
+		expect(builtinCapabilityRegistry.listFormats()).not.toContain('markdown');
 	});
 
 	test('matrix output is deeply frozen and deterministically ordered', () => {

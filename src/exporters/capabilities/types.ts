@@ -28,9 +28,9 @@
  *   (RFC-3201), both referenced type-only in `registry.ts` and mirrored as
  *   literal tables pinned by compile-time identity checks there.
  * - The matrix format closed set is `CapabilityFormat` from `./formats`
- *   (Story B): the six built-in format families — a forward-looking superset
- *   of the registered `ExportFormat` set, pinned by a compile-time subset
- *   check so the two cannot drift on the registered side.
+ *   (Story B; RFC-6201 Story D-6 aligned it exactly with the registered
+ *   `ExportFormat` set, pinned by a compile-time identity check so the
+ *   two cannot drift).
  */
 
 /**

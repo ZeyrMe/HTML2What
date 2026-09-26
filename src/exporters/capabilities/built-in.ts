@@ -1,8 +1,8 @@
 /**
  * RFC-5201 Story B — the built-in exporter capability matrix.
  *
- * One reviewed, pure-data claim table for the six built-in format families
- * (`markdown` = the legacy Markdown exporter, plus CommonMark, GFM,
+ * One reviewed, pure-data claim table for the five built-in format
+ * families of the hard-fork `ExportFormat` closed set (CommonMark, GFM,
  * Obsidian, HTML and plain text) over the full registered behavior set.
  * The table is keyed by Profile kind (the middle segment of the behavior id,
  * e.g. `codeBlock` in `behavior.codeBlock.default`); the builder combines
@@ -71,7 +71,7 @@ export type BuiltinMatrixResult =
 	| { readonly ok: true; readonly registry: CapabilityRegistry }
 	| { readonly ok: false; readonly issues: readonly (BuiltinMatrixIssue | CapabilityRegistryIssue)[] };
 
-// Claim helpers keep the six tables readable without loosening the schema:
+// Claim helpers keep the five tables readable without loosening the schema:
 // `exact` claims never carry loss details, degraded claims always do.
 function exact(fallbackStrategy: BehaviorFallbackStrategy, fallbackSummary: string): CapabilityFormatClaim {
 	return { level: 'exact', fallbackStrategy, fallbackSummary, lossDetails: [] };
@@ -87,42 +87,10 @@ function degraded(
 }
 
 /**
- * The reviewed claim table: `markdown` is the legacy Markdown exporter
- * (fenced/indented code, pipe-free legacy tables via HTML, GFM-style
- * strikethrough and footnote pass-through of the legacy renderer).
+ * The reviewed claim table, keyed by the five hard-fork built-in formats
+ * (RFC-6201 Story D-6 removed the legacy `markdown` family).
  */
 export const BUILTIN_CAPABILITY_CLAIMS: Readonly<Record<CapabilityFormat, KindClaims>> = {
-	// --- legacy Markdown exporter (`markdown`) -----------------------------
-	markdown: {
-		heading: exact('plain-text', 'If native heading rendering is unavailable, the collapsed heading text is emitted as a plain paragraph line.'),
-		paragraph: exact('plain-text', 'Paragraphs degrade to their collapsed inline text separated by blank lines.'),
-		text: exact('plain-text', 'Text runs are always emittable as-is.'),
-		document: exact('plain-text', 'The document container emits its children in order; with no structural rendering left, all children degrade to plain text.'),
-		unknownBlock: degraded('approximate', 'html-passthrough', 'Unknown block markup is passed through as raw HTML so the content stays inspectable.', ['Unknown block markup is emitted as raw HTML, which strict Markdown consumers may reject or re-escape.']),
-		unknownInline: degraded('approximate', 'html-passthrough', 'Unknown inline markup is passed through as raw inline HTML.', ['Unknown inline markup survives only as raw HTML and loses any Profile-level semantics it carried.']),
-		blockquote: exact('plain-text', 'Blockquotes degrade to their inner content as indented plain text.'),
-		list: exact('plain-text', 'Lists degrade to bullet/number prefixes followed by plain item text.'),
-		listItem: exact('plain-text', 'List items degrade to a bullet or number prefix plus their collapsed text.'),
-		codeBlock: exact('plain-text', 'Code blocks degrade to their raw code text without a fence or language tag.'),
-		mathBlock: exact('plain-text', 'If native $$ display math cannot be emitted, the TeX source is rendered as plain text.'),
-		table: exact('plain-text', 'If native pipe-table rendering is unavailable, cells degrade to tab-separated plain text rows.'),
-		figure: degraded('approximate', 'plain-text', 'Figures degrade to the media followed by the caption as plain text.', ['Figure grouping and the caption/media association are lost.']),
-		callout: exact('plain-text', 'If the native quoted `> [!kind]` callout cannot be emitted, title and body degrade to plain text.'),
-		thematicBreak: exact('plain-text', 'Thematic breaks degrade to a plain separator line of dashes.'),
-		emphasis: exact('plain-text', 'Emphasis degrades to the plain text without the emphasis marker.'),
-		strong: exact('plain-text', 'Strong emphasis degrades to the plain text without the strength marker.'),
-		delete: exact('plain-text', 'Deletions degrade to their plain text without the strikethrough marker.'),
-		subscript: exact('plain-text', 'If the native `~…~` subscript output cannot be emitted, the children degrade to their collapsed text at baseline level.'),
-		superscript: exact('plain-text', 'If the native `^…^` superscript output cannot be emitted, the children degrade to their collapsed text at baseline level.'),
-		codeInline: exact('plain-text', 'Inline code degrades to its content as plain text.'),
-		mathInline: exact('plain-text', 'If native $ inline math cannot be emitted, the TeX source is rendered as plain text.'),
-		link: exact('plain-text', 'Links degrade to their link text followed by the URL in parentheses.'),
-		image: exact('plain-text', 'Images degrade to their alt text, or the title text if alt is empty.'),
-		break: exact('plain-text', 'Line breaks degrade to a literal newline inside the paragraph text.'),
-		footnoteRef: exact('plain-text', 'If the native `[^reference]` output cannot be emitted, the reference degrades to bracketed plain text; an unresolved reference still emits the raw reference plus a stable diagnostic.'),
-		media: degraded('approximate', 'plain-text', 'Videos degrade to a link to the first admissible source URL.', ['The video player, alternative sources, poster and controls evidence are lost.']),
-	},
-
 	// --- CommonMark ---------------------------------------------------------
 	commonmark: {
 		heading: exact('plain-text', 'If native heading rendering is unavailable, the collapsed heading text is emitted as a plain paragraph line.'),

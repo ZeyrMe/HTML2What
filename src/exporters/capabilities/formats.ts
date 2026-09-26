@@ -1,21 +1,16 @@
 /**
  * RFC-5201 Story B — capability-matrix format closed set.
  *
- * The capability matrix describes six built-in exporter *format families*:
- * the legacy Markdown exporter plus the five formats RFC-5202/5204 will
- * register (CommonMark, GFM, Obsidian, HTML, plain text). The exporter
- * registry's `ExportFormat` closed set (`../contracts`) currently contains
- * only `markdown`, because the other renderers do not exist yet — a matrix
- * must still cover them today, so the capability module keeps its own
- * forward-looking closed set.
+ * RFC-6201 Story D-6: the capability matrix describes exactly the five
+ * built-in exporter *format families* of the hard-fork `ExportFormat`
+ * closed set (`../contracts`): CommonMark, GFM, Obsidian, HTML and plain
+ * text. The legacy `markdown` format was removed with the legacy Markdown
+ * exporter (RFC-6101 Story C); it is no longer a capability format and
+ * fails closed at the runtime guard below.
  *
- * Reuse, not reinvention: every registered `ExportFormat` is necessarily a
- * `CapabilityFormat` (pinned by a compile-time subset check below), so the
- * two sets can never drift apart on the registered side; since the
- * RFC-5202/5203/5204 Story C wiring registered all six families, the two
- * sets are identical, and the subset check keeps any future drift
- * detectable. `markdown` is the legacy Markdown exporter's registered
- * format id and is labelled "legacy" in matrix documentation.
+ * Reuse, not reinvention: the capability set and the registered
+ * `ExportFormat` set are pinned together by a compile-time identity check
+ * below, so the two closed sets can never drift apart.
  *
  * Module constraints (mirrors `types.ts`): DOM-free, filesystem-free,
  * host-global-free; only a type-only import from `../contracts`.
@@ -24,28 +19,28 @@
 import type { ExportFormat } from "../contracts";
 
 /**
- * Closed set of format ids the capability matrix makes claims about.
- * `'markdown'` is the legacy Markdown exporter (RFC-5101/2302); the other
- * five are the RFC-5202/5204 built-in exporters.
+ * Closed set of format ids the capability matrix makes claims about; the
+ * five hard-fork built-in exporters (RFC-6201 Story D-6).
  */
 export type CapabilityFormat =
-	"markdown" | "commonmark" | "gfm" | "obsidian" | "html" | "plain";
+	"commonmark" | "gfm" | "obsidian" | "html" | "plain";
 
 /**
- * Compile-time pin: every registered `ExportFormat` must be a member of the
- * capability format set. If `../contracts` gains a format that the matrix
- * does not cover, this file stops compiling.
+ * Compile-time pin: the capability format set is exactly the registered
+ * `ExportFormat` closed set. If either set gains or loses a format relative
+ * to the other, this file stops compiling.
  */
-const ExportFormatsAreCapabilityFormats: [ExportFormat] extends [
-	CapabilityFormat,
-]
-	? true
+const CapabilityFormatsMatchExportFormats: [
+	Exclude<ExportFormat, CapabilityFormat>,
+] extends [never]
+	? [Exclude<CapabilityFormat, ExportFormat>] extends [never]
+		? true
+		: never
 	: never = true;
-void ExportFormatsAreCapabilityFormats;
+void CapabilityFormatsMatchExportFormats;
 
 /** Stable enumeration of {@link CapabilityFormat} values (fixed order). */
 export const CAPABILITY_FORMATS: readonly CapabilityFormat[] = Object.freeze([
-	"markdown",
 	"commonmark",
 	"gfm",
 	"obsidian",

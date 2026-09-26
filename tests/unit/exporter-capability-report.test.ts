@@ -9,18 +9,18 @@ import {
 import { createCapabilityRegistry } from '../../src/exporters/capabilities/registry';
 
 describe('RFC-5201 Story C capability reports', () => {
-	test('generates a stable document directly from all six matrix formats', () => {
+	test('generates a stable document directly from all five matrix formats', () => {
 		const first = generateCapabilityMatrixReport(builtinCapabilityRegistry);
 		const second = generateCapabilityMatrixReport(builtinCapabilityRegistry);
 
 		expect(first).toBe(second);
 		expect(first.endsWith('\n')).toBe(true);
 		expect(first.endsWith('\n\n')).toBe(false);
-		for (const format of ['markdown', 'commonmark', 'gfm', 'obsidian', 'html', 'plain']) {
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain']) {
 			expect(first).toContain(`## ${format}\n`);
 		}
-		expect((first.match(/^- `behavior\./gm) ?? []).length).toBe(162);
-		expect(first).toContain('exact: 23 · approximate: 4 · unsupported: 0 · total: 27');
+		expect(first).not.toContain('## markdown\n');
+		expect((first.match(/^- `behavior\./gm) ?? []).length).toBe(135);
 		expect(first).toContain('exact: 15 · approximate: 5 · unsupported: 7 · total: 27');
 		expect(first).not.toMatch(/\/(?:Users|Volumes|tmp)\//);
 		expect(first).not.toMatch(/\b20\d\d-\d\d-\d\d[T ]/);
@@ -50,7 +50,7 @@ describe('RFC-5201 Story C capability reports', () => {
 	test('summarizes only actual degraded entries and enriches them from the registry', () => {
 		const result = summarizeExportLoss({
 			registry: builtinCapabilityRegistry,
-			format: 'markdown',
+			format: 'obsidian',
 			capabilityEntries: [
 				{ kind: 'callout', level: 'exact', count: 1 },
 				{ kind: 'figure', level: 'approximate', count: 2 },
@@ -77,23 +77,23 @@ describe('RFC-5201 Story C capability reports', () => {
 	test('returns an empty loss list when every capability is exact', () => {
 		const result = summarizeExportLoss({
 			registry: builtinCapabilityRegistry,
-			format: 'markdown',
-			capabilityEntries: [{ kind: 'callout', level: 'exact', count: 2 }],
+			format: 'plain',
+			capabilityEntries: [{ kind: 'text', level: 'exact', count: 2 }],
 		});
 		expect(result).toEqual({ ok: true, summary: { items: [] } });
 	});
 
 	test.each([
 		['unknown format', { format: 'pdf' as never, capabilityEntries: [] }, 'unknown-format'],
-		['unknown kind', { format: 'markdown', capabilityEntries: [{ kind: 'not-a-kind' as never, level: 'exact', count: 1 }] }, 'unknown-kind'],
-		['negative count', { format: 'markdown', capabilityEntries: [{ kind: 'figure', level: 'approximate', count: -1 }] }, 'invalid-count'],
-		['missing capability entries', { format: 'markdown', capabilityEntries: undefined as never }, 'invalid-capability-entries'],
-		['invalid degradations input', { format: 'markdown', capabilityEntries: [], degradations: 'bad' as never }, 'invalid-degradations'],
-		['level mismatch', { format: 'markdown', capabilityEntries: [{ kind: 'figure', level: 'exact', count: 1 }] }, 'level-mismatch'],
-		['missing degradation', { format: 'markdown', capabilityEntries: [{ kind: 'figure', level: 'approximate', count: 1 }] }, 'degradation-mismatch'],
-		['degradation count mismatch', { format: 'markdown', capabilityEntries: [{ kind: 'figure', level: 'approximate', count: 2 }], degradations: [{ kind: 'figure', strategy: 'plain-text', count: 1 }] }, 'degradation-mismatch'],
-		['strategy mismatch', { format: 'markdown', capabilityEntries: [{ kind: 'figure', level: 'approximate', count: 1 }], degradations: [{ kind: 'figure', strategy: 'omit', count: 1 }] }, 'degradation-mismatch'],
-		['degradation without loss capability', { format: 'markdown', capabilityEntries: [{ kind: 'callout', level: 'exact', count: 1 }], degradations: [{ kind: 'callout', strategy: 'plain-text', count: 1 }] }, 'degradation-mismatch'],
+		['unknown kind', { format: 'obsidian', capabilityEntries: [{ kind: 'not-a-kind' as never, level: 'exact', count: 1 }] }, 'unknown-kind'],
+		['negative count', { format: 'obsidian', capabilityEntries: [{ kind: 'figure', level: 'approximate', count: -1 }] }, 'invalid-count'],
+		['missing capability entries', { format: 'obsidian', capabilityEntries: undefined as never }, 'invalid-capability-entries'],
+		['invalid degradations input', { format: 'obsidian', capabilityEntries: [], degradations: 'bad' as never }, 'invalid-degradations'],
+		['level mismatch', { format: 'obsidian', capabilityEntries: [{ kind: 'figure', level: 'exact', count: 1 }] }, 'level-mismatch'],
+		['missing degradation', { format: 'obsidian', capabilityEntries: [{ kind: 'figure', level: 'approximate', count: 1 }] }, 'degradation-mismatch'],
+		['degradation count mismatch', { format: 'obsidian', capabilityEntries: [{ kind: 'figure', level: 'approximate', count: 2 }], degradations: [{ kind: 'figure', strategy: 'plain-text', count: 1 }] }, 'degradation-mismatch'],
+		['strategy mismatch', { format: 'obsidian', capabilityEntries: [{ kind: 'figure', level: 'approximate', count: 1 }], degradations: [{ kind: 'figure', strategy: 'omit', count: 1 }] }, 'degradation-mismatch'],
+		['degradation without loss capability', { format: 'obsidian', capabilityEntries: [{ kind: 'callout', level: 'exact', count: 1 }], degradations: [{ kind: 'callout', strategy: 'plain-text', count: 1 }] }, 'degradation-mismatch'],
 	] as const)('fails closed for %s', (_label, input, code) => {
 		const result = summarizeExportLoss({ registry: builtinCapabilityRegistry, ...input });
 		expect(result.ok).toBe(false);

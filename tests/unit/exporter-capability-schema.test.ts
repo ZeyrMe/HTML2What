@@ -19,7 +19,7 @@ const behaviorId = firstBehaviorId();
 
 function descriptor(overrides: Partial<CapabilityDescriptor> = {}): CapabilityDescriptor {
 	return {
-		format: 'markdown',
+		format: 'plain',
 		behaviorId,
 		level: 'exact',
 		granularity: 'behavior',
@@ -36,7 +36,7 @@ describe('RFC-5201 Story A exporter capability descriptor schema', () => {
 		const result = createCapabilityRegistry([input], { knownBehaviorIds: behaviorIds });
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
-		const registered = result.registry.getCapability('markdown', behaviorId);
+		const registered = result.registry.getCapability('plain', behaviorId);
 		expect(registered).toBeDefined();
 		if (registered === undefined) return;
 		expect(registered).not.toBe(input);
@@ -47,7 +47,7 @@ describe('RFC-5201 Story A exporter capability descriptor schema', () => {
 		expect(Object.isFrozen(registered.lossDetails)).toBe(true);
 		expect(Object.isFrozen(registered.fixtureRefs)).toBe(true);
 		expect(result.registry.listCapabilities().map((entry) => entry.behaviorId)).toEqual([behaviorId]);
-		expect(result.registry.getCapabilitiesByFormat('markdown')).toHaveLength(1);
+		expect(result.registry.getCapabilitiesByFormat('plain')).toHaveLength(1);
 		expect(result.registry.getCapabilitiesByBehavior(behaviorId)).toHaveLength(1);
 	});
 

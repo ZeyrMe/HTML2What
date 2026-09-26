@@ -8,7 +8,7 @@
  * hand-written here, so the document can never drift from the reviewed
  * claim table. Determinism guarantees:
  *
- * - sections are emitted in the fixed `CAPABILITY_FORMATS` order (all six
+ * - sections are emitted in the fixed `CAPABILITY_FORMATS` order (all five
  *   built-in format families appear even when a format has no descriptors);
  * - within a section, descriptors are emitted in the registry's canonical
  *   (format, behaviorId) order;

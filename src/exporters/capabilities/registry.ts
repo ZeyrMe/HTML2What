@@ -12,9 +12,9 @@
  *   fixture refs all abort registration; callers get the full deterministic
  *   issue list (or a thrown `RangeError` via {@link assertValidCapabilities}).
  * - The closed sets are reused, not reinvented: capability levels come
- *   from `../contracts` (RFC-5101 Story A) and the six built-in capability
- *   formats from `./formats` (RFC-5201 Story B, a superset of the
- *   registered `ExportFormat` set) at runtime; the
+ *   from `../contracts` (RFC-5101 Story A) and the five built-in capability
+ *   formats from `./formats` (RFC-5201 Story B; RFC-6201 Story D-6 aligned
+ *   it exactly with the registered `ExportFormat` set) at runtime; the
  *   RFC-3201 fallback-strategy closed set is mirrored as a literal table
  *   pinned by a compile-time identity check, because the exporter module
  *   boundary allows `profile/behaviors/types` type-only.

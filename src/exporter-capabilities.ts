@@ -22,7 +22,7 @@ import { assertBuiltinCapabilityMatrix } from './exporters/capabilities/built-in
 import type { CapabilityRegistry } from './exporters/capabilities/registry';
 
 /**
- * The shared, immutable built-in capability matrix (six formats x every
+ * The shared, immutable built-in capability matrix (five formats x every
  * registered behavior). Invalid Story B data is a programming error and
  * fails loudly at load time.
  */
