@@ -793,7 +793,18 @@ class FootnoteHandler {
 	// Section definitions as an ordered list, e.g. <h4>Footnotes</h4><ol><li id="footnote-1">…</li></ol>.
 	// Items are numbered by position; the item id is kept so href-based inline refs still match.
 	private collectSectionList(container: Element, state: CollectState): boolean {
-		const list = container.querySelector('ol');
+		// Local depth-first walk over childNodes returning the first descendant OL
+		// in document order (container itself excluded).
+		const findFirstOl = (node: Node): Element | null => {
+			for (const child of Array.from(node.childNodes)) {
+				if (!isElement(child)) continue;
+				if (child.tagName.toLowerCase() === 'ol') return child;
+				const nested = findFirstOl(child);
+				if (nested) return nested;
+			}
+			return null;
+		};
+		const list = findFirstOl(container);
 		if (!list) return false;
 
 		const items = Array.from(list.children)
