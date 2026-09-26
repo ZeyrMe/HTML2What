@@ -152,12 +152,7 @@ export class TwitterExtractor {
 		const title = this.postTitle(tweetAuthor, 'X');
 
 		return {
-			content: contentHtml,
 			contentHtml: contentHtml,
-			extractedContent: {
-				tweetId,
-				tweetAuthor,
-			},
 			variables: {
 				title,
 				author: tweetAuthor,

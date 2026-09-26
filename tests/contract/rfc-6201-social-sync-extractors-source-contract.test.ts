@@ -89,7 +89,8 @@ describe('RFC-6201 social sync concrete extractor source contract (batch: linked
 		expect(output.contentHtml).toContain('linkedin post');
 		expect(output.contentHtml).toContain('linkedin comments');
 		expect(output.contentHtml).toContain('Bob');
-		expect(output.extractedContent?.postUrn).toBe('urn:li:activity:123');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables?.title).toBe('Post by Alice on LinkedIn');
 		expect(output.variables?.author).toBe('Alice');
 		expect(output.variables?.site).toBe('LinkedIn');
@@ -129,7 +130,8 @@ describe('RFC-6201 social sync concrete extractor source contract (batch: linked
 		expect(output.contentHtml).toContain('Hello Bluesky');
 		expect(output.contentHtml).toContain('bluesky comments');
 		expect(output.contentHtml).toContain('A reply');
-		expect(output.extractedContent?.postAuthor).toBe('alice.test');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables?.title).toBe('Post by Alice on Bluesky');
 		expect(output.variables?.author).toBe('Alice');
 		expect(output.variables?.site).toBe('Bluesky');
@@ -173,7 +175,8 @@ describe('RFC-6201 social sync concrete extractor source contract (batch: linked
 		expect(output.contentHtml).toContain('Hello Threads');
 		expect(output.contentHtml).toContain('threads comments');
 		expect(output.contentHtml).toContain('A reply on Threads');
-		expect(output.extractedContent?.postAuthor).toBe('alice');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables?.title).toBe('Post by @alice on Threads');
 		expect(output.variables?.author).toBe('@alice');
 		expect(output.variables?.site).toBe('Threads');

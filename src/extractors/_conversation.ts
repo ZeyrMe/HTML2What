@@ -53,11 +53,7 @@ export abstract class ConversationExtractor {
 		const wordCount = countHtmlWords(rawContentHtml);
 
 		return {
-			content: rawContentHtml,
 			contentHtml: rawContentHtml,
-			extractedContent: {
-				messageCount: messages.length.toString(),
-			},
 			variables: {
 				title: metadata.title || 'Conversation',
 				site: metadata.site,

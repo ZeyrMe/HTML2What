@@ -342,13 +342,7 @@ export class RedditExtractor {
 		const contentHtml = this.createContentHtml(postBody, comments);
 
 		return {
-			content: contentHtml,
 			contentHtml: contentHtml,
-			extractedContent: {
-				postId: this.getPostId(),
-				subreddit: meta.subreddit,
-				postAuthor: meta.author,
-			},
 			variables: {
 				title: meta.title,
 				author: meta.author,

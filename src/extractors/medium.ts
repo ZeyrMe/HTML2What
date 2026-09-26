@@ -40,13 +40,9 @@ export class MediumExtractor {
 		const description = subtitle || this.getDescription();
 
 		return {
-			content: '',
 			contentHtml: '',
 			// Tell defuddle to run the standard pipeline on the article element
 			contentSelector: 'article',
-			extractedContent: {
-				publication,
-			},
 			variables: {
 				title,
 				author,

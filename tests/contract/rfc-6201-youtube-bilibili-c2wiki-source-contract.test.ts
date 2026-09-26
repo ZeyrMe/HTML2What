@@ -96,7 +96,7 @@ describe('RFC-6201 network-capable concrete extractor source contract (batch: yo
 		expect(c2.canExtract()).toBe(false);
 		expect(c2.canExtractAsync()).toBe(true);
 		expect(c2.prefersAsync()).toBe(true);
-		expect(c2.extract()).toEqual({ content: '', contentHtml: '' });
+		expect(c2.extract()).toEqual({ contentHtml: '' });
 
 		expect(globalFetch).not.toHaveBeenCalled();
 	});
@@ -171,7 +171,8 @@ describe('RFC-6201 network-capable concrete extractor source contract (batch: yo
 		expect(output.contentHtml).toContain('https://www.youtube.com/embed/abc123');
 		expect(output.contentHtml).toContain('Hello world.');
 		expect(output.variables?.['transcript']).toContain('Hello world.');
-		expect(output.extractedContent?.['videoId']).toBe('abc123');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 
 		// The existing DOM transcript satisfies the async path without fetch.
 		const asyncOutput = await instance.extractAsync();
@@ -248,7 +249,8 @@ describe('RFC-6201 network-capable concrete extractor source contract (batch: yo
 			part: 'Part One',
 		});
 		expect(output.variables?.['language']).toBe('en');
-		expect(output.extractedContent).toMatchObject({ videoId: 'BV1contract03', cid: '222' });
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 	});
 
 	test('c2-wiki renders the fetched page through the injected fetch port', async () => {

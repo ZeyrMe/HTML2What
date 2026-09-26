@@ -23,7 +23,6 @@ export class WikipediaExtractor {
 		const title = ogTitle.replace(/\s*[-–—]\s*Wikipedia\s*$/, '') || ogTitle;
 
 		return {
-			content: '',
 			contentHtml: '',
 			contentSelector: '#mw-content-text',
 			variables: {

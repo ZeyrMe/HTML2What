@@ -72,12 +72,12 @@ describe('reddit feed fallback', () => {
 		expect(variables.title).toBe('A post title');
 		expect(variables.author).toBe('postauthor');
 		expect(variables.site).toBe('r/testsub');
-		expect(result.content).toContain('The original post body.');
-		expect(result.content).toContain('MARKER_FIRST_COMMENT');
-		expect(result.content).toContain('MARKER_SECOND_COMMENT');
-		expect(result.content).toContain('commenter_one');
+		expect(result.contentHtml).toContain('The original post body.');
+		expect(result.contentHtml).toContain('MARKER_FIRST_COMMENT');
+		expect(result.contentHtml).toContain('MARKER_SECOND_COMMENT');
+		expect(result.contentHtml).toContain('commenter_one');
 		// The escaped markup in the feed must survive as real HTML, not text.
-		expect(result.content).not.toContain('&lt;p&gt;');
+		expect(result.contentHtml).not.toContain('&lt;p&gt;');
 	});
 
 	test('includeReplies: false drops feed comments', async () => {
@@ -88,8 +88,8 @@ describe('reddit feed fallback', () => {
 
 		const result = await extractor.extractAsync();
 
-		expect(result.content).toContain('The original post body.');
-		expect(result.content).not.toContain('MARKER_COMMENT');
+		expect(result.contentHtml).toContain('The original post body.');
+		expect(result.contentHtml).not.toContain('MARKER_COMMENT');
 	});
 
 	test('prefers old.reddit.com when it returns real content', async () => {
@@ -110,7 +110,7 @@ describe('reddit feed fallback', () => {
 
 		const result = await extractorFor('aaa003', fetch).extractAsync();
 
-		expect(result.content).toContain('OLD_REDDIT_BODY');
+		expect(result.contentHtml).toContain('OLD_REDDIT_BODY');
 		expect(fetch).toHaveBeenCalledOnce();
 	});
 
@@ -128,7 +128,7 @@ describe('reddit feed fallback', () => {
 				const document = parseLinkedomHTML('<html><body><shreddit-post></shreddit-post></body></html>');
 				const url = 'https://www.reddit.com/r/testsub/comments/aaa004/a_post/';
 				const result = await new RedditExtractor(document, url).extractAsync();
-				expect(result.content).toContain('MARKER');
+				expect(result.contentHtml).toContain('MARKER');
 			}
 		} finally {
 			vi.unstubAllGlobals();

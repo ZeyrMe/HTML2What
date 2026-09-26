@@ -50,12 +50,7 @@ export class GmailExtractor {
 		const first = messages[0];
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				messageCount: messages.length.toString(),
-				...(first?.email ? { postAuthor: first.email } : {}),
-			},
 			variables: {
 				title: subject,
 				author: first?.author || '',

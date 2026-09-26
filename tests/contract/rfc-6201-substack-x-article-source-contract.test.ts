@@ -136,7 +136,8 @@ describe('RFC-6201 sync concrete extractor source contract (batch: substack/x-ar
 		expect(extractor.canExtract()).toBe(true);
 
 		const output = extractor.extract();
-		expect(output.content).toContain('NOTE_TEXT_MARKER');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.contentHtml).toContain('NOTE_TEXT_MARKER');
 		expect(output.variables?.['title']).toBe('Note Author (@noteauthor)');
 		expect(output.variables?.['author']).toBe('Note Author');
@@ -156,7 +157,8 @@ describe('RFC-6201 sync concrete extractor source contract (batch: substack/x-ar
 		expect(output.variables?.['title']).toBe('X Article Headline');
 		expect(output.variables?.['author']).toBe('X Author (@xauthor)');
 		expect(output.variables?.['site']).toBe('X (Twitter)');
-		expect(output.extractedContent?.['articleId']).toBe('123456789');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 
 		// Embedded tweet converts to a clean blockquote with cite + text.
 		expect(output.contentHtml).toContain('embedded-tweet');

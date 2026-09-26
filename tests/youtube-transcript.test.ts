@@ -809,7 +809,7 @@ get all of the hype.</p>
 
 		expect(variables.language).toBe('en');
 		expect(variables.transcript).toContain('**0:00** · Hello world.');
-		expect(result.content).toContain('<h2>Transcript</h2>');
+		expect(result.contentHtml).toContain('<h2>Transcript</h2>');
 		expect(clickSpy).toHaveBeenCalledTimes(1);
 	});
 
@@ -894,8 +894,8 @@ get all of the hype.</p>
 		expect(variables.transcript).toContain('**1:00** · The design process has changed.');
 
 		// Chapters should be extracted from mobile DOM
-		expect(result.content).toContain('Introduction');
-		expect(result.content).toContain('Main Topic');
+		expect(result.contentHtml).toContain('Introduction');
+		expect(result.contentHtml).toContain('Main Topic');
 	});
 
 	test('extractAsync skips transcript panel opening in non-browser DOM contexts', async () => {

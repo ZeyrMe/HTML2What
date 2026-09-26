@@ -114,29 +114,25 @@ export interface SourceDocument {
 }
 
 /**
- * DOM-free string map carried by extractor outputs (variables and
- * extracted content). Readonly on purpose: the source layer only reads
- * these values; the legacy mutable map stays structurally assignable to
- * it without importing any legacy type.
+ * DOM-free string map carried by extractor output variables. Readonly on
+ * purpose: the source layer only reads these values; the legacy mutable map
+ * stays structurally assignable to it without importing any legacy type.
  */
 export interface SourceExtractorVariables {
 	readonly [key: string]: string;
 }
 
 /**
- * DOM-free structural view of a legacy site extractor's result (the
- * historical result shape with content, contentHtml, contentSelector,
- * extractedContent, and variables) that the source layer programs against
- * instead of importing legacy extractor type plumbing. The legacy shape
- * stays structurally assignable here (mutable fields satisfy the readonly
- * members). `content` is optional because the source layer consumes only
- * `contentHtml`/`contentSelector`; neither field ever drags DOM types in.
+ * DOM-free structural view of a legacy site extractor's result that the
+ * source layer programs against instead of importing legacy extractor
+ * type plumbing. The legacy-compat `content` and `extractedContent` fields
+ * have been removed: the source layer consumes only
+ * `contentHtml`/`contentSelector`/`variables`; neither field ever drags DOM
+ * types in.
  */
 export interface SourceExtractorOutput {
-	readonly content?: string;
 	readonly contentHtml: string;
 	readonly contentSelector?: string;
-	readonly extractedContent?: SourceExtractorVariables;
 	readonly variables?: SourceExtractorVariables;
 }
 

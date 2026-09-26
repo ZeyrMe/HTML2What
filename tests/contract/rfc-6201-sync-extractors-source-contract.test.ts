@@ -93,7 +93,8 @@ describe('RFC-6201 sync concrete extractor source contract (batch: discourse/git
 		expect(output.contentHtml).toContain('First post');
 		expect(output.contentHtml).toContain('A reply');
 		expect(output.contentHtml).toContain('https://forum.example/t/topic/42/2');
-		expect(output.extractedContent).toMatchObject({ topicId: '42', category: 'general', tags: 'intro' });
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables).toMatchObject({ title: 'Hello', author: 'alice', site: 'Example Forum' });
 		// includeReplies: false suppresses comments
 		const noReplies = new Constructor(parseLinkedomHTML(doc.documentElement.outerHTML), 'https://forum.example/t/topic/42', undefined, { includeReplies: false });
@@ -131,7 +132,8 @@ describe('RFC-6201 sync concrete extractor source contract (batch: discourse/git
 		const output = instance.extract();
 		expect(output.contentHtml).toContain('Issue body');
 		expect(output.contentHtml).toContain('<pre><code data-lang="ts" class="language-ts">const x = 1;</code></pre>');
-		expect(output.extractedContent).toMatchObject({ type: 'issue', number: '7', owner: 'example', repository: 'repo' });
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables).toMatchObject({
 			author: 'users/alice',
 			published: '2023-11-14T22:13:20Z',

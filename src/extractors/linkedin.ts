@@ -33,11 +33,7 @@ export class LinkedInExtractor {
 		const description = this.createDescription();
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				postUrn: this.postArticle?.getAttribute('data-urn') || '',
-			},
 			variables: {
 				title: this.postTitle(author, 'LinkedIn'),
 				author,

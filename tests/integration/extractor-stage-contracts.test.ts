@@ -37,7 +37,6 @@ class SelectorFixtureExtractor implements SourceExtractor {
 
 	extract(): SourceExtractorOutput {
 		return {
-			content: '',
 			contentHtml: '<article>HTML path must not win</article>',
 			contentSelector: '#extractor-target',
 			variables: {
@@ -74,7 +73,6 @@ class HtmlFixtureExtractor implements SourceExtractor {
 
 	extract(): SourceExtractorOutput {
 		return {
-			content: '',
 			contentHtml: `<article data-defuddle><p>${LONG_TEXT}</p><img src="javascript:alert(1)" onerror="alert(1)"></article>`,
 			variables: {
 				title: 'HTML title',
@@ -110,7 +108,6 @@ class MissingSelectorFixtureExtractor implements SourceExtractor {
 
 	extract(): SourceExtractorOutput {
 		return {
-			content: '',
 			contentHtml: '<article>HTML fallback must not win</article>',
 			contentSelector: '#missing-extractor-target',
 			variables: {
@@ -147,7 +144,6 @@ class InvalidSelectorFixtureExtractor implements SourceExtractor {
 
 	extract(): SourceExtractorOutput {
 		return {
-			content: '',
 			contentHtml: '<article>HTML fallback must not win</article>',
 			contentSelector: '[',
 			variables: {
@@ -175,7 +171,6 @@ describe('RFC-6201 extractor source stage classification', () => {
 	test('adapts a matching contentSelector into a selector stage input with matched true', () => {
 		const document = parseDocument('<html><body><article id="target">Selected</article></body></html>', URL_);
 		const input = adaptExtractorSource(document, {
-			content: '',
 			contentHtml: '<article>Ignored HTML</article>',
 			contentSelector: '#target'
 		});
@@ -191,7 +186,6 @@ describe('RFC-6201 extractor source stage classification', () => {
 		const document = parseDocument('<html><body></body></html>', URL_);
 		const contentHtml = '<article><p>Extractor HTML</p></article>';
 		const input = adaptExtractorSource(document, {
-			content: contentHtml,
 			contentHtml
 		});
 
@@ -204,7 +198,6 @@ describe('RFC-6201 extractor source stage classification', () => {
 	test('records a recoverable selector miss as matched false, not a distinct stage', () => {
 		const document = parseDocument('<html><body><article>Automatic fallback</article></body></html>', URL_);
 		const input = adaptExtractorSource(document, {
-			content: '',
 			contentHtml: '<article>Ignored HTML</article>',
 			contentSelector: '#missing'
 		});
@@ -220,7 +213,6 @@ describe('RFC-6201 extractor source stage classification', () => {
 		const document = parseDocument('<html><body><article>Content</article></body></html>', URL_);
 		expect(() =>
 			adaptExtractorSource(document, {
-				content: '',
 				contentHtml: '<article>Ignored HTML</article>',
 				contentSelector: '['
 			})

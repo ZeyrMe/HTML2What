@@ -276,8 +276,8 @@ describe('BilibiliExtractor — extractAsync', () => {
 		expect(variables.site).toBe('Bilibili');
 		expect(variables.transcript).toContain('你好世界');
 		expect(variables.language).toBe('zh-cn');
-		expect(result.content).toContain('<iframe');
-		expect(result.content).toContain('player.bilibili.com');
+		expect(result.contentHtml).toContain('<iframe');
+		expect(result.contentHtml).toContain('player.bilibili.com');
 	});
 
 	test('returns result without transcript when no tracks', async () => {
@@ -313,6 +313,6 @@ describe('BilibiliExtractor — extractAsync', () => {
 	test('extract returns result without transcript (sync path)', () => {
 		const result = createExtractor().extract();
 		expect(result).toBeDefined();
-		expect(result.content).toBeDefined();
+		expect(result.contentHtml).toBeDefined();
 	});
 });

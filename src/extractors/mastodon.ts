@@ -111,11 +111,7 @@ export class MastodonExtractor {
 		const title = postTitle(author, siteName || 'Mastodon');
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				postAuthor: mainFullHandle,
-			},
 			variables: {
 				title,
 				author,

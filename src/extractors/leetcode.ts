@@ -23,7 +23,6 @@ export class LeetCodeExtractor {
 		const title = ogTitle.replace(/\s*[-–—]\s*LeetCode\s*$/, '') || ogTitle;
 
 		return {
-			content: '',
 			contentHtml: '',
 			contentSelector: '[data-track-load="description_content"]',
 			variables: {

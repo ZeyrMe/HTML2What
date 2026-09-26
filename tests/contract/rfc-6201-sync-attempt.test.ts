@@ -36,8 +36,7 @@ class CanonicalHtmlExtractor implements SourceExtractor {
 	}
 
 	extract(): SourceExtractorOutput {
-		return {
-			content: '',
+	return {
 			contentHtml: '<article><p>Extractor canonical body</p></article>',
 			variables: { title: 'Extractor canonical title' },
 		};

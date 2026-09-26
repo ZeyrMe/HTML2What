@@ -30,8 +30,8 @@ function makeStructuralExtractor(): SourceExtractor {
 		canExtract: () => true,
 		canExtractAsync: () => false,
 		prefersAsync: () => false,
-		extract: (): SourceExtractorOutput => ({ content: '<p>x</p>', contentHtml: '<p>x</p>' }),
-		extractAsync: async () => ({ content: '<p>x</p>', contentHtml: '<p>x</p>' }),
+		extract: (): SourceExtractorOutput => ({ contentHtml: '<p>x</p>' }),
+		extractAsync: async () => ({ contentHtml: '<p>x</p>' }),
 		constructor: { name: 'StructuralProbe' },
 	};
 }
@@ -71,6 +71,10 @@ describe('Legacy extractor base deletion (RFC-6201 Story D, fail-closed)', () =>
 		const asyncOutput: SourceExtractorOutput = await extractor.extractAsync();
 		expect(output.contentHtml).toBe('<p>x</p>');
 		expect(asyncOutput.contentHtml).toBe('<p>x</p>');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
+		expect('content' in asyncOutput).toBe(false);
+		expect('extractedContent' in asyncOutput).toBe(false);
 		expect(extractor.canExtract()).toBe(true);
 	});
 });

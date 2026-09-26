@@ -32,9 +32,7 @@ export class LwnExtractor {
 		const byline = this.document.querySelector('.Byline')?.textContent?.trim() || '';
 
 		return {
-			content: contentHtml,
 			contentHtml: contentHtml,
-			extractedContent: {},
 			variables: {
 				title: this.document.querySelector('.PageHeadline h1')?.textContent?.trim() || '',
 				author: byline.match(/by\s+(\w+)/i)?.[1] || '',

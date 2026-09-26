@@ -132,8 +132,8 @@ describe('RFC-6201 no-network sync concrete extractor source contract (batch: me
 		);
 		expect(defaultInstance.canExtract()).toBe(true);
 		const output = defaultInstance.extract();
-		expect(output.extractedContent?.['messageCount']).toBe('2');
-		expect(output.extractedContent?.['postAuthor']).toBe('alice@example.com');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables?.['title']).toBe('Quarterly plan');
 		expect(output.variables?.['author']).toBe('Alice Sender');
 		expect(output.variables?.['site']).toBe('Gmail');
@@ -150,7 +150,8 @@ describe('RFC-6201 no-network sync concrete extractor source contract (batch: me
 			{ includeReplies: false },
 		);
 		const firstOutput = firstOnly.extract();
-		expect(firstOutput.extractedContent?.['messageCount']).toBe('2');
+		expect('content' in firstOutput).toBe(false);
+		expect('extractedContent' in firstOutput).toBe(false);
 		expect(firstOutput.contentHtml).toContain('First message body.');
 		expect(firstOutput.contentHtml).not.toContain('Second message body.');
 	});
@@ -183,8 +184,8 @@ describe('RFC-6201 no-network sync concrete extractor source contract (batch: me
 		);
 		expect(instance.canExtract()).toBe(true);
 		const output = instance.extract();
-		expect(output.extractedContent?.['postId']).toBe('12345');
-		expect(output.extractedContent?.['postAuthor']).toBe('alice');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables?.['title']).toBe('Show HN: Thing');
 		expect(output.variables?.['published']).toBe('2026-05-13');
 		expect(output.contentHtml).toContain('https://example.com');

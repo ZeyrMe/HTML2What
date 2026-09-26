@@ -49,7 +49,6 @@ class FakeExtractor implements SourceExtractor {
 	extract(): SourceExtractorOutput {
 		const out = this.output();
 		return {
-			content: out.content ?? '',
 			contentHtml: out.contentHtml ?? '',
 			contentSelector: out.contentSelector,
 			variables: out.variables
@@ -90,8 +89,8 @@ describe('source execution contract', () => {
 			canExtract: () => true,
 			canExtractAsync: () => true,
 			prefersAsync: () => false,
-			extract: () => ({ content: '', contentHtml: '', variables: undefined }),
-			extractAsync: async () => ({ content: '', contentHtml: '', variables: undefined })
+			extract: () => ({ contentHtml: '', variables: undefined }),
+			extractAsync: async () => ({ contentHtml: '', variables: undefined })
 		};
 		expect(getExtractorId(handle)).toBe('reddit');
 	});

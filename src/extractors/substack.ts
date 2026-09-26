@@ -128,7 +128,6 @@ export class SubstackExtractor {
 			|| '';
 
 		return {
-			content: '',
 			contentHtml: '',
 			contentSelector,
 			variables: {
@@ -155,7 +154,6 @@ export class SubstackExtractor {
 		const author = title.replace(/\s*\(@[^)]+\)\s*$/, '').trim();
 
 		return {
-			content,
 			contentHtml: content,
 			variables: {
 				title,

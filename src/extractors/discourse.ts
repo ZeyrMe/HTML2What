@@ -53,13 +53,7 @@ export class DiscourseExtractor {
 		const description = op ? this.getPostText(op).slice(0, 140).replace(/\s+/g, ' ') : '';
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				topicId: this.document.querySelector('h1[data-topic-id]')?.getAttribute('data-topic-id') || '',
-				category,
-				tags: tags.join(', '),
-			},
 			variables: {
 				title,
 				author,

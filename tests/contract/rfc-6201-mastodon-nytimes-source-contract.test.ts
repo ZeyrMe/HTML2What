@@ -99,7 +99,6 @@ describe('RFC-6201 sync concrete extractor source contract (batch: mastodon/nyti
 		expect(output.contentHtml).toContain('post');
 		expect(output.contentHtml).toContain('A reply');
 		expect(output.contentHtml).toContain('https://mastodon.social/@bob/2');
-		expect(output.extractedContent).toMatchObject({ postAuthor: 'alice@example.com' });
 		expect(output.variables).toMatchObject({
 			author: 'Alice',
 			title: 'Post by Alice on Mastodon',

@@ -32,7 +32,7 @@ export class BbcodeDataExtractor {
 
 	extract(): SourceExtractorOutput {
 		const event = this.getEventData();
-		if (!event) return { content: '', contentHtml: '' };
+		if (!event) return { contentHtml: '' };
 		const body = event.announcementBody;
 		const contentHtml = bbcodeToHtml(body.body || '');
 		const title = body.headline || event.eventName;
@@ -42,9 +42,7 @@ export class BbcodeDataExtractor {
 		const author = this.getGroupName();
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {},
 			variables: {
 				title,
 				author,

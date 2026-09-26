@@ -60,11 +60,7 @@ export class XArticleExtractor {
 		const description = this.createDescription();
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				articleId: this.getArticleId(),
-			},
 			variables: {
 				title,
 				author,

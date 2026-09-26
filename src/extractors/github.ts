@@ -83,14 +83,7 @@ export class GitHubExtractor {
 		const contentHtml = this.createContentHtml(postContent, comments);
 
 		return {
-			content: contentHtml,
 			contentHtml: contentHtml,
-			extractedContent: {
-				type,
-				number,
-				repository: repoInfo.repo,
-				owner: repoInfo.owner,
-			},
 			variables: {
 				title: this.document.title,
 				author,

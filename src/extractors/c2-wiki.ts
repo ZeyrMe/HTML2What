@@ -55,23 +55,22 @@ export class C2WikiExtractor {
 	}
 
 	extract(): SourceExtractorOutput {
-		return { content: '', contentHtml: '' };
+		return { contentHtml: '' };
 	}
 
 	async extractAsync(): Promise<SourceExtractorOutput> {
 		const title = this.getPageTitle();
-		if (!title) return { content: '', contentHtml: '' };
+		if (!title) return { contentHtml: '' };
 
 		const json: unknown = await this.fetch(C2_API + title).then(res => res.json());
 		const text = getString(json, 'text');
-		if (!text) return { content: '', contentHtml: '' };
+		if (!text) return { contentHtml: '' };
 		const date = getString(json, 'date');
 
 		const words = title.replace(/([a-z])([A-Z])/g, '$1 $2');
 		const contentHtml = this.renderPage(text, date);
 
 		return {
-			content: contentHtml,
 			contentHtml,
 			variables: {
 				title: words,

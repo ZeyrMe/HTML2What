@@ -119,7 +119,8 @@ describe('RFC-6201 simple concrete extractor source contract (batch: leetcode/wi
 		expect(instance.canExtract()).toBe(true);
 		const output = instance.extract();
 		expect(output.contentHtml).toContain('<strong>Bold</strong>');
-		expect(output.extractedContent).toEqual({});
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables).toMatchObject({
 			title: 'Event Headline',
 			author: 'Event Group',
@@ -130,6 +131,6 @@ describe('RFC-6201 simple concrete extractor source contract (batch: leetcode/wi
 
 		const miss = new Constructor(emptyDocument(), 'https://example.com/');
 		expect(miss.canExtract()).toBe(false);
-		expect(miss.extract()).toEqual({ content: '', contentHtml: '' });
+		expect(miss.extract()).toEqual({ contentHtml: '' });
 	});
 });

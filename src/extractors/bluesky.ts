@@ -32,7 +32,7 @@ export class BlueskyExtractor {
 
 	extract(): SourceExtractorOutput {
 		const mainItem = this.postItems[0];
-		if (!mainItem) return { content: '', contentHtml: '' };
+		if (!mainItem) return { contentHtml: '' };
 		const mainHandle = this.getHandle(mainItem);
 
 		// Classify posts: consecutive posts by the main author form the thread,
@@ -66,11 +66,7 @@ export class BlueskyExtractor {
 		const title = this.postTitle(displayName || author, 'Bluesky');
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				postAuthor: mainHandle,
-			},
 			variables: {
 				title,
 				author: displayName || author,

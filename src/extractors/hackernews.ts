@@ -73,12 +73,7 @@ export class HackerNewsExtractor {
 		const published = this.getPostDate();
 
 		return {
-			content: contentHtml,
 			contentHtml: contentHtml,
-			extractedContent: {
-				postId: this.getPostId(),
-				postAuthor,
-			},
 			variables: {
 				title: postTitle,
 				author: postAuthor,
@@ -103,9 +98,7 @@ export class HackerNewsExtractor {
 		const title = this.document.title?.replace(/\s*\|\s*Hacker News$/, '').trim() || 'Hacker News';
 
 		return {
-			content: contentHtml,
 			contentHtml: contentHtml,
-			extractedContent: {},
 			variables: {
 				title,
 				site: 'Hacker News',

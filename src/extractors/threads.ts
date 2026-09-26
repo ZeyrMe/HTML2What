@@ -52,7 +52,7 @@ export class ThreadsExtractor {
 		}
 
 		const firstPagelet = this.pagelets[0];
-		if (!firstPagelet) return { content: '', contentHtml: '' };
+		if (!firstPagelet) return { contentHtml: '' };
 		const mainAuthor = this.getUsername(firstPagelet);
 
 		// Classify pagelets into thread posts (by main author) and replies.
@@ -88,11 +88,7 @@ export class ThreadsExtractor {
 		const published = threadPosts[0]?.date || '';
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				postAuthor: mainAuthor,
-			},
 			variables: {
 				title,
 				author,
@@ -126,7 +122,7 @@ export class ThreadsExtractor {
 	 */
 	private extractFromRegion(region: Element): SourceExtractorOutput {
 		const mainAuthor = this.getUsername(region);
-		if (!mainAuthor) return { content: '', contentHtml: '' };
+		if (!mainAuthor) return { contentHtml: '' };
 		const author = `@${mainAuthor}`;
 
 		const postContent = this.extractPostContent(region);
@@ -141,11 +137,7 @@ export class ThreadsExtractor {
 		const date = this.getDate(region);
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				postAuthor: mainAuthor,
-			},
 			variables: {
 				title: this.postTitle(author, 'Threads'),
 				author,

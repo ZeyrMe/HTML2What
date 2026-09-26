@@ -242,12 +242,7 @@ export class BilibiliExtractor {
 		}
 
 		return {
-			content: contentHtml,
 			contentHtml,
-			extractedContent: {
-				videoId: bvid,
-				...(pageInfo?.cid ? { cid: String(pageInfo.cid) } : {}),
-			},
 			variables,
 		};
 	}

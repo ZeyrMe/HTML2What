@@ -94,7 +94,8 @@ describe('RFC-6201 twitter concrete extractor source contract', () => {
 		expect(output.contentHtml).toContain('A reply');
 		// "Discover more" boundary stops the conversation
 		expect(output.contentHtml).not.toContain('Beyond the boundary');
-		expect(output.extractedContent).toMatchObject({ tweetId: '1234567890', tweetAuthor: '@alice' });
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables).toMatchObject({
 			title: 'Post by @alice on X',
 			author: '@alice',

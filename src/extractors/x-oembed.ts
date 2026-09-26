@@ -285,7 +285,6 @@ export class XOembedExtractor {
 
 	extract(): SourceExtractorOutput {
 		return {
-			content: '',
 			contentHtml: '',
 		};
 	}
@@ -355,7 +354,6 @@ export class XOembedExtractor {
 		const description = tweetText.replace(/<[^>]*>/g, '').trim().slice(0, 140).replace(/\s+/g, ' ');
 
 		return {
-			content: contentHtml,
 			contentHtml: contentHtml,
 			variables: {
 				title: this.postTitle(author, 'X'),
@@ -422,7 +420,6 @@ export class XOembedExtractor {
 		const published = this.toDateString(article.created_at) ?? this.toDateString(data.tweet.created_at);
 
 		return {
-			content: contentHtml,
 			contentHtml,
 			variables: {
 				title: article.title,
@@ -443,7 +440,6 @@ export class XOembedExtractor {
 		const description = (tweet.text || '').trim().slice(0, 140).replace(/\s+/g, ' ');
 
 		return {
-			content: contentHtml,
 			contentHtml,
 			variables: {
 				title: this.postTitle(handle, 'X'),

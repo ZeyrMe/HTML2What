@@ -465,12 +465,7 @@ export class YoutubeExtractor {
 		}
 
 		return {
-			content: contentHtml,
 			contentHtml: contentHtml,
-			extractedContent: {
-				videoId: this.getVideoId(),
-				author: channelName,
-			},
 			variables,
 		};
 	}

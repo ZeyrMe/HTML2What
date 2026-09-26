@@ -46,15 +46,13 @@ describe('ConversationExtractor direct-output migration', () => {
 
 		const result = extractor.extract();
 
-		expect(result.content).toContain('Hello there');
-		expect(result.content).toContain('General Kenobi');
-		expect(result.contentHtml).toBe(result.content);
-		expect(result.extractedContent?.messageCount).toBe('2');
+		expect(result.contentHtml).toContain('Hello there');
+		expect(result.contentHtml).toContain('General Kenobi');
 		expect(result.variables?.wordCount).toMatch(/^\d+$/);
 		expect(Number(result.variables?.wordCount)).toBeGreaterThan(0);
 		// Word count comes from the shared HTML word-count utility
 		expect(result.variables?.wordCount).toBe(
-			String(countHtmlWords(result.content as string))
+			String(countHtmlWords(result.contentHtml))
 		);
 		expect(result.variables?.title).toBeTruthy();
 		expect(result.variables?.site).toBeTruthy();
@@ -79,7 +77,7 @@ describe('ConversationExtractor direct-output migration', () => {
 		}
 
 		const result = new StubExtractor(stubDoc, 'https://example.com/c').extract();
-		expect(result.content).toContain('Hello from a stub');
+		expect(result.contentHtml).toContain('Hello from a stub');
 		expect(Number(result.variables?.wordCount)).toBeGreaterThan(0);
 	});
 
@@ -94,7 +92,6 @@ describe('ConversationExtractor direct-output migration', () => {
 		}
 
 		const result = new EmptyExtractor(doc, 'https://chatgpt.com/c/empty').extract();
-		expect(result.extractedContent?.messageCount).toBe('0');
 		expect(result.variables?.title).toBe('Conversation');
 		expect(result.variables?.wordCount).toBe('');
 	});

@@ -78,7 +78,7 @@ describe('RFC-6201 reddit / x-oembed concrete extractor source contract', () => 
 		// total, empty refusal (never fabricated content), and extractAsync()
 		// on a status URL without network access rejects rather than silently
 		// returning nothing.
-		expect(xoembed.extract()).toEqual({ content: '', contentHtml: '' });
+		expect(xoembed.extract()).toEqual({ contentHtml: '' });
 		await expect(
 			new (XOembedExtractor as SourceExtractorConstructor)(emptyDocument(), 'https://x.com/alice/status/9', undefined, {
 				fetch: (async () => { throw new Error('offline'); }) as typeof globalThis.fetch,
@@ -102,8 +102,8 @@ describe('RFC-6201 reddit / x-oembed concrete extractor source contract', () => 
 		const output = instance.extract();
 		expect(output.contentHtml).toContain('The original post body.');
 		expect(output.contentHtml).toContain('MARKER_COMMENT_TEXT');
-		expect(output.extractedContent?.subreddit).toBe('PKMS');
-		expect(output.extractedContent?.postAuthor).toBe('alice');
+		expect('content' in output).toBe(false);
+		expect('extractedContent' in output).toBe(false);
 		expect(output.variables?.title).toBe('A post title');
 		expect(output.variables?.author).toBe('alice');
 		expect(output.variables?.site).toBe('r/PKMS');

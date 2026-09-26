@@ -195,7 +195,6 @@ export class NytimesExtractor {
 		const description = article.summary || '';
 
 		return {
-			content: '',
 			contentHtml: '',
 			contentSelector,
 			variables: {
