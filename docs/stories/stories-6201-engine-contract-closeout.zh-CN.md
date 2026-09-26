@@ -201,6 +201,8 @@
 
 2026-09-27 filter author/contact 局部遍历收口：author/contact 子块的 `div/section` 候选、label descendants 和 mailto contact 检查改为 root-scoped `childNodes` DFS 与局部谓词；保留 2..40 词、near-end 位置、label/contact gates、walk-up、diagnostics 和删除时机。新增 fail-closed 静态与 5 个行为 contract；Pi run 因重复 bash 自测循环被取消，工作区改动由主 Agent 独立验收：Node/JSDOM 定向 contract 各 `78/78`，fixtures/intermediate golden 各 `211/211`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过；提交 `a3270c7`。Story C/D 与 P6.1 仍为 `in-progress`。
 
+2026-09-27 filter author/share widget 局部遍历收口：author/share 子块的 `p/span/div` 候选和“排除图片头像后的内容元素”检查改为 root-scoped `childNodes` DFS 与局部谓词；保留 SHARE_AUTHOR_LABEL、15 词 parent walk-up、content protection、diagnostics 和删除时机。新增 fail-closed 静态与 6 个行为 contract；Node/JSDOM 定向 contract 各 `84/84`，fixtures/intermediate golden 各 `211/211`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过；提交 `8f41efc`。Story C/D 与 P6.1 仍为 `in-progress`。
+
 2026-09-27 filter boilerplate/trailing-non-content 局部遍历收口：`removeByContentPattern` 的该子块将 `p/div/span/section` 候选从 root-wide selector 改为 root-scoped `childNodes` DFS，并将 `pre/code` 保护改为 bounded `parentElement` walk；保留 boilerplate regex、root exclusion、target-position gate、trailing cascade、diagnostics 与 removal timing。新增 fail-closed 静态与行为 contract；Node/JSDOM 定向 contract 各 `61/61`，fixtures/intermediate golden 各 `211/211`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 全部通过；提交 `ccac04b`。Story C/D 与 P6.1 仍为 `in-progress`。
 
 当前最新独立全量基线覆盖旧批次记录的 9 项 JSDOM pending：现在无失败，仅保留 JSDOM 无法构造 12,000 层深树的 1 个明确 skip；旧数字作为历史批次证据保留，不再代表当前状态。
