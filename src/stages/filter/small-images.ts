@@ -40,13 +40,40 @@ export function getElementIdentifier(element: Element): string | null {
 	return null;
 }
 
+// RFC-6201 Story C: module-private root-scoped, static, document-order DFS
+// replacing selector-engine scans. The walk snapshots childNodes before
+// descending so later mutation cannot affect traversal order.
+function collectImgSvgElements(root: Document | Element): Element[] {
+	const found: Element[] = [];
+	const visit = (node: Node): void => {
+		if (node.nodeType === 1) {
+			const tag = (node as Element).tagName;
+			if (tag === 'IMG' || tag === 'SVG') found.push(node as Element);
+		}
+		for (const child of Array.from(node.childNodes)) visit(child);
+	};
+	visit(root);
+	return found;
+}
+
+// Local ancestor walk (RFC-6201) replacing closest() — walks
+// parentElement only, never crossing into other documents or shadow roots.
+function hasElementAncestor(element: Element, tagName: string): boolean {
+	let parent = element.parentElement;
+	while (parent) {
+		if (parent.tagName === tagName) return true;
+		parent = parent.parentElement;
+	}
+	return false;
+}
+
 // Find small IMG and SVG elements
 export function findSmallImages(doc: Document, debug: boolean): Set<string> {
 	const MIN_DIMENSION = 33;
 	const smallImages = new Set<string>();
 	let processedCount = 0;
 
-	const elements = doc.querySelectorAll('img, svg');
+	const elements = collectImgSvgElements(doc);
 	const defaultView = doc.defaultView;
 	const canMeasureLayout = hasBrowserLayout(doc);
 
@@ -135,13 +162,16 @@ export function findSmallImages(doc: Document, debug: boolean): Set<string> {
 export function removeSmallImages(doc: Document, smallImages: Set<string>, debug: boolean) {
 	let removedCount = 0;
 
-	['img', 'svg'].forEach(tag => {
-		const elements = doc.getElementsByTagName(tag);
-		Array.from(elements).forEach(element => {
+	// Static, document-order local snapshot; removal order preserved
+	// (all img candidates first, then svg).
+	const snapshot = collectImgSvgElements(doc);
+	(['IMG', 'SVG'] as const).forEach(tag => {
+		for (const element of snapshot) {
+			if (element.tagName !== tag) continue;
 			// Remove images with no source information at all (broken/empty images)
 			// or unresolvable base64 placeholder images (e.g. lazy-loaded images
 			// where JS never ran to inject the real URL)
-			if (tag === 'img') {
+			if (tag === 'IMG') {
 				const src = element.getAttribute('src') || '';
 				const hasAltSrc =
 					element.getAttribute('srcset') ||
@@ -152,15 +182,15 @@ export function removeSmallImages(doc: Document, smallImages: Set<string>, debug
 				if (!src && !hasAltSrc) {
 					element.remove();
 					removedCount++;
-					return;
+					continue;
 				}
 				// Base64 placeholder with no alternative source — unresolvable.
 				// Skip images inside <picture>; the picture transform will
 				// resolve them from <source> srcsets.
-				if (!hasAltSrc && !element.closest('picture') && isBase64Placeholder(src)) {
+				if (!hasAltSrc && !hasElementAncestor(element, 'PICTURE') && isBase64Placeholder(src)) {
 					element.remove();
 					removedCount++;
-					return;
+					continue;
 				}
 			}
 			const identifier = getElementIdentifier(element);
@@ -168,7 +198,7 @@ export function removeSmallImages(doc: Document, smallImages: Set<string>, debug
 				element.remove();
 				removedCount++;
 			}
-		});
+		}
 	});
 
 	logDebug(debug, 'Removed small elements:', removedCount);
