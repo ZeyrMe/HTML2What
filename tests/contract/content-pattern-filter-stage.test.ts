@@ -156,6 +156,65 @@ describe('RFC-6201 newsletter signup sections sub-block (Story C narrow batch)',
 	});
 });
 
+describe('RFC-6201 newsletter signup lists sub-block (Story C narrow batch)', () => {
+	test('newsletter signup lists sub-block uses local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove newsletter signup lists');
+		const end = source.indexOf('// Remove author/contact info blocks near the end of content.', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('isNewsletterElement(el, 30)');
+		expect(body).toContain("reason: 'newsletter signup list'");
+		expect(body).toContain('collectDescendantElements(');
+	});
+
+	test('newsletter signup lists sub-block removes a signup ul with diagnostics', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<ul><li><a>Sign up to our newsletters for the latest analysis delivered every weekday morning</a></li><li><a>Subscribe for email alerts and breaking news updates as they happen</a></li></ul></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#main ul')).toBeNull();
+		const events = sink.snapshot().filter((e) => e.reason === 'newsletter signup list');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('newsletter signup lists sub-block keeps a non-newsletter list', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<ul><li>Plain bullet point that is long enough with several words to look like ordinary content prose.</li><li>Another plain bullet point with plenty of words so the metadata heuristic skips it.</li></ul></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#main ul')!.textContent).toContain('Plain bullet point');
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('newsletter signup list');
+	});
+
+	test('newsletter signup lists sub-block is root-scoped: a ul outside the filter root survives', () => {
+		const doc = parseDocument(
+			`<section><div id="main"><h1>Title</h1>${longProse}</div><ul><li>Sign up to our newsletters for the latest analysis delivered every weekday morning</li><li>Subscribe for email alerts and breaking news updates as they happen</li></ul></section>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('section > ul')!.textContent).toContain('Sign up');
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('newsletter signup list');
+	});
+
+	test('newsletter signup lists sub-block works on a detached root', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const main = doc.createElement('div');
+		main.innerHTML = `<h1>Title</h1>${longProse}<ul><li><a>Sign up to our newsletters for the latest analysis delivered every weekday morning</a></li></ul>`;
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect(main.querySelector('ul')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('newsletter signup list');
+	});
+});
+
 describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 	test('breadcrumb family uses local traversal for list, link, and forbidden-content checks', () => {
 		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');

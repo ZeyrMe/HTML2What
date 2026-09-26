@@ -1246,7 +1246,8 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 
 	// Remove newsletter signup lists — <ul> elements whose only content is
 	// newsletter signup links (e.g. Guardian standfirst).
-	for (const el of mainContent.querySelectorAll('ul')) {
+	const isUnorderedListElement: ElementPredicate = (el) => el.localName?.toLowerCase() === 'ul';
+	for (const el of collectDescendantElements(mainContent, isUnorderedListElement)) {
 		if (!el.parentNode) continue;
 		if (!isNewsletterElement(el, 30)) continue;
 
