@@ -29,22 +29,68 @@ export function removeBySelector(doc: Document, debug: boolean, removeExact: boo
 	const elementsToRemove = new Map<Element, { type: 'exact' | 'partial'; selector?: string }>();
 
 	// First collect elements matching exact selectors
+	// (RFC-6201 Story C: candidate collection uses local childNodes DFS and
+	// parent-chain walks instead of document/mainContent selector scans.)
+	const matchesSelector = (node: Node, selector: string): boolean =>
+		node.nodeType === 1 && (node as Element).matches(selector);
+
+	// Document-order DFS over a root's subtree (root itself excluded),
+	// collecting elements matching `selector`.
+	const collectLocalMatches = (root: Node, selector: string): Element[] => {
+		const found: Element[] = [];
+		const walk = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (matchesSelector(child, selector)) {
+					found.push(child as Element);
+				}
+				walk(child);
+			}
+		};
+		walk(root);
+		return found;
+	};
+
+	// Self-or-ancestor walk (closest semantics): checks el itself, then ancestors.
+	const hasSelfOrAncestorMatching = (el: Element, selector: string): boolean => {
+		for (let node: Node | null = el; node; node = node.parentNode) {
+			if (matchesSelector(node, selector)) {
+					return true;
+			}
+		}
+		return false;
+	};
+
+	// Descendant guard for `pre`: any `pre` descendant indicating a code subtree.
+	const hasPreDescendant = (el: Element): boolean => {
+		const walk = (node: Node): boolean => {
+			for (const child of Array.from(node.childNodes)) {
+				if (child.nodeType === 1) {
+					const childEl = child as Element;
+					if (childEl.tagName === 'PRE' || walk(childEl)) {
+						return true;
+					}
+				}
+			}
+			return false;
+		};
+		return walk(el);
+	};
+
 	if (removeExact) {
-		const exactElements = doc.querySelectorAll(EXACT_SELECTORS_JOINED);
+		const exactElements = collectLocalMatches(doc, EXACT_SELECTORS_JOINED);
 		exactElements.forEach(el => {
 			if (el?.parentNode) {
 				if (skipHiddenExactSelectors) {
-					const hiddenAncestor = el.closest(HIDDEN_EXACT_SKIP_SELECTOR);
 					const role = (el.getAttribute('role') || '').toLowerCase();
 					if (
 						el.matches(HIDDEN_EXACT_SELECTOR) ||
-						(hiddenAncestor && role === 'dialog')
+						(hasSelfOrAncestorMatching(el, HIDDEN_EXACT_SKIP_SELECTOR) && role === 'dialog')
 					) {
 						return;
 					}
 				}
 				// Skip elements inside code blocks (e.g. syntax highlighting spans)
-				if (el.closest('pre, code')) {
+				if (hasSelfOrAncestorMatching(el, 'pre, code')) {
 					return;
 				}
 				// Skip elements with responsive show classes (e.g. "hidden sm:flex")
@@ -63,10 +109,11 @@ export function removeBySelector(doc: Document, debug: boolean, removeExact: boo
 			? PARTIAL_SELECTORS.map(p => ({ pattern: p, regex: new RegExp(p, 'i'), anchored: new RegExp('^(?:' + p + ')$', 'i') }))
 			: null;
 
-		// Query both doc and mainContent because linkedom's document-level
-		// querySelectorAll can miss elements after prior DOM mutations.
-		const docElements = doc.querySelectorAll(TEST_ATTRIBUTES_SELECTOR);
-		const mainElements = mainContent ? mainContent.querySelectorAll(TEST_ATTRIBUTES_SELECTOR) : [];
+		// Collect from both doc and mainContent subtrees via local DFS because
+		// linkedom's document-level scans can miss elements after prior DOM
+		// mutations, and mainContent may be detached from the document.
+		const docElements = collectLocalMatches(doc, TEST_ATTRIBUTES_SELECTOR);
+		const mainElements = mainContent ? collectLocalMatches(mainContent, TEST_ATTRIBUTES_SELECTOR) : [];
 		const allElements = new Set<Element>([...docElements, ...mainElements]);
 
 		// Process elements for partial matches
@@ -77,14 +124,14 @@ export function removeBySelector(doc: Document, debug: boolean, removeExact: boo
 			}
 
 			// Skip elements inside defuddle extractor output (e.g. comment trees)
-			if (el.closest('[data-defuddle]')) {
+			if (hasSelfOrAncestorMatching(el, '[data-defuddle]')) {
 				return;
 			}
 
 			// Skip code elements and elements containing code blocks
 			// where class names indicate language/syntax, not page structure
 			const tag = el.tagName;
-			if (tag === 'CODE' || tag === 'PRE' || el.querySelector('pre') || el.closest('code, pre')) {
+			if (tag === 'CODE' || tag === 'PRE' || hasPreDescendant(el) || hasSelfOrAncestorMatching(el, 'code, pre')) {
 				return;
 			}
 
