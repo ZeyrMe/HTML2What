@@ -1797,7 +1797,31 @@ class FootnoteHandler {
 		this.mergeFootnotes(footnotes, this.collectSidenotesColumn(element));
 		this.mergeFootnotes(footnotes, this.collectAsideFootnotes(element));
 
-		const footnoteInlineReferences = element.querySelectorAll(FOOTNOTE_INLINE_REFERENCES);
+		// Local selector-equivalent scans: depth-first walks over childNodes
+		// (root excluded, document order, static snapshot via Array.from).
+		const collectMatches = (root: Node, selector: string): Element[] => {
+			const out: Element[] = [];
+			const visit = (node: Node): void => {
+				for (const child of Array.from(node.childNodes)) {
+					if (isElement(child) && child.matches(selector)) out.push(child);
+					visit(child);
+				}
+			};
+			visit(root);
+			return out;
+		};
+		// Local parentElement ancestor walk (self included) replacing closest(),
+		// testing each ancestor with the given predicate.
+		const hasAncestor = (start: Element, pred: (el: Element) => boolean): boolean => {
+			let current: Element | null = start;
+			while (current) {
+				if (pred(current)) return true;
+				current = current.parentElement;
+			}
+			return false;
+		};
+
+		const footnoteInlineReferences = collectMatches(element, FOOTNOTE_INLINE_REFERENCES);
 		const supGroups = new Map<Element, Array<{ footnoteNumber: string; refId: string }>>();
 
 		const footnotesByOriginalId = new Map<string, [string, FootnoteData]>();
@@ -1814,7 +1838,9 @@ class FootnoteHandler {
 			// one element can expand into several refs.
 			if (el.matches('cite.ltx_cite')) {
 				const refs: Element[] = [];
-				el.querySelectorAll('a').forEach(link => {
+				// Local depth-first walk over the cite's descendants (cite excluded)
+				// in document order, collecting anchors without selector-engine scans.
+				collectMatches(el, 'a').forEach(link => {
 					const href = link.getAttribute('href');
 					if (!href) return;
 					const match = href.split('/').pop()?.match(/bib\.bib(\d+)/);
@@ -1894,7 +1920,8 @@ class FootnoteHandler {
 			});
 
 			const isInsideFootnotes = (el: Element) =>
-				el.closest('[id^="fnref:"]') || el.closest('#footnotes') ||
+				hasAncestor(el, a => a.id.startsWith('fnref:')) ||
+				hasAncestor(el, a => a.id === 'footnotes') ||
 				this.pendingRemovals.some(g => g.contains(el));
 
 			const assignRef = (el: Element, entry: [string, FootnoteData]) => {
@@ -1905,8 +1932,9 @@ class FootnoteHandler {
 				this.replaceContainerPreservingText(container, this.createFootnoteReference(footnoteNumber, refId));
 			};
 
-			// Pass 1: Match by fragment link
-			element.querySelectorAll('a[href*="#"]').forEach(link => {
+			// Pass 1: Match by fragment link. Local depth-first walk over
+			// descendants (root excluded) in document order.
+			collectMatches(element, 'a[href*="#"]').forEach(link => {
 				if (!link.parentNode || isInsideFootnotes(link)) return;
 				const fragment = getHrefFragment(link);
 				if (!fragment) return;
@@ -1920,8 +1948,8 @@ class FootnoteHandler {
 			// Pass 2: Match sup/span elements with numeric text
 			const hasUnmatched = Object.values(footnotes).some(d => d.refs.length === 0);
 			if (hasUnmatched) {
-				element.querySelectorAll('sup, span.footnote-ref').forEach(el => {
-					if (!el.parentNode || el.id?.startsWith('fnref:') || el.closest('#footnotes')) return;
+				collectMatches(element, 'sup, span.footnote-ref').forEach(el => {
+					if (!el.parentNode || el.id?.startsWith('fnref:') || hasAncestor(el, a => a.id === 'footnotes')) return;
 					const match = (el.textContent?.trim() || '').match(FOOTNOTE_MARKER_RE);
 					const matchedId = match?.[1];
 					if (!matchedId) return;
