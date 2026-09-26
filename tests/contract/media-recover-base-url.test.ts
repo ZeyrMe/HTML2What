@@ -67,7 +67,39 @@ describe('RFC-6201 media recover base URL helper migration', () => {
 		expect(source).toContain('runRecoverPipeline');
 		expect(pipeline).toContain('mediaRecoverBaseUrl(input.clone, input.sourceUrl)');
 		expect(source).not.toContain('host.mediaRecoverBaseUrl');
-});
+	});
+
+	test('fail-closed: the base lookup is a stage-native walk, not a selector scan', () => {
+		const mediaSource = readFileSync(
+			`${repoRoot}/src/stages/recover/media.ts`,
+			'utf8'
+		);
+		expect(mediaSource).toContain('findFirstBaseElement');
+		// No document-wide selector lookup remains in the recover media module
+		// (comments/naming are stripped first; only call sites are checked).
+		const codeOnly = mediaSource
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
+		expect(codeOnly).not.toMatch(/\.querySelector\b/);
+		expect(codeOnly).not.toMatch(/\.closest\(/);
+	});
+
+	test('behavior: first base with href in document order wins; bare bases are skipped', () => {
+		// A bare <base> (no href) before an href-carrying <base> must be
+		// skipped — same semantics as the historical `base[href]` selector.
+		const document = parseDocument(
+			'<html><head><base><base href="/assets/"><base href="/later/"></head><body></body></html>'
+		);
+		expect(mediaRecoverBaseUrl(document, pageUrl)).toBe('https://www.example.com/assets/');
+
+		// Document order over the whole tree: the <head> base wins over a
+		// later <base> nested in the body.
+		const nested = parseDocument(
+			'<html><head><base href="/head/"></head><body><div><base href="/body/"></div></body></html>'
+		);
+		expect(mediaRecoverBaseUrl(nested, pageUrl)).toBe('https://www.example.com/head/');
+	});
+
 
 	test('fail-closed: the StageHost mediaRecoverBaseUrl capability is deleted', () => {
 		// Compile-time lock: the capability key no longer exists on StageHost.

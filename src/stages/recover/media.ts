@@ -326,7 +326,7 @@ export function mediaRecoverBaseUrl(
 	docUrl: string | null | undefined,
 ): string | null {
 	if (!docUrl) return null;
-	const baseEl = doc.querySelector('base[href]');
+	const baseEl = findFirstBaseElement(doc);
 	const baseHref = baseEl?.getAttribute('href');
 	if (!baseHref) return docUrl;
 	try {
@@ -334,4 +334,28 @@ export function mediaRecoverBaseUrl(
 	} catch {
 		return docUrl;
 	}
+}
+
+/**
+ * First `base` element carrying an `href` attribute in document order, or
+ * null. Explicit pre-order walk replacing the historical `base[href]`
+ * selector lookup on the document — the same stage-native walk the
+ * normalize-stage URL resolution family uses (src/stages/normalize/urls.ts).
+ * The `base` element lives in `<head>`, outside the recovered content
+ * subtree, so the lookup stays document-wide by design.
+ */
+function findFirstBaseElement(doc: Document): Element | null {
+	const root = doc.documentElement;
+	if (!root) return null;
+	const walk = (node: Element): Element | null => {
+		for (const child of Array.from(node.children)) {
+			if (child.tagName.toLowerCase() === 'base' && child.hasAttribute('href')) {
+				return child;
+			}
+			const found = walk(child);
+			if (found) return found;
+		}
+		return null;
+	};
+	return walk(root);
 }

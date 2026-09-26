@@ -48,7 +48,26 @@ interface RawManifest {
 
 function loadBaseline(): { raw: RawManifest; input: FinalSummaryManifestInput } {
 	const raw: RawManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-	return { raw, input: raw as unknown as FinalSummaryManifestInput };
+	return {
+		raw,
+		input: {
+			formats: raw.formats,
+			entries: raw.entries.map(({ format, status, degradations }) => ({
+				format,
+				status,
+				degradations,
+			})),
+			summary: {
+				fixtureCount: raw.summary.fixtureCount,
+				entryCount: raw.summary.entryCount,
+				statusCounts: {
+					success: raw.summary.statusCounts.success,
+					lossy: raw.summary.statusCounts.lossy,
+				},
+				degradationCounts: { ...raw.summary.degradationCounts },
+			},
+		},
+	};
 }
 
 /** Mutable structural mirror of {@link FinalSummaryManifestInput} for drift simulations. */
