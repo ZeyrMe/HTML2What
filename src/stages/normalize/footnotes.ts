@@ -1327,11 +1327,43 @@ class FootnoteHandler {
 	// Tufte-style and inline sidenotes embedded in text
 	collectInlineSidenotes(element: Element): FootnoteCollection {
 		const footnotes: FootnoteCollection = {};
-		const containers = element.querySelectorAll('span.footnote-container, span.sidenote-container, span.inline-footnote');
+		const tagIs = (el: Element, tag: string) => el.tagName.toLowerCase() === tag;
+		const hasClass = (el: Element, cls: string) => !!el.classList?.contains(cls);
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting elements that pass the given predicate without selector-engine scans.
+		const collectAll = (root: Node, pred: (el: Element) => boolean): Element[] => {
+			const out: Element[] = [];
+			const visit = (node: Node): void => {
+				for (const child of Array.from(node.childNodes)) {
+					if (isElement(child)) {
+						if (pred(child)) out.push(child);
+						visit(child);
+					}
+				}
+			};
+			visit(root);
+			return out;
+		};
+		// Local depth-first walk returning the first descendant (root excluded)
+		// matching the predicate, in document order.
+		const findFirst = (root: Node, pred: (el: Element) => boolean): Element | null => {
+			for (const child of Array.from(root.childNodes)) {
+				if (isElement(child)) {
+					if (pred(child)) return child;
+					const nested = findFirst(child, pred);
+					if (nested) return nested;
+				}
+			}
+			return null;
+		};
+		const containers = collectAll(element, el =>
+			tagIs(el, 'span')
+			&& (hasClass(el, 'footnote-container') || hasClass(el, 'sidenote-container') || hasClass(el, 'inline-footnote'))
+		);
 
 		if (containers.length === 0) {
 			// Org Mode CSS sidenotes: label.footref + input.footref-toggle + span.sidenote
-			const footrefs = element.querySelectorAll('label.footref');
+			const footrefs = collectAll(element, el => tagIs(el, 'label') && hasClass(el, 'footref'));
 			if (footrefs.length > 0) {
 				let footnoteCount = 1;
 				footrefs.forEach(label => {
@@ -1344,7 +1376,7 @@ class FootnoteHandler {
 
 					const content = cloneElement(sibling);
 					// Remove the leading sup number from the sidenote content
-					const leadingSup = content.querySelector('sup');
+					const leadingSup = findFirst(content, el => tagIs(el, 'sup'));
 					if (leadingSup && content.firstChild === leadingSup) {
 						leadingSup.remove();
 					}
@@ -1368,25 +1400,26 @@ class FootnoteHandler {
 				});
 
 				// Remove the footer that duplicates these sidenotes (Org Mode footdef list)
-				element.querySelectorAll('footer').forEach(footer => {
-					if (footer.querySelector('.footdef')) {
+				for (const footer of collectAll(element, el => tagIs(el, 'footer'))) {
+					if (findFirst(footer, el => hasClass(el, 'footdef'))) {
 						footer.remove();
 					}
-				});
+				}
 
 				return footnotes;
 			}
 
 			// Remove standalone sidenotes that duplicate the formal footnote list
-			element.querySelectorAll('span.sidenote').forEach(sidenote => {
+			for (const sidenote of collectAll(element, el => tagIs(el, 'span') && hasClass(el, 'sidenote'))) {
 				sidenote.remove();
-			});
+			}
 			return footnotes;
 		}
 
 		let footnoteCount = 1;
 		containers.forEach(container => {
-			const content = container.querySelector('span.footnote, span.sidenote, span.footnoteContent');
+			const content = findFirst(container, el => tagIs(el, 'span')
+				&& (hasClass(el, 'footnote') || hasClass(el, 'sidenote') || hasClass(el, 'footnoteContent')));
 			if (!content) return;
 
 			footnotes[footnoteCount] = {
