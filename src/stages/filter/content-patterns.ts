@@ -248,6 +248,31 @@ const isDivElement: ElementPredicate = (el) => el.tagName === 'DIV';
 const isMediaElement: ElementPredicate = (el) =>
 	el.tagName === 'IMG' || el.tagName === 'PICTURE' || el.tagName === 'VIDEO';
 
+// RFC-6201 Story C: local predicates replacing selector-engine scans in the
+// audio-widget and ToC sub-blocks of removeByContentPattern.
+const isAudioVideoElement: ElementPredicate = (el) => el.tagName === 'AUDIO' || el.tagName === 'VIDEO';
+const isSourceElement: ElementPredicate = (el) => el.tagName === 'SOURCE';
+
+// Mirrors CONTENT_ELEMENT_SELECTOR (tags, [data-mathml], and the KaTeX/MathJax
+// class names) without the selector engine. Keep in sync with the constant.
+const CONTENT_ELEMENT_CLASS_PATTERN = /(?:^|\s)(?:katex|katex-mathml|katex-display|MathJax|MathJax_Display|MathJax_SVG)(?:$|\s)/;
+const isContentElement: ElementPredicate = (el) =>
+	el.tagName === 'MATH' || el.tagName === 'MJX-CONTAINER' ||
+	el.tagName === 'PRE' || el.tagName === 'CODE' || el.tagName === 'TABLE' ||
+	el.tagName === 'IMG' || el.tagName === 'PICTURE' || el.tagName === 'VIDEO' ||
+	el.tagName === 'BLOCKQUOTE' || el.tagName === 'FIGURE' ||
+	el.hasAttribute('data-mathml') ||
+	CONTENT_ELEMENT_CLASS_PATTERN.test(el.getAttribute('class') || '');
+
+// Local replacement for `el.closest('#footnotes')` bounded by the filter root:
+// walks parent links only, never the document tree.
+function isInsideFootnotes(el: Element, root: Element): boolean {
+	for (let current: Element | null = el; current && current !== root.parentElement; current = current.parentElement) {
+		if (current.id === 'footnotes') return true;
+	}
+	return false;
+}
+
 // First matching descendant in document order (root itself excluded).
 function firstDescendantElement(root: Element, predicate: ElementPredicate): Element | null {
 	for (const child of Array.from(root.children)) {
@@ -445,9 +470,9 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// Remove "Listen to this article" audio player widgets.
 	// TTS services inject audio/video players with "Listen to this article/story" text.
 	// Also remove pre-content audio/video in short containers (player UI without prose).
-	for (const media of mainContent.querySelectorAll('audio, video')) {
+	for (const media of collectDescendantElements(mainContent, isAudioVideoElement)) {
 		if (!media.parentNode) continue;
-		if (!media.getAttribute('src') && !media.querySelector('source')) continue;
+		if (!media.getAttribute('src') && !hasDescendantElement(media, isSourceElement)) continue;
 
 		let container = media as Element;
 		while (container.parentElement && container.parentElement !== mainContent) {
@@ -475,19 +500,19 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 
 	// Remove table of contents — lists of same-page anchor links near the top of content.
 	// These are navigation aids that duplicate heading text and add noise to extracted content.
-	for (const list of mainContent.querySelectorAll('ul, ol')) {
+	for (const list of collectDescendantElements(mainContent, isListElement)) {
 		if (!list.parentNode) continue;
-		if (list.closest('#footnotes')) continue;
+		if (isInsideFootnotes(list, mainContent)) continue;
 
 		// Must be near the top of content — check before enumerating links
 		const listText = list.textContent?.trim() || '';
 		const listPos = contentText.indexOf(listText.substring(0, 60));
 		if (listPos < 0 || listPos > contentText.length * 0.3) continue;
 
-		const links = Array.from(list.querySelectorAll('a[href]'));
+		const links = collectDescendantElements(list, isLinkWithHref);
 		if (links.length < 3) continue;
 
-		if (list.querySelector(CONTENT_ELEMENT_SELECTOR)) continue;
+		if (hasDescendantElement(list, isContentElement)) continue;
 
 		// Count same-page anchor links (fragment-only or same-page URL with fragment)
 		let anchorCount = 0;

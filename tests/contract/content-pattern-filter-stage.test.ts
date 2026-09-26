@@ -174,6 +174,61 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(doc.querySelector('audio')).not.toBeNull();
 	});
 
+	test('audio-widget and ToC sub-blocks use local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const audioStart = source.indexOf("// Remove \"Listen to this article\"");
+		const tocEnd = source.indexOf('const candidates =', audioStart);
+		expect(audioStart).toBeGreaterThan(-1);
+		expect(tocEnd).toBeGreaterThan(audioStart);
+		const body = source.slice(audioStart, tocEnd);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('hasDescendantElement');
+		expect(body).toContain('isInsideFootnotes');
+	});
+
+	test('removeByContentPattern removes an audio widget with a nested <source> element', () => {
+		const doc = parseDocument(
+			`<div id="main"><div><p>Listen to this article</p><audio><source src="tts.mp3" type="audio/mpeg"></audio></div><h1>Title</h1>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('audio')).toBeNull();
+		expect(doc.querySelector('h1')!.textContent).toBe('Title');
+		expect(sink.snapshot().map((e) => e.reason)).toContain('audio player widget');
+	});
+
+	test('removeByContentPattern removes a top table of contents with heading and HR frame', () => {
+		const doc = parseDocument(
+			`<div id="main"><hr><h2>Contents</h2><ul><li><a href="#a">Section A</a></li><li><a href="#b">Section B</a></li><li><a href="#c">Section C</a></li></ul><hr><h2 id="a">Section A</h2>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('ul')).toBeNull();
+		expect(doc.querySelectorAll('hr')).toHaveLength(0);
+		const reasons = sink.snapshot().map((e) => e.reason);
+		expect(reasons).toContain('table of contents heading');
+		expect(reasons).toContain('table of contents');
+		expect(doc.querySelector('#a')).not.toBeNull();
+	});
+
+	test('removeByContentPattern keeps a list inside #footnotes regardless of anchor links', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<section id="footnotes"><ol><li><a href="#f1">Note 1</a></li><li><a href="#f2">Note 2</a></li><li><a href="#f3">Note 3</a></li></ol></section></div>`
+		);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '');
+		expect(doc.querySelector('#footnotes ol')).not.toBeNull();
+	});
+
+	test('removeByContentPattern keeps a list containing real content elements (e.g. images)', () => {
+		const doc = parseDocument(
+			`<div id="main"><ul><li><a href="#a">Link A</a></li><li><a href="#b">Link B</a></li><li><a href="#c">Link C</a></li><li><img src="chart.png"> A longer caption sentence so this is not treated as a metadata list.</li></ul>${longProse}</div>`
+		);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '');
+		expect(doc.querySelector('ul')).not.toBeNull();
+	});
+
 	test('disabled sink stays inert while removals still happen', () => {
 		const doc = parseDocument(
 			`<div id="main"><time>Mar 4th, 2026</time>${longProse}</div>`
