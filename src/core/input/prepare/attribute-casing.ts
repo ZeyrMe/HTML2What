@@ -32,8 +32,13 @@ export function normalizeAttributeCasing(body: Element): void {
 	const elements = body.querySelectorAll(RENAME_TARGET_SELECTOR);
 	for (const el of elements) {
 		for (const [from, to] of renames) {
-			const value = el.getAttribute(from);
-			if (value !== null) {
+			// Match the stored attribute name exactly. Case-folding DOMs
+			// (JSDOM) never store a camelCase attribute at all, and
+			// case-insensitive lookups would match the canonical attribute
+			// and churn (remove + re-add) it on every run.
+			const attr = Array.from(el.attributes).find((a) => a.name === from);
+			if (attr) {
+				const value = attr.value;
 				el.removeAttribute(from);
 				el.setAttribute(to, value);
 			}

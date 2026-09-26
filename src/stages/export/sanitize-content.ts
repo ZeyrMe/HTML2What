@@ -29,7 +29,12 @@ import { stripUnsafeElements } from '../../dom/strip-unsafe-elements';
  * caller must not serialize it. Fail-closed — there is no path that
  * serializes an unsafe root.
  */
-export function sanitizeStageContent(mainContent: HTMLElement): string {
+export function sanitizeStageContent(mainContent: HTMLElement | null): string {
+	// Fail-closed: a null root (some DOM parsers drop invalid elements
+	// like a stray <frame> before the export stage runs) must serialize to
+	// the empty string, never dereference the caller's root reference.
+	if (!mainContent) return '';
+
 	// Strip dangerous elements and URI attributes from the final output.
 	// Runs unconditionally — the pipeline steps above are all optional, so
 	// this is the only guaranteed sanitization boundary on this path.
