@@ -24,6 +24,23 @@ import { getClassName } from '../../utils/dom';
  * traversal replacement is complete. Call sites keep the step names
  * `flattenWrapperElements[1]` and `flattenWrapperElements[2]`.
  */
+/**
+ * RFC-6201 Story C — self-inclusive, root-bounded callout ancestor check.
+ *
+ * Walks from `el` up through `parentElement` until the flatten `root` is
+ * reached (inclusive); an element has a callout ancestor if any visited
+ * element carries the `data-callout` attribute (presence, not value).
+ */
+function hasCalloutAncestorWithinRoot(el: Element, root: Element): boolean {
+	let current: Element | null = el;
+	while (current) {
+		if (current.hasAttribute('data-callout')) return true;
+		if (current === root) return false;
+		current = current.parentElement;
+	}
+	return false;
+}
+
 export function flattenWrapperElements(element: Element, doc: Document, debug: boolean = false): void {
 	let processedCount = 0;
 	const startTime = Date.now();
@@ -56,8 +73,10 @@ export function flattenWrapperElements(element: Element, doc: Document, debug: b
 		// Check if element should be preserved
 		if (PRESERVE_ELEMENTS.has(tagName)) return true;
 
-		// Preserve callout structure (div.callout[data-callout] and children)
-		if (el.getAttribute('data-callout') || el.closest?.('[data-callout]')) return true;
+		// Preserve callout structure (div.callout[data-callout] and children).
+		// RFC-6201 Story C — selector-free ancestor check via the local
+		// parentElement walk helper (see hasCalloutAncestorWithinRoot).
+		if (hasCalloutAncestorWithinRoot(el, element)) return true;
 
 		// Check for semantic roles
 		const role = el.getAttribute('role');
