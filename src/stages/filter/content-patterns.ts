@@ -732,7 +732,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// Remove standalone time/date elements near the start or end of content.
 	// A <time> in its own paragraph at the boundary is metadata (publish date),
 	// but <time> inline within prose should be preserved (see issue #136).
-	const timeElements = Array.from(mainContent.querySelectorAll('time'));
+	const timeElements = collectDescendantElements(mainContent, isTimeElement);
 	for (const time of timeElements) {
 		if (!time.parentNode) continue;
 		// Walk up through inline/formatting wrappers only (i, em, span, b, strong)

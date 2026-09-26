@@ -288,6 +288,98 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(doc.querySelector('ul')).not.toBeNull();
 	});
 
+	test('boundary time block uses stage-local childNodes traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf("// Remove standalone time/date elements");
+		const end = source.indexOf('// Remove blog post metadata lists', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('collectDescendantElements(mainContent, isTimeElement)');
+		expect(body).toContain('parentElement');
+	});
+
+	test('boundary time block removes a standalone time at the end of content', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<time>Mar 4th, 2026</time></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('time')).toBeNull();
+		expect(doc.querySelectorAll('p').length).toBe(5);
+		const events = sink.snapshot().filter((e) => e.reason === 'boundary date element');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('boundary time block removes a p-only wrapper around a time', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<p><time>Mar 4th, 2026</time></p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('time')).toBeNull();
+		expect(doc.querySelectorAll('#main > p').length).toBe(5);
+		expect(sink.snapshot().map((e) => e.reason)).toContain('boundary date element');
+	});
+
+	test('boundary time block walks up inline formatting wrappers only', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<span><em><time>Mar 4th, 2026</time></em></span></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('time')).toBeNull();
+		expect(doc.querySelector('span')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('boundary date element');
+	});
+
+	test('boundary time block preserves inline time inside prose (issue #136)', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<p>As we already noted <time>Mar 4th, 2026</time> in an earlier installment of this ongoing series, the trends described here kept climbing steadily each quarter.</p>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('time')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('boundary date element');
+	});
+
+	test('boundary time block preserves a time with more than 10 words at the boundary', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<time>Mar 4th, 2026 with a very long caption that keeps going past the word gate</time></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('time')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('boundary date element');
+	});
+
+	test('boundary time block preserves a short time deeper than 200 chars from both boundaries', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}${longProse}<div><time>Mar 4th, 2026</time></div>${longProse}${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('time')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('boundary date element');
+	});
+
+	test('boundary time block removes start and end times in document order', () => {
+		const doc = parseDocument(
+			`<div id="main"><time>Tag first edition</time>${longProse}<time>Mar 4th, 2026</time></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelectorAll('time')).toHaveLength(0);
+		const boundary = sink.snapshot().filter((e) => e.reason === 'boundary date element');
+		expect(boundary).toHaveLength(2);
+		expect(boundary[0]!.text).toBe('Tag first edition');
+		expect(boundary[1]!.text).toBe('Mar 4th, 2026');
+	});
+
 	test('disabled sink stays inert while removals still happen', () => {
 		const doc = parseDocument(
 			`<div id="main"><time>Mar 4th, 2026</time>${longProse}</div>`
