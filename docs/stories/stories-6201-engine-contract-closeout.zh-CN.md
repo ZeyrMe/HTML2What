@@ -154,6 +154,8 @@
 
 - normalize collect-footnotes local-walk evidence（2026-09-26）：`collectFootnotes` 的脚注列表、Wikidot/Hugo/Easy/Texinfo/Substack/通用 list-item 各来源扫描统一改为方法内 root-excluding `childNodes` DFS helper，保留 `FOOTNOTE_LIST_SELECTORS`/`matches` 定义、来源分支顺序、state/addFootnote/pending removal 和内容语义。新增 `tests/contract/collect-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 82/82，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `77baff8`，Story C/D 与 P6.1 继续为 `in-progress`。
 
+- normalize standardize-footnotes local-walk evidence（2026-09-26）：`standardizeFootnotes` 的 inline reference、Arxiv cite、fragment-link、numeric fallback 后代收集改为 root-excluding `childNodes` DFS；`fnref`/`#footnotes` 保护改为 self-inclusive `parentElement` 祖先遍历，保留 document order、`supGroups`、重复引用去重、pending-removal、fragment/numeric fallback、`findOuterFootnoteContainer`、`assignRef` 与 canonical output。新增 `tests/contract/standardize-footnotes-local-walk.test.ts`；脚注相关 26 个 contract 在 Node/JSDOM 各 92/92，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `pending`，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
