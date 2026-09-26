@@ -15,7 +15,8 @@ describe('RFC-6201 Story C - raw LaTeX local fast-check contract', () => {
 	test('fail-closed: root fast-check is local while the document gate remains global', () => {
 		const source = readFileSync(sourcePath, 'utf8');
 		expect(source).toContain('function containsMathFastCheckElement');
-		expect(source).toContain('doc.querySelectorAll');
+		expect(source).toContain('function collectScripts');
+		expect(source).not.toContain('querySelectorAll');
 		expect(source).not.toMatch(/element\.querySelector\(mathFastCheck\)/);
 		expect(source).not.toContain('const mathFastCheck');
 	});
@@ -67,6 +68,45 @@ describe('RFC-6201 Story C - raw LaTeX local fast-check contract', () => {
 		const root = document.querySelector('main')!;
 
 		expect(wrap(root, document)).toContain('data-latex="x^2"');
+	});
+
+	test('script gate scans the whole document, including outside a detached root', () => {
+		const document = parseDocument(
+			'<html><head><script src="https://cdn.example/MathJax.js"></script></head>' +
+			'<body><div id="outside"><p>ignored $x^2$</p></div>' +
+			'<main><p>Formula $x^2$</p></main></body></html>',
+		);
+		const root = document.querySelector('main')!;
+		root.remove();
+
+		expect(wrap(root, document)).toContain('data-latex="x^2"');
+	});
+
+	test('script gate matches KaTeX src and inline katex config case-insensitively', () => {
+		for (const script of [
+			'<script src="https://cdn.example/KATEX/katex.min.js"></script>',
+			'<script>window.katex = { render() {} };</script>',
+			'<script>MathJax.Hub.Config({});</script>',
+		]) {
+			const document = parseDocument(
+				`<html><head>${script}</head><body><main><p>Formula $x^2$</p></main></body></html>`,
+			);
+			const root = document.querySelector('main')!;
+			expect(wrap(root, document), script).toContain('data-latex="x^2"');
+		}
+	});
+
+	test('script gate requires src attribute presence or an inline math config, staying fail-closed', () => {
+		for (const script of [
+			'<script>var mathjaxMirror = 1;</script>', // text without MathJax config shape
+			'<script data-src="mathjax"></script>', // attribute is not src
+		]) {
+			const document = parseDocument(
+				`<html><head>${script}</head><body><main><p>Formula $x^2$</p></main></body></html>`,
+			);
+			const root = document.querySelector('main')!;
+			expect(wrap(root, document), script).not.toContain('data-latex');
+		}
 	});
 
 	test('keeps the global script gate fail-closed when no MathJax or KaTeX script exists', () => {

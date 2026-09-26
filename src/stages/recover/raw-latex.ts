@@ -18,15 +18,37 @@ import { isTextNode, isElement } from '../../utils';
  * pages that are known to use a math rendering library.
  */
 function hasMathLibrary(doc: Document): boolean {
-	// Check for MathJax/KaTeX script src
-	const scripts = Array.from(doc.querySelectorAll('script[src]'));
+	function collectScripts(node: Node, out: HTMLScriptElement[]): void {
+		const children = Array.from(node.childNodes);
+		for (const child of children) {
+			if (isElement(child)) {
+				if (child.localName === 'script' || child.tagName === 'SCRIPT') {
+					out.push(child as HTMLScriptElement);
+				}
+				collectScripts(child, out);
+			}
+		}
+	}
+
+	// The whole document must be scanned — a detached working root can
+	// still be legitimately activated by a library script living anywhere
+	// in the surrounding document. Traversal is a pre-order
+	// childNodes-indexed DFS (Document, Element, DocumentFragment alike),
+	// equivalent to the former enumeration of every script in the document.
+	const scripts: HTMLScriptElement[] = [];
+	collectScripts(doc, scripts);
+
+	// Pass 1 — `script[src]`: attribute presence only; the value must
+	// case-insensitively contain `mathjax` or `katex`.
 	for (const s of scripts) {
+		if (!s.hasAttribute('src')) continue;
 		const src = (s.getAttribute('src') || '').toLowerCase();
 		if (src.includes('mathjax') || src.includes('katex')) return true;
 	}
-	// Check for MathJax config objects
-	const inlineScripts = Array.from(doc.querySelectorAll('script:not([src])'));
-	for (const s of inlineScripts) {
+	// Pass 2 — scripts without a `src` attribute: MathJax config objects
+	// or katex references in their text content.
+	for (const s of scripts) {
+		if (s.hasAttribute('src')) continue;
 		const text = s.textContent || '';
 		if (/MathJax\s*[.=]/.test(text) || /katex/i.test(text)) return true;
 	}
