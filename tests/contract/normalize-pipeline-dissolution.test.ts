@@ -54,7 +54,7 @@ describe('RFC-6201 Story C — normalize pipeline dissolution', () => {
 		const source = readFileSync(stagePath, 'utf8');
 		const steps = [
 			'standardizeDropCaps',
-			'standardizeSpaces',
+			'normalizeSpaces',
 			'removeHtmlComments',
 			'standardizeHeadings',
 			'standardizeElements',

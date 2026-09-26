@@ -48,7 +48,7 @@ describe('RFC-6201 Story C — removeEmptyLines normalize boundary contract', ()
 		expect(moduleText).toContain('function moveWhitespaceOutside');
 		expect(moduleText).toContain('function isFootnoteRef');
 		expect(moduleText).toContain('function isTightInline');
-		// Only removeEmptyLines and standardizeSpaces cross the module boundary.
+		// Only removeEmptyLines and normalizeSpaces cross the module boundary.
 		expect((moduleText.match(/^export function/gm) || []).length).toBe(2);
 	});
 

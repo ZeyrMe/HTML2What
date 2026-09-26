@@ -34,7 +34,7 @@ import { deduplicateMediaImages, removeCoverImage } from './media-resources';
 import { resolveRelativeUrls } from './urls';
 import { removePermalinkAnchors, removeTrailingHeadings, standardizeHeadingTitles } from './headings';
 import { removeEmptyElements, removeHtmlComments, removeOrphanedDividers, stripExtraBrElements } from './cleanup';
-import { removeEmptyLines, standardizeSpaces } from './whitespace';
+import { removeEmptyLines, normalizeSpaces } from './whitespace';
 import { replaceCustomElements } from './custom-elements';
 import { unwrapLayoutTables, standardizeTables } from './tables';
 import { convertDataAsSpans, convertBlockSpans, unwrapBareSpans, standardizeDropCaps } from './spans';
@@ -57,7 +57,7 @@ export function normalizeContent(element: Element, metadata: { readonly title: s
 		: <T>(_: string, fn: () => T): T => fn();
 
 	step('standardizeDropCaps', () => standardizeDropCaps(element, debug));
-	step('standardizeSpaces', () => standardizeSpaces(element));
+	step('normalizeSpaces', () => normalizeSpaces(element));
 	step('removeHtmlComments', () => removeHtmlComments(element, debug));
 	step('standardizeHeadings', () => standardizeHeadingTitles(element, metadata.title, doc));
 	step('standardizeElements', () => standardizeElements(element, doc, debug, subProfile));

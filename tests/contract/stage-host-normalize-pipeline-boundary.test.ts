@@ -148,7 +148,7 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		const source = readFileSync(pipelinePath, 'utf8');
 		const expected = [
 			'standardizeDropCaps',
-			'standardizeSpaces',
+			'normalizeSpaces',
 			'removeHtmlComments',
 			'standardizeHeadings',
 			'standardizeElements',

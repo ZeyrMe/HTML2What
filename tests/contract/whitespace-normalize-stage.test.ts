@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
-import { standardizeSpaces } from '../../src/stages/normalize/whitespace';
+import { normalizeSpaces } from '../../src/stages/normalize/whitespace';
 
 const srcRoot = join(__dirname, '../../src');
 const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
@@ -19,10 +19,21 @@ function listSrcFiles(dir: string): string[] {
 }
 
 describe('RFC-6201 Story C — normalize whitespace boundary contract', () => {
-	test('fail-closed: normalize/stage.ts no longer defines standardizeSpaces', () => {
+	test('fail-closed: the legacy standardizeSpaces name is absent from production src', () => {
+		// The old standardize-* name and its legacy ownership trace must not
+		// survive anywhere under production src after the canonical rename.
+		const offenders: string[] = [];
+		for (const file of listSrcFiles(srcRoot)) {
+			const text = readFileSync(file, 'utf8');
+			if (text.includes('standardizeSpaces')) offenders.push(file);
+		}
+		expect(offenders, `legacy standardizeSpaces name found in: ${offenders.join(', ')}`).toEqual([]);
+	});
+
+	test('fail-closed: normalize/stage.ts no longer defines normalizeSpaces inline', () => {
 		const source = readFileSync(standardizePath, 'utf8');
 		expect(source, 'normalize/stage.ts still defines the function body').not.toContain(
-			'function standardizeSpaces'
+			'function normalizeSpaces'
 		);
 		expect(source).toContain("from './whitespace'");
 	});
@@ -33,7 +44,7 @@ describe('RFC-6201 Story C — normalize whitespace boundary contract', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		expect(standardizeSource).not.toContain(/\\xA0/g.source);
 		expect(readFileSync(whitespacePath, 'utf8')).toContain(
-			'export function standardizeSpaces'
+			'export function normalizeSpaces'
 		);
 	});
 
@@ -49,15 +60,15 @@ describe('RFC-6201 Story C — normalize whitespace boundary contract', () => {
 	});
 
 	test('the whitespace module exports the real function', () => {
-		expect(typeof standardizeSpaces).toBe('function');
+		expect(typeof normalizeSpaces).toBe('function');
 	});
 
-	test('behavior: standardizeContent still runs the step in the same position', () => {
+	test('behavior: normalizeContent still runs the step in the same position', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
-		expect(standardizeSource).toContain("step('standardizeSpaces'");
+		expect(standardizeSource).toContain("step('normalizeSpaces'");
 		// Immediately after drop caps, before comment cleanup — unchanged ordering.
 		const dropCaps = standardizeSource.indexOf("step('standardizeDropCaps'");
-		const spaces = standardizeSource.indexOf("step('standardizeSpaces'");
+		const spaces = standardizeSource.indexOf("step('normalizeSpaces'");
 		const comments = standardizeSource.indexOf("step('removeHtmlComments'");
 		expect(dropCaps).toBeGreaterThan(-1);
 		expect(spaces).toBeGreaterThan(dropCaps);
@@ -67,7 +78,7 @@ describe('RFC-6201 Story C — normalize whitespace boundary contract', () => {
 	test('behavior: non-breaking spaces are replaced with regular spaces', () => {
 		const document = parseDocument('<div id="root"><p>foo&nbsp;bar&nbsp;baz</p></div>');
 		const root = document.getElementById('root')!;
-		standardizeSpaces(root);
+		normalizeSpaces(root);
 		expect(root.querySelector('p')!.textContent).toBe('foo bar baz');
 	});
 
@@ -76,7 +87,7 @@ describe('RFC-6201 Story C — normalize whitespace boundary contract', () => {
 			'<div id="root"><p>a&nbsp;b</p><pre>x&nbsp;\n  y</pre><code>c&nbsp;d</code></div>'
 		);
 		const root = document.getElementById('root')!;
-		standardizeSpaces(root);
+		normalizeSpaces(root);
 		expect(root.querySelector('p')!.textContent).toBe('a b');
 		expect(root.querySelector('pre')!.textContent).toContain('\u00A0');
 		expect(root.querySelector('code')!.textContent).toBe('c\u00A0d');
@@ -87,7 +98,7 @@ describe('RFC-6201 Story C — normalize whitespace boundary contract', () => {
 			'<div id="root"><p>a&nbsp;b</p><svg><text>t&nbsp;u</text></svg></div>'
 		);
 		const root = document.getElementById('root')!;
-		standardizeSpaces(root);
+		normalizeSpaces(root);
 		expect(root.querySelector('p')!.textContent).toBe('a b');
 		expect(root.querySelector('text')!.textContent).toBe('t\u00A0u');
 	});
@@ -97,7 +108,7 @@ describe('RFC-6201 Story C — normalize whitespace boundary contract', () => {
 			'<div id="root"><div><span>x&nbsp;</span><span><em>y&nbsp;z</em></span>tail&nbsp;</div></div>'
 		);
 		const root = document.getElementById('root')!;
-		standardizeSpaces(root);
+		normalizeSpaces(root);
 		expect(root.querySelector('span')!.textContent).toBe('x ');
 		expect(root.querySelector('em')!.textContent).toBe('y z');
 		expect(root.textContent).not.toContain('\u00A0');

@@ -71,9 +71,9 @@ describe('RFC-6201 Story C — normalize drop-caps boundary contract', () => {
 		expect(source).toContain(
 			"step('standardizeDropCaps', () => standardizeDropCaps(element, debug));"
 		);
-		// must remain the first step, before standardizeSpaces
+		// must remain the first step, before normalizeSpaces
 		const dropCapsIdx = source.indexOf("step('standardizeDropCaps'");
-		const spacesIdx = source.indexOf("step('standardizeSpaces'");
+		const spacesIdx = source.indexOf("step('normalizeSpaces'");
 		expect(dropCapsIdx).toBeGreaterThan(-1);
 		expect(spacesIdx).toBeGreaterThan(dropCapsIdx);
 		// exactly one step call site

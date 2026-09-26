@@ -2,14 +2,12 @@ import { INLINE_ELEMENTS, BLOCK_LEVEL_ELEMENTS } from '../../constants';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, logDebug } from '../../utils';
 
 /**
- * RFC-6201 Story C — normalize-stage whitespace standardization.
+ * RFC-6201 Story C — normalize-stage whitespace ownership.
  *
- * `standardizeSpaces` migrated verbatim from `src/standardize.ts` as part
- * of the normalize-stage boundary move. Behavior and DOM operations are
- * unchanged; this module owns the pass that replaces non-breaking spaces
- * with regular spaces in text nodes, skipping pre, code, and SVG
- * subtrees. The algorithm itself is unchanged in this move; replacing it
- * is left for later RFC-6201 work.
+ * `normalizeSpaces` is owned by the normalize stage: it replaces
+ * non-breaking spaces with regular spaces in text nodes, skipping pre,
+ * code, and SVG subtrees. The pass runs immediately after drop-cap
+ * merging in `normalizeContent`.
  *
  * `removeEmptyLines` (plus its private helpers `moveWhitespaceOutside`,
  * `isFootnoteRef`, and `isTightInline`) likewise migrated verbatim from
@@ -17,7 +15,7 @@ import { isElement, isTextNode, isSVGElement, getComputedStyle, logDebug } from 
  * order of the two passes are unchanged; the only difference is that the
  * module-level `_debug` flag became an explicit `debug` parameter.
  */
-export function standardizeSpaces(element: Element): void {
+export function normalizeSpaces(element: Element): void {
 	const processNode = (node: Node) => {
 		// Skip pre, code, and SVG elements
 		if (isElement(node)) {
