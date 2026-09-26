@@ -1119,7 +1119,19 @@ class FootnoteHandler {
 	}
 
 	removeBackrefs(el: Element): void {
-		el.querySelectorAll('a').forEach(a => {
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting anchors before any mutation so removals can't affect traversal.
+		const anchors: Element[] = [];
+		const visit = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child) && child.tagName.toLowerCase() === 'a') {
+					anchors.push(child);
+				}
+				visit(child);
+			}
+		};
+		visit(el);
+		anchors.forEach(a => {
 			if (this.isBackrefLink(a)) {
 				// Remove the wrapping <sup> if it only contained this link
 				const parent = a.parentElement;
