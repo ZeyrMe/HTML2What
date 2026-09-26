@@ -52,6 +52,23 @@ describe('RFC-6201 filter-stage content scoring ownership', () => {
 		expect(scoring).not.toContain("from '../find/");
 	});
 
+	test('scoreElement DOM access is root-scoped (no whole-tree or ancestor engine queries)', () => {
+		// RFC-6201 Story C: candidate scoring traverses only the candidate
+		// subtree via an explicit document-order childNodes walk plus a local
+		// parentElement ancestor walk. The module must not regress to
+		// getElementsByTagName / querySelector / closest, which hand control
+		// back to the DOM engine's whole-tree machinery.
+		const findScoring = readFileSync(join(srcRoot, 'stages/find/scoring.ts'), 'utf8')
+			// strip block/line comments so the contract checks executable code,
+			// not documentation that names the retired APIs.
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
+		expect(findScoring).not.toMatch(/\bgetElementsByTagName\b/);
+		expect(findScoring).not.toMatch(/\bgetElementsByClassName\b/);
+		expect(findScoring).not.toMatch(/\.querySelector(All)?\(/);
+		expect(findScoring).not.toMatch(/\.closest\(/);
+	});
+
 	test('related-posts style block is removed while main content survives', () => {
 		const doc = parseDocument(`<!doctype html><html><body><main>
 			<article>
