@@ -7,7 +7,10 @@
  * same text/articleBody/@graph precedence, same recursion depth cap (10),
  * same first-paragraph search phrase (first 100 chars of the first blank-line
  * separated paragraph), same 80% word threshold, same smallest-element
- * selection, same root skip. The only change is ownership and injection:
+ * selection, same root skip. The local element scan is a static,
+ * document-order DFS over `childNodes` (root-excluding) — no selector
+ * engine and no live-NodeList mutation hazards. The only
+ * change is ownership and injection:
  * schema data and DOM nodes are explicit parameters instead of session state.
  *
  * Module constraints:
@@ -24,6 +27,20 @@ const MAX_SCHEMA_DEPTH = 10;
 
 /** Minimum ratio of element words to schema words for a match (80%). */
 const SCHEMA_WORD_THRESHOLD = 0.8;
+
+/** Collect descendants of `node` (excluding `node` itself) in document order. */
+function collectDescendants(node: Node, out: Element[]): void {
+	// Snapshot childNodes: it is a live NodeList, and a static traversal
+	// keeps iteration deterministic even if the tree mutates mid-scan.
+	const children = Array.from(node.childNodes);
+	for (const child of children) {
+		if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
+			const el = child as Element;
+			out.push(el);
+			collectDescendants(el, out);
+		}
+	}
+}
 
 /** Length of the first-paragraph search phrase (characters). */
 const SEARCH_PHRASE_LENGTH = 100;
@@ -70,9 +87,9 @@ export function findElementBySchemaText(root: Element, schemaText: string): Elem
 	let bestMatch: Element | null = null;
 	let bestSize = Infinity;
 
-	const allElements = root.querySelectorAll('*');
+	const allElements: Element[] = [];
+	collectDescendants(root, allElements);
 	for (const el of allElements) {
-		if (el === root) continue;
 
 		const elText = el.textContent || '';
 		if (!elText.includes(searchPhrase)) continue;

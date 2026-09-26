@@ -188,4 +188,26 @@ describe('RFC-6201 find-stage schema.org text family', () => {
 		}
 		expect(module).not.toMatch(/window\.|globalThis\.document/);
 	});
+
+	test('local traversal contract: static childNodes DFS, root-excluding', () => {
+		// RFC-6201 Story C: `findElementBySchemaText` must not rely on
+		// `querySelectorAll` — the scan is a static, document-order DFS over
+		// `childNodes` that never visits the root element itself.
+		const module = src('../../src/stages/find/schema.ts');
+		expect(module).not.toContain('querySelectorAll');
+		expect(module).toContain('collectDescendants(root, allElements)');
+
+		// Detached-root semantics: the scan works on detached trees too.
+		const doc = parseDocument('<!doctype html><html><body><p>old</p></body></html>', SCHEMA_URL);
+		const detached = doc.createElement('div');
+		const p = doc.createElement('p');
+		p.textContent = 'Detached subtree body text that mirrors the schema words.';
+		detached.appendChild(p);
+		const text = 'Detached subtree body text that mirrors the schema words.';
+		const match = findElementBySchemaText(detached, text);
+		expect(match).toBe(p);
+		// The detached root itself is never returned.
+		detached.appendChild(doc.createTextNode(' Root padding words.'));
+		expect(findElementBySchemaText(detached, text)).toBe(p);
+	});
 });
