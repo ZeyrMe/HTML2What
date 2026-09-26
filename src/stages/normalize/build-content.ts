@@ -260,8 +260,8 @@ function normalizeGmailCommentContent(root: BridgeQueryRoot): void {
  * policy and diagnostics for formats that cannot represent them.
  */
 
-/** Metadata claims the bridge can lift from a `DefuddleResponse`-shaped bag. */
-export interface ProfileMarkdownMetadataInput {
+/** Metadata claims lifted from the canonical extraction session's metadata fields. */
+export interface ProfileMetadataInput {
 	title?: string;
 	description?: string;
 	author?: string;
@@ -271,11 +271,11 @@ export interface ProfileMarkdownMetadataInput {
 
 function claim(key: MetadataClaim['key'], value: string | undefined): MetadataClaim | undefined {
 	if (value === undefined || value === '') return undefined;
-	return { key, value, source: 'legacy-engine', confidence: 1 };
+	return { key, value, source: 'source', confidence: 1 };
 }
 
-/** Build deterministic metadata claims from legacy response fields. */
-function metadataClaims(metadata: ProfileMarkdownMetadataInput | undefined): MetadataClaim[] {
+/** Build deterministic metadata claims from canonical extraction metadata fields. */
+function metadataClaims(metadata: ProfileMetadataInput | undefined): MetadataClaim[] {
 	if (metadata === undefined) return [];
 	const claims: MetadataClaim[] = [];
 	for (const entry of [
@@ -529,7 +529,7 @@ export type ContentProfileBuildResult =
 export function buildValidatedContentProfile(
 	doc: BridgeDocument,
 	contentHtml: string,
-	metadata?: ProfileMarkdownMetadataInput
+	metadata?: ProfileMetadataInput
 ): ContentProfileBuildResult {
 	if (contentHtml === '') {
 		return { status: 'failure', issues: [{ code: 'not-an-object' as const, path: '$', message: 'no content extracted' }] };

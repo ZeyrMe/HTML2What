@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { read } from '../../src/hard-fork/node';
 import { exportDocument } from '../../src/hard-fork/export';
@@ -14,6 +14,35 @@ describe('RFC-6201 Story C — legacy token retirement', () => {
 		expect(source).not.toMatch(/%%DEF(?:DATA|LAYOUT|VIMEO|MATHJAX|TABLE|SVG|X-)/);
 		expect(source).not.toContain('inlineRestorations');
 		expect(source).not.toContain('markdown-export-bridge');
+		expect(source).not.toContain('ProfileMarkdownMetadataInput');
+		expect(source).not.toContain('legacy-engine');
+	});
+
+	test('fail-closed: production source carries no legacy metadata bridge naming or source labels', () => {
+		const scan = (dir: string): string[] =>
+			readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+				const path = `${dir}/${entry.name}`;
+				return entry.isDirectory() ? scan(path) : path.endsWith('.ts') ? [path] : [];
+			});
+		const legacyTokens = ['ProfileMarkdownMetadataInput', 'legacy-engine', 'markdown-export-bridge'];
+		for (const path of scan('src')) {
+			const text = readFileSync(path, 'utf8');
+			for (const token of legacyTokens) {
+				expect.soft(text, `${path} must not contain "${token}"`).not.toContain(token);
+			}
+		}
+	});
+
+	test('profile metadata claims from the canonical read path carry the canonical source label', async () => {
+		const html = `<!doctype html><html><head><title>Contract title</title><meta name="description" content="Contract description"></head><body><article><h1>Metadata contract</h1><p>${articleLead}</p><p>${articleLead}</p></article></body></html>`;
+		const result = await read(parseDocument(html, url), { url });
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		const claims = result.profile.metadata.claims;
+		expect(claims.length).toBeGreaterThan(0);
+		for (const claim of claims) {
+			expect(claim.source).toBe('source');
+		}
 	});
 
 	test.each([
