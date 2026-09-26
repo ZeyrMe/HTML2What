@@ -162,6 +162,8 @@
 
 - normalize inline-reference extractor local-walk evidence（2026-09-26）：`INLINE_REF_EXTRACTORS` 的 `sup.footnoteref` 首个 anchor、MediaWiki `sup.reference` 全部 anchor、`sup.footnote-reference` 首个 fragment anchor 改为模块私有 `childNodes` DFS；保留 root exclusion、document order、首个/最后一个匹配语义与 fragment 提取。新增 `tests/contract/inline-reference-extractors-local-walk.test.ts`；脚注相关 27 个 contract 在 Node/JSDOM 各 94/94，typecheck、五项静态 lint、`release:check` 通过；提交 `pending`，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
 
+- normalize whitespace inline-boundary evidence（2026-09-26）：`removeEmptyLines` 的分隔符判断改为相邻子节点的 block/inline 语义，使用 `BLOCK_LEVEL_ELEMENTS` 与 computed display fallback；block 父节点内的 inline children 仍插入空格，block siblings 不插入，保留 tight sub/sup/code、footnote marker 前紧后松、标点抑制和两阶段清理顺序。新增 `tests/contract/whitespace-inline-boundary.test.ts`；whitespace/cleanup 相关 Node/JSDOM `42/42`，typecheck、五项静态 lint、`release:check` 通过；该批消除了 2 项已知 JSDOM spacing 失败，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
