@@ -186,3 +186,5 @@ input adapter / SourceDocument
 2026-09-26 `normalize` 脚注列表局部遍历已完成：`collectSectionList` 的首个后代 `ol` 收集改为 root-excluding、document-order `childNodes` DFS，直属 `li`、位置编号、id、clone/add 与布尔返回语义保持。新增 `tests/contract/section-list-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 40/40，typecheck、五项静态 lint 与 `release:check` 均通过。该批次不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
 
 2026-09-26 `normalize` Word 脚注局部遍历已完成：`tryWordExport` 的 Word backref 候选、克隆回链和 `sup` 祖先判断改为 root-excluding `childNodes` DFS 与有界 `parentElement` 遍历，既有 Word 语义保持。新增 `tests/contract/word-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 42/42，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `346efe5`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
+2026-09-26 `normalize` Google Docs 脚注局部遍历已完成：`tryGoogleDocs` 的 `p#ftntN` 候选与 `#ftnt_ref` 回链收集改为 root-excluding、document-order `childNodes` DFS，既有编号排序、wrapper、heading 与移除语义保持。新增 `tests/contract/google-docs-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 36/36，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `6e59b6b`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
