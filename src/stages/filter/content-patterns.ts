@@ -1221,9 +1221,12 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// after the <form> element itself has been removed by selector removal.
 	// Note: textContent in some DOM implementations (e.g. linkedom) concatenates adjacent
 	// element text without whitespace, so we normalize camelCase boundaries before matching.
-	for (const el of mainContent.querySelectorAll('div, section, aside')) {
+	const isNewsletterSectionCandidate: ElementPredicate = (el) =>
+		el.tagName === 'DIV' || el.tagName === 'SECTION' || el.tagName === 'ASIDE';
+
+	for (const el of collectDescendantElements(mainContent, isNewsletterSectionCandidate)) {
 		if (!el.parentNode) continue;
-		if (el.closest('pre, code')) continue;
+		if (hasAncestorElement(el, mainContent, isPreOrCodeElement)) continue;
 		if (!isNewsletterElement(el, 60)) continue;
 
 		// Walk up while the parent doesn't have significantly more content

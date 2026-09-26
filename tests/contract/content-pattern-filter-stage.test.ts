@@ -87,6 +87,75 @@ describe('RFC-6201 boilerplate/trailing-non-content sub-block (Story C narrow ba
 	});
 });
 
+describe('RFC-6201 newsletter signup sections sub-block (Story C narrow batch)', () => {
+	test('newsletter signup sections sub-block uses local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove newsletter signup sections identified by their text content.');
+		const end = source.indexOf('// Remove newsletter signup lists', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('isNewsletterElement(el, 60)');
+		expect(body).toContain('hasAncestorElement(');
+		expect(body).toContain('parentElement');
+		expect(body).toContain("reason: 'newsletter signup'");
+	});
+
+	test('newsletter signup sections sub-block removes a signup div with diagnostics', () => {
+		const doc = parseDocument(
+			`<div id="main">${longProse}<div>Subscribe to our newsletter</div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect([...doc.querySelectorAll('div:not(#main)')].map((d) => d.textContent?.trim())).toEqual([]);
+		const events = sink.snapshot().filter((e) => e.reason === 'newsletter signup');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('newsletter signup sections sub-block protects nested pre/code subtrees', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<pre><div>Subscribe to our newsletter</div></pre></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('pre div')!.textContent).toContain('Subscribe');
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('newsletter signup');
+	});
+
+	test('newsletter signup sections sub-block is root-scoped: pre/code ancestors above the filter root do not shield', () => {
+		const doc = parseDocument(
+			`<code><div id="main"><h1>Title</h1>${longProse}<section>Subscribe to our newsletter</section></div></code>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#main section')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('newsletter signup');
+	});
+
+	test('newsletter signup sections sub-block works on a detached root', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const main = doc.createElement('div');
+		main.innerHTML = `<h1>Title</h1>${longProse}<div>Subscribe to our newsletter</div>`;
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect([...main.querySelectorAll('div')].map((d) => d.textContent?.trim())).toEqual([]);
+		expect(sink.snapshot().map((e) => e.reason)).toContain('newsletter signup');
+	});
+
+	test('newsletter signup sections sub-block walks up to the thin wrapper before removing', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<aside><div>Subscribe to our newsletter</div></aside></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('aside')).toBeNull();
+	});
+});
+
 describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 	test('breadcrumb family uses local traversal for list, link, and forbidden-content checks', () => {
 		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
