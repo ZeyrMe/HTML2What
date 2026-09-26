@@ -67,28 +67,61 @@ function owningTable(element: BridgeElement): BridgeElement | undefined {
 	return undefined;
 }
 
-/** A direct row/cell of a table, excluding descendants of nested tables. */
-function isDirectTableElement(element: BridgeElement, table: BridgeElement): boolean {
-	if (owningTable(element) !== table) return false;
-	if (element.tagName.toLowerCase() === 'tr') return true;
-	return element.tagName.toLowerCase() === 'td' || element.tagName.toLowerCase() === 'th';
-}
-
 /**
  * Legacy Turndown flattens layout tables (single-column or table-containing)
  * into their direct cell contents. Profile tables only accept inline cells,
  * so this has to happen before canonicalization while nested data tables stay
- * inside the moved cell content.
+ * inside the moved cell content. Traversal is strictly local (childNodes /
+ * parentElement) — no root-wide selector scans.
  */
 function flattenLayoutTables(root: BridgeQueryRoot): void {
-	for (const table of toStaticList(root.querySelectorAll('table'))) {
-		const parentTable = table.parentElement?.closest('table') ?? null;
+	const findTablesLocally = (): BridgeElement[] => {
+		const tables: BridgeElement[] = [];
+		const walk = (node: Node): void => {
+			for (const child of toStaticList(node.childNodes)) {
+				const element = asBridgeElement(child);
+				if (element === undefined) continue;
+				if (element.tagName.toLowerCase() === 'table') tables.push(element);
+				walk(child);
+			}
+		};
+		walk(root);
+		return tables;
+	};
+	const collectLayoutTableParts = (
+		table: BridgeElement
+	): { nested: boolean; rows: BridgeElement[]; cells: BridgeElement[] } => {
+		const parts = { nested: false, rows: [] as BridgeElement[], cells: [] as BridgeElement[] };
+		const walk = (node: Node): void => {
+			for (const child of toStaticList(node.childNodes)) {
+				const element = asBridgeElement(child);
+				if (element === undefined) continue;
+				const tag = element.tagName.toLowerCase();
+				if (tag === 'table') {
+					parts.nested = true;
+					continue;
+				}
+				const parent = element.parentElement;
+				if (tag === 'tr' && parent !== null && owningTable(element) === table) {
+					parts.rows.push(element);
+				} else if (
+					(tag === 'td' || tag === 'th') &&
+						parent !== null &&
+						parent.tagName.toLowerCase() === 'tr' &&
+						owningTable(element) === table
+				) {
+					parts.cells.push(element);
+				}
+				walk(child);
+			}
+		};
+		walk(table);
+		return parts;
+	};
+	for (const table of findTablesLocally()) {
+		const parentTable = owningTable(table) ?? null;
 		if (parentTable !== null) continue;
-		const nested = table.querySelector('table') !== null;
-		const rows = toStaticList(table.querySelectorAll('tr')).filter(row => isDirectTableElement(row, table));
-		const cells = toStaticList(table.querySelectorAll('td, th')).filter(cell =>
-			isDirectTableElement(cell, table) && cell.parentElement?.tagName.toLowerCase() === 'tr'
-		);
+		const { nested, rows, cells } = collectLayoutTableParts(table);
 		const counts = rows.map(row => cells.filter(cell => cell.parentElement === row).length);
 		const singleColumn = rows.length > 0 && new Set(counts).size === 1 && (counts[0] ?? 0) <= 1;
 		if (!nested && !singleColumn) continue;
