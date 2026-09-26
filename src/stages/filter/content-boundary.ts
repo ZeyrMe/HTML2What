@@ -24,38 +24,76 @@ const CANDIDATE_TAGS = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'BLOCKQUOTE', 
 // wrapper whose textContent happens to qualify doesn't outvote the real paragraph.
 const LEAF_CANDIDATE_TAGS = new Set(['P', 'BLOCKQUOTE', 'FONT']);
 
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
-const SKIP_ANCESTOR_SELECTOR = `aside, nav, header, footer, form, ${DIALOG_SELECTOR}`;
+const DIALOG_ROLES = new Set(['dialog', 'alertdialog']);
+const SKIP_ANCESTOR_TAGS = new Set(['ASIDE', 'NAV', 'HEADER', 'FOOTER', 'FORM']);
 const PROSE_MIN_WORDS = 7;
 
 function findTitleElement(mainContent: Element, title: string): Element | null {
 	const normalizedTitle = normalizeText(title);
 	if (!normalizedTitle) return null;
-	const headings = mainContent.querySelectorAll('h1, h2');
-	for (const h of headings) {
-		if (normalizeText(h.textContent || '') === normalizedTitle) return h;
+	let found: Element | null = null;
+	forEachDescendant(mainContent, (el) => {
+		if (found) return;
+		if (el.tagName !== 'H1' && el.tagName !== 'H2') return;
+		if (normalizeText(el.textContent || '') === normalizedTitle) found = el;
+	});
+	return found;
+}
+
+function isDialogRole(el: Element): boolean {
+	return DIALOG_ROLES.has(el.getAttribute('role') || '');
+}
+
+/** Depth-first, document-order walk over all descendant elements. */
+function forEachDescendant(root: Element, visit: (el: Element) => void): void {
+	for (const node of root.childNodes) {
+		if (node.nodeType !== 1 /* Node.ELEMENT_NODE */) continue;
+		const child = node as Element;
+		visit(child);
+		forEachDescendant(child, visit);
 	}
-	return null;
+}
+
+function someDescendant(root: Element, pred: (el: Element) => boolean): boolean {
+	for (const node of root.childNodes) {
+		if (node.nodeType !== 1 /* Node.ELEMENT_NODE */) continue;
+		const child = node as Element;
+		if (pred(child) || someDescendant(child, pred)) return true;
+	}
+	return false;
 }
 
 function linkTextLength(el: Element): number {
 	let len = 0;
-	for (const a of el.querySelectorAll('a')) {
-		len += (a.textContent || '').length;
-	}
+	forEachDescendant(el, (desc) => {
+		if (desc.tagName === 'A') len += (desc.textContent || '').length;
+	});
 	return len;
+}
+
+/** True when an ancestor (strictly above the element) is a skip container. */
+function hasSkipAncestor(el: Element): boolean {
+	for (let anc = el.parentElement; anc; anc = anc.parentElement) {
+		if (SKIP_ANCESTOR_TAGS.has(anc.tagName)) return true;
+		if (isDialogRole(anc)) return true;
+	}
+	return false;
 }
 
 function isProseBlock(el: Element): boolean {
 	if (!el.tagName) return false;
 	if (!CANDIDATE_TAGS.has(el.tagName)) return false;
-	if (el.closest(SKIP_ANCESTOR_SELECTOR)) return false;
+	// Self-inclusive, matching the old `closest()` semantics: a candidate that
+	// itself carries a dialog role or is itself a skip tag is excluded.
+	if (isDialogRole(el)) return false;
+	if (SKIP_ANCESTOR_TAGS.has(el.tagName)) return false;
+	if (hasSkipAncestor(el)) return false;
 	const className = typeof el.className === 'string' ? el.className : '';
 	if (HIDDEN_CLASS_RE.test(className)) return false;
 	// A dialog inside the subtree pollutes the element's textContent with modal
 	// copy; a script/style descendant pollutes it with source code.
-	if (el.querySelector(DIALOG_SELECTOR)) return false;
-	if (el.querySelector('script, style')) return false;
+	if (someDescendant(el, isDialogRole)) return false;
+	if (someDescendant(el, (d) => d.tagName === 'SCRIPT' || d.tagName === 'STYLE')) return false;
 
 	const text = (el.textContent || '').trim();
 	if (!text) return false;
@@ -70,7 +108,7 @@ function isProseBlock(el: Element): boolean {
 	if (linkTextLength(el) > text.length * 0.7) return false;
 	// A DIV whose text comes from spans/labels (cookie banners, button groups)
 	// can pass the word-count bar without actually containing article prose.
-	if (el.tagName === 'DIV' && !el.querySelector('p')) return false;
+	if (el.tagName === 'DIV' && !someDescendant(el, (d) => d.tagName === 'P')) return false;
 
 	return true;
 }
