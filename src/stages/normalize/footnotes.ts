@@ -1626,13 +1626,27 @@ class FootnoteHandler {
 	collectHiddenAsideFootnotes(element: Element): FootnoteCollection {
 		const footnotes: FootnoteCollection = {};
 
-		const refs = Array.from(element.querySelectorAll('span[data-definition]'));
-		if (refs.length === 0) return footnotes;
-
+		const refs: Element[] = [];
 		const asideMap = new Map<string, Element>();
-		element.querySelectorAll('aside[id]').forEach(aside => {
-			asideMap.set(aside.id, aside);
-		});
+
+		const collect = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (child.nodeType === 1) {
+					const el = child as Element;
+					if (el.nodeName.toLowerCase() === 'span' && el.hasAttribute('data-definition')) {
+						refs.push(el);
+					}
+					const idAttr = el.nodeName.toLowerCase() === 'aside' ? el.getAttribute('id') : null;
+					if (idAttr !== null) {
+						asideMap.set(idAttr, el);
+					}
+					collect(el);
+				}
+			}
+		};
+		collect(element);
+
+		if (refs.length === 0) return footnotes;
 
 		let footnoteCount = 1;
 
