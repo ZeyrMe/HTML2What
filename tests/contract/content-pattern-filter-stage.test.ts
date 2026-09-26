@@ -896,3 +896,72 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(doc.querySelector('time')).toBeNull();
 	});
 });
+
+describe('RFC-6201 author/contact info sub-block (Story C narrow batch)', () => {
+	const subStart = '// Remove author/contact info blocks near the end of content.';
+	const subEnd = '// Remove author/share metadata widgets';
+
+	test('fail-closed: author/contact sub-block avoids selector-engine scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf(subStart);
+		const end = source.indexOf(subEnd, start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('hasDescendantElement');
+		expect(body).toContain("reason: 'author contact block'");
+	});
+
+	test('removes a labeled author/contact block near the end with diagnostics', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<section id="contact"><div><span>Written by</span><span>Jane Roe</span></div><p>jane@example.com</p></section></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#contact')).toBeNull();
+		const events = sink.snapshot().filter((e) => e.reason === 'author contact block');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('keeps blocks without a label or without contact info', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="no-label"><p>jane@example.com</p></div><div id="no-contact"><span>Contact</span><span>Jane Roe</span></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#no-label')).not.toBeNull();
+		expect(doc.querySelector('#no-contact')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('author contact block');
+	});
+
+	test('mailto anchor counts as contact info even without email text', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="contact"><span>Written by</span><a href="mailto:jane@example.com">Jane Roe</a></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#contact')).toBeNull();
+	});
+
+	test('root-scoped: pre/code ancestors above the filter root do not shield removal', () => {
+		const doc = parseDocument(
+			`<code><div id="main"><h1>Title</h1>${longProse}<div id="contact"><span>Written by</span><span>Jane Roe jane@example.com</span></div></div></code>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#contact')).toBeNull();
+	});
+
+	test('works on a detached root', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const main = doc.createElement('div');
+		main.innerHTML = `<h1>Title</h1>${longProse}<div id="contact"><span>Written by</span><span>Jane Roe jane@example.com</span></div>`;
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect(main.querySelector('#contact')).toBeNull();
+	});
+});

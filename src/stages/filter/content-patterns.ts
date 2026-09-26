@@ -255,6 +255,14 @@ const isBreadcrumbHeadingElement: ElementPredicate = (el) =>
 const isTrailingLinkHeadingElement: ElementPredicate = (el) =>
 	el.tagName === 'H2' || el.tagName === 'H3' || el.tagName === 'H4' || el.tagName === 'H5' || el.tagName === 'H6';
 const isParagraphElement: ElementPredicate = (el) => el.tagName === 'P';
+// RFC-6201 Story C: author/contact sub-block — stage-local label descendant
+// predicate mirroring the legacy 'div, span, p, dt, dd, li' selector.
+const isAuthorContactLabelElement: ElementPredicate = (el) =>
+	['DIV', 'SPAN', 'P', 'DT', 'DD', 'LI'].includes(el.tagName);
+const isMailtoAnchor: ElementPredicate = (el) =>
+	el.tagName === 'A' && (el.getAttribute('href') || '').startsWith('mailto:');
+const isAuthorContactCandidateElement: ElementPredicate =
+	(el) => el.tagName === 'DIV' || el.tagName === 'SECTION';
 
 const isH1Element: ElementPredicate = (el) => el.tagName === 'H1';
 const isLinkWithHref: ElementPredicate = (el) => el.tagName === 'A' && el.hasAttribute('href');
@@ -1259,7 +1267,9 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// Remove author/contact info blocks near the end of content.
 	// These contain labels like "Written by" or "Contact" alongside names,
 	// email addresses, and phone numbers — common in news/university sites.
-	for (const el of mainContent.querySelectorAll('div, section')) {
+	// RFC-6201 Story C: stage-local root-bounded traversal — candidate and
+	// descendant queries use the childNodes DFS helpers instead of selector scans.
+	for (const el of collectDescendantElements(mainContent, isAuthorContactCandidateElement)) {
 		if (!el.parentNode) continue;
 		const text = el.textContent?.trim() || '';
 		const words = countWords(text);
@@ -1272,7 +1282,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		if (distFromEnd > 300) continue;
 
 		// Must contain an author/contact label
-		const children = el.querySelectorAll('div, span, p, dt, dd, li');
+		const children = collectDescendantElements(el, isAuthorContactLabelElement);
 		let hasLabel = false;
 		for (const child of children) {
 			const childText = child.textContent?.trim() || '';
@@ -1284,7 +1294,8 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		if (!hasLabel) continue;
 
 		// Must also contain contact info (email or phone) or a mailto link
-		const hasContactInfo = EMAIL_PATTERN.test(text) || PHONE_PATTERN.test(text) || el.querySelector('a[href^="mailto:"]');
+		const hasContactInfo =
+			EMAIL_PATTERN.test(text) || PHONE_PATTERN.test(text) || hasDescendantElement(el, isMailtoAnchor);
 		if (!hasContactInfo) continue;
 
 		const target = walkUpIsolated(el, mainContent);
