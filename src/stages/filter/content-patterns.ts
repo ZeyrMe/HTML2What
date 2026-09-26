@@ -244,6 +244,12 @@ const isBreadcrumbForbiddenElement: ElementPredicate = (el) =>
 const isListElement: ElementPredicate = (el) => el.tagName === 'UL' || el.tagName === 'OL';
 const isDescriptionListElement: ElementPredicate = (el) => el.tagName === 'DL';
 const isDdItem: ElementPredicate = (el) => el.tagName === 'DD';
+const isBreadcrumbCandidateElement: ElementPredicate = (el) =>
+	el.tagName === 'DIV' || el.tagName === 'SPAN' || el.tagName === 'P' || isLinkWithHref(el);
+const isBreadcrumbHeadingElement: ElementPredicate = (el) =>
+	el.tagName === 'H1' || el.tagName === 'H2' || el.tagName === 'H3';
+const isParagraphElement: ElementPredicate = (el) => el.tagName === 'P';
+
 const isH1Element: ElementPredicate = (el) => el.tagName === 'H1';
 const isLinkWithHref: ElementPredicate = (el) => el.tagName === 'A' && el.hasAttribute('href');
 const isDivElement: ElementPredicate = (el) => el.tagName === 'DIV';
@@ -841,28 +847,28 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	const urlPath = parsedPageUrl?.pathname || '';
 	const pageHost = parsedPageUrl?.hostname.replace(/^www\./, '') || '';
 	if (urlPath) {
-		const shortElements = mainContent.querySelectorAll('div, span, p, a[href]');
-		const firstHeading = mainContent.querySelector('h1, h2, h3');
+		const shortElements = collectDescendantElements(mainContent, isBreadcrumbCandidateElement);
+		const firstHeading = firstDescendantElement(mainContent, isBreadcrumbHeadingElement);
 		for (const el of shortElements) {
 			if (!el.parentNode) continue;
 			const text = el.textContent?.trim() || '';
 			const words = countWords(text);
 			if (words > 10) continue;
 			// Must be a leaf-ish element (no block children)
-			if (el.querySelectorAll('p, div, section, article').length > 0) continue;
+			if (hasDescendantElement(el, isProseBlockElement)) continue;
 			// For bare <a> elements, skip if embedded in flowing prose (parent has other text).
 			// Exception: allow embedded <a> elements that appear before the first heading —
 			// these are back-navigation links in page headers, not inline prose links.
-			if (el.matches('a[href]') && el.parentElement && el.parentElement !== mainContent) {
+			if (isLinkWithHref(el) && el.parentElement && el.parentElement !== mainContent) {
 				const parentText = el.parentElement.textContent?.trim() || '';
 				if (parentText !== text) {
 					// Skip links inside paragraphs — these are inline prose links, not breadcrumbs
-					if (el.closest('p')) continue;
+					if (hasAncestorElement(el, mainContent, isParagraphElement)) continue;
 					if (!firstHeading) continue;
 					if (!isNodeBefore(el, firstHeading)) continue;
 				}
 			}
-			const link: Element | null = el.matches('a[href]') ? el : el.querySelector('a[href]');
+			const link: Element | null = isLinkWithHref(el) ? el : firstDescendantElement(el, isLinkWithHref);
 			if (!link) continue;
 			try {
 				const linkPath = new URL(link.getAttribute('href') || '', url).pathname;

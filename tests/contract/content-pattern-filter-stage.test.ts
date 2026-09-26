@@ -458,6 +458,67 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(doc.querySelector('ul')).not.toBeNull();
 	});
 
+	test('breadcrumb back-navigation block uses stage-local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('const urlPath = parsedPageUrl');
+		const end = source.indexOf('// Remove trailing external link lists', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('collectDescendantElements(mainContent, isBreadcrumbCandidateElement)');
+		expect(body).toContain('firstDescendantElement(mainContent, isBreadcrumbHeadingElement)');
+		expect(body).toContain('hasDescendantElement(el, isProseBlockElement)');
+		expect(body).toContain('hasAncestorElement(el, mainContent, isParagraphElement)');
+		expect(body).toContain('parentElement');
+	});
+
+	test('breadcrumb back-navigation block removes a wrapper with a parent-path link', () => {
+		const doc = parseDocument(
+			`<div id="main"><div><a href="/blog">Back to blog</a></div><h1>Title</h1>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/blog/post', 'Title', '', sink);
+		expect(doc.querySelector('a[href="/blog"]')).toBeNull();
+		// Both the short wrapper and the detached bare anchor are recorded
+		// (detached elements still have a non-null parentNode).
+		const events = sink.snapshot().filter((e) => e.reason === 'section breadcrumb');
+		expect(events.length).toBeGreaterThanOrEqual(1);
+		expect(events.every((e) => e.step === 'removeByContentPattern')).toBe(true);
+	});
+
+	test('breadcrumb back-navigation block removes a bare anchor before the first heading', () => {
+		const doc = parseDocument(
+			`<div id="main"><div><a href="../index.html">\u2191 Index</a></div><h2>Section title</h2>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/articles/hensels', 'Title', '', sink);
+		expect(doc.querySelector('a')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('section breadcrumb');
+	});
+
+	test('breadcrumb back-navigation block keeps prose links in paragraphs after the first heading', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<p>Read <a href="/blog">the archive</a> for a much deeper dive into the background material that first motivated this whole series of articles.</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/blog/post', 'Title', '', sink);
+		expect(doc.querySelector('a[href="/blog"]')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('section breadcrumb');
+	});
+
+	test('breadcrumb back-navigation block keeps links that are not parent paths', () => {
+		const doc = parseDocument(
+			`<div id="main"><div><a href="/about">About</a></div><h1>Title</h1>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/blog/post', 'Title', '', sink);
+		expect(doc.querySelector('a[href="/about"]')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('section breadcrumb');
+	});
+
 	test('disabled sink stays inert while removals still happen', () => {
 		const doc = parseDocument(
 			`<div id="main"><time>Mar 4th, 2026</time>${longProse}</div>`
