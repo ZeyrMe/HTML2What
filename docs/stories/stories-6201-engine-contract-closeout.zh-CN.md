@@ -140,6 +140,8 @@
 
  - normalize inline-sidenote local-walk evidence（2026-09-26）：`collectInlineSidenotes` 的容器、Org footref、leading sup、footer footdef、standalone sidenote 与嵌套内容收集改为 root-excluding、document-order `childNodes` DFS；保留 Tufte/inline 与 Org Mode 语义、兄弟 input 处理、引用替换、footer 清理、编号和返回集合。新增 `tests/contract/inline-sidenotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 55/55，typecheck、五项 lint、`release:check` 与 `git diff --check` 均通过；提交 `pending`，Story C/D 与 P6.1 继续为 `in-progress`。
 
+- normalize sidenotes-column local-walk evidence（2026-09-26）：`collectSidenotesColumn` 的列、sidenote 与 `.sidenote__id` 收集改为 root-scoped `childNodes` preorder 遍历；祖先 fallback 改为最多三层的直属 childNodes 检查，保留 `:scope >`、编号 fallback、内容排除、回链清理、列移除和返回集合语义。新增 `tests/contract/sidenotes-column-local-walk.test.ts`；Node/JSDOM 脚注定向集合 36/36，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `01f5963`，Story C/D 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
