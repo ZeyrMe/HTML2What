@@ -965,3 +965,85 @@ describe('RFC-6201 author/contact info sub-block (Story C narrow batch)', () => 
 		expect(main.querySelector('#contact')).toBeNull();
 	});
 });
+
+describe('RFC-6201 author/share widget sub-block (Story C narrow batch)', () => {
+	const subStart = '// Remove author/share metadata widgets';
+	const subEnd = '// Remove social engagement counters';
+
+	test('fail-closed: author/share widget sub-block avoids selector-engine scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf(subStart);
+		const end = source.indexOf(subEnd, start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('hasDescendantElement');
+		expect(body).toContain("reason: 'author/share widget'");
+	});
+
+	test('removes a share widget with diagnostics and keeps article prose', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="widget"><span>Share</span><span>Follow</span></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#widget')).toBeNull();
+		expect(doc.querySelector('#main')!.textContent).toContain('Paragraph 4');
+		const events = sink.snapshot().filter((e) => e.reason === 'author/share widget');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('walks up through short wrappers but stops at the 15-word parent threshold', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="outer"><div id="inner"><span>Share</span></div></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		// outer wrapper is short (label only), so the walk-up removes the whole wrapper
+		expect(doc.querySelector('#outer')).toBeNull();
+
+		const words = Array.from({ length: 16 }, (_, i) => `word${i}`).join(' ');
+		const doc2 = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="bigouter">${words}<div id="biginner"><span>Share</span></div></div></div>`
+		);
+		const sink2 = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc2.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink2);
+		// parent has >15 words, so the walk stops at the inner wrapper
+		expect(doc2.querySelector('#bigouter')).not.toBeNull();
+		expect(doc2.querySelector('#biginner')).toBeNull();
+		expect(doc2.querySelector('#bigouter')!.textContent).toContain('word15');
+	});
+
+	test('keeps widgets containing real content elements, but img/picture avatars do not shield', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="keep"><span>Share</span><blockquote>real quote</blockquote></div><div id="avatar"><span>Author</span><img src="/a.png"></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#keep')).not.toBeNull();
+		expect(doc.querySelector('#avatar')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('trailing thin section');
+	});
+
+	test('root-scoped: content element ancestors above the filter root do not shield removal', () => {
+		const doc = parseDocument(
+			`<pre><div id="main"><h1>Title</h1>${longProse}<div id="widget"><span>Share</span></div></div></pre>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#widget')).toBeNull();
+	});
+
+	test('works on a detached root', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const main = doc.createElement('div');
+		main.innerHTML = `<h1>Title</h1>${longProse}<div id="widget"><span>Share</span></div>`;
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect(main.querySelector('#widget')).toBeNull();
+	});
+});

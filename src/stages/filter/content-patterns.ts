@@ -38,8 +38,6 @@ const TIMEZONE_WIDGET_PATTERN = /^current time in$/i;
 const PINNED_LABEL_PATTERN = /^pinned$/i;
 const AUTHOR_CONTACT_LABEL_PATTERN = /^(?:written by|(?:author|contact|reporter|correspondent)s?)$/i;
 const SHARE_AUTHOR_LABEL = /^(?:share|follow|authors?|written\s+by)$/i;
-// CONTENT_ELEMENT_SELECTOR minus img/picture — author avatars are common in metadata widgets
-const CONTENT_ELEMENT_NO_IMG_SELECTOR = CONTENT_ELEMENT_SELECTOR.replace(/img, picture, /, '');
 const EMAIL_PATTERN = /[\w.-]+@[\w.-]+\.\w+/;
 const PHONE_PATTERN = /\(?\d{3}\)?[\s.‑–-]?\d{3}[\s.‑–-]?\d{4}/;
 const HEADING_TAG_PATTERN = /^H[1-6]$/;
@@ -261,6 +259,14 @@ const isAuthorContactLabelElement: ElementPredicate = (el) =>
 	['DIV', 'SPAN', 'P', 'DT', 'DD', 'LI'].includes(el.tagName);
 const isMailtoAnchor: ElementPredicate = (el) =>
 	el.tagName === 'A' && (el.getAttribute('href') || '').startsWith('mailto:');
+// RFC-6201 Story C: author/share widget sub-block — stage-local root-bounded
+// traversal. Candidate scan mirrors the legacy 'p, span, div' selector; the
+// content check mirrors CONTENT_ELEMENT_SELECTOR minus img/picture (author
+// avatars are common in metadata widgets) without the selector engine.
+const isShareAuthorCandidateElement: ElementPredicate = (el) =>
+	el.tagName === 'P' || el.tagName === 'SPAN' || el.tagName === 'DIV';
+const isContentNoImgElement: ElementPredicate = (el) =>
+	isContentElement(el) && el.tagName !== 'IMG' && el.tagName !== 'PICTURE';
 const isAuthorContactCandidateElement: ElementPredicate =
 	(el) => el.tagName === 'DIV' || el.tagName === 'SECTION';
 
@@ -1307,7 +1313,10 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// Remove author/share metadata widgets — short containers with labels like
 	// "Author", "Share", "Written by" common in Tailwind/Next.js blog templates.
 	// Images excluded from content check since author avatars are common.
-	for (const el of mainContent.querySelectorAll('p, span, div')) {
+	// RFC-6201 Story C: stage-local root-bounded traversal — candidate scan and
+	// container content check use the childNodes DFS helpers instead of
+	// selector scans.
+	for (const el of collectDescendantElements(mainContent, isShareAuthorCandidateElement)) {
 		if (!el.parentNode) continue;
 		const elText = el.textContent?.trim() || '';
 		if (!SHARE_AUTHOR_LABEL.test(elText)) continue;
@@ -1319,7 +1328,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 			container = parent;
 		}
 
-		if (container.querySelector(CONTENT_ELEMENT_NO_IMG_SELECTOR)) continue;
+		if (hasDescendantElement(container, isContentNoImgElement)) continue;
 
 		sink?.record(container, { step: 'removeByContentPattern', reason: 'author/share widget' });
 		container.remove();
