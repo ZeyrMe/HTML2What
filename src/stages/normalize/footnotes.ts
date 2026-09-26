@@ -259,11 +259,28 @@ class FootnoteHandler {
 
 	collectFootnotes(element: Element): FootnoteCollection {
 		const state: CollectState = { footnotes: {}, processedIds: new Set(), count: 1 };
-		const footnoteLists = element.querySelectorAll(FOOTNOTE_LIST_SELECTORS);
+		// Local selector-equivalent scans: depth-first walks over childNodes
+		// (root excluded, document order, static snapshot via Array.from).
+		const collectMatches = (root: Node, selector: string): Element[] => {
+			const out: Element[] = [];
+			const visit = (node: Node): void => {
+				for (const child of Array.from(node.childNodes)) {
+					if (isElement(child) && child.matches(selector)) out.push(child);
+					visit(child);
+				}
+			};
+			visit(root);
+			return out;
+		};
+		const findFirstMatch = (root: Node, selector: string): Element | null =>
+			collectMatches(root, selector)[0] ?? null;
+		const hasMatch = (root: Node, selector: string): boolean =>
+			collectMatches(root, selector).length > 0;
+		const footnoteLists = collectMatches(element, FOOTNOTE_LIST_SELECTORS);
 		footnoteLists.forEach(list => {
 			// Wikidot uses div.footnotes-footer containing div.footnote-footer children
 			if (list.matches('div.footnotes-footer')) {
-				const footnoteDivs = list.querySelectorAll('div.footnote-footer');
+				const footnoteDivs = collectMatches(list, 'div.footnote-footer');
 				footnoteDivs.forEach(div => {
 					const match = (div.id || '').match(/^footnote-(\d+)$/);
 					const id = match?.[1];
@@ -271,7 +288,7 @@ class FootnoteHandler {
 					if (state.processedIds.has(id)) return;
 					// Clone to avoid modifying the original DOM
 					const clone = cloneElement(div);
-					const backLink = clone.querySelector('a');
+					const backLink = findFirstMatch(clone, 'a');
 					if (backLink) backLink.remove();
 					const text = serializeHTML(clone).replace(/^\s*\.\s*/, '');
 					const contentDiv = element.ownerDocument.createElement('div');
@@ -286,7 +303,7 @@ class FootnoteHandler {
 			if (list.matches('div.footnote-definition') && !list.parentElement?.matches('div.footnote-definitions')) {
 				const id = (list.id || '').toLowerCase();
 				const clone = cloneElement(list);
-				const label = clone.querySelector('sup.footnote-definition-label');
+				const label = findFirstMatch(clone, 'sup.footnote-definition-label');
 				if (label) label.remove();
 				this.addFootnote(state, id, clone);
 				return;
@@ -296,10 +313,10 @@ class FootnoteHandler {
 			// Each child: <sup id="footnote-N"><a href="#footnote-reference-N">N</a></sup>
 			//              <div class="footnote-body"><p>content</p></div>
 			if (list.matches('div.footnote-definitions')) {
-				const defs = list.querySelectorAll('div.footnote-definition');
+				const defs = collectMatches(list, 'div.footnote-definition');
 				defs.forEach(def => {
-					const supEl = def.querySelector('sup[id]');
-					const body = def.querySelector('.footnote-body');
+					const supEl = findFirstMatch(def, 'sup[id]');
+					const body = findFirstMatch(def, '.footnote-body');
 					if (!supEl || !body) return;
 					this.addFootnote(state, (supEl.id || '').toLowerCase(), cloneElement(body));
 				});
@@ -312,17 +329,17 @@ class FootnoteHandler {
 
 			// Easy Footnotes WP plugin: li items have no id, id is on a child span
 			if (list.matches('ol.easy-footnotes-wrapper')) {
-				const items = list.querySelectorAll('li.easy-footnote-single');
+				const items = collectMatches(list, 'li.easy-footnote-single');
 				items.forEach(li => {
-					const idSpan = li.querySelector('span[id^="easy-footnote-bottom-"]');
+					const idSpan = findFirstMatch(li, 'span[id^="easy-footnote-bottom-"]');
 					if (!idSpan) return;
 					const clone = cloneElement(li);
-					clone.querySelector('span[id^="easy-footnote-bottom-"]')?.remove();
-					clone.querySelector('a.easy-footnote-to-top')?.remove();
+					findFirstMatch(clone, 'span[id^="easy-footnote-bottom-"]')?.remove();
+					findFirstMatch(clone, 'a.easy-footnote-to-top')?.remove();
 					this.addFootnote(state, idSpan.id.toLowerCase(), clone);
 				});
 				// Track empty anchor spans left in the body by the plugin for later removal
-				element.querySelectorAll('span.easy-footnote-margin-adjust').forEach(span => {
+				collectMatches(element, 'span.easy-footnote-margin-adjust').forEach(span => {
 					this.pendingRemovals.push(span);
 				});
 				return;
@@ -333,15 +350,15 @@ class FootnoteHandler {
 			// followed by the body <p>. Inline markers (<a class="footnote" id="DOCFn"
 			// href="#FOOTn">) reference the heading anchor id, so register under that id.
 			if (list.matches('div.footnotes-segment')) {
-				const headings = list.querySelectorAll('h5.footnote-body-heading');
+				const headings = collectMatches(list, 'h5.footnote-body-heading');
 				headings.forEach(heading => {
-					const id = (heading.querySelector('a[id]')?.id || '').toLowerCase();
+					const id = (findFirstMatch(heading, 'a[id]')?.id || '').toLowerCase();
 					if (!id) return;
 					const contentDiv = element.ownerDocument.createElement('div');
 					let sibling = heading.nextElementSibling;
 					while (sibling && !(sibling.tagName.toLowerCase() === 'h5'
 						&& sibling.classList?.contains('footnote-body-heading'))) {
-						if (sibling.textContent?.trim() || sibling.querySelector?.('img, br')) {
+						if (sibling.textContent?.trim() || hasMatch(sibling, 'img, br')) {
 							contentDiv.appendChild(sibling.cloneNode(true));
 						}
 						sibling = sibling.nextElementSibling;
@@ -354,15 +371,15 @@ class FootnoteHandler {
 
 			// Substack has individual footnote divs with no parent
 			if (list.matches('div.footnote[data-component-name="FootnoteToDOM"]')) {
-				const anchor = list.querySelector('a.footnote-number');
-				const content = list.querySelector('.footnote-content');
+				const anchor = findFirstMatch(list, 'a.footnote-number');
+				const content = findFirstMatch(list, '.footnote-content');
 				if (anchor && content) {
 					this.addFootnote(state, anchor.id.replace('footnote-', '').toLowerCase(), content);
 				}
 				return;
 			}
 
-			const items = list.querySelectorAll('li, div[role="listitem"]');
+			const items = collectMatches(list, 'li, div[role="listitem"]');
 			items.forEach(li => {
 				const { id, content } = this.extractListItemIdAndContent(li);
 				this.addFootnote(state, id, content || li);
