@@ -3,7 +3,7 @@
  * compatibility option gate.
  *
  * The hard fork no longer exposes a toggle for HTML standardization: the
- * canonical recover/normalize paths execute unconditionally, `DefuddleOptions`
+ * canonical recover/normalize paths execute unconditionally, `ExtractionOptions`
  * and `CanonicalStageOptions` no longer declare the field, and no production
  * port reads it. These tests fail closed against any reintroduction
  * (including compatibility aliases).
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import { ExtractionSession } from '../../src/application/extraction-session';
-import type { DefuddleOptions } from '../../src/types';
+import type { ExtractionOptions } from '../../src/types';
 
 const SRC_ROOT = join(__dirname, '../../src');
 
@@ -32,7 +32,7 @@ function listProductionFiles(dir: string): string[] {
 }
 
 describe('RFC-6201 — standardize option gate retirement', () => {
-	test('fail-closed: DefuddleOptions no longer declares standardize', () => {
+	test('fail-closed: ExtractionOptions no longer declares standardize', () => {
 		const source = readFileSync(join(SRC_ROOT, 'types.ts'), 'utf8');
 		expect(source).not.toMatch(/\bstandardize\s*\??:/);
 		expect(source).not.toContain("'standardize'");
@@ -76,7 +76,7 @@ describe('RFC-6201 — standardize option gate retirement', () => {
 			<p>Body with a footnote reference.<sup><a href="#fn1" id="ref1">1</a></sup></p>
 			<section class="footnotes"><ol><li id="fn1"><p>First footnote.</p></li></ol></section>
 			</article></body></html>`;
-		const options: DefuddleOptions = { url: 'https://example.test/fn', useAsync: false };
+		const options: ExtractionOptions = { url: 'https://example.test/fn', useAsync: false };
 		const session = new ExtractionSession(parseDocument(html, 'https://example.test/fn'), options);
 		session.begin();
 		const canonical = session.runAttemptCanonical();

@@ -20,7 +20,7 @@
  */
 
 import { MetadataExtractor } from '../metadata';
-import { DefuddleOptions, MetaTagItem } from '../types';
+import { ExtractionOptions, MetaTagItem } from '../types';
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
 import type { ExtractionMetadataSnapshot } from './canonical-stage-metadata';
 import {
@@ -61,7 +61,7 @@ export interface CanonicalAttemptExecutionHost {
 	/** Processing context of the session. */
 	getContext(): ProcessingContext;
 	/** Session base options (defaults merged, before any attempt override). */
-	getBaseOptions(): DefuddleOptions;
+	getBaseOptions(): ExtractionOptions;
 	/** Debug flag of the session. */
 	isDebug(): boolean;
 	/** Duration (ms) of the entry ownership clone timed in begin(). */
@@ -103,7 +103,7 @@ export interface CanonicalAttemptExecutionHost {
  */
 export function executeCanonicalAttempt(
 	host: CanonicalAttemptExecutionHost,
-	overrideOptions: Partial<DefuddleOptions>,
+	overrideOptions: Partial<ExtractionOptions>,
 	startTime: number
 ): CanonicalStageExport {
 	const profile: Record<string, number> = {};

@@ -45,7 +45,7 @@ export interface DebugInfo {
 	diagnostics?: readonly DiagnosticAggregate[];
 }
 
-export interface DefuddleOptions {
+export interface ExtractionOptions {
 	/**
 	 * Enable debug logging
 	 * Defaults to false

@@ -19,7 +19,7 @@
  * pipeline, and adds no public API.
  */
 
-import type { DefuddleOptions } from '../types';
+import type { ExtractionOptions } from '../types';
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
 import type { ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import { runSyncExtractor, type SourceExtractorOptions } from '../sources/execution';
@@ -57,7 +57,7 @@ export interface SyncSourceRecoveryHost {
 	 * selector-stage attempt options are rebuilt from — historical recursive
 	 * call semantics: retry overrides are dropped.
 	 */
-	getBaseOptions(): DefuddleOptions;
+	getBaseOptions(): ExtractionOptions;
 	/** Attempt start timestamp (ms) used for the html output's parseMs. */
 	getStartTime(): number;
 }
@@ -74,7 +74,7 @@ export type SyncSourceRouting =
 	| {
 			readonly kind: 'selector';
 			readonly stage: ExtractorStageMerge;
-			readonly options: DefuddleOptions;
+			readonly options: ExtractionOptions;
 	  }
 	/** Selector adaptation threw (e.g. invalid selector). The merge is armed
 	 * exactly as before the historical rethrow; the caller must throw

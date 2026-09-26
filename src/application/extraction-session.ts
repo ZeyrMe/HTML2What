@@ -18,7 +18,7 @@
  */
 
 import { MetadataExtractor } from '../metadata';
-import { DefuddleOptions, MetaTagItem } from '../types';
+import { ExtractionOptions, MetaTagItem } from '../types';
 import { type CanonicalStageExport } from './contracts/canonical-extraction';
 import { buildEmptyDocumentCanonicalExport } from './canonical-attempt-fallbacks';
 import { type ExtractionMetadataSnapshot } from './canonical-stage-metadata';
@@ -39,7 +39,7 @@ import { cloneDocument } from '../dom/clone-document';
 import { DefuddleCloneError, DefuddleInputError } from './errors';
 
 /** Pipeline defaults merged once at the context-creating entry (RFC-2101 Story C). */
-const DEFAULT_PARSE_OPTIONS: DefuddleOptions = {
+const DEFAULT_PARSE_OPTIONS: ExtractionOptions = {
 	removeExactSelectors: true,
 	removePartialSelectors: true,
 	removeHiddenElements: true,
@@ -65,7 +65,7 @@ export class ExtractionSession {
 	// live document's window (styleSheets, computed layout, shadow roots);
 	// nothing may ever write to it.
 	readonly sourceDoc: Document;
-	readonly options: DefuddleOptions;
+	readonly options: ExtractionOptions;
 	readonly context: ProcessingContext;
 	debug: boolean;
 	private _schemaOrgData: unknown;
@@ -80,7 +80,7 @@ export class ExtractionSession {
 	// total cloning cost of a parse. Re-measured on every begin() call.
 	private _entryCloneMs = 0;
 
-	constructor(doc: Document, options: DefuddleOptions = {}) {
+	constructor(doc: Document, options: ExtractionOptions = {}) {
 		const contextResult = createProcessingContext({
 			document: doc,
 			url: normalizeExplicitUrl(options.url)
@@ -207,7 +207,7 @@ export class ExtractionSession {
 	 * only state/caches and the narrow host callbacks the helper needs.
 	 */
 	runAttemptCanonical(
-		overrideOptions: Partial<DefuddleOptions> = {},
+		overrideOptions: Partial<ExtractionOptions> = {},
 		attemptDocument?: Document
 	): CanonicalStageExport {
 		const startTime = Date.now();

@@ -2,9 +2,10 @@
  * RFC-6201 Story D-1 — legacy response type retirement (narrow cleanup).
  *
  * The legacy `DefuddleResponse` interface is removed from src/types.ts and
- * the internal `DefuddleMetadata` type is renamed to `ExtractionMetadata`.
+ * the internal `DefuddleMetadata` type is renamed to `ExtractionMetadata`, and
+ * `DefuddleOptions` is renamed to `ExtractionOptions` (narrow naming closeout).
  * This must not change runtime behavior: `MetadataExtractor.extract` keeps
- * its shape, and `MetaTagItem` / `DefuddleOptions` / `DebugInfo` /
+ * its shape, and `MetaTagItem` / `ExtractionOptions` / `DebugInfo` /
  * `DebugRemoval` are intentionally untouched in this batch.
  */
 
@@ -29,7 +30,10 @@ describe('RFC-6201 Story D-1: legacy response type retirement', () => {
 		expect(typesSource).toMatch(/export\s+interface\s+ExtractionMetadata\s*\{/);
 		// Untouched in this batch:
 		expect(typesSource).toMatch(/export\s+interface\s+MetaTagItem\s*\{/);
-		expect(typesSource).toMatch(/export\s+interface\s+DefuddleOptions\s*\{/);
+		// Renamed in the D-1 naming closeout batch:
+		expect(typesSource).toMatch(/export\s+interface\s+ExtractionOptions\s*\{/);
+		expect(typesSource).not.toMatch(/interface\s+DefuddleOptions\b/);
+		expect(typesSource).not.toMatch(/type\s+DefuddleOptions\b/);
 		expect(typesSource).toMatch(/export\s+interface\s+DebugInfo\s*\{/);
 		expect(typesSource).toMatch(/export\s+interface\s+DebugRemoval\s*\{/);
 	});

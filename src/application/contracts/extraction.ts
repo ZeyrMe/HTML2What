@@ -11,7 +11,7 @@
  * the public hard-fork API consumes the canonical contract instead.
  */
 
-import type { DefuddleOptions } from '../../types';
+import type { ExtractionOptions } from '../../types';
 import type { CanonicalExtractionMetadata } from './canonical-extraction';
 
 /**
@@ -21,10 +21,10 @@ import type { CanonicalExtractionMetadata } from './canonical-extraction';
 export interface ExtractionRequest<TDoc = unknown> {
 	/** Read-only source; the working clone is owned by the use case. */
 	readonly document: TDoc;
-	/** URL of the page being parsed (mirrors `DefuddleOptions.url`). */
+	/** URL of the page being parsed (mirrors `ExtractionOptions.url`). */
 	readonly url?: string;
 	/** Public extraction options, one-to-one with the current API. */
-	readonly options: DefuddleOptions;
+	readonly options: ExtractionOptions;
 	/** Cooperative cancellation; absent means no signal is available. */
 	readonly signal?: AbortSignal;
 }

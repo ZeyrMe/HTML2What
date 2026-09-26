@@ -10,7 +10,7 @@
  * Pure and DOM-free; the session calls this instead of owning the adaptation.
  */
 
-import type { DefuddleOptions } from '../types';
+import type { ExtractionOptions } from '../types';
 
 /**
  * Build the attempt options for an extractor-owned selector stage.
@@ -19,9 +19,9 @@ import type { DefuddleOptions } from '../types';
  * @param contentSelector extractor-resolved content selector
  */
 export function buildExtractorSelectorAttemptOptions(
-	base: DefuddleOptions,
+	base: ExtractionOptions,
 	contentSelector: string,
-): DefuddleOptions {
+): ExtractionOptions {
 	return {
 		...base,
 		contentSelector,

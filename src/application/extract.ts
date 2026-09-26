@@ -21,7 +21,7 @@
  * imports stage/handler/extractor/markdown implementations.
  */
 
-import type { DefuddleOptions } from '../types';
+import type { ExtractionOptions } from '../types';
 import {
 	runAsyncExtractor,
 	runPreferredAsyncExtractor
@@ -221,7 +221,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 	// `options.url`. An empty string passes through as-is and the session's
 	// `normalizeExplicitUrl` treats it as "unspecified" (document/base href
 	// resolution takes over), so only a non-empty request URL wins.
-	const options: DefuddleOptions = request.url !== undefined
+	const options: ExtractionOptions = request.url !== undefined
 		? { ...request.options, url: request.url }
 		: request.options;
 	const signal = request.signal;

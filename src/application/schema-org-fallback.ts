@@ -16,7 +16,7 @@
  * document input.
  */
 
-import type { DefuddleOptions } from '../types';
+import type { ExtractionOptions } from '../types';
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
 import { planSchemaOrgFallback } from '../stages/find/schema-fallback';
 import { stripUnsafeElements } from '../dom/strip-unsafe-elements';
@@ -33,7 +33,7 @@ export interface SchemaOrgFallbackHost {
 	getWorkingDocument(): Document;
 	/** Run exactly one canonical attempt over the given document. */
 	runCanonicalAttempt(
-		overrideOptions: Partial<DefuddleOptions>,
+		overrideOptions: Partial<ExtractionOptions>,
 		document: Document
 	): CanonicalStageExport;
 	/** Sanitize schema HTML against the given document. */

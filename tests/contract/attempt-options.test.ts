@@ -7,11 +7,11 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildExtractorSelectorAttemptOptions } from '../../src/application/attempt-options';
-import type { DefuddleOptions } from '../../src/types';
+import type { ExtractionOptions } from '../../src/types';
 
 describe('buildExtractorSelectorAttemptOptions', () => {
 	test('keeps the extractor selector and disables scoring/hidden removal', () => {
-		const base: DefuddleOptions = {
+		const base: ExtractionOptions = {
 			url: 'https://example.test/a',
 			removeLowScoring: true,
 			removeHiddenElements: true,
@@ -24,9 +24,9 @@ describe('buildExtractorSelectorAttemptOptions', () => {
 	});
 
 	test('rebuilds from the base, dropping transient override keys', () => {
-		const base: DefuddleOptions = { removeExactSelectors: true };
+		const base: ExtractionOptions = { removeExactSelectors: true };
 		// A caller that passed a previous override object must not leak it in.
-		const previousOverride: Partial<DefuddleOptions> = {
+		const previousOverride: Partial<ExtractionOptions> = {
 			contentSelector: '.old-root',
 			removeLowScoring: true,
 		};
@@ -41,7 +41,7 @@ describe('buildExtractorSelectorAttemptOptions', () => {
 	});
 
 	test('does not mutate the base options object', () => {
-		const base: DefuddleOptions = { removeLowScoring: true, removeHiddenElements: true };
+		const base: ExtractionOptions = { removeLowScoring: true, removeHiddenElements: true };
 		buildExtractorSelectorAttemptOptions(base, 'main');
 		expect(base.removeLowScoring).toBe(true);
 		expect(base.removeHiddenElements).toBe(true);
