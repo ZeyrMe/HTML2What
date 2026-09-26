@@ -31,6 +31,62 @@ const thickProse = Array.from({ length: 18 }, (_, i) =>
 	`<p>Paragraph ${i} of ordinary article prose that keeps going long enough to establish a real content body for the boundary heuristics used by the removal passes.</p>`
 ).join('');
 
+describe('RFC-6201 boilerplate/trailing-non-content sub-block (Story C narrow batch)', () => {
+	test('boilerplate sub-block uses local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove boilerplate sentences and trailing non-content.');
+		const end = source.indexOf('// Remove "Related posts" / "Read next" / "About the Author" sections', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('hasAncestorElement');
+	});
+
+	test('boilerplate sub-block removes trailing boilerplate and cascades to following siblings', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<p>Comments</p><p>Promo teaser card</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		const main = doc.querySelector('#main')!;
+		expect(main.textContent).not.toContain('Comments');
+		expect(main.textContent).not.toContain('Promo teaser');
+		expect(main.textContent).toContain('Paragraph 4');
+		expect(sink.snapshot().map((e) => e.reason)).toContain('boilerplate text');
+	});
+
+	test('boilerplate sub-block protects pre/code subtrees', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<pre><span>Comments</span></pre></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('pre span')!.textContent).toBe('Comments');
+	});
+
+	test('boilerplate sub-block is root-scoped: pre/code ancestors above the filter root do not shield', () => {
+		const doc = parseDocument(
+			`<code><div id="main"><h1>Title</h1>${longProse}<span>Comments</span></div></code>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#main span')).toBeNull();
+	});
+
+	test('boilerplate sub-block works on a detached root', () => {
+		const doc = parseDocument('<html><body></body></html>');
+		const main = doc.createElement('div');
+		main.innerHTML = `<h1>Title</h1>${longProse}<p>Comments</p><p>Promo teaser card</p>`;
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect(main.textContent).not.toContain('Comments');
+		expect(main.textContent).not.toContain('Promo teaser');
+	});
+});
+
 describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 	test('breadcrumb family uses local traversal for list, link, and forbidden-content checks', () => {
 		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');

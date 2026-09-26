@@ -272,6 +272,8 @@ const isSourceElement: ElementPredicate = (el) => el.tagName === 'SOURCE';
 const isMetadataCandidateElement: ElementPredicate = (el) =>
 	el.tagName === 'P' || el.tagName === 'SPAN' || el.tagName === 'DIV' || el.tagName === 'TIME';
 const isPreOrCodeElement: ElementPredicate = (el) => el.tagName === 'PRE' || el.tagName === 'CODE';
+const isBoilerplateCandidateElement: ElementPredicate = (el) =>
+	el.tagName === 'P' || el.tagName === 'DIV' || el.tagName === 'SPAN' || el.tagName === 'SECTION';
 const isProseOrHeadingElement: ElementPredicate = (el) =>
 	el.tagName === 'P' || HEADING_TAG_PATTERN.test(el.tagName);
 const isImgElement: ElementPredicate = (el) => el.tagName === 'IMG';
@@ -1063,10 +1065,16 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// Search elements for end-of-article boilerplate, then truncate
 	// from the best ancestor that has siblings to remove.
 	const fullText = mainContent.textContent || '';
-	const boilerplateElements = mainContent.querySelectorAll('p, div, span, section');
+	// RFC-6201 Story C: stage-local root-scoped childNodes DFS replacing the
+	// legacy root-wide `p, div, span, section` selector scan — same candidate
+	// set, same document order, root itself excluded.
+	const boilerplateElements = collectDescendantElements(mainContent, isBoilerplateCandidateElement);
 	for (const el of boilerplateElements) {
 		if (!el.parentNode) continue;
-		if (el.closest('pre, code')) continue;
+		// RFC-6201 Story C: parentElement-bounded pre/code predicate replacing
+		// the legacy self-inclusive closest ancestor scan; ancestors above the
+		// filter root are not the stage's to inspect.
+		if (hasAncestorElement(el, mainContent, isPreOrCodeElement)) continue;
 		const text = el.textContent?.trim() || '';
 		const words = countWords(text);
 		if (words > 50 || words < 1) continue;
