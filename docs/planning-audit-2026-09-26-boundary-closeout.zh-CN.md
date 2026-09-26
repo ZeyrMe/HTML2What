@@ -10,6 +10,7 @@
 
 - `ports.ts` 与 `src/application/*` 已由 Pi 按 Story C 窄批次逐行审计：运行时代码是 canonical stage adapter、attempt/fallback 基础设施和显式 `CanonicalStageExport` 装配；没有发现可安全迁移的旧编排器职责。剩余 retry/fallback 行为矩阵属于冻结行为，必须等待 Profile/golden 证据，不以删除基础设施方式清理。
 - 本轮已独立验收并提交 `ac07c6a`（中性错误/日志契约与 release drill evidence）和 `1808dbd`（删除 6 个零引用迁移期 intermediate golden，并新增退役 fail-closed contract）。
+- D-6 能力/降级最终汇总已补齐：`buildCapabilityDegradationFinalSummary` 将五格式 capability registry 与 `tests/golden/hard-fork/full-manifest.json` 的实际 degradation evidence 做确定性、fail-closed 交叉校验；新增 8 项 contract。独立验收为定向 4 文件/40 测试、typecheck、module-boundary lint、build、release:check、release:drill 全部通过。审计同时修正 GFM 与 Obsidian table claim 为 `plain-text`，与当前 renderer 和 manifest 事实一致；未修改 golden/manifest。
 - 当前独立验证：Story D 定向 5 文件/21 测试、Node 全量 312/2167、JSDOM 全量 312 文件/2166 通过/1 skip、typecheck、release:check、release:drill、git diff --check 全部通过；Story D 仍因 capability/degradation 汇总未闭合而保持进行中。
 - 知识治理事实面：代码 `changed-and-verified`；运行态 `not-applicable`（无部署面）；文档 `changed-and-verified`；规则 `verified-current`；记忆 `generated-read-only`；工作区当前无未提交改动。
 
@@ -17,7 +18,7 @@
 |---|---|---|
 | P6.1 独立硬分叉 | `in-progress` | 公共包面已硬分叉；内部 legacy 编排、算法本体和最终新基线仍未收口 |
 | RFC-6101 硬分叉边界 | `in-progress` | Story A-D 的公共边界/删除证据有效，但父级完成还依赖 RFC-6201 |
-| RFC-6201 四大契约收口 | `in-progress` | Story A 已验收；B/C/D 仍有明确未完成项 |
+| RFC-6201 四大契约收口 | `in-progress` | Story A/B 已验收；C 仍有 residual recover/normalize 算法；D 的最终汇总已补齐，但仍需完成材料边界与最终 rebaseline |
 | RFC-6301 文档漂移治理 | `implemented`（治理证据） | 只表示索引、状态矩阵、链接和交接快照已同步，不产生运行时代码 |
 | RFC-5304 发布治理 | `implemented` | 继续适用于新硬分叉发布和正常 rollback drill |
 | P2.4/P5.1 及其兼容 RFC | `superseded` | 旧 facade、旧 Markdown 字节兼容和兼容 gate 不再是产品目标 |

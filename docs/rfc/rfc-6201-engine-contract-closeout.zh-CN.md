@@ -206,6 +206,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 - Story C 的 `ports/application` 审计没有发现可安全删除的实际 legacy 编排运行时代码；retry/fallback 矩阵、schema.org fallback、sync/async source routing 和 error/empty-document shape 仍属于现役基础设施或冻结行为，需由后续 Profile/golden 证据裁决。
 - Story D 已删除 6 个零引用的迁移期 intermediate golden，并以 `tests/contract/rfc-6201-intermediate-golden-retirement.test.ts` 锁定目录、引用和 pipeline 不可达；正常 release rollback drill 保留。
+- D-6 能力/降级最终汇总已实现于 `src/exporters/capabilities/final-summary.ts`，并从公共 `src/exporter-capabilities.ts` 导出。它只接受五格式闭集，重算 entry/status/degradation totals，并将 registry descriptor 与 manifest 的 `kind:strategy` 逐项交叉校验；任何格式、条目、策略、descriptor 或 summary 漂移均 fail closed。`tests/contract/capability-degradation-final-summary.test.ts` 加上既有 capability contract 共 40/40 定向通过；GFM 与 Obsidian table claim 已从 `html-passthrough` 修正为 `plain-text`，未改 full-manifest。
 - 本轮独立验收 5 个 contract 文件/21 测试、Node 全量 312/2167、JSDOM 全量 312 文件/2166 通过/1 skip、typecheck、五项静态 lint、release:check、release:drill 全部通过；RFC 仍因 residual algorithm/Profile/golden/capability 证据未闭合而保持 `in-progress`。
 
 按以下顺序删除并锁定：
@@ -230,7 +231,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 | 五阶段 residual 算法 | find scoring fallback 已收紧并 fail closed；media、code、math、callout、footnote recover 的候选/保护性 selector 扫描已替换为局部遍历；`raw-latex.ts` 仅保留跨工作 root 的 document-wide MathJax/KaTeX script 环境门禁。recover family 算法本体、其他阶段 residual algorithms 与新 Profile 行为矩阵/golden 仍未闭合 | stage contract + 行为矩阵 + 新 Profile golden |
 | normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor/heading collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal、heading title/nav processing、trailing-heading collection、URL resolution family（urls.ts root-scoped 子树遍历 + `<base href>` 显式 document 先序遍历）、SVG family（svg.ts 的 root/descendant/style/non-rendered ancestor 局部遍历）和 tables family（tables.ts 的 descendant/structural-cell 局部遍历）已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
 | legacy fixtures/intermediate golden | 已建立并启用全量 hard-fork digest 基线：209 个 HTML fixture × 5 个 exporter = 1045 条 entry，`failedFixtures=[]`，845 success / 200 lossy，degradation 分类已汇总；旧 fixture/intermediate 测试、canonical/intermediate 产物和更新脚本已删除，release pipeline 已切换到 hard-fork golden。历史 Markdown expected 仍保留为待后续清理的非活动材料 | 新 manifest 由 `tests/contract/hard-fork-full-manifest.test.ts` 锁定；旧 gate id、旧 golden 根和旧更新脚本均有 fail-closed 证据 |
-| subscript/superscript 证据 | 已补齐独立 fixture、五种 exporter Profile/golden、manifest entry 和 fail-closed capability contract；Node/JSDOM 各 11/11，exporter/capability contract 14/14 | 已满足 Story D 专项证据；仍需并入最终 capability/degradation 汇总 |
+| subscript/superscript 证据 | 已补齐独立 fixture、五种 exporter Profile/golden、manifest entry 和 fail-closed capability contract；Node/JSDOM 各 11/11，exporter/capability contract 14/14 | 已满足 Story D 专项证据；已并入最终 capability/degradation 汇总 |
 | JSDOM 全量回归 | 当前串行全量为 2260 通过、1 个 12,000 层深树 fixture 跳过、无失败；跳过原因是 JSDOM 自身无法构造该深度，不是生产行为失败 | 保留 skip 原因证据，并在最终 rebaseline 中明确深树 fixture 的后端能力边界 |
 
 ## 6. 完成判定
