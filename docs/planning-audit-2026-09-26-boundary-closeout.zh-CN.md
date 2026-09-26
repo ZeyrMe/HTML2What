@@ -79,7 +79,7 @@
 | RFC-5303；`stories-5303-*` | `superseded` | SemVer/Profile/handler backward-compatibility manifest 和 gate 不再属于硬分叉产品 | 由 RFC-6101 的 fail-closed 规则替代；保留历史证据 |
 | RFC-5304；`stories-5304-*` | `implemented` / `keep` | 发布治理本身仍是基础设施；不依赖旧兼容输出 | 继续用于新硬分叉 release check、pack smoke 和正常 rollback drill |
 | P6.1；RFC-6101；`stories-6101-*` | `in-progress` / `keep` | 公共边界已切换，但内部 legacy 编排、算法本体、最终 golden 和双后端基线仍未闭合 | RFC-6201 是唯一执行 RFC；6101 的 A/B/C 是历史边界证据，D 的内部零 legacy 目标已转交 |
-| RFC-6201；`stories-6201-*` | `in-progress` / `keep` | Story B 已完成；Story C/D 仍有 recover/normalize 算法、golden/rebaseline 和 JSDOM 9 项既有失败 | 按 A -> B -> C -> D 执行；B 已验收，继续 C -> D |
+| RFC-6201；`stories-6201-*` | `in-progress` / `keep` | Story B 已完成；Story C/D 仍有 recover/normalize 算法、golden/rebaseline；最新串行 JSDOM 已无失败，仅有 1 个深树 fixture skip | 按 A -> B -> C -> D 执行；B 已验收，继续 C -> D |
 | RFC-6301；`stories-6301-*` | `implemented` / `keep`（治理性） | 不产生代码；完成条件只包括状态矩阵、链接和交接快照同步 | 作为文档治理证据，不改变 RFC-6201 的代码状态 |
 
 因此，“未完成”分为三类，不能混写：`deferred/merge` 是等待新 contract 的历史设计，`superseded` 是明确废弃的兼容目标，`in-progress` 是当前执行线仍有可验证缺口；只有 `implemented` 且未被替代的条目才是现役完成项。
@@ -268,3 +268,7 @@ input adapter / SourceDocument
 2026-09-27 filter trailing-external-link 局部遍历收口：trailing external link list 子块的 heading/list/item-link 收集和 trailing sibling/ancestor 检查改为 root-scoped `childNodes`/`parentElement` 遍历，保留 `pageHost`/URL 基础设施、heading-next-sibling、LI 数量、external-host、link-text ratio、last-meaningful-block 和 diagnostics 语义。Node/JSDOM content-pattern/filter-pipeline 各 `46/46`，fixtures/intermediate golden `257/257`，typecheck、五项静态 lint 与 `release:check` 全部通过；提交 `7f4486d`，随后以 `4f93570` 修复 helper 的 TS7022 类型推断。本批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
 
 2026-09-27 filter related-posts 局部遍历收口：trailing related-posts 子块的 paragraph 内 link 收集改为 root-scoped `collectDescendantElements(p, isLinkWithHref)`，保留 last direct-child、HR/BR boundary、SECTION/DIV/ASIDE 分类、link-density、标点过滤和 diagnostics 语义。Node/JSDOM content-pattern/filter-pipeline 各 `51/51`，fixtures/intermediate golden `262/262`，typecheck、五项静态 lint 与 `release:check` 全部通过；提交 `9da0a70`。本批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
+
+2026-09-27 filter trailing-thin-section local-walk evidence：尾部瘦节子块的 SVG 后代收集、标题后代和内容元素判断改为 stage-local `childNodes` predicate，提交 `5d81e17`；独立 Node/JSDOM 定向 contract 各 `56/56`，fixtures/intermediate golden 各 `211/211`，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 通过。
+
+2026-09-27 filter trailing-thin-section cross-DOM correction：`isSvgElement` 改用 `localName.toLowerCase() === 'svg'`，提交 `a4e327a`；独立串行全量 Node `305/305` 文件、`2261/2261` 测试通过，JSDOM `305/305` 文件、`2260` 通过、1 个 12,000 层深树 fixture 跳过、无失败；release drill、typecheck、五项静态 lint 与 `release:check` 全部通过。Story C/D 与 P6.1 仍为 `in-progress`。

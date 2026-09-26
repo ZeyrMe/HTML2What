@@ -168,6 +168,10 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 2026-09-27 filter related-posts 局部遍历收口：trailing related-posts 子块的 paragraph 内 link 收集改为 root-scoped `collectDescendantElements(p, isLinkWithHref)`，保留 last direct-child、HR/BR boundary、SECTION/DIV/ASIDE 分类、link-density、标点过滤和 diagnostics 语义。Node/JSDOM content-pattern/filter-pipeline 各 `51/51`，fixtures/intermediate golden `262/262`，typecheck、五项静态 lint 与 `release:check` 全部通过；提交 `9da0a70`；Story C、RFC-6201 与 P6.1 仍为 `in-progress`。
 
+2026-09-27 filter trailing-thin-section 局部遍历收口：尾部瘦节子块的 SVG 后代收集、标题后代和内容元素判断改为 stage-local `childNodes` predicate，保留 totalWords gate、footnotes/HR 边界、25 词断点、15% 阈值和 diagnostics；提交 `5d81e17`。主 Agent 独立验收 Node/JSDOM 定向 contract 各 `56/56`，fixtures/intermediate golden 各 `211/211`，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 通过。
+
+2026-09-27 filter trailing-thin-section 跨 DOM 修正：独立 JSDOM 验收发现 SVG `tagName` 大小写差异，`isSvgElement` 改用 `localName.toLowerCase() === 'svg'` 并补 fail-closed 回归，提交 `a4e327a`。主 Agent 独立串行全量 Node `305/305` 文件、`2261/2261` 测试通过；JSDOM `305/305` 文件、`2260` 通过、`1` 个深树 fixture 跳过；release drill、typecheck、五项静态 lint 与 `release:check` 全部通过。Story C、RFC-6201 与 P6.1 仍为 `in-progress`。
+
 最新 cover-image helper 批次将 `removeCoverImage` 的后代图片收集、figure 祖先与 figcaption 后代判断改为 root-scoped `childNodes` 局部遍历；保留 querySelector 的 root exclusion、document order、首次匹配、captioned figure 保留和最高分辨率 URL 返回语义。`media-cover-image-local-walk` 与既有 media contract 在 Node/JSDOM 定向集合各 14/14；typecheck、五项 lint、`release:check` 与 release drill 通过。该批未重跑全量 Node/JSDOM，公共 contract 未改变，剩余项和 9 个既有 JSDOM pending 失败不变。
 
 最新 media dedup helper 批次将 `pickBestImage` 的 picture 祖先判断，以及 `deduplicateMediaImages` 的 figure/img/noscript/figure ancestor、相邻 lazy-load 图片和 lightbox sibling anchor 扫描改为 root-scoped `childNodes`/`parentNode` 局部遍历；保留 root exclusion、document order、`:scope > a[href]` 直子语义、figure grouping、noscript/figure 排除、adjacency、lightbox 去重和 resource registry。`media-deduplicate-local-walk` 与 media 相关 contract 在 Node/JSDOM 定向集合各 53/53；typecheck、五项 lint、`release:check` 与 release drill 通过。Pi 的相关全量范围为 1159/1160，唯一失败是预先存在的 LWN 日期断言；本批未新增失败，公共 contract 未改变。
@@ -199,7 +203,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 ## 5. 当前事实与未完成原因
 
-截至本批：独立全量 Node 回归为 **264 个测试文件 / 2096 个测试全部通过**；全量 JSDOM 为 **2086 通过、1 跳过、9 项既有失败**（属性大小写、sanitize unsafe-root、scoring threshold、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）。image caption normalize 定向 contract 在 Node/JSDOM 各 17/17；typecheck、五项静态 lint、`release:check` 与 release drill 通过。全量 JSDOM 的 9 个 pending 失败仍未解决，不能宣称双后端全绿。
+截至最新独立基线：Node 为 **305 个测试文件 / 2261 个测试全部通过**；JSDOM 为 **305 个测试文件、2260 通过、1 个深树 fixture 跳过、无失败**。本轮 trailing-thin-section 定向 contract 在 Node/JSDOM 各 56/56，fixtures/intermediate golden 各 211/211；release drill、typecheck、五项静态 lint、`release:check` 与 `git diff --check` 全部通过。较早批次记录的 9 项 JSDOM 失败已由后续批次消除或转为唯一明确的深树跳过，不再作为当前失败计数。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
@@ -209,7 +213,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 | normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor/heading collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal、heading title/nav processing、trailing-heading collection、URL resolution family（urls.ts root-scoped 子树遍历 + `<base href>` 显式 document 先序遍历）、SVG family（svg.ts 的 root/descendant/style/non-rendered ancestor 局部遍历）和 tables family（tables.ts 的 descendant/structural-cell 局部遍历）已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
 | legacy fixtures/intermediate golden | 已完成本批九个 token 相关 canonical fixture 重基线；其余历史 expected 仍不是验收基线 | 新 manifest、capability report、剩余 fixture 零漂移说明 |
 | subscript/superscript 证据 | 代码路径存在但 fixture/golden/report 未闭合 | 专项 fixture、行为矩阵、capability report |
-| JSDOM 全量回归 | 当前仍有 9 个既有 DOM/fixture contract 失败（属性大小写、空元素/空行、sanitize root、scoring、两条 fixture）；本批 obsolete-element contract 在 JSDOM 下单独通过 | 先修复既有跨 DOM contract，再宣称 Node/JSDOM 双环境全绿 |
+| JSDOM 全量回归 | 最新串行全量为 2260 通过、1 个 12,000 层深树 fixture 跳过、无失败；跳过原因是 JSDOM 自身无法构造该深度，不是生产行为失败 | 保留 skip 原因证据，并在最终 rebaseline 中明确深树 fixture 的后端能力边界 |
 
 ## 6. 完成判定
 
