@@ -636,13 +636,40 @@ class FootnoteHandler {
 	// is a strong enough signal that even a single footnote is detected. Handles CSS
 	// module hashes like "PostDetail__UQuRMa__footnotes".
 	private tryLabeledSection(element: Element, state: CollectState): void {
-		const containers = element.querySelectorAll('div, section, aside');
-		for (const container of Array.from(containers)) {
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting DIV/SECTION/ASIDE containers without selector-engine scans.
+		const containers: Element[] = [];
+		const visitContainers = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					const tag = child.tagName.toLowerCase();
+					if (tag === 'div' || tag === 'section' || tag === 'aside') {
+						containers.push(child);
+					}
+				}
+				visitContainers(child);
+			}
+		};
+		visitContainers(element);
+
+		// Local depth-first walk returning the first H1–H6 heading in document order.
+		const findHeading = (node: Node): Element | null => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					if (/^h[1-6]$/.test(child.tagName.toLowerCase())) return child;
+					const nested = findHeading(child);
+					if (nested) return nested;
+				}
+			}
+			return null;
+		};
+
+		for (const container of containers) {
 			const className = getClassName(container);
 			const id = container.id || '';
 			if (!/footnote/i.test(className) && !/footnote/i.test(id)) continue;
 
-			const heading = container.querySelector('h1, h2, h3, h4, h5, h6');
+			const heading = findHeading(container);
 			if (!heading || !FOOTNOTE_SECTION_RE.test(heading.textContent?.trim() || '')) continue;
 
 			// Definitions are either numbered paragraphs or an ordered list.
