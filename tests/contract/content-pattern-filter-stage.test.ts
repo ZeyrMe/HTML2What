@@ -559,6 +559,65 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(sink.snapshot().map((e) => e.reason)).not.toContain('section breadcrumb');
 	});
 
+	test('trailing related-posts block uses stage-local traversal, not selector scans', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove trailing "related posts" blocks');
+		const end = source.indexOf('// Remove trailing thin sections', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('mainContent.lastElementChild');
+		expect(body).toContain("['HR', 'BR']");
+		expect(body).toContain("['SECTION', 'DIV', 'ASIDE']");
+		expect(body).toContain('collectDescendantElements(p, isLinkWithHref)');
+		expect(body).toContain("reason: 'trailing related posts block'");
+	});
+
+	test('trailing related-posts block removes a link-dense paragraph section at the end', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<section><p><a href="/post/one">First related post</a> <a href="/cat/news">News</a></p><p><a href="/post/two">Second related post</a> <a href="/cat/meta">Meta</a></p></section></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('section')).toBeNull();
+		const events = sink.snapshot().filter((e) => e.reason === 'trailing related posts block');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('trailing related-posts block skips past trailing HR/BR boundaries', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<hr><br><div><p><a href="/post/one">First related post</a> <a href="/cat/news">News</a></p><p><a href="/post/two">Second related post</a> <a href="/cat/meta">Meta</a></p></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('div:not(#main)')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('trailing related posts block');
+	});
+
+	test('trailing related-posts block keeps paragraphs with punctuation outside links', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<aside><p><a href="/post/one">First related post</a> — highly recommended!</p><p><a href="/post/two">Second related post</a> <a href="/cat/meta">Meta</a></p></aside></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('aside')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('trailing related posts block');
+	});
+
+	test('trailing related-posts block keeps containers with non-paragraph children or low link density', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div><p><a href="/post/one">First related post</a> with plenty of ordinary prose words that dilute the link density well past the heuristic threshold.</p><p><a href="/post/two">Second related post</a> with plenty of ordinary prose words that dilute the link density too.</p></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('div:not(#main)')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('trailing related posts block');
+	});
+
 	test('disabled sink stays inert while removals still happen', () => {
 		const doc = parseDocument(
 			`<div id="main"><time>Mar 4th, 2026</time>${longProse}</div>`

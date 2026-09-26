@@ -955,6 +955,8 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// whose children are all short, link-dense paragraphs with no prose sentences.
 	// Pattern: <section>/<div>/<aside> containing only <p> elements where each
 	// paragraph is mostly links (article title + category tags, no prose).
+	// RFC-6201 Story C: stage-local root-scoped traversal — descendant link
+	// queries use the childNodes DFS helpers instead of selector scans.
 	let lastChild = mainContent.lastElementChild;
 	while (lastChild && ['HR', 'BR'].includes(lastChild.tagName)) {
 		lastChild = lastChild.previousElementSibling;
@@ -971,7 +973,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		if (paras.length >= 2 && !hasNonPara) {
 			const allLinkDense = paras.every(p => {
 				const text = (p.textContent?.trim() || '').replace(/\s+/g, ' ');
-				const links = p.querySelectorAll('a[href]');
+				const links = collectDescendantElements(p, isLinkWithHref);
 				if (links.length === 0) return false;
 				let linkTextLen = 0;
 				for (const link of links) linkTextLen += (link.textContent?.trim() || '').length;
