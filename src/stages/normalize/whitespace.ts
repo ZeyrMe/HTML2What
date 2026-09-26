@@ -1,4 +1,4 @@
-import { INLINE_ELEMENTS } from '../../constants';
+import { INLINE_ELEMENTS, BLOCK_LEVEL_ELEMENTS } from '../../constants';
 import { isElement, isTextNode, isSVGElement, getComputedStyle, logDebug } from '../../utils';
 
 /**
@@ -89,6 +89,25 @@ const TIGHT_INLINE = new Set(['sub', 'sup', 'code']);
 
 function isTightInline(node: Node): boolean {
 	return isElement(node) && TIGHT_INLINE.has(node.tagName.toLowerCase()) && !isFootnoteRef(node);
+}
+
+// RFC-6201 Story C — a child can participate in an inline separator only if it
+// lays out inline. Text nodes always do; elements do unless they belong to the
+// BLOCK_LEVEL_ELEMENTS semantic set, with computed display as the fallback for
+// styled/unknown elements. Block children (e.g. div > p + p) must never receive
+// an inline separator, while inline children inside a block parent (p > span +
+// span) still do — classification happens at the child boundary, not the
+// parent's.
+function isInlineBoundaryNode(node: Node): boolean {
+	if (isTextNode(node)) return true;
+	if (!isElement(node)) return false;
+	const tag = node.tagName.toLowerCase();
+	if (BLOCK_LEVEL_ELEMENTS.has(tag)) return false;
+	// Computed display is a fallback for styled/unknown elements; when styles
+	// are unavailable (e.g. linkedom), non-block tags are treated as inline.
+	const display = getComputedStyle(node)?.display;
+	if (!display) return true;
+	return !display.startsWith('block') && display !== 'flex' && display !== 'grid' && display !== 'list-item' && display !== 'table';
 }
 
 export function removeEmptyLines(element: Element, doc: Document, debug: boolean = false): void {
@@ -182,8 +201,11 @@ export function removeEmptyLines(element: Element, doc: Document, debug: boolean
 			removedCount += moveWhitespaceOutside(node, doc, 'trailing');
 		}
 
-		// Ensure there's a space between inline elements if needed
-		if (!isBlockElement) {
+		// Ensure there's a space between inline-adjacent children if needed.
+		// This runs for block parents too: inline/text children inside a block
+		// (p > span + span) still need separators — only pairs where either side
+		// is itself a block boundary are skipped.
+		{
 			const children = Array.from(node.childNodes);
 			for (let i = 0; i < children.length - 1; i++) {
 				const current = children[i];
@@ -192,6 +214,11 @@ export function removeEmptyLines(element: Element, doc: Document, debug: boolean
 
 				// Only add space between elements or between element and text
 				if (isElement(current) || isElement(next)) {
+					// A block child on either side terminates the inline run
+					if (!isInlineBoundaryNode(current) || !isInlineBoundaryNode(next)) {
+						continue;
+					}
+
 					// sub/sup/code never take an inserted separator
 					if (isTightInline(current) || isTightInline(next)) {
 						continue;
