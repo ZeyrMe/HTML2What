@@ -855,10 +855,18 @@ class FootnoteHandler {
 	// with any following unnumbered siblings folded into the same footnote.
 	private collectSectionParagraphs(container: Element, state: CollectState): boolean {
 		const paragraphs: Array<{num: number; el: Element}> = [];
-		container.querySelectorAll('p').forEach(p => {
-			const num = this.parseFootnoteNum(p);
-			if (num !== null) paragraphs.push({ num, el: p });
-		});
+		// Local depth-first walk over descendants (container excluded) in document order,
+		// collecting P elements without selector-engine scans.
+		const visitParagraphs = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child) && child.tagName.toLowerCase() === 'p') {
+					const num = this.parseFootnoteNum(child);
+					if (num !== null) paragraphs.push({ num, el: child });
+				}
+				visitParagraphs(child);
+			}
+		};
+		visitParagraphs(container);
 
 		if (paragraphs.length === 0) return false;
 
