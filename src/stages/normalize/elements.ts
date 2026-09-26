@@ -60,14 +60,20 @@ export function standardizeElements(
 	// moved to the unified `code.recover` handler, which runs in the recover
 	// stage via `src/stages/recover/code.ts`.
 
-	// Convert elements based on standardization rules
+	// Convert elements based on standardization rules. Rule discovery is a
+	// root-excluding local walk (childNodes DFS in document order) using
+	// `Element.matches`; the root element itself never matches, and selector
+	// evaluation errors (e.g. `:has()` in environments without support)
+	// keep the legacy skip-rule behavior. Matching elements are collected
+	// into a pre-order snapshot before any transform runs, so replacements
+	// do not disturb the walk.
 	ELEMENT_STANDARDIZATION_RULES.forEach(rule => {
 		const selectorKey = rule.selector.substring(0, 30);
 		stepSE(selectorKey, () => {
-			if (rule.fastCheck && !element.querySelector(rule.fastCheck)) return;
-			let elements: NodeListOf<Element>;
+			let elements: Element[];
 			try {
-				elements = element.querySelectorAll(rule.selector);
+				if (rule.fastCheck && !hasMatchingDescendant(element, rule.fastCheck)) return;
+				elements = collectMatchingDescendants(element, rule.selector);
 			} catch (e) {
 				// Some selectors use :has() which isn't supported by jsdom/nwsapi.
 				// Skip the rule gracefully in those environments.
@@ -99,4 +105,44 @@ export function standardizeElements(
 	// must not re-own any table algorithm.
 
 	logDebug(debug, 'Converted embedded elements:', processedCount);
+}
+
+/**
+ * Pre-order (document order) DFS over a node's descendants, excluding the
+ * node itself. Yields descendant elements only; text/comment nodes are
+ * traversed trivially (no element children to consider).
+ */
+function* walkDescendantElements(node: Node): Generator<Element> {
+	for (const child of Array.from(node.childNodes)) {
+		if (child.nodeType === /* Node.ELEMENT_NODE */ 1) {
+			const el = child as Element;
+			yield el;
+			yield* walkDescendantElements(el);
+		}
+	}
+}
+
+/**
+ * Root-excluding existence check: whether any descendant of `root` matches
+ * `selector`. Selector evaluation errors propagate to the caller so the
+ * rule loop can keep its skip-rule behavior.
+ */
+function hasMatchingDescendant(root: Element, selector: string): boolean {
+	for (const el of walkDescendantElements(root)) {
+		if (el.matches(selector)) return true;
+	}
+	return false;
+}
+
+/**
+ * Root-excluding snapshot of all descendants of `root` matching `selector`,
+ * collected in document order before any transform runs. Selector
+ * evaluation errors propagate to the caller.
+ */
+function collectMatchingDescendants(root: Element, selector: string): Element[] {
+	const matched: Element[] = [];
+	for (const el of walkDescendantElements(root)) {
+		if (el.matches(selector)) matched.push(el);
+	}
+	return matched;
 }
