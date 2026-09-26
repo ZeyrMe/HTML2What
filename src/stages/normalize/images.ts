@@ -106,8 +106,29 @@ export const imageRules = [
 			const figure = doc.createElement('figure');
 			const img = doc.createElement('img');
 
-			// Find the original image element
-			const originalImg = el.querySelector('img');
+			// Find the original image element / caption element via a local
+			// childNodes DFS in document order (matching the old global query
+			// API semantics without the global DOM query API).
+			const found: { img: Element | null; figcaption: Element | null } = {
+				img: null,
+				figcaption: null
+			};
+			const collect = (nodes: NodeListOf<ChildNode>): void => {
+				for (let i = 0; i < nodes.length; i++) {
+					const node = nodes[i];
+					if (!node || !isElement(node)) continue;
+					const tag = node.tagName.toLowerCase();
+					if (tag === 'img' && !found.img) {
+						found.img = node;
+					} else if (tag === 'figcaption' && !found.figcaption) {
+						found.figcaption = node;
+					}
+					collect(node.childNodes);
+				}
+			};
+			collect(el.childNodes);
+
+			const originalImg = found.img;
 			if (!originalImg) {
 				// If no img inside, return an empty figure or maybe just the original element?
 				// Returning empty figure for now, as it represents a failed conversion.
@@ -146,14 +167,31 @@ export const imageRules = [
 			figure.appendChild(img);
 
 			// Find and add caption
-			const figcaptionEl = el.querySelector('figcaption');
+			const figcaptionEl = found.figcaption;
 			if (figcaptionEl) {
 				// Extract text content, potentially from nested elements like <p>
 				const captionText = figcaptionEl.textContent?.trim();
 				if (captionText && captionText.length > 5) { // Basic check for meaningful caption
 					const figcaption = doc.createElement('figcaption');
 					// Try to get cleaner text from specific inner element if possible
-					const richTextP = figcaptionEl.querySelector('.rich-text p');
+					// Local descendant traversal equivalent to `.rich-text p`:
+					// first descendant `p` (document order) whose ancestor chain up to
+					// (and including) the figcaption scope element carries the
+					// `rich-text` class token.
+					let richTextP: Element | null = null;
+					for (const desc of collectDescendants(figcaptionEl)) {
+						if (desc.tagName.toLowerCase() !== 'p') continue;
+						let ancestor: Element | null = desc.parentElement;
+						while (ancestor) {
+							if (ancestor.classList.contains('rich-text')) {
+								richTextP = desc;
+								break;
+							}
+							if (ancestor === figcaptionEl) break;
+							ancestor = ancestor.parentElement;
+						}
+						if (richTextP) break;
+					}
 					if (richTextP) {
 						transferContent(richTextP, figcaption);
 					} else {
