@@ -47,8 +47,8 @@ function collectImgSvgElements(root: Document | Element): Element[] {
 	const found: Element[] = [];
 	const visit = (node: Node): void => {
 		if (node.nodeType === 1) {
-			const tag = (node as Element).tagName;
-			if (tag === 'IMG' || tag === 'SVG') found.push(node as Element);
+			const tag = (node as Element).tagName.toLowerCase();
+			if (tag === 'img' || tag === 'svg') found.push(node as Element);
 		}
 		for (const child of Array.from(node.childNodes)) visit(child);
 	};
@@ -61,7 +61,7 @@ function collectImgSvgElements(root: Document | Element): Element[] {
 function hasElementAncestor(element: Element, tagName: string): boolean {
 	let parent = element.parentElement;
 	while (parent) {
-		if (parent.tagName === tagName) return true;
+		if (parent.tagName.toLowerCase() === tagName.toLowerCase()) return true;
 		parent = parent.parentElement;
 	}
 	return false;
@@ -165,13 +165,13 @@ export function removeSmallImages(doc: Document, smallImages: Set<string>, debug
 	// Static, document-order local snapshot; removal order preserved
 	// (all img candidates first, then svg).
 	const snapshot = collectImgSvgElements(doc);
-	(['IMG', 'SVG'] as const).forEach(tag => {
+	(['img', 'svg'] as const).forEach(tag => {
 		for (const element of snapshot) {
-			if (element.tagName !== tag) continue;
+			if (element.tagName.toLowerCase() !== tag) continue;
 			// Remove images with no source information at all (broken/empty images)
 			// or unresolvable base64 placeholder images (e.g. lazy-loaded images
 			// where JS never ran to inject the real URL)
-			if (tag === 'IMG') {
+			if (tag === 'img') {
 				const src = element.getAttribute('src') || '';
 				const hasAltSrc =
 					element.getAttribute('srcset') ||
@@ -187,7 +187,7 @@ export function removeSmallImages(doc: Document, smallImages: Set<string>, debug
 				// Base64 placeholder with no alternative source — unresolvable.
 				// Skip images inside <picture>; the picture transform will
 				// resolve them from <source> srcsets.
-				if (!hasAltSrc && !hasElementAncestor(element, 'PICTURE') && isBase64Placeholder(src)) {
+				if (!hasAltSrc && !hasElementAncestor(element, 'picture') && isBase64Placeholder(src)) {
 					element.remove();
 					removedCount++;
 					continue;

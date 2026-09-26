@@ -32,6 +32,13 @@ describe('RFC-6201 — small-images local-walk contract', () => {
 		expect(doc.querySelectorAll('img')).toHaveLength(1);
 	});
 
+	test('cross-DOM tag matching is case-insensitive on tagName', () => {
+		// JSDOM reports lower-case tagName while other DOMs may report upper-case;
+		// all comparisons must go through toLowerCase().
+		expect(source).toMatch(/tagName\.toLowerCase\(\)\s*(?:===|!==)\s*'(?:img|svg|picture)'/);
+		expect(source).not.toMatch(/tagName\s*(?:===|!==)\s*'(?:IMG|SVG|PICTURE)'/);
+	});
+
 	test('removeSmallImages still removes unresolved base64 placeholders outside picture', () => {
 		const doc = parseDocument(
 			'<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">',
