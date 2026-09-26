@@ -36,7 +36,7 @@ import { createStreamingSsrPass } from '../core/input/prepare/streaming-ssr';
 import { normalizeAttributeCasing } from '../core/input/prepare/attribute-casing';
 import { type MobileStyleChange } from '../core/input/prepare/mobile-styles';
 import { cloneDocument } from '../dom/clone-document';
-import { DefuddleCloneError, DefuddleInputError } from './errors';
+import { WorkingDocumentCloneError, ReadInputError } from './errors';
 
 /** Pipeline defaults merged once at the context-creating entry (RFC-2101 Story C). */
 const DEFAULT_PARSE_OPTIONS: ExtractionOptions = {
@@ -86,7 +86,7 @@ export class ExtractionSession {
 			url: normalizeExplicitUrl(options.url)
 		});
 		if (!contextResult.ok) {
-			throw new DefuddleInputError(contextResult.error);
+			throw new ReadInputError(contextResult.error);
 		}
 
 		this.doc = doc;
@@ -123,7 +123,7 @@ export class ExtractionSession {
 		const cloneResult = cloneDocument(this.sourceDoc);
 		const entryCloneMs = doProfile ? Math.round(performance.now() - entryCloneStart) : 0;
 		if (!cloneResult.ok) {
-			throw new DefuddleCloneError(cloneResult.error);
+			throw new WorkingDocumentCloneError(cloneResult.error);
 		}
 		this.doc = cloneResult.document;
 		this._entryCloneMs = entryCloneMs;

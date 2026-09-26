@@ -214,7 +214,8 @@ function projectCanonicalStageToExtraction(
 /**
  * Create the production extraction runtime for one request. The session (and
  * its processing context) is created once; invalid input throws
- * `DefuddleInputError` exactly as the historical facade constructor did.
+ * `ReadInputError` (engine-internal structured input error; the pre-fork
+ * `Defuddle*` classes were renamed by the RFC-6201 Story C/D closeout).
  */
 export function createApplicationExtraction(request: ExtractionRequest<Document>): ApplicationExtraction {
 	// URL precedence: an explicitly provided `request.url` overrides
