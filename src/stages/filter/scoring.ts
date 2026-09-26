@@ -144,8 +144,16 @@ export function scoreAndRemove(doc: Document, debug: boolean = false, sink?: Rem
 	// Track all elements to be removed
 	const elementsToRemove = new Map<Element, number>();
 
-	// Get all block elements
-	const blockElements = Array.from(doc.querySelectorAll(BLOCK_ELEMENTS_SELECTOR));
+	// Collect block elements via a module-private root-excluding childNodes DFS
+	// (document order preserved, snapshot taken before any mutation). Element
+	// membership still uses the BLOCK_ELEMENTS_SELECTOR Element.matches definition.
+	const blockElements: Element[] = [];
+	visitDescendants(doc, (el) => {
+		if (el.matches(BLOCK_ELEMENTS_SELECTOR)) {
+			blockElements.push(el);
+		}
+		return true;
+	});
 
 	// Process each block element
 	blockElements.forEach(element => {
@@ -160,12 +168,13 @@ export function scoreAndRemove(doc: Document, debug: boolean = false, sink?: Rem
 		}
 
 		// Skip elements inside code blocks — they are code structure, not page navigation
-		if (element.closest('pre')) {
+		// (local self/ancestor parent walk)
+		if (closestWhere(element, (el) => el.tagName === 'PRE')) {
 			return;
 		}
 
 		// Skip elements inside defuddle extractor output
-		if (element.closest('[data-defuddle]')) {
+		if (closestWhere(element, (el) => el.hasAttribute('data-defuddle'))) {
 			return;
 		}
 
@@ -175,7 +184,8 @@ export function scoreAndRemove(doc: Document, debug: boolean = false, sink?: Rem
 		// navigation tables are still removed. Common-word navigation indicators such
 		// as "header" otherwise strip legitimate cells (e.g. cppreference's
 		// "Defined in header <cstddef>" declaration rows, #284).
-		if (element.closest('td, th')) {
+		// (local self/ancestor parent walk)
+		if (closestWhere(element, (el) => el.tagName === 'TD' || el.tagName === 'TH')) {
 			return;
 		}
 
@@ -226,6 +236,21 @@ function visitDescendants(node: Node, visit: (el: Element) => boolean): boolean 
 		}
 	}
 	return true;
+}
+
+/**
+ * Local self/ancestor walk replacing `Element.closest`: tests `start` itself,
+ * then each ancestor via parentElement, without a document-level query.
+ */
+function closestWhere(start: Element, predicate: (el: Element) => boolean): Element | null {
+	let node: Element | null = start;
+	while (node) {
+		if (predicate(node)) {
+			return node;
+		}
+		node = node.parentElement;
+	}
+	return null;
 }
 
 function hasDescendant(root: Element, predicate: (el: Element) => boolean): boolean {
@@ -394,14 +419,20 @@ function isLikelyContent(element: Element): boolean {
  * Returns a negative score if the element is likely not content, a positive score if it is.
  */
 function scoreNonContentBlock(element: Element): number {
-	// Skip footnote list elements and their descendants
-	try {
-		if (element.matches(FOOTNOTE_LIST_SELECTORS) ||
-			element.querySelector(FOOTNOTE_LIST_SELECTORS) ||
-			element.closest(FOOTNOTE_LIST_SELECTORS)) {
-			return 0;
+	// Skip footnote list elements and their descendants (local matches +
+	// descendant DFS + parent walk — no closest/querySelector document queries)
+	const isFootnoteList = (el: Element): boolean => {
+		try {
+			return el.matches(FOOTNOTE_LIST_SELECTORS);
+		} catch {
+			return false;
 		}
-	} catch (e) {}
+	};
+	if (isFootnoteList(element) ||
+		hasDescendant(element, isFootnoteList) ||
+		closestWhere(element, isFootnoteList) !== null) {
+		return 0;
+	}
 
 	let score = 0;
 
