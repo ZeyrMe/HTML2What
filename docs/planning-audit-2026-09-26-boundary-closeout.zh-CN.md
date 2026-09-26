@@ -200,3 +200,5 @@ input adapter / SourceDocument
 2026-09-26 `normalize` backref removal 局部遍历已完成：`removeBackrefs` 的后代 anchor 收集改为 root-excluding、document-order `childNodes` DFS 快照，既有 backref 分类、sup/anchor 删除与文本裁剪语义保持。新增 `tests/contract/remove-backrefs-local-walk.test.ts`；Node/JSDOM 脚注定向集合 46/46，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `69c0621`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
 2026-09-26 `normalize` generic footnote matching 局部遍历已完成：`findMatchingFootnoteElements` 的 LI/P/DIV 候选收集改为 root-excluding、document-order `childNodes` DFS，既有 fragment/id、child-anchor、去重和顺序语义保持。新增 `tests/contract/matching-footnote-elements-local-walk.test.ts`；Node/JSDOM 脚注定向集合 48/48，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `926e7e2`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
+2026-09-26 `normalize` child-anchor-id 局部遍历已完成：`getChildAnchorId` 的首个后代 anchor 收集改为 root-excluding、document-order `childNodes` DFS，既有 id/name 优先级、小写化和空值语义保持。新增 `tests/contract/child-anchor-id-local-walk.test.ts`；Node/JSDOM 脚注定向集合 50/50，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `88ffccb`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
