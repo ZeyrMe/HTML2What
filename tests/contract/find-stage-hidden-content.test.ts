@@ -90,6 +90,18 @@ describe('RFC-6201 find-stage hidden-content strategy', () => {
 		expect(findLargestHiddenContentSelector(doc)).toBe('body > section#gated');
 	});
 
+	test('nested hidden candidates are collected and tie-first follows document order', () => {
+		const doc = parseDocument(
+			`<!doctype html><html><body>
+			<div class="hidden" id="outer">${words(10)}<div class="hidden" id="inner">${words(10)}</div></div>
+		</body></html>`,
+			PAGE_URL
+		);
+		// Outer precedes inner in document order; strict-greater comparison keeps
+		// the first-encountered candidate on ties.
+		expect(findLargestHiddenContentSelector(doc)).toBe('body > div#outer');
+	});
+
 	test('returns undefined when there are no hidden candidates', () => {
 		const doc = parseDocument(
 			`<!doctype html><html><body><p>${words(50)}</p></body></html>`,
@@ -144,5 +156,15 @@ describe('RFC-6201 hidden-content strategy migration locks (source)', () => {
 		}
 		// No host globals: the document is always the injected parameter.
 		expect(moduleSource).not.toMatch(/\bwindow\.|\bdocument\./);
+	});
+
+	test('candidate scan is an explicit body-scoped childNodes DFS, not querySelectorAll', () => {
+		const moduleSource = src(modulePath);
+		// Story C fail-closed contract: no delegated selector-engine traversal.
+		expect(moduleSource).not.toContain('querySelectorAll');
+		expect(moduleSource).toMatch(/childNodes/);
+		expect(moduleSource).toMatch(/\.matches\(selector\)/);
+		// Root-excluding: the body itself is never a candidate.
+		expect(moduleSource).not.toMatch(/body\.matches|root\.matches/);
 	});
 });
