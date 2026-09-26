@@ -1185,11 +1185,35 @@ class FootnoteHandler {
 	// Extract the footnote id and content element from a generic <li>/<div role=listitem>.
 	// Handles Science .citations, Arxiv bib.bib*, fn:*, fn*, Nature data-counter, MediaWiki cite_note.
 	private extractListItemIdAndContent(li: Element): { id: string; content: Element } {
-		const citationsDiv = li.querySelector('.citations');
+		// Local depth-first walk over descendants (li excluded) in document order,
+		// returning the first element with class "citations", without selector-engine scans.
+		const findCitationsDiv = (node: Node): Element | null => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					if (child.classList?.contains('citations')) return child;
+					const nested = findCitationsDiv(child);
+					if (nested) return nested;
+				}
+			}
+			return null;
+		};
+		const citationsDiv = findCitationsDiv(li);
 		if (citationsDiv?.id?.toLowerCase().startsWith('r')) {
+			// Local depth-first walk over descendants (citationsDiv excluded) in
+			// document order, returning the first element with class "citation-content".
+			const findCitationContent = (node: Node): Element | null => {
+				for (const child of Array.from(node.childNodes)) {
+					if (isElement(child)) {
+						if (child.classList?.contains('citation-content')) return child;
+						const nested = findCitationContent(child);
+						if (nested) return nested;
+					}
+				}
+				return null;
+			};
 			return {
 				id: citationsDiv.id.toLowerCase(),
-				content: citationsDiv.querySelector('.citation-content') || citationsDiv,
+				content: findCitationContent(citationsDiv) || citationsDiv,
 			};
 		}
 
