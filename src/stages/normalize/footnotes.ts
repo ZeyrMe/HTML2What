@@ -1164,7 +1164,20 @@ class FootnoteHandler {
 	}
 
 	getChildAnchorId(el: Element): string {
-		const anchor = el.querySelector('a[id], a[name]');
+		// Local depth-first walk over descendants (el excluded) in document order,
+		// returning the first anchor that has an id or name. No selector-engine scans.
+		const findAnchor = (node: Node): Element | null => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					const isAnchor = child.tagName.toLowerCase() === 'a';
+					if (isAnchor && (child.id || child.getAttribute('name'))) return child;
+					const nested = findAnchor(child);
+					if (nested) return nested;
+				}
+			}
+			return null;
+		};
+		const anchor = findAnchor(el);
 		if (!anchor) return '';
 		return (anchor.id || anchor.getAttribute('name') || '').toLowerCase();
 	}
