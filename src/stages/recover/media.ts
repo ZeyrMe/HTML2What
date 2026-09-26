@@ -33,17 +33,19 @@
  * Fail-closed: the handler is total and never throws; unrecoverable
  * candidates are kept in place, marked `fallback` and protected verbatim.
  *
- * RFC-6201 incremental batch: the legacy media standardization branches
- * (adding `controls` to `video:not([controls])` and converting
- * `lite-youtube` to an equivalent embed iframe) moved verbatim from the
- * normalize stage (`src/stages/normalize/elements.ts`) into this media
- * family pass, as the private helper `recoverLegacyMediaElements` below.
- * Both rules are media-family concerns, so they belong to the media
- * recover boundary. Behavior is unchanged: a `lite-youtube` without a
- * `videoid` is kept as-is, the iframe keeps the original attribute
- * defaults (width 560, height 315, `https://www.youtube.com/embed/{id}`
- * src, `videotitle`/default title, frameBorder 0, the standard `allow`
- * list and `allowfullscreen`). Both rules are naturally idempotent.
+ * Media-family element standardization: the canonical recover-stage
+ * rules for media playback elements run here as the private helper
+ * `standardizeMediaElements` below:
+ *
+ * - `video:not([controls])` gets `controls` added, so recovered video
+ *   sources stay playable in exported output;
+ * - `lite-youtube` is converted to the equivalent embed iframe.
+ *
+ * A `lite-youtube` without a `videoid` is kept as-is; the iframe keeps
+ * the standard attribute defaults (width 560, height 315,
+ * `https://www.youtube.com/embed/{id}` src, `videotitle`/default title,
+ * frameBorder 0, the standard `allow` list and `allowfullscreen`).
+ * Both rules are naturally idempotent.
  */
 
 import type { ResourceInput } from '../../profile/resources';
@@ -153,25 +155,22 @@ function collectDescendantElements(
 }
 
 /**
- * RFC-6201 batch — legacy media element standardization, migrated
- * verbatim from the normalize stage (`standardizeElements`):
+ * Media-family element standardization (canonical media recover rules):
  *
  * - Add `controls` to `<video>` elements that lack it.
  * - Convert `<lite-youtube videoid="…">` to the equivalent embed iframe
  *   (default 560x315 player). Elements without a `videoid` are kept.
  *
- * Runs after the `media.recover` candidate loop (the historical order:
- * the legacy branches used to run in the later normalize stage). Returns
- * the number of converted elements for the pass `processedCount`.
- * Naturally idempotent: after one pass nothing matches again.
+ * Runs after the `media.recover` candidate loop. Returns the number of
+ * converted elements for the pass `processedCount`. Naturally idempotent:
+ * after one pass nothing matches again.
  */
-function recoverLegacyMediaElements(root: Element, doc: Document): number {
+function standardizeMediaElements(root: Element, doc: Document): number {
 	let processedCount = 0;
 
-	// Add controls to video elements that don't have them. Local recursion
-	// replaces the legacy `querySelectorAll('video:not([controls])')` scan;
-	// the walk is a snapshot collected before any mutation, and matching
-	// elements are visited in document order as before.
+	// Add controls to video elements that don't have them. Root-scoped
+	// recursion collects the snapshot before any mutation, and matching
+	// elements are visited in document order.
 	const videos: Element[] = [];
 	collectDescendantElements(
 		root,
@@ -183,9 +182,9 @@ function recoverLegacyMediaElements(root: Element, doc: Document): number {
 		processedCount++;
 	}
 
-	// Convert lite-youtube elements. Same local-recursion snapshot as above,
-	// replacing `querySelectorAll('lite-youtube')` (which is case-insensitive
-	// for HTML elements, matched here via the lowercased tag name).
+	// Convert lite-youtube elements. Same root-scoped recursion snapshot as
+	// above (HTML tag names matched case-insensitively via the lowercased
+	// tag name).
 	const liteYoutubeElements: Element[] = [];
 	collectDescendantElements(
 		root,
@@ -223,8 +222,8 @@ function recoverLegacyMediaElements(root: Element, doc: Document): number {
  *    the standalone-fallback promotion path);
  * 3. collect the recovered primary resources from the handler's marker
  *    attributes as `ResourceInput` values for the resource registry;
- * 4. run the RFC-6201 legacy media element standardization (video
- *    `controls`, `lite-youtube` → iframe) after the candidate loop.
+ * 4. run the media element standardization (video `controls`,
+ *    `lite-youtube` → iframe) after the candidate loop.
  *
  * Mutations happen in place on the working clone; nothing is returned
  * except counters and the resource bridge for profiling/debug.
@@ -269,11 +268,10 @@ export function recoverMediaFamily(
 		if (result.changed) handlerCount++;
 	}
 
-	// RFC-6201 batch: the legacy media standardization branches (video
-	// `controls`, `lite-youtube` → iframe) run in the same media family
-	// pass, after the handler candidate loop (see
-	// recoverLegacyMediaElements).
-	const legacyCount = recoverLegacyMediaElements(root, doc);
+	// Media-family element standardization (video `controls`,
+	// `lite-youtube` → iframe) runs in the same media recover pass, after
+	// the handler candidate loop (see `standardizeMediaElements`).
+	const standardizedCount = standardizeMediaElements(root, doc);
 
 	// Engine-internal resource-registry bridge: the handler records the
 	// selected primary resource on marker attributes; collect them as
@@ -308,7 +306,7 @@ export function recoverMediaFamily(
 		});
 	}
 
-	return { processedCount: handlerCount + legacyCount, resourceInputs };
+	return { processedCount: handlerCount + standardizedCount, resourceInputs };
 }
 
 /**

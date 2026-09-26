@@ -6,7 +6,7 @@ import { parseDocument } from '../helpers';
 
 const srcRoot = join(__dirname, '../../src');
 
-describe('RFC-6201 media family — legacy media element switch', () => {
+describe('media recover stage — video controls and lite-youtube standardization', () => {
 	test('adds controls to video elements without them', () => {
 		const document = parseDocument(
 			'<div id="root"><video src="https://example.test/a.mp4"></video></div>'
@@ -88,7 +88,8 @@ describe('RFC-6201 media family — legacy media element switch', () => {
 		expect(elementsSource).not.toContain('video:not([controls])');
 		const mediaSource = readFileSync(join(srcRoot, 'stages/recover/media.ts'), 'utf8');
 		expect(mediaSource).toContain("'lite-youtube'");
-		expect(mediaSource).toContain("'video:not([controls])'");
+		expect(mediaSource).toContain('standardizeMediaElements');
+		expect(mediaSource).toContain("el.hasAttribute('controls')");
 	});
 
 	test('the existing media recover handler behavior is unchanged (healthy src untouched)', () => {
