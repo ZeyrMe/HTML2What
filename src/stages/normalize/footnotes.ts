@@ -157,6 +157,16 @@ class FootnoteHandler {
 		refs: string[]
 	): HTMLLIElement {
 		const doc = typeof content === 'string' ? this.doc : content.ownerDocument;
+		const isElement = (node: Node): node is Element => node.nodeType === 1;
+		const hasDescendantImgOrBr = (el: Element): boolean => {
+			for (const child of Array.from(el.childNodes)) {
+				if (!isElement(child)) continue;
+				const tag = child.tagName.toLowerCase();
+				if (tag === 'img' || tag === 'br') return true;
+				if (hasDescendantImgOrBr(child)) return true;
+			}
+			return false;
+		};
 		const newItem = doc.createElement('li');
 		newItem.className = 'footnote';
 		newItem.id = `fn:${footnoteNumber}`;
@@ -187,7 +197,7 @@ class FootnoteHandler {
 				children.forEach(child => {
 					if (this.isBackrefLink(child)) return;
 					if (child.tagName.toLowerCase() === 'p') {
-						if (!child.textContent?.trim() && !child.querySelector('img, br')) return;
+						if (!child.textContent?.trim() && !hasDescendantImgOrBr(child)) return;
 						const newP = doc.createElement('p');
 						transferContent(child, newP);
 						this.removeBackrefs(newP);
@@ -201,7 +211,37 @@ class FootnoteHandler {
 			}
 		}
 
-		const lastParagraph = newItem.querySelector('p:last-of-type') || newItem;
+		// Replicates the old `p:last-of-type` query: the first element, in
+		// document order, that is a `p` and the last `p` among its parent's
+		// element children. Scope stays within newItem.
+		const elementChildren = (el: Element): Element[] => {
+			const out: Element[] = [];
+			el.childNodes.forEach(node => {
+				if (node.nodeType === 1) out.push(node as Element);
+			});
+			return out;
+		};
+		const isLastOfTypeP = (el: Element): boolean => {
+			if (el.tagName.toLowerCase() !== 'p') return false;
+			const parent = el.parentElement;
+			if (!parent) return true;
+			const siblings = elementChildren(parent);
+			for (let i = siblings.length - 1; i >= 0; i--) {
+			const sibling = siblings[i];
+				if (sibling && sibling.tagName.toLowerCase() === 'p') return sibling === el;
+			}
+			return false;
+		};
+		const findFirstLastOfTypeP = (root: Element): Element | null => {
+			for (const child of elementChildren(root)) {
+				if (isLastOfTypeP(child)) return child;
+				const found = findFirstLastOfTypeP(child);
+				if (found) return found;
+			}
+			return null;
+		};
+
+		const lastParagraph = findFirstLastOfTypeP(newItem) || newItem;
 		refs.forEach((refId, index) => {
 			const backlink = doc.createElement('a');
 			backlink.href = `#${refId}`;
