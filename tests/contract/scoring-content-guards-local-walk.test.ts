@@ -6,6 +6,28 @@ import { parseDocument } from '../helpers';
 const sourcePath = 'src/stages/filter/scoring.ts';
 
 describe('RFC-6201 Story C - scoring content guards local walk', () => {
+	test('fail-closed: candidate collection and ancestor guards use local traversal', () => {
+		const source = readFileSync(sourcePath, 'utf8');
+		const start = source.indexOf('export function scoreAndRemove');
+		const end = source.indexOf('/**\n * Depth-first walk over a node\'s descendant elements', start);
+		const footnoteStart = source.indexOf('function scoreNonContentBlock');
+		const footnoteEnd = source.indexOf('let score = 0;', footnoteStart);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		expect(footnoteStart).toBeGreaterThan(-1);
+		expect(footnoteEnd).toBeGreaterThan(footnoteStart);
+		const candidateBody = source.slice(start, end);
+		const footnoteBody = source.slice(footnoteStart, footnoteEnd);
+		expect(candidateBody).not.toMatch(/querySelector(?:All)?\(/);
+		expect(candidateBody).not.toContain('.closest(');
+		expect(candidateBody).toContain('visitDescendants');
+		expect(candidateBody).toContain('closestWhere');
+		expect(footnoteBody).not.toMatch(/querySelector(?:All)?\(/);
+		expect(footnoteBody).not.toContain('.closest(');
+		expect(footnoteBody).toContain('hasDescendant');
+		expect(footnoteBody).toContain('closestWhere');
+	});
+
 	test('fail-closed: likely-content descendant guards avoid selector-engine scans', () => {
 		const source = readFileSync(sourcePath, 'utf8');
 		const helperStart = source.indexOf('function visitDescendants');
