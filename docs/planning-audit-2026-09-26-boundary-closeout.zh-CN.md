@@ -28,7 +28,7 @@
 - normalize tables family（`src/stages/normalize/tables.ts`）已将 table/cell/media/structure 扫描改为显式 root-scoped 局部遍历，保留 root exclusion、document order、nested-table 隔离、remove-before-unwrap、processedCount 和幂等语义；`standardize-tables-normalize-stage.test.ts` 与 `unwrap-layout-tables-normalize-stage.test.ts` 在 Node/JSDOM 独立验收 25/25。
 - normalize heading family（`src/stages/normalize/headings.ts`）已将 heading title、nav descendant、clone descendant 扫描改为显式 root-scoped preorder 局部遍历；root exclusion、document order、title/permalink text subtraction、navigation text fallback 和序列化行为由 heading contracts 锁定，Node/JSDOM 定向集合 59/59。
 - normalize special-links family（`src/stages/normalize/links.ts`）已将 hash-link 子树 heading 检查改为 root-excluding 局部遍历；只在 href 为 `#…` 且严格后代含 h1-h6 时解包，由 Node/JSDOM 15/15 contract 锁定。
-- 本轮 Node 全量回归为 `264 个测试文件 / 2081 个测试`；JSDOM 全量仍有同一组 9 个既有失败；release-drill 集成测试 6/6、`release:check`、typecheck 与静态 lint 全部通过。
+- 顺序全量回归（2026-09-26）为 Node `304 个测试文件 / 2198 个测试` 全部通过；JSDOM `303 个测试文件通过、2196 个测试通过、1 个跳过、1 个失败`，唯一失败是 table-layout fixture 的跨后端 whitespace 输出漂移；release-drill 单独运行 `6/6`、`release:check`、typecheck 与静态 lint 全部通过。
 - 2026-09-26 最新 callout recover 保护祖先局部遍历批次：`callout-recover-local-walk` 与 `callout-handler` 定向测试在 Node/JSDOM 各 14/14 通过；随后 Node 全量 2081/2081 通过。JSDOM 全量 9 项失败仍待独立修复。
 - 2026-09-26 隐藏元素 filter 批次：`removeHiddenElements` 已替换全树 `querySelectorAll('*')` 加逐元素后代查询，改为显式栈一次先序收集、逆序 MathML 子树标记和延迟批量删除；隐藏过滤/small-images/find-hidden-content 定向 contract Node 30/30 通过，JSDOM 29 通过并跳过 1 项 JSDOM 自身无法构造的 12,000 层深树 fixture。独立全量 Node 为 264 个测试文件/2085 个测试全通过；全量 JSDOM 为 2075 通过、1 跳过、同一组 9 项既有失败，没有新增失败。全量 release-drill 6/6、typecheck 与五项静态 lint 通过。RFC-6201 Story C 仍为 `in-progress`。
 - 2026-09-26 code recover selector 收口：`recoverCodeFamily` 已移除剩余 `closest` 与 `pre.querySelector('code')`，用局部祖先遍历和首个后代 `<code>` 先序遍历替代，并显式保留 strict-parent、detached-root skip 及模板保护语义。定向 code/recover tests Node/JSDOM 16/16；独立全量 Node 264 个测试文件/2087 个测试全通过；JSDOM 全量 2077 通过、1 跳过，仍是既有同一组 9 项失败。release-drill 6/6、typecheck、五项静态 lint、release:check 通过。
@@ -40,7 +40,7 @@
 - 2026-09-26 normalize image candidate helper 局部遍历：`containsImage`/`findMainImage` 的后代扫描改为共享 `childNodes` DFS/tag-set 筛选，保留 root 自身识别、picture → img → video → source → fallback 优先级、占位图过滤、空 alt 规则和 document order；`findCaption` 与其他 image rules 未改。`image-normalize-stage` contract Node/JSDOM 各 16/16；typecheck、五项 lint、`release:check` 与 release drill 通过；全量 Node 264/2095 通过。JSDOM 全量为 2085 通过、1 跳过、同一组 9 项既有失败，没有新增失败。Story C/D、RFC-6201 与 P6.1 均仍为 `in-progress`。
 - 2026-09-26 normalize image caption helper 局部遍历：`findCaption` 的 figcaption、caption class/attribute、alt fallback、sibling caption 与文本节点扫描改为 root-scoped `childNodes` DFS，保留 root exclusion、document order、image self-skip、caption 去重和 fallback 优先级；新增 `image-normalize-stage` fail-closed contract。Node/JSDOM 定向测试各 17/17；typecheck、五项 lint、`release:check` 与 release drill 通过；全量 Node 264/2096 通过，JSDOM 2086 通过、1 跳过、同一组 9 项既有失败，无新增失败。Story C/D、RFC-6201 与 P6.1 均仍为 `in-progress`。
 - 2026-09-26 normalize cover-image helper 局部遍历：`removeCoverImage` 的后代图片收集、figure 祖先和 figcaption 后代判断改为 root-scoped `childNodes` 局部遍历，保留 root exclusion、document order、首次匹配、captioned figure 保留和最佳 URL 返回语义；新增 `media-cover-image-local-walk` fail-closed contract。media 定向 contract 在 Node/JSDOM 各 14/14；typecheck、五项 lint、`release:check` 与 release drill 通过。本批未重跑全量 Node/JSDOM，既有 9 项 JSDOM 失败仍为 pending；Story C/D、RFC-6201 与 P6.1 均仍为 `in-progress`。
-- `npm run test:jsdom` 仍有 9 个既有失败（input-preparation 属性大小写、sanitize unsafe-root、scoring 阈值、两条 fixture、remove-empty-elements 两项、remove-empty-lines 两项）；这些是 pending，不得写成双后端全绿。
+- `npm run test:jsdom` 当前仅剩 1 个 pending：table-layout fixture 在 JSDOM 下的 whitespace 输出与 linkedom canonical golden 不同；input-preparation 属性大小写、sanitize unsafe-root、scoring threshold、cleanup 与 whitespace contract 已在 Node/JSDOM 定向集合中收口。该 fixture 仍需按新 Profile/golden 决定统一输出或显式 backend variance，不得直接覆盖 canonical 期望。
 
  - 2026-09-26 normalize media dedup 局部遍历：`pickBestImage` 的 picture 祖先判断，以及 `deduplicateMediaImages` 的 figure/img/noscript/figure ancestor、相邻 lazy-load 图片和 lightbox sibling anchor 扫描改为 root-scoped `childNodes`/`parentNode` 局部遍历，保留 root exclusion、document order、`:scope > a[href]` 直子语义、figure grouping、noscript/figure 排除、adjacency、lightbox 去重和 resource registry；新增 `media-deduplicate-local-walk` fail-closed contract。Node/JSDOM media 定向集合各 53/53；typecheck、五项 lint、`release:check` 与 release drill 通过。Pi 相关全量范围唯一失败为预先存在的 LWN 日期断言，本批未新增失败；全量 JSDOM 既有 9 项 pending 不变，Story C/D、RFC-6201 与 P6.1 均仍为 `in-progress`。
 
@@ -149,7 +149,7 @@ input adapter / SourceDocument
 | normalize 其余算法本体 | pending | 许多函数已 stage-owned；URL resolution family（`3ae6a4e`）与 SVG family 已完成算法替换，其余仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
 | legacy fixture/intermediate golden | pending | 旧 expected 不能直接当硬分叉基线，需新 Profile/exporter manifest | RFC-6201 Story D |
 | subscript/superscript | pending | 代码路径存在，但缺 fixture、行为矩阵和 capability report | RFC-6201 Story D |
-| JSDOM 全量 9 项失败 | pending | 跨 DOM 后端既有偏差，尚未定位并独立验收 | 单独缺陷批次；未完成前不能宣称双后端全绿 |
+| JSDOM table-layout fixture 输出漂移 | pending | whitespace cleanup 已改变 linkedom canonical 输出；JSDOM 仍保留额外 `<br>`，需决定统一序列化语义或显式 backend variance | RFC-6201 Story D 的 golden/rebaseline 缺口；未完成前不能宣称双后端全绿 |
 | P2/P3/P4/P5 历史条目 | deferred/merge | 不是缺代码这么简单，而是父级 contract 已被硬分叉重新定义 | 不补旧验收；RFC-6201 完成后按能力重新验收 |
 | P2.4/P5.1 兼容目标 | superseded | 与无上游用户的硬分叉产品边界冲突 | 只保留历史证据和替代链接 |
 
@@ -233,4 +233,4 @@ input adapter / SourceDocument
 
 2026-09-26 `normalize` cleanup children-snapshot 已完成：`removeEmptyElements` 对每个 owner 的 `children` 建立静态快照后再删除后代，避免 live HTMLCollection 在相邻空 descendant 删除时跳过节点。新增 `tests/contract/cleanup-children-snapshot.test.ts`，cleanup、remove-empty-elements、remove-obsolete-elements、whitespace 与 tight-inline spacing 相关 Node/JSDOM contract 共 56/56；typecheck、五项 lint 与 `release:check` 全部通过。该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
 
-2026-09-26 双后端缺口收口：`normalizeAttributeCasing` 仅匹配实际存储的 `srcSet`，`sanitizeStageContent` 对 null unsafe root fail-closed；测试侧改用精确属性名断言并将 scoring fixture 放入合法 table。相关 Node/JSDOM contract 共 42/42，typecheck、五项 lint 全部通过。全量剩余 pending 收敛为 table-layout fixture 输出漂移与 release-drill tarball evidence 漂移；两者分别归入新 Profile/golden 重基线和 release evidence 治理，不视为本批生产回归。
+2026-09-26 双后端缺口收口：`normalizeAttributeCasing` 仅匹配实际存储的 `srcSet`，`sanitizeStageContent` 对 null unsafe root fail-closed；测试侧改用精确属性名断言并将 scoring fixture 放入合法 table。相关 Node/JSDOM contract 共 42/42，typecheck、五项 lint 全部通过。随后顺序全量 Node `304/2198` 全绿，JSDOM 仅剩 table-layout fixture 的 1 项输出漂移；release-drill evidence 已按正式脚本重写并单独 `6/6` 通过。
