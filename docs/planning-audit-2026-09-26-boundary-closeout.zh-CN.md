@@ -213,4 +213,6 @@ input adapter / SourceDocument
 
 2026-09-26 `normalize` footnote-item 构造局部遍历已完成：`createFootnoteItem` 的媒体/换行后代检查与最后段落 backlink 落点改为局部 `childNodes` 遍历，保持空段落过滤、img/br 保留、`p:last-of-type` 语义、backref 过滤及 canonical item 输出。新增 `tests/contract/create-footnote-item-local-walk.test.ts`；Node/JSDOM 脚注定向集合 47/47，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `1a9c23f`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
+2026-09-26 `normalize` footnote-list 清理局部遍历已完成：新增 `removeFootnoteLists` stage-local 清理器，以 root-excluding `childNodes` DFS 静态快照配合现有 `FOOTNOTE_LIST_SELECTORS` 的 `Element.matches` 定义，替换 `standardizeFootnotes` 尾部 root-wide query；保持 document order、root 自身不删除和匹配容器移除语义。新增 `tests/contract/remove-footnote-lists-local-walk.test.ts`；Node/JSDOM 脚注定向集合 61/61，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `fe11e69`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
 2026-09-26 `normalize` inline sidenote 局部遍历已完成：`collectInlineSidenotes` 的 Tufte/inline 容器、Org footref、leading sup、footer footdef、standalone sidenote 与嵌套内容扫描改为 root-excluding、document-order `childNodes` DFS，既有引用替换、兄弟 input、footer 清理、编号和返回集合语义保持。新增 `tests/contract/inline-sidenotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 55/55，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `pending`，Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。

@@ -148,6 +148,8 @@
 
 - normalize footnote-item construction local-walk evidence（2026-09-26）：`createFootnoteItem` 的媒体/换行后代检查与最后段落 backlink 落点改为局部 `childNodes` 遍历，保持空段落过滤、img/br 保留、`p:last-of-type` 语义、backref 过滤及 canonical item 输出。新增 `tests/contract/create-footnote-item-local-walk.test.ts`；Node/JSDOM 脚注定向集合 47/47，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `1a9c23f`，Story C/D 与 P6.1 继续为 `in-progress`。
 
+- normalize footnote-list cleanup local-walk evidence（2026-09-26）：新增 `removeFootnoteLists` stage-local 清理器，以 root-excluding `childNodes` DFS 静态快照配合现有 `FOOTNOTE_LIST_SELECTORS` 的 `Element.matches` 定义，替换 `standardizeFootnotes` 尾部 root-wide query；保持 document order、root 自身不删除和匹配容器移除语义。新增 `tests/contract/remove-footnote-lists-local-walk.test.ts`；Node/JSDOM 脚注定向集合 61/61，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `fe11e69`，Story C/D 与 P6.1 继续为 `in-progress`。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
