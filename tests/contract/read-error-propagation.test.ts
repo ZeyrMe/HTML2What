@@ -41,7 +41,7 @@ describe('narrowed catch in public read adapters', () => {
 		};
 		const asUnknown: unknown = boobyTrappedDoc;
 		const doc = asUnknown as Document;
-		await expect(readDocument(doc)).rejects.toThrow('clone-invalid-source');
+		await expect(readDocument(doc)).rejects.toThrow('working-document-clone invalid-source');
 	});
 
 	test('valid documents still parse through the node adapter', async () => {

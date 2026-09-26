@@ -144,6 +144,6 @@ describe('RFC-5301 public API runtime contract', () => {
 				throw new Error('engine invariant');
 			},
 		};
-		await expect(read(brokenDocument as never)).rejects.toThrow('clone-invalid-source');
+		await expect(read(brokenDocument as never)).rejects.toThrow('working-document-clone invalid-source');
 	});
 });

@@ -212,7 +212,7 @@ describe('RFC-6201 input-preparation mobile style application', () => {
 			{ selector: 'p', styles: 'display: none;' }
 		]);
 		expect(errorSpy).toHaveBeenCalledTimes(1);
-		expect(errorSpy.mock.calls[0]?.[0]).toBe('Defuddle');
+		expect(errorSpy.mock.calls[0]?.[0]).toBe('html2md');
 		expect(errorSpy.mock.calls[0]?.[1]).toBe('Error applying styles for selector:');
 		expect(doc.body!.querySelector('p')!.getAttribute('style')).toBe('display: none;');
 	});
