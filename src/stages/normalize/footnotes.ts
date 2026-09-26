@@ -1534,7 +1534,56 @@ class FootnoteHandler {
 	collectAsideFootnotes(element: Element): FootnoteCollection {
 		const footnotes: FootnoteCollection = {};
 
-		const ols = Array.from(element.querySelectorAll('aside > ol[start]'));
+		const matchesTag = (el: Element, tag: string): boolean => el.localName.toLowerCase() === tag;
+
+		// Local, root-scoped preorder walk (no selector engine).
+		const collectOls = (root: Element): Element[] => {
+			const found: Element[] = [];
+			const walk = (parent: Element): void => {
+				const children = parent.childNodes;
+				for (let i = 0; i < children.length; i++) {
+					const child = children[i];
+				if (!child || child.nodeType !== 1) continue;
+				const el = child as Element;
+				if (matchesTag(el, 'aside')) {
+					// Direct child `ol` with a `start` attribute.
+					const asideChildren = el.childNodes;
+					for (let j = 0; j < asideChildren.length; j++) {
+						const c = asideChildren[j];
+					if (!c || c.nodeType !== 1) continue;
+						const ce = c as Element;
+						if (matchesTag(ce, 'ol') && ce.hasAttribute('start')) {
+							found.push(ce);
+						}
+					}
+				}
+				// Keep descending even into asides (descendant semantics of `aside > ol[start]` under `element`).
+				walk(el);
+			}
+			};
+			walk(root);
+			return found;
+		};
+
+		const collectDescendantLis = (root: Element): Element[] => {
+			const found: Element[] = [];
+			const walk = (parent: Element): void => {
+				const children = parent.childNodes;
+				for (let i = 0; i < children.length; i++) {
+					const child = children[i];
+					if (!child || child.nodeType !== 1) continue;
+					const el = child as Element;
+					if (matchesTag(el, 'li')) {
+						found.push(el);
+					}
+					walk(el);
+				}
+			};
+			walk(root);
+			return found;
+		};
+
+		const ols = collectOls(element);
 		if (ols.length === 0) return footnotes;
 
 		ols.forEach(ol => {
@@ -1543,7 +1592,7 @@ class FootnoteHandler {
 			const footnoteNumber = parseInt(ol.getAttribute('start') || '', 10);
 			if (isNaN(footnoteNumber) || footnoteNumber < 1) return;
 
-			const items = Array.from(ol.querySelectorAll('li'));
+			const items = collectDescendantLis(ol);
 			if (items.length === 0) return;
 
 			const contentDiv = this.doc.createElement('div');
