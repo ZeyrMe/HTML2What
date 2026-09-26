@@ -148,10 +148,34 @@ function normalizeInlineCodeMarkup(root: BridgeQueryRoot): void {
 		const value = toStaticList(node.childNodes).map(serialize).join('');
 		return marker === undefined ? value : `${marker}${value}${marker}`;
 	};
-	for (const code of toStaticList(root.querySelectorAll('code'))) {
-		if (code.closest('pre') !== null) continue;
-		const hasStyledDescendant = toStaticList(code.querySelectorAll('em, i, strong, b, del, s, strike')).length > 0;
-		if (!hasStyledDescendant || code.ownerDocument === null) continue;
+	const hasPreAncestor = (node: Node): boolean => {
+		for (let ancestor = node.parentElement; ancestor !== null; ancestor = ancestor.parentElement) {
+			if (ancestor.tagName.toLowerCase() === 'pre') return true;
+		}
+		return false;
+	};
+	const hasStyledDescendant = (node: Node): boolean => {
+		for (const child of toStaticList(node.childNodes)) {
+			if (isElementNode(child)) {
+				if (markers.has(child.tagName.toLowerCase())) return true;
+				if (hasStyledDescendant(child)) return true;
+			}
+		}
+		return false;
+	};
+	const collectCodeElements = (node: Node, codes: Node[]): void => {
+		for (const child of toStaticList(node.childNodes)) {
+			if (!isElementNode(child)) continue;
+			if (child.tagName.toLowerCase() === 'pre') continue;
+			if (child.tagName.toLowerCase() === 'code') codes.push(child);
+			collectCodeElements(child, codes);
+		}
+	};
+	const codes: Node[] = [];
+	collectCodeElements(root, codes);
+	for (const code of codes) {
+		if (hasPreAncestor(code)) continue;
+		if (!hasStyledDescendant(code) || code.ownerDocument === null) continue;
 		const value = toStaticList(code.childNodes).map(serialize).join('');
 		while (code.firstChild !== null) code.removeChild(code.firstChild);
 		code.appendChild(code.ownerDocument.createTextNode(value));
