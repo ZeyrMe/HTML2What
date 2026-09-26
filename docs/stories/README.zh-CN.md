@@ -37,7 +37,7 @@
 - 当前事实勘误（2026-09-25）：上方历史清单中 `removeTrailingHeadings` 的“算法本体待后续替换”已被本轮局部遍历替换取代；现役证据为 `tests/contract/trailing-heading-normalize-stage.test.ts`，Node/JSDOM 均为 12/12。
 - exporter 已拆到 `src/exporters/`，Profile 和 validator 已拆到 `src/profile/`；不要重新引入单一 `markdown.ts` 或 DOM-to-string 中间真相。
 - `src/extractor-registry.ts` 管理 `src/extractors/*`（26 个 concrete extractor，外加抽象对话基座 `_conversation.ts` 与 extractor-local `conversation-contracts.ts`）；全部 concrete extractor 已直接实现闭合 `SourceExtractor` 结构契约（`BaseExtractor`/`_base.ts` 已删除），现有 `contentSelector`、`contentHtml` 与 async API 路径行为不同；因此先建立 SourceDocument，再分批迁移平台。
-- 现有 209 个 HTML fixture；canonical fixture/intermediate golden 与 math、code、footnote、security、no-mutate、debug、async extractor、linkedom/JSDOM 测试，为 Story 提供可直接复用的回归门禁。旧 Markdown expected 仅保留为历史比较材料，不是硬分叉验收基线。
+- 现有 209 个 HTML fixture；现行行为基线为 `tests/contract/hard-fork-full-manifest.test.ts` 锁定的 `tests/golden/hard-fork/full-manifest.json` 全量 manifest（209 fixture × 5 exporter），math、code、footnote、security、no-mutate、debug、async extractor、linkedom/JSDOM 测试继续提供可直接复用的回归门禁。旧 fixture runner 与 canonical/intermediate golden 已随 RFC-6201 Story D 退役；历史 Markdown expected（`tests/expected/**`）是非活动历史材料与后续清理候选，不是硬分叉验收基线。
 
 ## 目标模块边界
 
@@ -75,7 +75,7 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - `tests/unit/`：纯 contract、schema、validator、compiler、renderer。
 - `tests/contract/`：DOM adapter、source adapter、handler、exporter、公共 API。
 - `tests/integration/`：阶段组合、双轨迁移、包消费。
-- `tests/fixtures/` + `tests/expected/`：真实页面回归；现有 fixture runner 继续作为行为门禁。
+- `tests/fixtures/` + `tests/golden/hard-fork/`：真实页面回归；行为门禁为 `tests/contract/hard-fork-full-manifest.test.ts` 与 hard-fork golden，旧 fixture runner 已退役，`tests/expected/**` Markdown 文件仅为非活动历史材料。
 - linkedom/JSDOM：DOM-facing Story 必须双后端；关键输入所有权和浏览器行为增加真实浏览器契约测试。
 
 ## Story Pack 索引
@@ -147,5 +147,5 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - Story A/B/C 分别合并并通过专属测试；禁止只在 RFC 结束时补测。
 - 新测试文件可以在实施时按现有 Vitest 布局微调名称，但测试意图和边界不得弱化。
 - 每个 DOM-facing Story 至少跑 `npm test` 与 `npm run test:jsdom` 的相关子集。
-- 对已迁移并纳入新 canonical 基线的行为保持型 Story，必须保持对应 golden 零 diff；尚未迁移的 legacy fixture/golden 在 Story D 第 4 批完成前不作为验收基线，禁止通过修改旧 expected 文件消除差异。
+- 对已迁移并纳入 hard-fork golden 基线的行为保持型 Story，必须保持 `tests/golden/hard-fork/full-manifest.json` 对应 digest 零 diff；旧 fixture/intermediate 活动 gate 已随 RFC-6201 Story D 退役并留有 fail-closed 证据，不作为验收基线，禁止通过修改旧 expected 文件消除差异。
 - 所有 Story 均受禁止 `any`、`noUncheckedIndexedAccess` 和 import boundary 门禁约束。
