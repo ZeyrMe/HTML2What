@@ -40,6 +40,20 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(body).toContain('hasDescendantElement');
 	});
 
+	test('promotional banner family uses local heading, link, and media checks', () => {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf('// Remove promotional block');
+		const end = source.indexOf('// Remove hero header blocks', start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = source.slice(start, end);
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).toContain('firstDescendantElement');
+		expect(body).toContain('collectDescendantElements');
+		expect(body).toContain('hasDescendantElement');
+	});
+
 	test('eyebrow and hero-header families use local descendant traversal', () => {
 		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
 		const heroStart = source.indexOf('function removeHeroHeader');
@@ -115,6 +129,16 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/blog/post', 'Title', '', sink);
 		expect(doc.querySelector('ul')).toBeNull();
 		expect(sink.snapshot().map(event => event.reason)).toContain('breadcrumb navigation list');
+	});
+
+	test('removeByContentPattern removes a pre-heading promotional banner link', () => {
+		const doc = parseDocument(
+			`<div id="main"><a href="/invite"><div>You're Invited</div></a><h1>Title</h1>${longProse}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('a[href="/invite"]')).toBeNull();
+		expect(sink.snapshot().map(event => event.reason)).toContain('promotional banner link');
 	});
 
 	test('removeByContentPattern removes newsletter signup sections', () => {
