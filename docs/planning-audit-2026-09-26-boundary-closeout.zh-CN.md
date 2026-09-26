@@ -207,4 +207,6 @@ input adapter / SourceDocument
 
 2026-09-26 `normalize` sidenotes-column 局部遍历已完成：`collectSidenotesColumn` 的列、sidenote 与 `.sidenote__id` 收集改为 root-scoped `childNodes` preorder 遍历；祖先 fallback 改为最多三层直属 childNodes 检查，保留 `:scope >`、编号 fallback、内容排除、回链清理、列移除和返回集合语义。新增 `tests/contract/sidenotes-column-local-walk.test.ts`；Node/JSDOM 脚注定向集合 36/36，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `01f5963`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
+2026-09-26 `normalize` aside footnote 局部遍历已完成：`collectAsideFootnotes` 的 `aside > ol[start]` 与列表项收集改为 root-scoped `childNodes` preorder 遍历，保持直属 ol 边界、嵌套 aside 后代语义、列表项顺序、单/多项内容构造、编号和 aside 移除。新增 `tests/contract/aside-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 42/42，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `5e6afa0`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
 2026-09-26 `normalize` inline sidenote 局部遍历已完成：`collectInlineSidenotes` 的 Tufte/inline 容器、Org footref、leading sup、footer footdef、standalone sidenote 与嵌套内容扫描改为 root-excluding、document-order `childNodes` DFS，既有引用替换、兄弟 input、footer 清理、编号和返回集合语义保持。新增 `tests/contract/inline-sidenotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 55/55，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 均通过；提交 `pending`，Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
