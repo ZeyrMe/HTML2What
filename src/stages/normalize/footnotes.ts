@@ -51,11 +51,15 @@ type CollectState = {
 // Per-selector rules for extracting the footnote id from an inline reference element.
 // First matching selector wins. Arxiv's multi-citation `cite.ltx_cite` is handled as
 // a special case in standardizeFootnotes, not through this table.
+const isAnchor = (el: Element): boolean => el.tagName.toLowerCase() === 'a';
+
 const INLINE_REF_EXTRACTORS: Array<{ selector: string; extract: (el: Element) => string }> = [
 	{
 		selector: 'sup.footnoteref',
 		extract: (el) => {
-			const link = el.querySelector('a[id^="footnoteref-"]');
+			// First descendant anchor with id^="footnoteref-" (el excluded),
+			// in document order — replaces querySelector('a[id^="footnoteref-"]').
+			const link = findFirstDescendant(el, child => isAnchor(child) && child.id.startsWith('footnoteref-'));
 			return link?.id.match(/^footnoteref-(\d+)$/)?.[1] || '';
 		},
 	},
@@ -76,17 +80,18 @@ const INLINE_REF_EXTRACTORS: Array<{ selector: string; extract: (el: Element) =>
 		selector: 'a.footnote-anchor, span.footnote-hovercard-target a',
 		extract: (el) => (el.id?.replace('footnote-anchor-', '') || '').toLowerCase(),
 	},
-	// MediaWiki / Wikipedia: take the id from the last matching child anchor.
+	// MediaWiki / Wikipedia: take the id from the last matching descendant anchor
+	// in document order — replaces querySelectorAll('a') iteration.
 	{
 		selector: 'sup.reference',
 		extract: (el) => {
 			let id = '';
-			el.querySelectorAll('a').forEach(link => {
+			for (const link of collectDescendants(el, isAnchor)) {
 				const href = link.getAttribute('href') || '';
 				const match = href.split('/').pop()?.match(/(?:cite_note|cite_ref)-(.+)/);
 				const matchedId = match?.[1];
 				if (matchedId) id = matchedId.toLowerCase();
-			});
+			}
 			return id;
 		},
 	},
@@ -97,7 +102,12 @@ const INLINE_REF_EXTRACTORS: Array<{ selector: string; extract: (el: Element) =>
 	{ selector: 'sup[id^="fnr"]', extract: (el) => el.id.replace('fnr', '').toLowerCase() },
 	{
 		selector: 'sup.footnote-reference',
-		extract: (el) => getHrefFragment(el.querySelector('a[href^="#"]')),
+		extract: (el) => {
+			// First descendant anchor with href^="#" (el excluded), in document
+			// order — replaces querySelector('a[href^="#"]').
+			const link = findFirstDescendant(el, child => isAnchor(child) && (child.getAttribute('href') || '').startsWith('#'));
+			return getHrefFragment(link);
+		},
 	},
 	{
 		selector: 'span.footnote-reference',
@@ -115,6 +125,35 @@ const INLINE_REF_EXTRACTORS: Array<{ selector: string; extract: (el: Element) =>
 	// href fragment, which may include a same-document filename prefix.
 	{ selector: 'a[data-type="noteref"]', extract: (el) => getHrefFragment(el) },
 ];
+
+// Module-private local depth-first walk over childNodes (root excluded) in
+// document order, returning the first descendant element matching pred.
+function findFirstDescendant(root: Element, pred: (el: Element) => boolean): Element | null {
+	for (const child of Array.from(root.childNodes)) {
+		if (isElement(child)) {
+			if (pred(child)) return child;
+			const nested = findFirstDescendant(child, pred);
+			if (nested) return nested;
+		}
+	}
+	return null;
+}
+
+// Module-private local depth-first walk over childNodes (root excluded) in
+// document order, returning every descendant element matching pred.
+function collectDescendants(root: Element, pred: (el: Element) => boolean): Element[] {
+	const out: Element[] = [];
+	const visit = (node: Element): void => {
+		for (const child of Array.from(node.childNodes)) {
+			if (isElement(child)) {
+				if (pred(child)) out.push(child);
+				visit(child);
+			}
+		}
+	};
+	visit(root);
+	return out;
+}
 
 class FootnoteHandler {
 	private doc: Document;
