@@ -189,6 +189,31 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 		return false;
 	};
 
+	// RFC-6201 — trailing <br> detection across transparent inline wrappers.
+	// A <br> is effectively trailing when, climbing from the <br> upward
+	// through inline wrappers, nothing (ignoring whitespace text) follows it
+	// before the nearest block-level ancestor is closed.
+	const isTransparentInline = (el: Element): boolean => {
+		const tag = el.tagName.toLowerCase();
+		return !BLOCK_LEVEL_ELEMENTS.has(tag) && tag !== 'body';
+	};
+
+	const isEffectivelyTrailingBr = (br: Element): boolean => {
+		let scope: Node = br;
+		let current: Element | null = br.parentElement;
+		while (current) {
+			if (skipWhitespace(scope, 'next')) return false;
+			const tag = current.tagName.toLowerCase();
+			if (BLOCK_LEVEL_ELEMENTS.has(tag) || tag === 'body') return true;
+			if (!isTransparentInline(current)) return false;
+			scope = current;
+			current = current.parentElement;
+		}
+		// Detached inline root (parentElement === null): we climbed out via
+		// transparent wrappers, so the br is effectively trailing in that root.
+		return scope !== br;
+	};
+
 	// Per-parent pass 1: runs of consecutive <br> siblings (ignoring
 	// whitespace-only text nodes) longer than two keep only their first two.
 	// This collapsing also applies inside pre/code, where spacer removal is
@@ -222,7 +247,11 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 	// figures, and headings; block elements already produce spacing.
 	const removeSpacers = (parent: Element): void => {
 		const parentTag = parent.tagName.toLowerCase();
-		if (!(BLOCK_LEVEL_ELEMENTS.has(parentTag) || parentTag === 'body')) return;
+		const parentIsBlock = BLOCK_LEVEL_ELEMENTS.has(parentTag) || parentTag === 'body';
+		// Enter for block/body parents, and for transparent inline wrappers
+		// (e.g. font/span) so trailing <br> buried inside them can be detected
+		// via isEffectivelyTrailingBr against the nearest block ancestor.
+		if (!parentIsBlock && !isTransparentInline(parent)) return;
 		// pre/code subtrees only get run collapsing, never spacer removal.
 		if (isInsidePreOrCode(parent)) return;
 
@@ -253,7 +282,8 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 			// Case 1: <br> group between block-level siblings, at block start,
 			// or after a block at the end of the parent.
 			// e.g. </p><br><p>, </figure><br><br><p>, </h2><br><p>
-			if ((prevIsBlock && nextIsBlock) || (prevIsBlock && !next) || !prev) {
+			// Only meaningful for direct children of a block-level parent.
+			if (parentIsBlock && ((prevIsBlock && nextIsBlock) || (prevIsBlock && !next) || !prev)) {
 				for (const br of group) {
 					br.remove();
 					processedCount++;
@@ -264,21 +294,30 @@ export function stripExtraBrElements(element: Element, debug: boolean = false): 
 
 			// Case 2: trailing <br> inside a block element
 			// e.g. <p>Some text. <br></p>
-			if (BLOCK_LEVEL_ELEMENTS.has(parentTag) && !skipWhitespace(node, 'next')) {
+			// A trailing <br> buried inside transparent inline wrappers
+			// (e.g. <p><font>text<br></font></p>) inherits the trailing
+			// semantics of its nearest block ancestor and is likewise
+			// redundant spacing.
+			if (isEffectivelyTrailingBr(node)) {
 				node.remove();
 				processedCount++;
 			}
 		}
 	};
 
-	// Explicit per-parent recursion: children are processed before their own
-	// parent's br runs are handled.
+	// Explicit per-parent recursion over a childNodes snapshot: deep nodes are
+	// processed before their own parent's br runs are handled. childNodes is a
+	// live collection and JSDOM foster-parenting / sibling removals can
+	// reparent or detach nodes mid-walk, so snapshot first and filter to
+	// elements explicitly instead of relying on `children` recursion.
 	const processParent = (parent: Element): void => {
-		for (const child of Array.from(parent.children)) {
-			if (child) processParent(child);
+		const childElements = Array.from(parent.childNodes).filter(isElement);
+		for (const child of childElements) {
+			processParent(child);
 		}
 		collapseRuns(parent);
 		removeSpacers(parent);
+		collapseRuns(parent);
 	};
 
 	processParent(element);
