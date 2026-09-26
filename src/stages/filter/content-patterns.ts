@@ -7,7 +7,6 @@
  * `removeContentPatterns` option gate, profile order and diagnostics.
  * Dependencies point inward to shared constants/utils only.
  */
-import { CONTENT_ELEMENT_SELECTOR } from '../../constants';
 import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
 import { countWords, normalizeText } from '../../utils';
 import { findContentStart, isAboveContentStart } from './content-boundary';
@@ -41,17 +40,17 @@ const SHARE_AUTHOR_LABEL = /^(?:share|follow|authors?|written\s+by)$/i;
 const EMAIL_PATTERN = /[\w.-]+@[\w.-]+\.\w+/;
 const PHONE_PATTERN = /\(?\d{3}\)?[\s.‑–-]?\d{3}[\s.‑–-]?\d{4}/;
 const HEADING_TAG_PATTERN = /^H[1-6]$/;
-const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
-
+// RFC-6201 Story C: heading checks use the stage-local childNodes DFS
+// predicate `isHeadingElement` (H1–H6) instead of a selector-engine scan.
 function isOrContainsHeading(el: Element): boolean {
-	return HEADING_TAG_PATTERN.test(el.tagName) || !!el.querySelector(HEADING_SELECTOR);
+	return HEADING_TAG_PATTERN.test(el.tagName) || hasDescendantElement(el, isHeadingElement);
 }
 
 function isNewsletterElement(el: Element, maxWords: number): boolean {
 	const text = el.textContent?.trim() || '';
 	const words = countWords(text);
 	if (words < 2 || words > maxWords) return false;
-	if (el.querySelector(CONTENT_ELEMENT_SELECTOR)) return false;
+	if (hasDescendantElement(el, isContentElement)) return false;
 	const normalizedText = text.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[\u2018\u2019]/g, "'");
 	return NEWSLETTER_PATTERN.test(normalizedText);
 }
@@ -89,9 +88,9 @@ function hasFollowingProse(el: Element, minWords = 25): boolean {
 	let sibling = el.nextElementSibling;
 	while (sibling) {
 		if (sibling.tagName === 'P' && countWords(sibling.textContent || '') >= minWords) return true;
-		for (const p of sibling.querySelectorAll('p')) {
-			if (countWords(p.textContent || '') >= minWords) return true;
-		}
+		// RFC-6201 Story C: descendant p scan via childNodes DFS predicate
+		// instead of `querySelectorAll('p')` (root excluded, document order).
+		if (hasDescendantElement(sibling, (el) => el.tagName === 'P' && countWords(el.textContent || '') >= minWords)) return true;
 		sibling = sibling.nextElementSibling;
 	}
 	return false;
@@ -108,7 +107,11 @@ function precedingProseWords(el: Element, mainContent: Element): number {
 			if (sibling.tagName === 'P') {
 				words += countWords(sibling.textContent || '');
 			} else {
-				for (const p of sibling.querySelectorAll('p')) words += countWords(p.textContent || '');
+				// RFC-6201 Story C: descendant p collection via childNodes DFS
+				// predicate instead of `querySelectorAll('p')`.
+				for (const p of collectDescendantElements(sibling, isParagraphElement)) {
+					words += countWords(p.textContent || '');
+				}
 			}
 			sibling = sibling.previousElementSibling;
 		}
@@ -195,7 +198,7 @@ function removeThinPrecedingSection(target: Element, sink?: RemovalDiagnosticsSi
 	const prevSib = target.previousElementSibling;
 	if (!prevSib) return;
 	if (countWords(prevSib.textContent || '') >= 50) return;
-	if (prevSib.querySelector(CONTENT_ELEMENT_SELECTOR)) return;
+	if (hasDescendantElement(prevSib, isContentElement)) return;
 
 	// If prevSib is preceded by a heading (or a wrapper containing one), it's
 	// the body of a named section, not a CTA block — leave it alone.

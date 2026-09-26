@@ -1323,3 +1323,78 @@ describe('RFC-6201 trailing tag/category link block sub-block (Story C narrow ba
 		expect(main.querySelector('#tags')).toBeNull();
 	});
 });
+
+describe('RFC-6201 Story C shared helper migration: local traversal for querySelector residue', () => {
+	const sourcePath = join(srcRoot, 'stages/filter/content-patterns.ts');
+	const source = readFileSync(sourcePath, 'utf8');
+
+	// Strip block and line comments so prose mentioning selector APIs in
+	// comments does not trip the executable-scan contract.
+	function stripComments(src: string): string {
+		return src
+			.replace(/\/\*[\s\S]*?\*\//g, ' ')
+			.replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+	}
+
+	test('fail-closed static contract: no executable querySelector/querySelectorAll/closest in the module', () => {
+		const code = stripComments(source);
+		expect(code).not.toMatch(/\.querySelector\(/);
+		expect(code).not.toMatch(/\.querySelectorAll\(/);
+		expect(code).not.toMatch(/\.closest\(/);
+		// Comments must survive stripping (guard against over-aggressive stripping
+		// that would silently weaken the contract above).
+		expect(source).toMatch(/querySelector/);
+		expect(stripComments(source)).not.toContain('querySelector');
+	});
+
+	test('isNewsletterElement: descendant content element shields newsletter removal (CONTENT_ELEMENT_SELECTOR mirror)', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}` +
+			`<div id="cta">Subscribe to our newsletter today <blockquote><p>quoted article prose stays quoted article prose stays</p></blockquote></div>` +
+			`</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#cta')).not.toBeNull();
+	});
+
+	test('isNewsletterElement: no descendant content element still removes newsletter section', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}` +
+			`<div id="cta">Subscribe to our newsletter today</div>` +
+			`</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#cta')).toBeNull();
+	});
+
+	test('hasFollowingProse: nested descendant p after a related block is detected by the mid-article guard', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${thickProse}` +
+			`<div id="spacer">a b</div>` +
+			`<div id="inline"><h2>Related stories</h2><a href="/a">Story</a></div>` +
+			`<div id="tail"><section><p>Final paragraph of real article prose that keeps going and is clearly long enough to count as following prose for the mid-article heuristic guard in this test fixture here.</p></section></div>` +
+			`</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(sink.snapshot().map((e) => e.reason)).toContain('inline related content section');
+		expect(doc.querySelector('#tail')).not.toBeNull();
+	});
+
+	test('precedingProseWords: nested p inside a div wrapper counts toward the 100-word document-order gate', () => {
+		const wrappedProse = `<div id="prose">${longProse}</div>`;
+		const grid = `<div id="wrap"><div id="grid">` +
+			`<div><img src="/a.jpg"><a href="/1">a</a></div>` +
+			`<div><img src="/b.jpg"><a href="/2">b</a></div>` +
+			`</div></div>`;
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${wrappedProse}${grid}</div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#grid')).toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).toContain('related post cards');
+	});
+});
