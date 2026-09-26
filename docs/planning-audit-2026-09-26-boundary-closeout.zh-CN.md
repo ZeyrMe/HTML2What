@@ -147,7 +147,7 @@ input adapter / SourceDocument
 | ExtractionSession retry/fallback policy | implemented | synchronous attempt chain 由 `AttemptPolicy` 固定，source async-first / zero-word fallback 由 `SourceFallbackPolicy` 固定；`adde9a9` 删除 schema.org fallback 的 session document exchange，显式 clone/document contract 与异常路径由 Node/JSDOM 15/15 contract 锁定 | RFC-6201 Story B 已完成 |
 | recover family 算法本体 | pending | media/code/math/callout/footnote 的候选与保护性 selector 已局部化；`raw-latex.ts` 的跨 root script 环境门禁是基础设施保留项，其余家族算法仍需逐项对齐新 Profile 行为矩阵 | RFC-6201 Story C，按 bounded context 分批 |
 | normalize 其余算法本体 | pending | 许多函数已 stage-owned；URL resolution family（`3ae6a4e`）与 SVG family 已完成算法替换，其余仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
-| legacy fixture/intermediate golden | pending | 旧 expected 不能直接当硬分叉基线，需新 Profile/exporter manifest | RFC-6201 Story D |
+| legacy fixture/intermediate golden | in-progress | 已建立 `full-manifest.json` 全量新基线：209 个 fixture × 5 格式 = 1045 条 entry，零 read/export 失败，845 success / 200 lossy，并有 degradation 汇总；但 `tests/fixtures.test.ts` 仍走 legacy application extraction，旧 `tests/expected/canonical` 仍是活动 gate | RFC-6201 Story D：下一批删除/改写旧 fixture gate，并证明旧材料零可达 |
 | subscript/superscript | implemented | 已补独立 `inline-typography` fixture、五种 exporter Profile/golden、manifest entry 和 fail-closed capability contract；Node/JSDOM golden 各 11/11，exporter/capability contract 14/14 | RFC-6201 Story D；并入最终 capability/degradation 汇总 |
 | JSDOM table-layout fixture 输出漂移 | implemented-with-skip | 当前串行全量 Node 305/305 文件、2261/2261 测试通过；JSDOM 305/305 文件、2260 通过，唯一 12,000 层深树 fixture 因 JSDOM 构造能力跳过，无失败 | 最终 rebaseline 保留 skip 原因和 backend capability 边界 |
 | P2/P3/P4/P5 历史条目 | deferred/merge | 不是缺代码这么简单，而是父级 contract 已被硬分叉重新定义 | 不补旧验收；RFC-6201 完成后按能力重新验收 |
