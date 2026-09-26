@@ -44,6 +44,8 @@
 
  - 2026-09-26 normalize media dedup 局部遍历：`pickBestImage` 的 picture 祖先判断，以及 `deduplicateMediaImages` 的 figure/img/noscript/figure ancestor、相邻 lazy-load 图片和 lightbox sibling anchor 扫描改为 root-scoped `childNodes`/`parentNode` 局部遍历，保留 root exclusion、document order、`:scope > a[href]` 直子语义、figure grouping、noscript/figure 排除、adjacency、lightbox 去重和 resource registry；新增 `media-deduplicate-local-walk` fail-closed contract。Node/JSDOM media 定向集合各 53/53；typecheck、五项 lint、`release:check` 与 release drill 通过。Pi 相关全量范围唯一失败为预先存在的 LWN 日期断言，本批未新增失败；全量 JSDOM 既有 9 项 pending 不变，Story C/D、RFC-6201 与 P6.1 均仍为 `in-progress`。
 
+2026-09-26 build-content layout-table 局部遍历：`flattenLayoutTables` 的 table/row/cell 收集改为 `childNodes` DFS 与 `parentElement` ownership 判断，保留 root exclusion、document order、嵌套 data table 隔离、single-column 判定和 replacement 语义；新增 `build-content-layout-table-local-walk` fail-closed contract。Node/JSDOM 三个 layout-table contract 共 28/28；typecheck、五项 lint、`release:check` 与 release drill 通过；提交 `286dc64`。本批未重跑全量 Node/JSDOM，既有 JSDOM 9 项 pending 不变，Story C/D、RFC-6201 与 P6.1 继续为 `in-progress`。
+
 ### 1.2 规划命运归档
 
 本表覆盖 `docs/prd/`、`docs/rfc/` 和 `docs/stories/` 中的全部规划条目。相同命运的连续编号合并列出，具体文件仍以 [PRD 索引](prd/README.zh-CN.md)、[RFC 索引](rfc/README.zh-CN.md) 和 [Story 索引](stories/README.zh-CN.md) 为准；Story pack 未单独声明状态时继承父 RFC，不得从正文里的历史“implemented”段落推断为当前完成。

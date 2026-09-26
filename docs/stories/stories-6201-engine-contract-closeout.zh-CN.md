@@ -69,6 +69,8 @@
 
 验收：每个阶段的专属 contract + linkedom/JSDOM 定向回归；算法替换必须有新 Profile/golden 证据，单纯移动文件不算完成。
 
+最新 build-content layout-table 批次：`flattenLayoutTables` 的 table/row/cell 收集从 root-wide `querySelector*`/`closest` 改为 `childNodes` DFS 与 `parentElement` ownership 判断；保留 root exclusion、document order、嵌套 data table 隔离、single-column 判定和 replacement 语义。新增 `tests/contract/build-content-layout-table-local-walk.test.ts` fail-closed contract；Node/JSDOM 三个 layout-table contract 共 28/28 通过，typecheck、五项 lint、`release:check` 与 release drill 通过。提交 `286dc64`；Story C/D 与 P6.1 仍保持 `in-progress`，全量回归基线未因本批次改写。
+
 ## Story D：旧材料退役与最终基线
 
 状态：`in-progress`
