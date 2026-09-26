@@ -146,9 +146,51 @@ describe('RFC-6201 find-stage locate-content boundary', () => {
 
 	test('locate-content is owned by the find stage with inward-only dependencies', () => {
 		const moduleSource = src('../../src/stages/find/locate-content.ts');
-		expect(moduleSource).toContain("closest('[data-defuddle]')");
+		expect(moduleSource).toContain('closestDataDefuddle');
+		expect(moduleSource).not.toContain('.closest(');
 		expect(moduleSource).toContain('findElementBySchemaText');
 		expect(moduleSource).toContain('getSchemaText');
 		expect(moduleSource).not.toMatch(/from '\.\.\/\.\./);
+	});
+
+	test('the data-defuddle expansion is self-inclusive, nearest-ancestor, and fail-closed', () => {
+		// Self-inclusive: the selected element itself carries data-defuddle.
+		const selfDoc = parseDocument(`<!doctype html><html><body>
+			<div data-defuddle="post"><p>short</p></div>
+		</body></html>`, URL);
+		const selfFound = locateMainContentElement({
+			clone: selfDoc,
+			contentSelector: '[data-defuddle="post"]',
+			schemaOrgData: undefined,
+			debug: false,
+			log: () => {}
+		});
+		expect(selfFound?.getAttribute('data-defuddle')).toBe('post');
+
+		// Nearest ancestor wins when containers nest.
+		const nestedDoc = parseDocument(`<!doctype html><html><body>
+			<div data-defuddle="outer"><div data-defuddle="inner"><article><p>${'Deterministic article body sentence. '.repeat(40)}</p></article></div></div>
+		</body></html>`, URL);
+		const nestedFound = locateMainContentElement({
+			clone: nestedDoc,
+			contentSelector: 'article',
+			schemaOrgData: undefined,
+			debug: false,
+			log: () => {}
+		});
+		expect(nestedFound?.getAttribute('data-defuddle')).toBe('inner');
+
+		// No data-defuddle anywhere: the hit is returned unchanged (fail-closed).
+		const plainDoc = parseDocument(`<!doctype html><html><body>
+			<article><p>${'Deterministic article body sentence. '.repeat(40)}</p></article>
+		</body></html>`, URL);
+		const plainFound = locateMainContentElement({
+			clone: plainDoc,
+			contentSelector: 'article',
+			schemaOrgData: undefined,
+			debug: false,
+			log: () => {}
+		});
+		expect(plainFound?.tagName.toLowerCase()).toBe('article');
 	});
 });

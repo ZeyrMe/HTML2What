@@ -19,6 +19,31 @@
 import { findMainContent } from './locate';
 import { findElementBySchemaText, getSchemaText } from './schema';
 
+/**
+ * Maximum number of nodes (self + ancestors) examined when walking up
+ * for a `data-defuddle` container. Bounded so a pathological clone
+ * (cyclic/deep) can never turn the walk into an unbounded loop.
+ */
+const MAX_DATA_DEFUDDLE_WALK_DEPTH = 128;
+
+/**
+ * Self-inclusive, bounded ancestor walk replacing `closest('[data-defuddle]')`.
+ *
+ * Uses only `parentElement` + `hasAttribute` (widely portable across DOM
+ * implementations, incl. linkedom/jsdom/browser clones) and stops at the
+ * first non-element boundary instead of relying on spec `closest` traversal.
+ */
+function closestDataDefuddle(start: Element): Element | null {
+	let node: Element | null = start;
+	for (let depth = 0; node !== null && depth < MAX_DATA_DEFUDDLE_WALK_DEPTH; depth++) {
+		if (typeof node.hasAttribute === 'function' && node.hasAttribute('data-defuddle')) {
+			return node;
+		}
+		node = node.parentElement;
+	}
+	return null;
+}
+
 /** Injected locate-content inputs: working clone plus stage-level view. */
 export interface LocateContentInput {
 	/** Per-attempt working clone; read-only from the locate's perspective. */
@@ -54,7 +79,7 @@ export function locateMainContentElement(input: LocateContentInput): Element | n
 	// If the selected element is inside defuddle extractor output,
 	// expand to the whole container so post + comments stay together.
 	if (found) {
-		const defuddleAncestor = found.closest('[data-defuddle]');
+		const defuddleAncestor = closestDataDefuddle(found);
 		if (defuddleAncestor) {
 			found = defuddleAncestor;
 		}
