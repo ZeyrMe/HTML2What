@@ -17,6 +17,7 @@ import { readDocument } from '../../src/public/read';
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 
 const READ_SOURCE_PATH = join(__dirname, '../../src/public/read.ts');
+const CONTRACTS_SOURCE_PATH = join(__dirname, '../../src/public/contracts.ts');
 
 const FORBIDDEN_PATTERNS: readonly { pattern: RegExp; reason: string }[] = [
 	{
@@ -63,11 +64,35 @@ describe('RFC-6201 Story D public read canonical boundary', () => {
 		}
 	});
 
+	test('RFC-6201 §2.1: public ReadOptions is a closed set (url, diagnostics, parseHtml)', () => {
+		const contractsSource = readFileSync(CONTRACTS_SOURCE_PATH, 'utf8');
+		const readSource = readFileSync(READ_SOURCE_PATH, 'utf8');
+
+		// The public contracts and the runtime allow-list must not mention the
+		// retired internal-only `useAsync` flag at all.
+		expect(contractsSource).not.toMatch(/useAsync/);
+		expect(readSource).not.toMatch(/useAsync/);
+
+		// The runtime allow-list is exactly the closed set.
+		expect(readSource).toContain("key !== 'url' && key !== 'diagnostics' && key !== 'parseHtml'");
+	});
+
+	test('the retired public useAsync option fails closed as an unknown property', async () => {
+		const doc = parseLinkedomHTML(
+			'<!doctype html><html><head><title>Boundary</title></head><body><article><h1>Title</h1><p>Body prose long enough to survive filtering.</p></article></body></html>',
+		);
+		const result = await readDocument(doc, { useAsync: false } as never);
+		expect(result.status).toBe('failure');
+		if (result.status !== 'failure') return;
+		expect(result.error.code).toBe('READ_INPUT_INVALID');
+		expect(result.issues.some((issue) => issue.code === 'options-unexpected-property')).toBe(true);
+	});
+
 	test('successful canonical extraction still yields a frozen validated Profile', async () => {
 		const doc = parseLinkedomHTML(
 			'<!doctype html><html><head><title>Boundary</title></head><body><article><h1>Title</h1><p>Body prose long enough to survive filtering.</p></article></body></html>',
 		);
-		const result = await readDocument(doc, { useAsync: false });
+		const result = await readDocument(doc);
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
 		expect(Object.isFrozen(result.profile)).toBe(true);
@@ -102,15 +127,12 @@ describe('RFC-6201 Story D public read canonical boundary', () => {
 				</body></html>`,
 			);
 
-		const plain = await readDocument(doc, { useAsync: false });
+		const plain = await readDocument(doc);
 		expect(plain.status).toBe('success');
 		if (plain.status !== 'success') return;
 		expect(plain.diagnostics).toEqual([]);
 
-		const withDiagnostics = await readDocument(cloned(), {
-			useAsync: false,
-			diagnostics: true,
-		});
+		const withDiagnostics = await readDocument(cloned(), { diagnostics: true });
 		expect(withDiagnostics.status).toBe('success');
 		if (withDiagnostics.status !== 'success') return;
 		expect(withDiagnostics.diagnostics.length).toBeGreaterThan(0);

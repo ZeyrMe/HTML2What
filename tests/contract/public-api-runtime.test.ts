@@ -13,7 +13,7 @@ const url = 'https://example.com/public-api';
 
 describe('RFC-5301 public API runtime contract', () => {
 	test('reads HTML into a frozen validated Profile and exports it', async () => {
-		const result: ReadResult = await read(html, { url, useAsync: false });
+		const result: ReadResult = await read(html, { url });
 
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
@@ -33,10 +33,7 @@ describe('RFC-5301 public API runtime contract', () => {
 	});
 
 	test('keeps lossy export explicit and queryable', async () => {
-		const result = await read('<article><table><tr><td>A</td><td>B</td></tr></table></article>', {
-			url,
-			useAsync: false
-		});
+		const result = await read('<article><table><tr><td>A</td><td>B</td></tr></table></article>', { url });
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
 
@@ -52,7 +49,7 @@ describe('RFC-5301 public API runtime contract', () => {
 	});
 
 	test('accepts a standard DOM Document through the browser adapter shape', async () => {
-		const result = await read(parseDocument(html, url), { useAsync: false });
+		const result = await read(parseDocument(html, url));
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
 		expect(result.profile.metadata.claims.some((claim) => claim.key === 'title')).toBe(true);
@@ -61,7 +58,6 @@ describe('RFC-5301 public API runtime contract', () => {
 	test('runs the browser adapter with an injected parser and no Node adapter', async () => {
 		const result = await readBrowser(html, {
 			url,
-			useAsync: false,
 			parseHtml: (source, pageUrl) => parseDocument(source, pageUrl)
 		});
 		expect(result.status).toBe('success');
@@ -74,12 +70,8 @@ describe('RFC-5301 public API runtime contract', () => {
 			<main><h1>Article title</h1><p>${'Useful article prose, '.repeat(30)}</p></main>
 			<div class="sidebar">Repeated clutter target</div>
 		</body></html>`;
-		const withoutDiagnostics = await read(diagnosticHtml, { url, useAsync: false });
-		const withDiagnostics = await read(diagnosticHtml, {
-			url,
-			useAsync: false,
-			diagnostics: true
-		});
+		const withoutDiagnostics = await read(diagnosticHtml, { url });
+		const withDiagnostics = await read(diagnosticHtml, { url, diagnostics: true });
 
 		expect(withoutDiagnostics.status).toBe('success');
 		if (withoutDiagnostics.status !== 'success') return;
@@ -107,7 +99,7 @@ describe('RFC-5301 public API runtime contract', () => {
 		if (malformed.status !== 'failure') return;
 		expect(malformed.error.code).toBe('READ_INPUT_INVALID');
 
-		const result = await read(html, { url, useAsync: false });
+		const result = await read(html, { url });
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
 		const unknown = exportDocument(result.profile, { format: 'rtf' as never });
@@ -125,7 +117,7 @@ describe('RFC-5301 public API runtime contract', () => {
 		expect(parserFailure.error.code).toBe('READ_FAILED');
 		expect(parserFailure.error.message).not.toContain('secret');
 
-		const result = await read(html, { url, useAsync: false });
+		const result = await read(html, { url });
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
 		const invalidOptions = exportDocument(result.profile, {
@@ -135,6 +127,14 @@ describe('RFC-5301 public API runtime contract', () => {
 		expect(invalidOptions.status).toBe('failure');
 		if (invalidOptions.status !== 'failure') return;
 		expect(invalidOptions.error.code).toBe('OPTIONS_INVALID');
+	});
+
+	test('rejects the retired public useAsync option as an unknown property', async () => {
+		const result = await read(html, { url, useAsync: false } as never);
+		expect(result.status).toBe('failure');
+		if (result.status !== 'failure') return;
+		expect(result.error.code).toBe('READ_INPUT_INVALID');
+		expect(result.issues.some((issue) => issue.code === 'options-unexpected-property')).toBe(true);
 	});
 
 	test('does not swallow engine contract errors after parsing', async () => {

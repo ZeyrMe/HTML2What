@@ -84,12 +84,7 @@ export async function readDocument(
 		}
 		optionsRecord = options as ReadOptions;
 		for (const key of Object.keys(optionsRecord as object)) {
-			if (
-				key !== 'url' &&
-				key !== 'useAsync' &&
-				key !== 'diagnostics' &&
-				key !== 'parseHtml'
-			) {
+			if (key !== 'url' && key !== 'diagnostics' && key !== 'parseHtml') {
 				return failure('READ_INPUT_INVALID', 'read options contain an unknown property', [
 					{ code: 'options-unexpected-property', path: `/options/${key}`, message: `unexpected read option '${key}'` },
 				]);
@@ -98,11 +93,6 @@ export async function readDocument(
 		if (optionsRecord.url !== undefined && typeof optionsRecord.url !== 'string') {
 			return failure('READ_INPUT_INVALID', 'url must be a string', [
 				{ code: 'url-not-string', path: '/options/url', message: 'url must be a string' },
-			]);
-		}
-		if (optionsRecord.useAsync !== undefined && typeof optionsRecord.useAsync !== 'boolean') {
-			return failure('READ_INPUT_INVALID', 'useAsync must be a boolean', [
-				{ code: 'use-async-not-boolean', path: '/options/useAsync', message: 'useAsync must be a boolean' },
 			]);
 		}
 		if (optionsRecord.diagnostics !== undefined && typeof optionsRecord.diagnostics !== 'boolean') {
@@ -151,7 +141,6 @@ export async function readDocument(
 		url: optionsRecord?.url,
 		options: {
 			url: optionsRecord?.url,
-			useAsync: optionsRecord?.useAsync,
 			debug: optionsRecord?.diagnostics === true,
 		},
 	});

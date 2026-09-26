@@ -22,15 +22,12 @@ import type {
  * Options for `read`.
  * - `url`: effective page URL used for URL resolution and extractor
  *   matching. Optional.
- * - `useAsync`: controls whether the legacy source adapter may perform
- *   asynchronous fallback work; `read` itself is always Promise-based.
  * - `parseHtml`: injected string→Document port. Browser hosts that cannot
  *   reach the Node linkedom adapter supply their own parser here; the
  *   engine never touches a host global.
  */
 export interface ReadOptions {
 	readonly url?: string;
-	readonly useAsync?: boolean;
 	/**
 	 * Include aggregated pipeline diagnostics in a successful result.  The
 	 * default is false so existing reads keep the legacy low-overhead path.

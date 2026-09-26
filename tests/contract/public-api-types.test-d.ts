@@ -9,7 +9,12 @@ import {
 	type ReadResult
 } from '../../src/public';
 
-const options: ReadOptions = { useAsync: false, url: 'https://example.com' };
+const options: ReadOptions = { url: 'https://example.com' };
+// RFC-6201 §2.1: `useAsync` is retired from the public ReadOptions closed
+// set — supplying it is an unknown-property type error, not a flag.
+// @ts-expect-error useAsync is not a public read option
+const retiredUseAsync: ReadOptions = { useAsync: false };
+void retiredUseAsync;
 const reading = read('<article>Body</article>', options);
 expectTypeOf(reading).toEqualTypeOf<Promise<ReadResult>>();
 
