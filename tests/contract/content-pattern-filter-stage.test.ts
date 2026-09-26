@@ -87,6 +87,130 @@ describe('RFC-6201 boilerplate/trailing-non-content sub-block (Story C narrow ba
 	});
 });
 
+describe('RFC-6201 related heading / orphan intro / card grid sub-block (Story C narrow batch)', () => {
+	const startMarker = '// Remove "Related posts" / "Read next" / "About the Author" sections';
+	const endMarker = '// Remove newsletter signup sections identified by their text content.';
+
+	function sliceSubBlock(): string {
+		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
+		const start = source.indexOf(startMarker);
+		const end = source.indexOf(endMarker, start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		return source.slice(start, end);
+	}
+
+	test('sub-block uses stage-local traversal, not selector scans', () => {
+		const body = sliceSubBlock();
+		expect(body).not.toMatch(/querySelector(?:All)?\(/);
+		expect(body).not.toContain('.closest(');
+		expect(body).not.toContain('.matches(');
+		expect(body).toContain('collectDescendantElements(mainContent, isTrailingLinkHeadingElement)');
+		expect(body).toContain('collectDescendantElements(mainContent, isParagraphElement)');
+		expect(body).toContain('hasDescendantElement(el, isContentElement)');
+		expect(body).toContain('hasDescendantElement(c, isImageOrPictureElement)');
+		expect(body).toContain('hasDescendantElement(c, isCardGridHeadingElement)');
+		expect(body).toContain('hasDescendantElement(c, isLinkWithHref)');
+		expect(body).toContain('collectDescendantElements(el, isImageOrPictureElement)');
+		expect(body).toContain('hasFollowingProse(target)');
+		expect(body).toContain('precedingProseWords(el, mainContent)');
+		expect(body).toContain('walkUpIsolated');
+	});
+
+	test('removes a trailing heading-introduced related section and its following siblings', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<section><h2>Related posts</h2><div><article><a href="/one"><img src="/one.png" alt="One"></a><h3>First post</h3></article><article><a href="/two"><img src="/two.png" alt="Two"></a><h3>Second post</h3></article></div></section><p>Share this article</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		const main = doc.querySelector('#main')!;
+		expect(main.textContent).not.toContain('Related posts');
+		expect(main.textContent).not.toContain('First post');
+		expect(main.textContent).not.toContain('Share this article');
+		expect(main.textContent).toContain('Paragraph 3');
+		expect(sink.snapshot().map((e) => e.reason)).toContain('related content section');
+	});
+
+	test('removes a mid-article injected related-stories block but keeps following prose', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div class="injected"><h2>Related Stories</h2><div><article><a href="/one"><img src="/one.png" alt="One"></a></article><article><a href="/two"><img src="/two.png" alt="Two"></a></article></div></div><p>Paragraph after the injected block with enough words to count as substantial following prose for the heuristic gate that separates trailing sections from mid-article ones.</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		const main = doc.querySelector('#main')!;
+		expect(main.textContent).not.toContain('Related Stories');
+		expect(main.textContent).toContain('Paragraph after the injected block');
+		const events = sink.snapshot().filter((e) => e.reason === 'inline related content section');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('keeps a non-CTA related heading that is a direct child of the filter root', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<h2>Related posts</h2></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#main h2')!.textContent).toBe('Related posts');
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('related content section');
+	});
+
+	test('removes a trailing CTA heading that is a direct child of the filter root', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<h2>Subscribe</h2><p>Get the newsletter</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		const main = doc.querySelector('#main')!;
+		expect(main.textContent).not.toContain('Subscribe');
+		expect(main.textContent).toContain('Paragraph 4');
+	});
+
+	test('removes an orphan "For more on..." intro paragraph after substantial content', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<p>For more on this topic, visit our archive.</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#main')!.textContent).not.toContain('For more on');
+		const events = sink.snapshot().filter((e) => e.reason === 'related content intro');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('keeps long or content-bearing "For more on..." paragraphs', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<p id="long">For more on this topic, you can read the extended coverage published earlier this year, which walks through the full history in far greater detail.</p><p id="media">For more on this, see <img src="/chart.png" alt="chart">.</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#long')).not.toBeNull();
+		expect(doc.querySelector('#media')).not.toBeNull();
+	});
+
+	test('removes a headingless related card grid via the document-order link fallback', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="list"><div class="grid"><article><a href="/one"><img src="/one.png" alt="One"></a></article><article><a href="/two"><img src="/two.png" alt="Two"></a></article><article><a href="/three"><img src="/three.png" alt="Three"></a></article></div></div></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#list')).toBeNull();
+		const events = sink.snapshot().filter((e) => e.reason === 'related post cards');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.step).toBe('removeByContentPattern');
+	});
+
+	test('keeps an illustrative multi-image row when article prose follows it', () => {
+		const doc = parseDocument(
+			`<div id="main"><h1>Title</h1>${longProse}<div id="row"><div class="grid"><div><a href="/one"><img src="/one.png" alt="One"></a></div><div><a href="/two"><img src="/two.png" alt="Two"></a></div></div></div><p>Closing prose paragraph that carries well over twenty-five words of ordinary article text after the image row so the mid-article guard rejects removal of the surrounding section.</p></div>`
+		);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelector('#row')).not.toBeNull();
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('related post cards');
+	});
+});
+
 describe('RFC-6201 newsletter signup sections sub-block (Story C narrow batch)', () => {
 	test('newsletter signup sections sub-block uses local traversal, not selector scans', () => {
 		const source = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');

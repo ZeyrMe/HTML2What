@@ -295,6 +295,14 @@ const isBoilerplateCandidateElement: ElementPredicate = (el) =>
 const isProseOrHeadingElement: ElementPredicate = (el) =>
 	el.tagName === 'P' || HEADING_TAG_PATTERN.test(el.tagName);
 const isImgElement: ElementPredicate = (el) => el.tagName === 'IMG';
+// RFC-6201 Story C: related-heading / orphan-intro / card-grid sub-block —
+// stage-local predicates mirroring the legacy 'div, ul, ol', 'img, picture',
+// 'h2, h3, h4' and 'h2–h6' selector scans (root excluded, document order).
+const isImageOrPictureElement: ElementPredicate = (el) => el.tagName === 'IMG' || el.tagName === 'PICTURE';
+const isCardGridHeadingElement: ElementPredicate = (el) =>
+	el.tagName === 'H2' || el.tagName === 'H3' || el.tagName === 'H4';
+const isRelatedCardGridCandidateElement: ElementPredicate = (el) =>
+	el.tagName === 'DIV' || el.tagName === 'UL' || el.tagName === 'OL';
 const isProseBlockElement: ElementPredicate = (el) =>
 	el.tagName === 'P' || el.tagName === 'DIV' || el.tagName === 'SECTION' || el.tagName === 'ARTICLE';
 
@@ -1129,7 +1137,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	}
 
 	// Remove "Related posts" / "Read next" / "About the Author" sections identified by their heading text.
-	for (const heading of mainContent.querySelectorAll('h2, h3, h4, h5, h6')) {
+	for (const heading of collectDescendantElements(mainContent, isTrailingLinkHeadingElement)) {
 		if (!heading.parentNode) continue;
 		const headingText = heading.textContent?.trim() || '';
 		const isCta = CTA_HEADING_PATTERN.test(headingText);
@@ -1168,12 +1176,12 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 
 	// Remove orphaned "For more on/about ..." intro paragraphs left behind
 	// after related content embeds are stripped by selector removal.
-	for (const el of mainContent.querySelectorAll('p')) {
+	for (const el of collectDescendantElements(mainContent, isParagraphElement)) {
 		if (!el.parentNode) continue;
 		const text = el.textContent?.trim() || '';
 		if (!RELATED_INTRO_PATTERN.test(text)) continue;
 		if (countWords(text) > 20) continue;
-		if (el.querySelector(CONTENT_ELEMENT_SELECTOR)) continue;
+		if (hasDescendantElement(el, isContentElement)) continue;
 
 		sink?.record(el, { step: 'removeByContentPattern', reason: 'related content intro' });
 		el.remove();
@@ -1183,18 +1191,18 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// (e.g. the heading was removed by removeLowScoring before this step runs).
 	// Matches a container whose children are predominantly image-bearing cards (img + heading).
 	const contentWordCount = countWords(contentText);
-	for (const el of mainContent.querySelectorAll('div, ul, ol')) {
+	for (const el of collectDescendantElements(mainContent, isRelatedCardGridCandidateElement)) {
 		if (!el.parentNode) continue;
 		if (el.children.length < 2) continue;
 		// Two cards need two images, so one subtree scan rejects nav and footer
 		// lists before paying for the per-child scans below.
-		if (el.querySelectorAll('img, picture').length < 2) continue;
+		if (collectDescendantElements(el, isImageOrPictureElement).length < 2) continue;
 		const children = Array.from(el.children);
 
 		// Each qualifying card must contain an image and either a heading or a link
 		// (headings may have been stripped by earlier selector removal steps)
 		const cardCount = children.filter(c =>
-			c.querySelector('img, picture') && (c.querySelector('h2, h3, h4') || c.querySelector('a[href]'))
+			hasDescendantElement(c, isImageOrPictureElement) && (hasDescendantElement(c, isCardGridHeadingElement) || hasDescendantElement(c, isLinkWithHref))
 		).length;
 		if (cardCount < 2 || cardCount < children.length * 0.7) continue;
 
@@ -1205,7 +1213,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		const firstText = children[0]?.textContent?.trim().substring(0, 30) || '';
 		const followsContent = firstText.length >= 5
 			? contentText.indexOf(firstText) >= 500
-			: children.every(c => c.querySelector('a[href]')) && precedingProseWords(el, mainContent) >= 100;
+			: children.every(c => hasDescendantElement(c, isLinkWithHref)) && precedingProseWords(el, mainContent) >= 100;
 		if (!followsContent) continue;
 
 		// Skip grids whose text is a large share of total content (e.g. numbered takeaways).
