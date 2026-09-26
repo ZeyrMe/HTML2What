@@ -209,11 +209,11 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 5. migration harness、dual-run diff 与 rollback material；
 6. legacy fixture/intermediate golden，迁移到新的 Profile/golden/capability 基线。
 
-前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；本轮已完成宿主入口统一。Story D 不能完成的原因是第 6 项 legacy fixture/intermediate golden、residual legacy stage 算法与 capability/degradation report 尚未闭合。subscript/superscript 专项证据和当前 Node/JSDOM 回归已通过，不再是阻塞项。正常 release rollback 不在删除范围内。
+前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；本轮已完成宿主入口统一以及旧 fixture/intermediate 活动 gate 退役。Story D 不能完成的原因是 residual legacy stage 算法、历史 Markdown expected 清理与 capability/degradation report 最终汇总尚未闭合。subscript/superscript 专项证据和当前 Node/JSDOM 回归已通过，不再是阻塞项。正常 release rollback 不在删除范围内。
 
 ## 5. 当前事实与未完成原因
 
-截至最新独立基线：Node 为 **305 个测试文件 / 2261 个测试全部通过**；JSDOM 为 **305 个测试文件、2260 通过、1 个深树 fixture 跳过、无失败**。本轮 trailing-thin-section 定向 contract 在 Node/JSDOM 各 56/56，fixtures/intermediate golden 各 211/211；release drill、typecheck、五项静态 lint、`release:check` 与 `git diff --check` 全部通过。较早批次记录的 9 项 JSDOM 失败已由后续批次消除或转为唯一明确的深树跳过，不再作为当前失败计数。
+截至最新独立基线：Node 为 **306 个测试文件 / 2126 个测试全部通过**；JSDOM 为 **306 个测试文件、2125 通过、1 个深树 fixture 跳过、无失败**。本轮 full-manifest 定向 contract 在 Node/JSDOM 各 3/3，release pipeline 5/5，release drill 6/6，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 全部通过。较早批次记录的 9 项 JSDOM 失败已由后续批次消除或转为唯一明确的深树跳过，不再作为当前失败计数。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 

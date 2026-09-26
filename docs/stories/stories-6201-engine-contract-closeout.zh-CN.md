@@ -97,7 +97,7 @@
 
 最新 filter promotional-banner 局部遍历批次（2026-09-26）：`removeByContentPattern` 的首个 h1、pre-heading `a[href]` 收集及 div/media 后代 guard 改为 stage-local DFS/精确 tag predicate，保留 `isNodeBefore`、word/punctuation gate、document order、移除和 diagnostics 语义。content-pattern contract 新增静态检查与 banner 行为回归；content-pattern/pipeline Node/JSDOM 共 18/18 通过。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
-目标：删除旧公共入口、旧输出兼容层、旧 extractor/runtime 适配层、旧版本兼容门禁、migration harness/rollback material，并切换到 canonical golden。
+目标：删除旧公共入口、旧输出兼容层、旧 extractor/runtime 适配层、旧版本兼容门禁、migration harness/rollback material，并切换到 hard-fork full-manifest golden。
 
 分批交付：
 
@@ -105,7 +105,7 @@
 - 旧 exporter/Markdown compatibility：已从生产 gate 退役；
 - 旧 extractor/runtime adapter：`src/sources/execution.ts` 已成为现役边界，旧路径不存在；
 - 旧版本 compatibility gate、dual-run diff、migration harness、legacy-new rollback material：已删除；
-- legacy fixture/intermediate golden：本轮已迁移九个 token 相关 canonical fixture；其余历史 expected 仍需按新 Profile/golden/capability manifest 分批清理；
+- legacy fixture/intermediate golden：已由 hard-fork full-manifest 覆盖全部 209 个 fixture × 5 个 exporter；旧 fixture/intermediate 测试、canonical/intermediate 产物、更新脚本和 release pipeline gate 已删除，历史 Markdown expected 仅作为非活动清理候选保留；
 - normalize cleanup algorithm evidence：`stripExtraBrElements` 已改为按父元素递归、基于 `childNodes`/`children` 的局部扫描，连续 `<br>` 最多保留两个，`pre/code` 仅折叠 run 不删除 spacer；`tests/contract/strip-extra-br-normalize-stage.test.ts` 锁定无全树 `<br>` 扫描、无旧 `consecutiveBrs` 状态及行为边界；本批通过 12/12 定向 JSDOM contract。
 - normalize attribute algorithm evidence：`stripUnwantedAttributes` 已改为 root-first 的显式 `walkElements` 局部递归，保留 SVG early-return、normal/debug 白名单、extractor class 与 `data-defuddle` 语义；`tests/contract/strip-unwanted-attributes-normalize-stage.test.ts` 锁定无全树属性扫描，本批通过 15/15 定向 contract。
 - normalize flatten algorithm evidence：`flattenWrapperElements` 的 remaining/final block collection 已改为 deepest-first/postorder 与 document-order/preorder 两个局部递归收集器；`tests/contract/flatten-wrappers-normalize-stage.test.ts` 锁定无全树 block selector 扫描，本批通过 13/13 定向 contract。
@@ -150,6 +150,7 @@
 - normalize list-item extraction local-walk evidence（2026-09-26）：`extractListItemIdAndContent` 的 citations/citation-content 后代收集改为 root-excluding、document-order `childNodes` DFS；保留 citation id gate、content fallback、bib/fn/data-counter/cite_note 解析与返回语义。新增 `tests/contract/extract-list-item-local-walk.test.ts`；Node/JSDOM 脚注定向集合 52/52；typecheck、五项 lint、`release:check` 通过；提交 `2d6d151`，Story C/D 与 P6.1 继续为 `in-progress`。
 - subscript/superscript 证据已完成（提交 `c663bda`）：新增独立 `inline-typography` fixture、五种 exporter Profile/golden、hard-fork manifest entry 和 fail-closed `inline-typography-profile-contract`；Node/JSDOM golden 各 11/11，exporter/capability contract 14/14，typecheck、五项静态 lint、`release:check` 与 release drill 通过。该证据进入最终 capability/degradation 汇总前，Story D 仍保持 `in-progress`。
 - 全量 fixture/exporter 基线已完成（提交 `9735da4`）：新增 `tests/golden/hard-fork/full-manifest.json` 与 `hard-fork-full-manifest` contract，覆盖全部 209 个 HTML fixture、5 种 exporter、1045 条 digest entry；`failedFixtures=[]`，845 条 success、200 条声明式 lossy，degradation 汇总可审计。Node/JSDOM 各 3/3，既有 hard-fork golden 各 3/3，typecheck、五项静态 lint、`release:check`、bundle size 均通过。旧 `tests/fixtures.test.ts` 仍调用 legacy application extraction，下一批必须删除或改写该旧 gate，故 Story D 继续 `in-progress`。
+- 旧 fixture/intermediate gate 退役已完成（本轮未单独提交）：删除 `tests/fixtures.test.ts`、`tests/intermediate-golden.test.ts`、209 个 canonical HTML、2 个 intermediate snapshot 和三个更新脚本；release pipeline 改接 `hard-fork-golden`，golden diff 根改为 `tests/golden/hard-fork`，并由 release-pipeline integration contract 锁定旧 step/root 不可达。历史 Markdown expected 未触碰，留待最终历史材料清理。
 
 验收：静态零可达搜索、contract/golden、typecheck、全量测试、Node/JSDOM、CLI/website integration、package/release smoke 和文档链接检查全部通过。正常候选版本 rollback drill 继续保留，不属于迁移材料。
 

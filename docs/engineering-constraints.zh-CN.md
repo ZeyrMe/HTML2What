@@ -116,6 +116,6 @@ P0 类型与边界清理已完成并纳入可重复命令：
   npm run size
   ```
 
-  需要有意更新基线时，必须显式执行 `npm run test:update-fixtures` 或 `npm run test:update-intermediate-goldens`；普通测试命令不会写入 golden。
+  需要有意更新基线时，必须显式执行 `npm run test:update-hardfork-full-manifest` 或 `npm run test:update-hardfork-goldens`；普通测试命令不会写入 golden。旧 fixture/intermediate 更新脚本已随 RFC-6201 Story D 退役，golden diff gate 的根目录为 `tests/golden/hard-fork`。
 
-当前已冻结一个代表性 normal-DOM 的过渡 HTML/Profile snapshot；最终闭集 Profile golden 仍随 P3 schema/validator 补齐。针对 `srcSet`、`noscript`、`removeImages` 的 live-DOM 不变契约仍作为 P2 输入所有权事项，不能记录为当前已实现能力。
+旧过渡 HTML/Profile snapshot gate 已随 RFC-6201 Story D 退役；现行闭集基线为 `tests/golden/hard-fork/full-manifest.json` 全量 manifest。针对 `srcSet`、`noscript`、`removeImages` 的 live-DOM 不变契约仍作为 P2 输入所有权事项，不能记录为当前已实现能力。

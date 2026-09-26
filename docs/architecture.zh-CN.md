@@ -310,7 +310,7 @@ Git 操作要求：
 
 | 入口 | 当前实现 | 现有验证 |
 | --- | --- | --- |
-| 普通 DOM 提取 | package exports、CLI、website 均经 `src/hard-fork/*` 进入 `createApplicationExtraction` / `extractCanonicalAsync`，由 `ExtractionSession` 与唯一 orchestrator 驱动；生产 `src/` 不再 import `src/defuddle.ts` facade | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/contract/rfc-6201-host-entry-unification.test.ts`、`tests/fixtures.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
+| 普通 DOM 提取 | package exports、CLI、website 均经 `src/hard-fork/*` 进入 `createApplicationExtraction` / `extractCanonicalAsync`，由 `ExtractionSession` 与唯一 orchestrator 驱动；生产 `src/` 不再 import `src/defuddle.ts` facade | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/contract/rfc-6201-host-entry-unification.test.ts`、`tests/contract/hard-fork-full-manifest.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
 | `contentSelector` extractor | 每 attempt 以 `contentSelector` 覆盖选项先选定 DOM 根再走统一清理管线；结果经 `extractCanonicalAsync()` 以 `contentHtml` 和 canonical metadata 传递 | `tests/debug.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、template 安全测试 |
 | 直接 `contentHtml` extractor | extractor 返回 HTML 在 source/stage 边界统一清理并合并 canonical metadata；不再向公共 API 组装 legacy response | `tests/extractor-options.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、各平台 extractor fixture |
 | async/API extractor | `ExtractorRegistry` 和 source runtime 只在 application boundary 内运行；公共消费者接收 canonical extraction，网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
@@ -324,7 +324,7 @@ Git 操作要求：
 
 - 约 2.28 万行 TypeScript。
 - 28 个站点或平台 extractor。
-- 209 个真实 HTML fixture；canonical fixture 与 intermediate golden 已独立存放在 `tests/expected/canonical/` 和 `tests/expected/intermediate-canonical/`，旧 Markdown golden 只作为历史证据。
+- 209 个真实 HTML fixture；现行 hard-fork golden 基线为 `tests/golden/hard-fork/full-manifest.json` 全量 manifest（另有小 hard-fork golden contract），旧 `tests/expected` Markdown 与 intermediate 产物仅作历史证据，不再是活动 gate。
 - 支持 linkedom 与 JSDOM 两套测试后端。
 - 构建、类型生成、安全 lint 和 bundle size 门禁存在且可用。
 - 当前核心浏览器 bundle 为 92.1 KB gzip（94 KB 预算），full bundle 为 208.6 KB gzip（215 KB 预算）。
@@ -336,8 +336,8 @@ Git 操作要求：
 3. `createMarkdownContent` 把多个 Markdown 方言策略混在一个函数中。
 4. 直接返回 `contentHtml` 的 extractor 绕过大部分完整规范化；返回 `contentSelector` 的 extractor 会重新进入完整管线。
 5. `parse()` 在克隆前会修改 live DOM 中的 `srcSet` 和懒加载图片；`removeImages` 也作用于输入文档。
-6. fixture 缺失 expected 时默认失败；更新必须使用显式 `npm run test:update-fixtures`。
-7. `tests/expected/intermediate/` 已冻结代表性 normal-DOM fixture 的过渡 HTML/Profile snapshot；完整闭集 Profile golden 仍等待 P3。
+6. 旧 fixture expected 缺失即失败的 gate 已随 RFC-6201 Story D 退役；现行基线更新必须使用显式 `npm run test:update-hardfork-full-manifest` 或 `npm run test:update-hardfork-goldens`。
+7. `tests/expected/intermediate/` 过渡 HTML/Profile snapshot gate 已随 RFC-6201 Story D 退役；闭集基线为 `tests/golden/hard-fork/full-manifest.json`。
 8. 代理测试已收敛为纯本地代理选择逻辑，不发起真实网络请求。
 9. 所有站点 extractor、大量规则和 handler 当前仍静态编入同一个 Defuddle 基线；目标是把它们在继承者项目内部分层，而不是先拆成多个互不兼容的产品。
 10. 当前仓库已配置 `upstream` remote，指向 `https://github.com/kepano/defuddle.git`。
