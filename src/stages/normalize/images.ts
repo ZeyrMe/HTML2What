@@ -795,7 +795,9 @@ function processImageElement(element: Element, doc: Document): Element {
 		// The picture rule modifies the img inside the picture and returns the picture itself.
 		// This function might be called by rules like 'span:has(img)' or 'figure'.
 		// If it receives a picture element processed by the picture rule, it should extract the img inside.
-		const imgInside = element.querySelector('img');
+		// Local first-match descendant lookup (childNodes DFS in document order),
+		// matching the old global query API semantics without the global DOM query API.
+		const imgInside = findByTags(element, ['img'])[0] || null;
 		return imgInside ? processImgElement(imgInside, doc) : element.cloneNode(true) as Element;
 	} else if (tagName === 'source') {
 		return processSourceElement(element, doc);
@@ -816,7 +818,9 @@ function processImgElement(element: Element, doc: Document): Element {
 		const parent = element.parentElement;
 		if (parent) {
 			// Look for source elements with data-srcset
-			const sourceElements = parent.querySelectorAll('source');
+			// (local childNodes DFS in document order, matching
+			// the old global source-list scan semantics).
+			const sourceElements = findByTags(parent, ['source']);
 			const filteredSources = [];
 			
 			for (let i = 0; i < sourceElements.length; i++) {
@@ -855,8 +859,9 @@ function processPictureElement(element: Element, doc: Document): Element {
 	// Create a new img element
 	const newImg = doc.createElement('img');
 	
-	// Get all source elements
-	const sourceElements = element.querySelectorAll('source');
+	// Get all source elements (local childNodes DFS in document order,
+	// matching the old global source-list scan semantics).
+	const sourceElements = findByTags(element, ['source']);
 	
 	// If we have multiple sources, try to select the best one
 	if (sourceElements.length > 1) {
@@ -878,7 +883,8 @@ function processPictureElement(element: Element, doc: Document): Element {
 	}
 	
 	// Copy other attributes from the original img if it exists
-	const originalImg = element.querySelector('img');
+	// (local first-match descendant lookup, matching the old global query API).
+	const originalImg = findByTags(element, ['img'])[0] || null;
 	if (originalImg) {
 		// Copy all attributes except srcset
 		copyAttributesExcept(originalImg, newImg, ['srcset']);
@@ -909,7 +915,9 @@ function processSourceElement(element: Element, doc: Document): Element {
 	// Try to find a related img element to copy other attributes
 	const parent = element.parentElement;
 	if (parent) {
-		const imgElements = parent.querySelectorAll('img');
+		// Local descendant traversal (childNodes DFS in document order), matching
+		// the old global img-list scan semantics without the global DOM query API.
+		const imgElements = findByTags(parent, ['img']);
 		const filteredImgElements = [];
 		
 		for (let i = 0; i < imgElements.length; i++) {
@@ -935,7 +943,10 @@ function processSourceElement(element: Element, doc: Document): Element {
 			}
 		} else {
 			// If no good img found, look for one with data-src
-			const dataSrcImg = parent.querySelector('img[data-src]');
+			// (local first-match lookup, matching the old global query API).
+			const dataSrcImg = findByTags(parent, ['img']).find(
+				img => img.hasAttribute('data-src')
+			) || null;
 			if (dataSrcImg) {
 				copyAttributesExcept(dataSrcImg, newImg, ['src', 'srcset']);
 				
