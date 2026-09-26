@@ -89,7 +89,7 @@
 
 - 删除 `tests/expected/footnotes--numeric-anchor-id.html`、`issues--sidebar-toggle-checkbox.html`、`math--equation-table-mathml.html`、`small-images--svg-icon-viewbox.html` 及 `tests/expected/intermediate/author-contact-block.{html,profile.json}`；grep/contract 证明它们无测试、脚本、CI 或发布入口引用，属于迁移期 intermediate golden，不是正常 rollback 材料。
 - 新增 `tests/contract/rfc-6201-intermediate-golden-retirement.test.ts`，与 release-pipeline、legacy-compat、no-legacy-test-helpers、hard-fork-full-manifest 定向集合共 21/21 通过；typecheck、静态 lint、release:check、release:drill 通过。
-- 本批提交：`1808dbd refactor(test): 退役零引用迁移期 golden`。Story D 仍为 `in-progress`，待全量 Node/JSDOM 回归和 capability/degradation 汇总后再关闭。
+- 本批提交：`1808dbd refactor(test): 退役零引用迁移期 golden`。Node 全量 312/2167、JSDOM 全量 312 文件/2166 通过/1 skip 已独立验收；Story D 仍为 `in-progress`，只剩 capability/degradation 汇总和最终材料边界确认。
 
 最新 normalize cleanup children-snapshot 批次（2026-09-26）：`removeEmptyElements` 的递归清理改为对每个 owner 的 `children` 建立静态快照，再执行后代移除，避免 live HTMLCollection 在相邻空 descendant 删除时发生索引漂移。新增 `tests/contract/cleanup-children-snapshot.test.ts`，覆盖 fail-closed 静态检查与相邻节点回归；cleanup、remove-empty-elements、remove-obsolete-elements、whitespace 与 tight-inline spacing 相关 Node/JSDOM contract 共 56/56 通过。七项全局门禁（typecheck、五项 lint、release:check）均通过；该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
 
