@@ -44,7 +44,7 @@ const expectedStepIds = [
 	'security-boundaries',
 	'test-node',
 	'test-jsdom',
-	'fixtures-golden',
+	'hard-fork-golden',
 	'build',
 	'bundle-size',
 	'release-metadata',
@@ -87,16 +87,16 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 			'--dry-run',
 			'--json',
 			'--simulate-golden-diff',
-			'tests/expected/example.md',
+			'tests/golden/hard-fork/full-manifest.json',
 		]);
 		expect(result.status).toBe(1);
 
 		const report = parseReport(result.stdout);
-		const fixtureIndex = report.steps.findIndex(step => step.id === 'fixtures-golden');
+		const fixtureIndex = report.steps.findIndex(step => step.id === 'hard-fork-golden');
 		const fixtureStep = report.steps[fixtureIndex];
-		if (!fixtureStep) throw new Error('fixtures-golden step missing from pipeline report');
+		if (!fixtureStep) throw new Error('hard-fork-golden step missing from pipeline report');
 		expect(fixtureStep).toMatchObject({
-			id: 'fixtures-golden',
+			id: 'hard-fork-golden',
 			status: 'fail',
 		});
 		expect(fixtureStep.detail).toContain('unexplained golden diff');
@@ -105,11 +105,12 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 
 	test('rejects invalid simulated golden paths before running the gate', () => {
 		const invalidPaths = [
-			'/tmp/example.md',
-			'tests/expected/../example.md',
-			'tests/expected/',
-			'fixtures/example.md',
-			'../escape.md',
+			'/tmp/example.json',
+			'tests/golden/hard-fork/../example.json',
+			'tests/golden/hard-fork/',
+			'tests/expected/example.md',
+			'fixtures/example.html',
+			'../escape.json',
 		];
 
 		for (const invalidPath of invalidPaths) {
@@ -117,6 +118,31 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 			expect(result.status, invalidPath).toBe(2);
 			expect(result.stderr, invalidPath).toContain('invalid --simulate-golden-diff path');
 		}
+	});
+
+	test('retired fixture/intermediate gates are no longer reachable (RFC-6201 Story D)', () => {
+		const dryRun = runPipeline(['--dry-run', '--json']);
+		expect(dryRun.status).toBe(0);
+
+		const report = parseReport(dryRun.stdout);
+		const stepIds = report.steps.map(step => step.id);
+		expect(stepIds).not.toContain('fixtures-golden');
+		expect(dryRun.stdout).not.toContain('fixtures.test.ts');
+		expect(dryRun.stdout).not.toContain('intermediate-golden.test.ts');
+		expect(dryRun.stdout).not.toContain('tests/expected/');
+
+		const goldenStep = report.steps.find(step => step.id === 'hard-fork-golden');
+		expect(goldenStep?.command).toContain('tests/contract/hard-fork-full-manifest.test.ts');
+		expect(goldenStep?.command).not.toContain('tests/fixtures.test.ts');
+
+		// Old gate id and old golden root are rejected by the pipeline CLI.
+		const oldStepSimulation = runPipeline(['--dry-run', '--json', '--simulate-failure', 'fixtures-golden']);
+		expect(oldStepSimulation.status).toBe(2);
+		expect(oldStepSimulation.stderr).toContain('unknown step "fixtures-golden"');
+
+		const oldRootSimulation = runPipeline(['--dry-run', '--json', '--simulate-golden-diff', 'tests/expected/canonical/example.html']);
+		expect(oldRootSimulation.status).toBe(2);
+		expect(oldRootSimulation.stderr).toContain('invalid --simulate-golden-diff path');
 	});
 
 });

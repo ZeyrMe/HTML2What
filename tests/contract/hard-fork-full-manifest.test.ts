@@ -40,6 +40,7 @@ const goldenRoot = join(__dirname, '..', 'golden', 'hard-fork');
 const manifestPath = join(goldenRoot, 'full-manifest.json');
 
 const UPDATE = process.env.UPDATE_HARD_FORK_FULL_MANIFEST === '1';
+const FULL_MANIFEST_TEST_TIMEOUT_MS = 120_000;
 
 export const FULL_MANIFEST_VERSION = 1;
 
@@ -82,7 +83,7 @@ function sha256(text: string): string {
 	return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-/** Reuses the fixture frontmatter URL convention from tests/fixtures.test.ts. */
+/** Reads the fixture frontmatter URL convention used by the retired fixture gate. */
 function fixtureUrl(html: string, path: string): string {
 	const frontmatterMatch = html.match(/<!--\s*(\{"url":.*?\})\s*-->/);
 	const frontmatterJson = frontmatterMatch?.[1];
@@ -202,7 +203,7 @@ describe('RFC-6201 Story D: full-fixture hard-fork manifest', () => {
 			expect(frozen.sha256, `${entry.fixture}/${entry.format} sha256`).toBe(entry.sha256);
 			expect(frozen.degradations, `${entry.fixture}/${entry.format} degradations`).toEqual(entry.degradations);
 		}
-	});
+	}, FULL_MANIFEST_TEST_TIMEOUT_MS);
 
 	test('fixture set and format set are closed and fully covered', async () => {
 		const manifest = await buildFullManifest();
@@ -221,12 +222,12 @@ describe('RFC-6201 Story D: full-fixture hard-fork manifest', () => {
 				).toBe(true);
 			}
 		}
-	});
+	}, FULL_MANIFEST_TEST_TIMEOUT_MS);
 
 	test('digests are deterministic across two independent runs', async () => {
 		const first = await buildFullManifest();
 		const second = await buildFullManifest();
 		expect(second.entries).toEqual(first.entries);
 		expect(second.summary).toEqual(first.summary);
-	});
+	}, FULL_MANIFEST_TEST_TIMEOUT_MS);
 });

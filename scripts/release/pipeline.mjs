@@ -11,7 +11,7 @@
 // - Deterministic output: fixed key order, no timestamps, no absolute paths.
 // - Execute mode short-circuits: a failed step skips every later step.
 // - The unexplained-golden-diff gate is evaluated even in --dry-run and blocks
-//   (non-zero exit) when golden files under tests/expected/ changed without a
+//   (non-zero exit) when golden files under tests/golden/hard-fork changed without a
 //   matching entry in docs/generated/release/golden-explanations.json.
 // - The pipeline never publishes. Publishing stays in the tag-triggered
 //   workflow (.github/workflows/release.yml).
@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { serializeStable } from './lib/sbom.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const GOLDEN_ROOT = 'tests/expected';
+const GOLDEN_ROOT = 'tests/golden/hard-fork';
 const EXPLANATIONS_FILE = path.join('docs', 'generated', 'release', 'golden-explanations.json');
 
 /** Node major version pinned for releases (from .nvmrc, kept in sync with the workflow). */
@@ -89,9 +89,9 @@ const STEPS = [
 		reason: 'Second DOM environment: JSDOM must produce the same extraction behavior.'
 	},
 	{
-		id: 'fixtures-golden',
-		command: 'npm exec -- vitest run tests/fixtures.test.ts tests/intermediate-golden.test.ts',
-		reason: 'Frozen fixture goldens and intermediate HTML/Profile goldens; guarded by the unexplained-diff gate.',
+		id: 'hard-fork-golden',
+		command: 'npm exec -- vitest run tests/contract/hard-fork-full-manifest.test.ts tests/contract/hard-fork-golden.test.ts',
+		reason: 'Hard-fork full-manifest and golden contract baseline; guarded by the unexplained-diff gate.',
 		env: { TZ: 'UTC' }
 	},
 	{
@@ -183,7 +183,7 @@ function evaluateGoldenGate(simulatedPath) {
 
 /**
  * Validate a `--simulate-golden-diff <path>` value: only a relative file path
- * directly under tests/expected/ is accepted. Absolute paths, directory
+ * directly under tests/golden/hard-fork/ is accepted. Absolute paths, directory
  * traversal ('..' segments), './'-style segments and trailing slashes are
  * rejected. Returns the path when valid, null otherwise.
  * @param {string} value
@@ -274,7 +274,7 @@ function main() {
 	if (simulateGoldenIdx !== -1) {
 		const value = argv[simulateGoldenIdx + 1];
 		if (!value) {
-			process.stderr.write('--simulate-golden-diff requires a path under tests/expected/\n');
+			process.stderr.write(`--simulate-golden-diff requires a path under ${GOLDEN_ROOT}/\n`);
 			process.exit(2);
 		}
 		simulateGoldenDiff = parseSimulatedGoldenPath(value);
@@ -295,8 +295,8 @@ function main() {
 	let ok = true;
 
 	for (const step of STEPS) {
-		// The golden gate binds to the fixtures/golden step and blocks even in dry-run.
-		const goldenBlocked = step.id === 'fixtures-golden' && goldenGate.status === 'fail';
+		// The golden gate binds to the hard-fork golden step and blocks even in dry-run.
+		const goldenBlocked = step.id === 'hard-fork-golden' && goldenGate.status === 'fail';
 
 		if (failed) {
 			steps.push({ id: step.id, status: 'skipped', command: step.command, reason: step.reason, detail: 'previous step failed' });
