@@ -494,7 +494,20 @@ class FootnoteHandler {
 	// Microsoft Word HTML export: body refs use href="#_ftn[N]",
 	// footnote list items contain back-links href="..#_ftnref[N]" (no IDs on elements).
 	private tryWordExport(element: Element, state: CollectState): void {
-		const wordBackrefs = Array.from(element.querySelectorAll('a[href*="#_ftnref"]'));
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// collecting anchors whose href contains a Word backref fragment.
+		const wordBackrefs: Element[] = [];
+		const collectBackrefs = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)
+					&& child.tagName.toLowerCase() === 'a'
+					&& (child.getAttribute('href') || '').includes('#_ftnref')) {
+					wordBackrefs.push(child);
+				}
+				collectBackrefs(child);
+			}
+		};
+		collectBackrefs(element);
 		if (wordBackrefs.length < 2) return;
 
 		const pairs: Array<{num: number, anchor: Element}> = [];
@@ -518,10 +531,29 @@ class FootnoteHandler {
 			if (!container || container === element) return;
 
 			const clone = container.cloneNode(true) as Element;
-			const backrefAnchor = clone.querySelector('a[href*="_ftnref"]');
+			// Local depth-first walk returning the first descendant anchor (clone excluded)
+			// whose href contains a Word backref fragment, in document order.
+			const findBackref = (node: Node): Element | null => {
+				for (const child of Array.from(node.childNodes)) {
+					if (isElement(child)) {
+						if (child.tagName.toLowerCase() === 'a'
+							&& (child.getAttribute('href') || '').includes('_ftnref')) {
+							return child;
+						}
+						const nested = findBackref(child);
+						if (nested) return nested;
+					}
+				}
+				return null;
+			};
+			const backrefAnchor = findBackref(clone);
 			if (backrefAnchor) {
-				const wrapSup = backrefAnchor.closest('sup');
-				if (wrapSup) wrapSup.remove();
+				// Local parentElement walk replacing closest('sup'), bounded by the clone.
+				let wrapSup: Element | null = backrefAnchor.parentElement;
+				while (wrapSup && wrapSup !== clone && wrapSup.tagName.toLowerCase() !== 'sup') {
+					wrapSup = wrapSup.parentElement;
+				}
+				if (wrapSup && wrapSup !== clone) wrapSup.remove();
 				else backrefAnchor.remove();
 			}
 
