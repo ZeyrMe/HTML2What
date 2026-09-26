@@ -1441,14 +1441,53 @@ class FootnoteHandler {
 	collectSidenotesColumn(element: Element): FootnoteCollection {
 		const footnotes: FootnoteCollection = {};
 
-		let columns = Array.from(element.querySelectorAll('.sidenotes-column'));
+		// Stage-owned, root-scoped traversal — no selector-engine scans.
+		const hasToken = (el: Element, token: string) =>
+			el.classList?.contains(token) ?? false;
+
+		// Collect all element descendants of root in document (preorder) order.
+		const collectDescendants = (root: Element, out: Element[]) => {
+			for (const child of Array.from(root.childNodes)) {
+				if (!isElement(child)) continue;
+				out.push(child);
+				collectDescendants(child, out);
+			}
+		};
+
+		const collectSidenotes = (column: Element): Element[] => {
+			const all: Element[] = [];
+			collectDescendants(column, all);
+			return all.filter(el => hasToken(el, 'sidenote') && !!el.id);
+		};
+
+		// First .sidenote__id in document/preorder order within the sidenote subtree.
+		const findFirstSidenoteId = (sidenote: Element): Element | undefined => {
+			const queue: Element[] = [sidenote];
+			while (queue.length > 0) {
+				const current = queue.shift();
+				if (!current) continue;
+				for (const child of Array.from(current.childNodes)) {
+					if (!isElement(child)) continue;
+					if (hasToken(child, 'sidenote__id')) return child;
+					queue.push(child);
+				}
+			}
+			return undefined;
+		};
+
+		const rootDescendants: Element[] = [];
+		collectDescendants(element, rootDescendants);
+		let columns = rootDescendants.filter(el => hasToken(el, 'sidenotes-column'));
 
 		// Sidenote columns are often siblings of an ancestor
 		// (e.g. <div class="wrapper"><article>…</article><aside class="sidenotes-column">)
 		if (columns.length === 0) {
 			let ancestor = element.parentElement;
 			for (let i = 0; i < 3 && ancestor && columns.length === 0; i++) {
-				columns = Array.from(ancestor.querySelectorAll(':scope > .sidenotes-column'));
+				// :scope > semantics — direct children only, no deeper descendants.
+				columns = Array.from(ancestor.childNodes).filter(
+					node => isElement(node) && hasToken(node, 'sidenotes-column')
+				) as Element[];
 				ancestor = ancestor.parentElement;
 			}
 		}
@@ -1456,12 +1495,12 @@ class FootnoteHandler {
 
 		let footnoteCount = 1;
 		columns.forEach(column => {
-			const sidenotes = column.querySelectorAll('.sidenote[id]');
+			const sidenotes = collectSidenotes(column);
 			sidenotes.forEach(sidenote => {
 				const id = sidenote.id;
 				if (!id) return;
 
-				const idSpan = sidenote.querySelector('.sidenote__id');
+				const idSpan = findFirstSidenoteId(sidenote);
 				const num = idSpan?.textContent?.replace(/\D/g, '');
 				const footnoteNumber = num ? parseInt(num, 10) : footnoteCount;
 
