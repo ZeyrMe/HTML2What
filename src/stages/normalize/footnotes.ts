@@ -353,7 +353,21 @@ class FootnoteHandler {
 	// from definitions to tryGenericIdDetection, which would mis-collect surrounding
 	// paragraphs as footnote content (#296), so handle this explicit markup first.
 	private tryDataTypeFootnotes(element: Element, state: CollectState): void {
-		const defs = element.querySelectorAll('p[data-type="footnote"][id]');
+		// Local depth-first walk over descendants (root excluded) in document order,
+		// replacing selector-engine scans inside this fallback.
+		const defs: Element[] = [];
+		const visitDefs = (node: Node): void => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)
+					&& child.tagName.toLowerCase() === 'p'
+					&& child.getAttribute('data-type') === 'footnote'
+					&& child.id) {
+					defs.push(child);
+				}
+				visitDefs(child);
+			}
+		};
+		visitDefs(element);
 		defs.forEach(def => {
 			const id = (def.id || '').toLowerCase();
 			if (!id) return;
@@ -361,7 +375,7 @@ class FootnoteHandler {
 			const clone = cloneElement(def);
 			// Strip the leading backlink marker (<sup><a href="#…-marker">K</a></sup>).
 			const marker = clone.firstElementChild;
-			if (marker && marker.tagName.toLowerCase() === 'sup' && marker.querySelector('a[href*="#"]')) {
+			if (marker && marker.tagName.toLowerCase() === 'sup' && this.markerHasHrefAnchor(marker)) {
 				marker.remove();
 				this.trimLeadingWhitespace(clone);
 			}
@@ -369,6 +383,24 @@ class FootnoteHandler {
 			this.addFootnote(state, id, contentDiv);
 			this.pendingRemovals.push(def);
 		});
+	}
+
+	// First anchor with a '#' in its href, found via a local depth-first walk over
+	// the marker's descendants (marker itself excluded), preserving document order.
+	private markerHasHrefAnchor(marker: Element): boolean {
+		const visitAnchor = (node: Node): boolean => {
+			for (const child of Array.from(node.childNodes)) {
+				if (isElement(child)) {
+					if (child.tagName.toLowerCase() === 'a'
+						&& (child.getAttribute('href') || '').includes('#')) {
+						return true;
+					}
+					if (visitAnchor(child)) return true;
+				}
+			}
+			return false;
+		};
+		return visitAnchor(marker);
 	}
 
 	// Generic fallback: detect footnotes by numeric anchor text referencing an in-container id.
