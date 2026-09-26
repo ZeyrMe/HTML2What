@@ -194,3 +194,5 @@ input adapter / SourceDocument
 2026-09-26 `normalize` section paragraph 脚注局部遍历已完成：`collectSectionParagraphs` 的 numbered `<p>` 收集改为 root-excluding、document-order `childNodes` DFS，既有编号过滤、连续 sibling 折叠和移除语义保持。新增 `tests/contract/section-paragraph-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 40/40，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `22e2ac6`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
 
 2026-09-26 `normalize` 脚注交叉验证局部遍历已完成：`crossValidate` 的 `<sup>` 候选与 anchor 后代检查改为 root-excluding、document-order `childNodes` DFS，既有 footnote paragraph 排除、编号匹配和阈值语义保持。新增 `tests/contract/footnote-cross-validate-local-walk.test.ts`；Node/JSDOM 脚注定向集合 42/42，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `6aa8b9b`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
+2026-09-26 `normalize` loose footnote 局部遍历已完成：`findLooseFootnoteParagraphs` 的全体段落收集改为 root-excluding、document-order `childNodes` DFS，既有三种策略、container 选择、crossValidate 和移除语义保持。新增 `tests/contract/find-loose-footnotes-local-walk.test.ts`；Node/JSDOM 脚注定向集合 44/44，typecheck、五项静态 lint 与 `release:check` 均通过；提交 `3b53805`。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
