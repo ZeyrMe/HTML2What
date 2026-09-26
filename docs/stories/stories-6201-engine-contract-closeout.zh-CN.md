@@ -87,6 +87,8 @@
 
 最新双后端缺口收口批次（2026-09-26）：`normalizeAttributeCasing` 改为精确匹配实际存储的 `srcSet` 属性，避免大小写折叠 DOM 对规范 `srcset` 重复改写；`sanitizeStageContent` 对 null 根 fail-closed 返回空序列化。相应测试将属性断言改为检查实际属性名，并将 scoring fixture 改为合法 table 结构以消除 JSDOM foster-parenting 漂移。相关 Node/JSDOM contract 共 42/42；typecheck、五项静态 lint 通过。顺序全量 Node `304/2198` 全绿，JSDOM 仅剩 table-layout fixture 的 1 项输出漂移；release-drill evidence 已按正式脚本重写并单独 `6/6` 通过。该 pending 不改变 Story C/D、RFC-6201 或 P6.1 的整体状态。
 
+最新 filter selector removal 局部遍历批次（2026-09-26）：`removeBySelector` 的移除 pass 已将 heading ancestor、footnote descendant/backref、button media promotion 与 inline button unwrap 的 `closest/querySelector*` 查询替换为模块私有 parent-chain/`childNodes` DFS；保留 `Element.matches` selector 定义、document order、统一 mutation pass、diagnostics、footnote 保护和 button 输出语义。新增 `tests/contract/selector-filter-local-walk.test.ts` 的 fail-closed 静态检查与行为回归；selector/filter/pipeline 相关 Node/JSDOM 共 18/18 通过，typecheck、边界 lint 通过。Story C/D、RFC-6201 与 P6.1 仍为 `in-progress`。
+
 目标：删除旧公共入口、旧输出兼容层、旧 extractor/runtime 适配层、旧版本兼容门禁、migration harness/rollback material，并切换到 canonical golden。
 
 分批交付：
