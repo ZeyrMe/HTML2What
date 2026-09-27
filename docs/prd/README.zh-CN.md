@@ -51,6 +51,10 @@ P0 基线加固
 | --- | --- | --- |
 | P6.1 | `implemented`：[独立新引擎硬分叉与兼容债务清理](p6-1-hard-fork-new-engine.zh-CN.md)（2026-09-27 最终收口） | 四大 contract/runtime/retirement/rebaseline 均已满足；独立 residual 另行跟踪 |
 
+## P7：Canonical 入口减法
+
+| P7.1 | `in-progress`：[Canonical 公共入口收口](p7-1-canonical-entrypoint-consolidation.zh-CN.md) | 删除 hard-fork/public 重复边界，保留唯一最终入口 |
+
 ## P0 前置门禁（不计 PRD）
 
 - ✅ 固定 fork 来源、冻结提交、许可证和 `upstream` remote（`https://github.com/kepano/defuddle.git`）。

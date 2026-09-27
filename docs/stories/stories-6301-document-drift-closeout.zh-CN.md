@@ -12,7 +12,7 @@
 
 交付：核对并确认以下事实与当前代码 / 测试 / git log 一致：
 
-- package exports 为 `.`、`./browser`、`./node`、`./hardfork`；公共入口为 `read` / `exportDocument`（现役宿主消费 `src/hard-fork/*`）。
+- package exports 为 `.`、`./browser`、`./node`；公共入口为 `read` / `exportDocument`（现役宿主消费 `src/api/*`）。历史：曾存在 `./hardfork` export 与 `src/hard-fork/*` 入口，现已删除。
 - 旧模块已删除并经 fail-closed 测试锁定：`src/defuddle.ts`、`src/standardize.ts`、旧 `src/stages/normalize/pipeline.ts`（现役 normalize 编排归 `src/stages/normalize/stage.ts`）、`src/extractors/_base.ts`、`src/elements/callouts.ts`、`src/elements/math*.ts`、`src/sources/extractor-runner.ts`（现为 `src/sources/execution.ts`）、`src/sources/extractor-adapter.ts`、`src/removals/{metadata-block,hidden,selectors,content-patterns,scoring,small-images}.ts`（已迁入对应 stage 边界）。
 - 状态决策（历史快照，截至 2026-09-26）：当时 P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`；2026-09-27 起三者均已 `implemented`。RFC-5304 保持 `implemented`；P2.4 / P5.1 及 RFC-2401 / RFC-4401 / RFC-4406 / RFC-5102 / RFC-5103 / RFC-5303 保持 `superseded`（仅历史证据）；merge / deferred 线不作为独立执行线。
 - 证据数字只引用[现役审计快照](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)，本 Story 不复制全量测试计数；截至 2026-09-26 的局部批次若未重跑全量，必须在 RFC-6201 与审计快照中明确标为 pending。该条及“JSDOM 全量仍有既有失败”的表述均为历史纪律；2026-09-27 最终验证为 JSDOM 2268 passed + 1 环境 skip。
@@ -28,7 +28,7 @@
 2. [RFC 索引](../rfc/README.zh-CN.md)：P6 表新增 RFC-6301 治理条目，明确其状态仅基于文档证据。
 3. [Story 索引](../stories/README.zh-CN.md)：新增 stories-6301 条目（A/B/C）。
 4. 新建 [RFC-6301](../rfc/rfc-6301-document-drift-closeout.zh-CN.md) 与本文件。
-5. README.md 与 CLAUDE.md 经核对已与现役入口一致（无 `compat`/`full`/legacy default class/`src/index.full.ts`/`format: 'markdown'`/website `useAsync` 现役引用）；本轮补齐 CLI/website 到 `src/hard-fork/*` 的统一。
+5. README.md 与 CLAUDE.md 经核对已与现役入口一致（无 `compat`/`full`/legacy default class/`src/index.full.ts`/`format: 'markdown'`/website `useAsync` 现役引用）；本轮补齐 CLI/website 到 `src/api/*` 的统一。
 6. 本轮补齐 PRD/RFC/Story 索引的行内命运标注，修正 Story 索引顶部陈旧的“状态：规划”，刷新目标模块表的已删除路径锚点，并将 RFC-5304 对已废弃 RFC-5103 的依赖、RFC-6301 对 RFC-6201 的非阻塞引用写明。
 7. 本次复核统一 RFC-6201 为四大 contract 的唯一技术定义；更新 2026-09-26 的 Node 全量与 callout 双后端证据，并保留 JSDOM 全量 9 项 pending，不复制过期计数。
 

@@ -10,17 +10,15 @@
 
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
-import { read } from '../../src/hard-fork/node';
-import { exportDocument } from '../../src/hard-fork/export';
+import { read } from '../../src/api/node';
+import { exportDocument } from '../../src/api/export';
 import {
-	HARD_FORK_ERROR_CODES,
-	HARD_FORK_EXPORT_FORMATS,
-	HARD_FORK_PROFILE_SCHEMA_VERSIONS,
-	isHardForkErrorCode,
-	isHardForkExportFormat,
-	isHardForkProfileSchemaVersion,
+	API_ERROR_CODES,
+	PROFILE_SCHEMA_VERSIONS,
+	isApiErrorCode,
+	isProfileSchemaVersion,
 	looksLikeLegacyInput,
-} from '../../src/hard-fork';
+} from '../../src/api';
 import { EXPORT_FORMATS, isExportFormat } from '../../src/exporters/contracts';
 import { PROFILE_SCHEMA_VERSION } from '../../src/profile/document';
 
@@ -89,7 +87,7 @@ describe('RFC-6201 Story A: hard-fork exportDocument contract', () => {
 		const readResult = await read(html, { url });
 		expect(readResult.status).toBe('success');
 		if (readResult.status !== 'success') return;
-		for (const format of HARD_FORK_EXPORT_FORMATS) {
+		for (const format of EXPORT_FORMATS) {
 			const outcome = exportDocument(readResult.profile, { format });
 			expect(['success', 'lossy']).toContain(outcome.status);
 			if (outcome.status === 'failure') return;
@@ -169,36 +167,36 @@ describe('RFC-6201 Story A: hard-fork exportDocument contract', () => {
 
 describe('RFC-6201 Story A: closed sets', () => {
 	test('Profile schema version set is frozen to exactly the current schema', () => {
-		expect(HARD_FORK_PROFILE_SCHEMA_VERSIONS).toEqual([PROFILE_SCHEMA_VERSION]);
-		expect(Object.isFrozen(HARD_FORK_PROFILE_SCHEMA_VERSIONS)).toBe(true);
-		expect(isHardForkProfileSchemaVersion({ major: 1, minor: 0 })).toBe(true);
-		expect(isHardForkProfileSchemaVersion({ major: 0, minor: 9 })).toBe(false);
-		expect(isHardForkProfileSchemaVersion(undefined)).toBe(false);
+		expect(PROFILE_SCHEMA_VERSIONS).toEqual([PROFILE_SCHEMA_VERSION]);
+		expect(Object.isFrozen(PROFILE_SCHEMA_VERSIONS)).toBe(true);
+		expect(isProfileSchemaVersion({ major: 1, minor: 0 })).toBe(true);
+		expect(isProfileSchemaVersion({ major: 0, minor: 9 })).toBe(false);
+		expect(isProfileSchemaVersion(undefined)).toBe(false);
 	});
 
 	test('export format set is closed and excludes the legacy markdown flavor', () => {
-		expect([...HARD_FORK_EXPORT_FORMATS]).toEqual([
+		expect([...EXPORT_FORMATS]).toEqual([
 			'commonmark',
 			'gfm',
 			'obsidian',
 			'html',
 			'plain',
 		]);
-		expect(HARD_FORK_EXPORT_FORMATS).not.toContain('markdown');
+		expect(EXPORT_FORMATS).not.toContain('markdown');
 		// RFC-6101 Story C: the legacy `markdown` flavor family is deleted from
 		// the exporter format set too.
 		expect(EXPORT_FORMATS).not.toContain('markdown');
 		expect(isExportFormat('markdown')).toBe(false);
-		expect(isHardForkExportFormat('markdown')).toBe(false);
-		expect(isHardForkExportFormat('commonmark')).toBe(true);
+		expect(isExportFormat('markdown')).toBe(false);
+		expect(isExportFormat('commonmark')).toBe(true);
 	});
 
 	test('error code set is closed and frozen', () => {
-		expect(Object.isFrozen(HARD_FORK_ERROR_CODES)).toBe(true);
+		expect(Object.isFrozen(API_ERROR_CODES)).toBe(true);
 		for (const code of ['READ_INPUT_INVALID', 'LEGACY_INPUT_REJECTED', 'EXPORT_FAILED']) {
-			expect(isHardForkErrorCode(code)).toBe(true);
+			expect(isApiErrorCode(code)).toBe(true);
 		}
-		expect(isHardForkErrorCode('SOMETHING_ELSE')).toBe(false);
+		expect(isApiErrorCode('SOMETHING_ELSE')).toBe(false);
 	});
 
 	test('legacy input detection covers response and old-profile shapes only', () => {

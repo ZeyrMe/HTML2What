@@ -24,7 +24,7 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5302-package-layout-bu
 ## 验收
 
 - `npm pack` 内容快照、Node smoke、浏览器 bundle 和类型消费测试通过。
-- exports map 中不存在未文档化内部入口。发布演练（`scripts/release/release-drill.mjs`）在 `--omit=optional` 离线安装下验证 root/browser/node/hardfork 的命名导出 `read`/`exportDocument`，入口 ID 覆盖 `.`、`./browser`、`./node`、`./hardfork`（现役集合，见 `scripts/release/lib/entrypoints.mjs` 与 [RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)）。历史版本曾验收 compat/full 的 legacy `default`，该入口已被硬分叉删除。
+- exports map 中不存在未文档化内部入口。发布演练（`scripts/release/release-drill.mjs`）在 `--omit=optional` 离线安装下验证 root/browser/node 的命名导出 `read`/`exportDocument`，入口 ID 覆盖 `.`、`./browser`、`./node`（现役集合，见 `scripts/release/lib/entrypoints.mjs`）。历史版本曾验收 compat/full 的 legacy `default` 与 `./hardfork` 入口，均已删除。
 - 包体积和运行时依赖有基线门禁。
 
 ## 开放问题
@@ -33,7 +33,7 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5302-package-layout-bu
 
 ## 实现证据
 
-- `package.json` 现役公开 `.`, `./browser`, `./node`, `./hardfork`，并为每个入口声明运行时、类型与 CJS 条件；未公开 `src/*`、`dist/*` 深层路径，也不含 compat/full（已由 RFC-6101 删除）。
+- `package.json` 现役公开 `.`, `./browser`, `./node`，并为每个入口声明运行时、类型与 CJS 条件；未公开 `src/*`、`dist/*` 深层路径，也不含 compat/full（已由 RFC-6101 删除）。
 - `src/browser.ts` 与 `src/node.ts` 输出稳定的 `read` / `exportDocument` named API；历史版本曾通过 compat/full 保留 legacy UMD default class，现役包不再包含任何 legacy 入口。
 - `webpack` 与 Node TypeScript 构建生成 `.js`、`.d.ts`、`.js.map`；`check-pack` 强制 attribution 且拒绝内部目录进入 tarball。
 - 主线程独立验收：`npm run build`、`npm run size`、`npm run typecheck`、`npm run lint:types`、`npm run lint:behaviors`、`npm run lint:boundaries`、`npm run lint:module-boundaries`、`npm run lint:innerhtml`、`npm test`、`npm run test:jsdom`、`npm run release:pack`、`npm run release:drill -- --write`，以及 RFC-5302 三份契约/集成测试全部通过。

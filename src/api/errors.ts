@@ -1,5 +1,5 @@
 /**
- * RFC-6101 Story A — hard-fork structured error model.
+ * RFC-6101 Story A / RFC-7101 — canonical structured error model (`src/api`).
  *
  * Closed set of stable error codes with a shared issue shape. Every
  * expected failure is a structured result value; programming errors
@@ -12,7 +12,7 @@
  */
 
 /** Closed set of hard-fork error codes. */
-export type HardForkErrorCode =
+export type ApiErrorCode =
 	| 'READ_INPUT_INVALID'
 	| 'LEGACY_INPUT_REJECTED'
 	| 'SOURCE_OWNERSHIP_CONFLICT'
@@ -23,7 +23,7 @@ export type HardForkErrorCode =
 	| 'EXPORT_FAILED';
 
 /** Stable enumeration (deterministic order). */
-export const HARD_FORK_ERROR_CODES: readonly HardForkErrorCode[] =
+export const API_ERROR_CODES: readonly ApiErrorCode[] =
 	Object.freeze([
 		'READ_INPUT_INVALID',
 		'LEGACY_INPUT_REJECTED',
@@ -35,32 +35,32 @@ export const HARD_FORK_ERROR_CODES: readonly HardForkErrorCode[] =
 		'EXPORT_FAILED',
 	]);
 
-export function isHardForkErrorCode(value: unknown): value is HardForkErrorCode {
+export function isApiErrorCode(value: unknown): value is ApiErrorCode {
 	return (
 		typeof value === 'string' &&
-		HARD_FORK_ERROR_CODES.some((code) => code === value)
+		API_ERROR_CODES.some((code) => code === value)
 	);
 }
 
 /** One stable, queryable issue attached to a failure. */
-export interface HardForkIssue {
+export interface ApiIssue {
 	readonly code: string;
 	readonly path: string;
 	readonly message: string;
 }
 
 /** The structured error carried by every failure variant. */
-export interface HardForkError {
-	readonly code: HardForkErrorCode;
+export interface ApiError {
+	readonly code: ApiErrorCode;
 	readonly message: string;
-	readonly issues: readonly HardForkIssue[];
+	readonly issues: readonly ApiIssue[];
 }
 
-export function createHardForkError(
-	code: HardForkErrorCode,
+export function createApiError(
+	code: ApiErrorCode,
 	message: string,
-	issues: readonly HardForkIssue[],
-): HardForkError {
+	issues: readonly ApiIssue[],
+): ApiError {
 	return Object.freeze({
 		code,
 		message,

@@ -17,7 +17,6 @@
  * update mode and in comparison mode.
  *
  * Update mode: `UPDATE_HARD_FORK_FULL_MANIFEST=1 npm test -- hard-fork-full-manifest`
- * (or `npm run test:update-hardfork-full-manifest`).
  */
 
 import { createHash } from 'node:crypto';
@@ -25,13 +24,13 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { read } from '../../src/hard-fork/node';
-import { exportDocument } from '../../src/hard-fork/export';
+import { read } from '../../src/api/node';
+import { exportDocument } from '../../src/api/export';
 import type {
-	HardForkExportFormat,
-	HardForkExportResult,
-} from '../../src/hard-fork/contracts';
-import { HARD_FORK_EXPORT_FORMATS } from '../../src/hard-fork/contracts';
+	ExportFormat,
+	ExportResult,
+} from '../../src/api/contracts';
+import { EXPORT_FORMATS } from '../../src/api/contracts';
 import { getFixtures } from '../helpers';
 import { getString, isRecord } from '../../src/utils/unknown';
 
@@ -46,7 +45,7 @@ export const FULL_MANIFEST_VERSION = 1;
 
 export interface FullManifestEntry {
 	readonly fixture: string;
-	readonly format: HardForkExportFormat;
+	readonly format: ExportFormat;
 	readonly status: 'success' | 'lossy';
 	readonly mediaType: string;
 	readonly sha256: string;
@@ -56,7 +55,7 @@ export interface FullManifestEntry {
 export interface FullManifestFailedFixture {
 	readonly fixture: string;
 	readonly stage: 'read' | 'export';
-	readonly format: HardForkExportFormat | null;
+	readonly format: ExportFormat | null;
 	readonly code: string;
 	readonly message: string;
 }
@@ -73,7 +72,7 @@ export interface FullManifest {
 	readonly manifestVersion: typeof FULL_MANIFEST_VERSION;
 	readonly fixtureCount: number;
 	readonly fixtures: readonly string[];
-	readonly formats: readonly HardForkExportFormat[];
+	readonly formats: readonly ExportFormat[];
 	readonly failedFixtures: readonly FullManifestFailedFixture[];
 	readonly summary: FullManifestSummary;
 	readonly entries: readonly FullManifestEntry[];
@@ -115,8 +114,8 @@ export async function buildFullManifest(): Promise<FullManifest> {
 			});
 			continue;
 		}
-		for (const format of HARD_FORK_EXPORT_FORMATS) {
-			const outcome: HardForkExportResult = exportDocument(readResult.profile, { format });
+		for (const format of EXPORT_FORMATS) {
+			const outcome: ExportResult = exportDocument(readResult.profile, { format });
 			if (outcome.status === 'failure') {
 				failedFixtures.push({
 					fixture: name,
@@ -149,11 +148,11 @@ export async function buildFullManifest(): Promise<FullManifest> {
 		manifestVersion: FULL_MANIFEST_VERSION,
 		fixtureCount: fixtures.length,
 		fixtures,
-		formats: [...HARD_FORK_EXPORT_FORMATS],
+		formats: [...EXPORT_FORMATS],
 		failedFixtures,
 		summary: {
 			fixtureCount: fixtures.length,
-			formatCount: HARD_FORK_EXPORT_FORMATS.length,
+			formatCount: EXPORT_FORMATS.length,
 			entryCount: entries.length,
 			statusCounts,
 			degradationCounts: Object.fromEntries(Object.entries(degradationCounts).sort(([a], [b]) => a.localeCompare(b))),
@@ -176,7 +175,7 @@ describe('RFC-6201 Story D: full-fixture hard-fork manifest', () => {
 			expect(manifest.failedFixtures, 'failed fixtures must be inspected, not swallowed').toEqual([]);
 			return;
 		}
-		expect(existsSync(manifestPath), 'full-manifest.json missing; run npm run test:update-hardfork-full-manifest').toBe(true);
+		expect(existsSync(manifestPath), 'full-manifest.json missing; set UPDATE_HARD_FORK_FULL_MANIFEST=1').toBe(true);
 		const checked: FullManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 
 		// No read/export failures are tolerated: failures must be fixed or
@@ -187,7 +186,7 @@ describe('RFC-6201 Story D: full-fixture hard-fork manifest', () => {
 		expect(checked.manifestVersion).toBe(FULL_MANIFEST_VERSION);
 		expect(checked.fixtureCount).toBe(manifest.fixtureCount);
 		expect(checked.fixtures).toEqual(manifest.fixtures);
-		expect(checked.formats).toEqual([...HARD_FORK_EXPORT_FORMATS]);
+		expect(checked.formats).toEqual([...EXPORT_FORMATS]);
 		expect(checked.summary).toEqual(manifest.summary);
 		expect(checked.entries.length).toBe(manifest.entries.length);
 
@@ -210,10 +209,10 @@ describe('RFC-6201 Story D: full-fixture hard-fork manifest', () => {
 		const fixtureFiles = getFixtures().map(({ name }) => name).sort();
 		expect(manifest.fixtureCount).toBe(fixtureFiles.length);
 		expect(manifest.fixtures).toEqual(fixtureFiles);
-		expect(manifest.formats).toEqual([...HARD_FORK_EXPORT_FORMATS]);
-		expect(manifest.summary.entryCount).toBe(fixtureFiles.length * HARD_FORK_EXPORT_FORMATS.length);
+		expect(manifest.formats).toEqual([...EXPORT_FORMATS]);
+		expect(manifest.summary.entryCount).toBe(fixtureFiles.length * EXPORT_FORMATS.length);
 		for (const fixture of manifest.fixtures) {
-			for (const format of HARD_FORK_EXPORT_FORMATS) {
+			for (const format of EXPORT_FORMATS) {
 				expect(
 					manifest.entries.some(
 						(entry) => entry.fixture === fixture && entry.format === format,

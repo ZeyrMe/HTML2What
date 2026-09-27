@@ -31,12 +31,13 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5303-version-compatibi
 - 规则包和序列化 Profile 可在加载前判断兼容。
 - migration guide 模板覆盖 major 升级。
 
-## 历史实现与独立验收证据（仅供审计）
+## 历史实现与独立验收证据（仅供审计，以下路径为已删除的历史实现）
 
-- `src/public/compatibility/manifest.ts` 定义 package/Profile/handler/rule compiler/rule engine/exporter capability 六个独立维度，提供严格解析、固定字段序列化、未知字段拒绝和深冻结结果。
-- `src/public/compatibility/classifier.ts` 使用显式 patch/minor/major 兼容表；未知 future change kind fail-closed 为 major 并要求 release。
-- `src/public/compatibility/gate.ts` 已提供 Profile/schema 与 ABI 检查、稳定错误码和 major 迁移说明模板；Profile validator 路径已接入该 gate。
-- RFC-5303 manifest/classifier/Profile gate、rule-package linker/runtime 与外部 loader 聚焦测试、Node/JSDOM 回归、build、typecheck 与边界 lint 均通过；`loadRulePackage()` 已接入 `defuddle/node`、`defuddle/browser` 与 `src/public` 生产入口。
+- 历史 `src/public/compatibility/manifest.ts` 曾定义 package/Profile/handler/rule compiler/rule engine/exporter capability 六个独立维度，提供严格解析、固定字段序列化、未知字段拒绝和深冻结结果。
+- 历史 `src/public/compatibility/classifier.ts` 曾使用显式 patch/minor/major 兼容表；未知 future change kind fail-closed 为 major 并要求 release。
+- 历史 `src/public/compatibility/gate.ts` 曾提供 Profile/schema 与 ABI 检查、稳定错误码和 major 迁移说明模板；Profile validator 路径当时已接入该 gate。
+- RFC-5303 manifest/classifier/Profile gate、rule-package linker/runtime 与外部 loader 聚焦测试、Node/JSDOM 回归、build、typecheck 与边界 lint 当时均通过；`loadRulePackage()` 曾接入 `defuddle/node`、`defuddle/browser` 与历史 `src/public` 生产入口。
+- 现役实现仅保留当前仓库中的 Profile/rule/handler validator（位于 `src/api` 合同层），不依赖上述已删除的 `src/public/compatibility/*` 路径。
 - 当时的发布演练曾验证 root/browser/node/compat/full exports；compat/full 入口随后已由 RFC-6101 删除，本条不构成现役发布证据。
 
 ## 开放问题

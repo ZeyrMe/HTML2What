@@ -1,5 +1,5 @@
 /**
- * RFC-6101 Story A — hard-fork Node adapter.
+ * RFC-6101 Story A / RFC-7101 — canonical Node adapter (`src/api`).
  *
  * Owns the optional linkedom dependency: string input is parsed with
  * linkedom unless the caller injects a `parseHtml` port. Document input is
@@ -7,16 +7,16 @@
  */
 
 import { readDocument } from './read';
-import { createHardForkError } from './errors';
+import { createApiError } from './errors';
 import type {
-	HardForkReadOptions,
-	HardForkReadResult,
+	ReadOptions,
+	ReadResult,
 } from './contracts';
 
 export async function read(
 	input: unknown,
-	options?: HardForkReadOptions,
-): Promise<HardForkReadResult> {
+	options?: ReadOptions,
+): Promise<ReadResult> {
 	if (typeof input !== 'string') return readDocument(input, options);
 	let doc: Document;
 	try {
@@ -24,7 +24,7 @@ export async function read(
 			? options.parseHtml(input, options.url)
 			: (await import('../utils/linkedom-compat')).parseLinkedomHTML(input, options?.url);
 	} catch {
-		const error = createHardForkError('READ_FAILED', 'the input HTML could not be parsed', [
+		const error = createApiError('READ_FAILED', 'the input HTML could not be parsed', [
 			{ code: 'parse-failed', path: '/input', message: 'the parser threw while parsing the input' },
 		]);
 		return Object.freeze({ status: 'failure' as const, error, issues: error.issues });

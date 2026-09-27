@@ -58,7 +58,7 @@
 | `src/handlers/` | `src/handlers/*`、`src/stages/recover/*` | 已发布规范化能力 | 远程代码、宿主 API |
 | `src/rules/` | `src/rules/schema/*`、`compiler/*`、`runtime/*` | schema、compiler、index、官方数据 | exporter |
 | `src/exporters/` | `src/exporters/{commonmark,gfm,obsidian,html,plain-text}/*`、`contracts.ts` | Profile 到格式 | DOM、source、rules |
-| `src/public/` | `src/public/index.ts`、`src/public/read.ts`、`src/public/node.ts`、`src/public/browser.ts` | 历史公共 adapter 实现；现役宿主入口统一到 `src/hard-fork/*` | 内部深路径泄漏 |
+| `src/public/` | `src/public/index.ts`、`src/public/read.ts`、`src/public/node.ts`、`src/public/browser.ts` | 历史公共 adapter 实现；现役宿主入口统一到 `src/api/*` | 内部深路径泄漏 |
 
 依赖方向：
 
@@ -141,6 +141,10 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 - [RFC-6101 Stories](stories-6101-hard-fork-new-engine.zh-CN.md)
 - [RFC-6201 Stories](stories-6201-engine-contract-closeout.zh-CN.md)
 - [RFC-6301 Stories](stories-6301-document-drift-closeout.zh-CN.md)（治理性，仅文档证据）
+
+### P7（1 pack / 3 Stories）
+
+- [RFC-7101 Stories](stories-7101-canonical-entrypoint-consolidation.zh-CN.md)（`in-progress`）
 
 ## 完成门禁
 

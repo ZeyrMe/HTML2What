@@ -14,7 +14,6 @@ import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import * as nodeEntry from '../../src/node';
 import * as browserEntry from '../../src/browser';
-import * as hardForkEntry from '../../src/hardfork';
 
 const root = resolve(__dirname, '../..');
 const html =
@@ -33,22 +32,22 @@ const LEGACY_IDENTIFIERS = [
 
 describe('RFC-6101 Story B: new public entry surface', () => {
 	test('root/node, browser, and hardfork entries expose the hard-fork API', () => {
-		for (const entry of [nodeEntry, browserEntry, hardForkEntry]) {
+		for (const entry of [nodeEntry, browserEntry]) {
 			expect(typeof entry.read).toBe('function');
 			expect(typeof entry.exportDocument).toBe('function');
-			expect(typeof entry.isHardForkExportFormat).toBe('function');
-			expect(typeof entry.isHardForkProfileSchemaVersion).toBe('function');
-			expect(typeof entry.isHardForkErrorCode).toBe('function');
-			expect(typeof entry.createHardForkError).toBe('function');
+			expect(typeof entry.isExportFormat).toBe('function');
+			expect(typeof entry.isProfileSchemaVersion).toBe('function');
+			expect(typeof entry.isApiErrorCode).toBe('function');
+			expect(typeof entry.createApiError).toBe('function');
 			expect(typeof entry.looksLikeLegacyInput).toBe('function');
-			expect(Array.isArray(entry.HARD_FORK_EXPORT_FORMATS)).toBe(true);
-			expect(Array.isArray(entry.HARD_FORK_PROFILE_SCHEMA_VERSIONS)).toBe(true);
-			expect(Array.isArray(entry.HARD_FORK_ERROR_CODES)).toBe(true);
+			expect(Array.isArray(entry.EXPORT_FORMATS)).toBe(true);
+			expect(Array.isArray(entry.PROFILE_SCHEMA_VERSIONS)).toBe(true);
+			expect(Array.isArray(entry.API_ERROR_CODES)).toBe(true);
 		}
 	});
 
 	test('public entries do not export legacy identifiers or a default class', () => {
-		for (const entry of [nodeEntry, browserEntry, hardForkEntry]) {
+		for (const entry of [nodeEntry, browserEntry]) {
 			const defaultExport = (entry as { default?: unknown }).default;
 			expect(defaultExport, 'no default export may remain').toBeUndefined();
 			for (const identifier of LEGACY_IDENTIFIERS) {
@@ -125,7 +124,8 @@ describe('RFC-6101 Story B: new public entry surface', () => {
 	});
 
 	test('the old compat and full entry sources are deleted', () => {
-		expect(existsSync(resolve(root, 'src/index.ts')), 'src/index.ts must be gone').toBe(false);
-		expect(existsSync(resolve(root, 'src/index.full.ts')), 'src/index.full.ts must be gone').toBe(false);
+		expect(existsSync(resolve(root, 'src/hardfork.ts')), 'src/hardfork.ts must be gone').toBe(false);
+		expect(existsSync(resolve(root, 'src/hard-fork')), 'src/hard-fork must be gone').toBe(false);
+		expect(existsSync(resolve(root, 'src/public')), 'src/public must be gone').toBe(false);
 	});
 });

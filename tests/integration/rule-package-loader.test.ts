@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
-// Import through the production public entry (src/public/index.ts is the
-// module the `defuddle` / `defuddle/node` / `defuddle/browser` entries
-// re-export `loadRulePackage` from).
-import { loadRulePackage } from '../../src/public';
-import type { LoadRulePackageResult } from '../../src/public';
+// Import through the real contract owner: the rules loader module that
+// `loadRulePackage` lives in (RFC-7101 removed the duplicate `src/public`
+// surface; the rule loader is not part of the package entries).
+import { loadRulePackage } from '../../src/rules/loader/load-rule-package';
+import type { LoadRulePackageResult } from '../../src/rules/loader/contracts';
 
 const manifest = {
 	id: 'official.rules',

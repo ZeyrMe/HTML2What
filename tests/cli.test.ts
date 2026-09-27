@@ -4,8 +4,8 @@ import { join } from 'path';
 import { tmpdir } from 'os';
 import { Readable } from 'stream';
 import { parseSource, createProgram } from '../src/cli';
-import { read } from '../src/public/node';
-import { exportDocument } from '../src/public/export-document';
+import { read } from '../src/api/node';
+import { exportDocument } from '../src/api/export';
 
 const fixturePath = join(__dirname, 'fixtures', 'general--appendix-heading.html');
 const fixtureHtml = readFileSync(fixturePath, 'utf-8');
@@ -18,7 +18,8 @@ function createMockStdin(html: string, isTTY = false): NodeJS.ReadStream {
 
 /** Expected export computed through the same public read/exportDocument path. */
 async function getExpected(fixture: string, format: 'html' | 'commonmark'): Promise<string> {
-	const result = await read(fixture);
+	// Mirror the CLI's host-owned sentinel URL for stdin/local-file input.
+	const result = await read(fixture, { url: 'https://cli.invalid/' });
 	if (result.status !== 'success') throw new Error('fixture read failed');
 	const outcome = exportDocument(result.profile, { format });
 	if (outcome.status === 'failure') throw new Error('fixture export failed');

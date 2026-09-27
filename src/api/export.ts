@@ -1,10 +1,11 @@
 /**
- * RFC-6101 Story A — the hard-fork `exportDocument` API.
+ * RFC-6101 Story A / RFC-7101 — the canonical `exportDocument` API
+ * (`src/api`).
  *
  * `exportDocument(profile, request)` is the trust boundary for hard-fork
  * exports. Both halves are validated fail-closed before any exporter is
  * selected:
- * - the format must be a member of the closed `HARD_FORK_EXPORT_FORMATS`
+ * - the format must be a member of the closed `EXPORT_FORMATS`
  *   set (the legacy `markdown` flavor family is not part of the contract);
  * - the profile is checked at the outermost layer for the frozen
  *   `schemaVersion` closed set — a missing version is `PROFILE_INVALID`,
@@ -26,24 +27,24 @@ import {
 } from '../exporters/registry';
 import { validateExporterRequest } from '../profile/validation/exporter';
 import type { ExporterOptions } from '../exporters/contracts';
-import { createHardForkError, looksLikeLegacyInput } from './errors';
-import type { HardForkIssue } from './errors';
+import { createApiError, looksLikeLegacyInput } from './errors';
+import type { ApiIssue } from './errors';
 import {
-	HARD_FORK_EXPORT_FORMATS,
-	isHardForkExportFormat,
-	isHardForkProfileSchemaVersion,
+	EXPORT_FORMATS,
+	isExportFormat,
+	isProfileSchemaVersion,
 } from './contracts';
 import type {
-	HardForkExportOptions,
-	HardForkExportResult,
+	ExportOptions,
+	ExportResult,
 } from './contracts';
 
 function failure(
-	code: Parameters<typeof createHardForkError>[0],
+	code: Parameters<typeof createApiError>[0],
 	message: string,
-	issues: readonly HardForkIssue[],
-): HardForkExportResult {
-	const error = createHardForkError(code, message, issues);
+	issues: readonly ApiIssue[],
+): ExportResult {
+	const error = createApiError(code, message, issues);
 	return Object.freeze({
 		status: 'failure' as const,
 		error,
@@ -59,8 +60,8 @@ function failure(
  */
 export function exportDocument(
 	profile: unknown,
-	request: HardForkExportOptions,
-): HardForkExportResult {
+	request: ExportOptions,
+): ExportResult {
 	// --- Request shape (fail-closed before anything else) -----------------
 	if (
 		typeof request !== 'object' ||
@@ -82,12 +83,12 @@ export function exportDocument(
 
 	// --- Format: closed set, checked before any exporter lookup -----------
 	const format: unknown = requestRecord.format;
-	if (typeof format !== 'string' || !isHardForkExportFormat(format)) {
+	if (typeof format !== 'string' || !isExportFormat(format)) {
 		return failure('UNSUPPORTED_FORMAT', `unsupported export format '${String(format)}'`, [
 			{
 				code: 'format-unknown',
 				path: '/format',
-				message: `format must be one of: ${HARD_FORK_EXPORT_FORMATS.join(', ')}`,
+				message: `format must be one of: ${EXPORT_FORMATS.join(', ')}`,
 			},
 		]);
 	}
@@ -105,7 +106,7 @@ export function exportDocument(
 				{ code: 'missing-schema-version', path: '/profile/schemaVersion', message: 'an explicit schemaVersion is required at the export boundary' },
 			]);
 		}
-		if (!isHardForkProfileSchemaVersion(record['schemaVersion'])) {
+		if (!isProfileSchemaVersion(record['schemaVersion'])) {
 			return failure('LEGACY_INPUT_REJECTED', 'the supplied profile uses an old or unknown schema version', [
 				{ code: 'schema-version-not-in-closed-set', path: '/profile/schemaVersion', message: 'the hard-fork contract accepts exactly the frozen Profile schema version set; no coercion is attempted' },
 			]);

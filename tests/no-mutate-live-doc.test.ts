@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
-import { readDocument } from '../src/hard-fork/read';
-import { exportDocument } from '../src/hard-fork/export';
+import { readDocument } from '../src/api/read';
+import { exportDocument } from '../src/api/export';
 import { parseDocument } from './helpers';
 
 /** Canonical content claim: the profile's safe HTML export output. */

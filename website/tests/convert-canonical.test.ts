@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseHtml, formatResponse } from '../src/convert';
 import type { ConversionSuccess } from '../src/convert';
-import { read } from '../../src/public/node';
+import { read } from '../../src/api/node';
 
 const ARTICLE = `<!DOCTYPE html>
 <html>
@@ -49,7 +49,7 @@ describe('website canonical conversion contract (RFC-6201 Story D batch 2)', () 
 		const readResult = await read(ARTICLE, { url: 'https://example.com/article' });
 		expect(readResult.status).toBe('success');
 		if (readResult.status !== 'success') return;
-		const { exportDocument } = await import('../../src/public/export-document');
+		const { exportDocument } = await import('../../src/api/export');
 		const outcome = exportDocument(readResult.profile, {
 			format: 'gfm',
 			options: { common: { baseUrl: 'https://example.com/article' } },
@@ -61,7 +61,7 @@ describe('website canonical conversion contract (RFC-6201 Story D batch 2)', () 
 	it('html export produces a body through the html exporter', async () => {
 		const readResult = await read(ARTICLE, { url: 'https://example.com/article' });
 		if (readResult.status !== 'success') throw new Error('read failed');
-		const { exportDocument } = await import('../../src/public/export-document');
+		const { exportDocument } = await import('../../src/api/export');
 		const outcome = exportDocument(readResult.profile, { format: 'html' });
 		expect(['success', 'lossy']).toContain(outcome.status);
 		expect(outcome.output).toContain('Hello');
@@ -70,7 +70,7 @@ describe('website canonical conversion contract (RFC-6201 Story D batch 2)', () 
 	it('formatResponse builds canonical frontmatter from profile claims and emits no legacy fields', async () => {
 		const readResult = await read(ARTICLE, { url: 'https://example.com/article' });
 		if (readResult.status !== 'success') throw new Error('read failed');
-		const { exportDocument } = await import('../../src/public/export-document');
+		const { exportDocument } = await import('../../src/api/export');
 		const outcome = exportDocument(readResult.profile, { format: 'gfm' });
 		if (outcome.status === 'failure') throw new Error('export failed');
 		const success: ConversionSuccess = {

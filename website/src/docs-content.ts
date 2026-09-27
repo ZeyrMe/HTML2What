@@ -183,7 +183,7 @@ if (exported.status === 'failure') {
 
 		<h2 id="bundles">Bundles</h2>
 
-		<p>The package exposes four entry points:</p>
+		<p>The package exposes three entry points:</p>
 
 		<table>
 			<thead>
@@ -193,7 +193,6 @@ if (exported.status === 'failure') {
 				<tr><td>Root</td><td><code>defuddle</code></td><td>Node usage: <code>read</code>, <code>exportDocument</code>, rule loading. Accepts an injected DOM parser port.</td></tr>
 				<tr><td>Browser</td><td><code>defuddle/browser</code></td><td>Browser usage of <code>read</code> and <code>exportDocument</code> without Node dependencies.</td></tr>
 				<tr><td>Node</td><td><code>defuddle/node</code></td><td>Explicit Node entry, same surface as the root.</td></tr>
-				<tr><td>Hard fork</td><td><code>defuddle/hardfork</code></td><td>Hard-fork-specific surface.</td></tr>
 			</tbody>
 		</table>
 

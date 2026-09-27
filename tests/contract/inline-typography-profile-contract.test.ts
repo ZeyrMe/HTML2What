@@ -16,8 +16,8 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { read } from '../../src/hard-fork/node';
-import { exportDocument } from '../../src/hard-fork/export';
+import { read } from '../../src/api/node';
+import { exportDocument } from '../../src/api/export';
 import { validateDocumentProfile } from '../../src/profile/validation/validator';
 import type { ProfileInlineNode } from '../../src/profile/nodes';
 import { parseDocument } from '../helpers';

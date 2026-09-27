@@ -1,12 +1,12 @@
 import { parseLinkedomHTML } from '../../src/utils/linkedom-compat';
 import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
 import { BUILT_IN_EXPORTER_REGISTRY, runRegisteredExporter } from '../../src/exporters/registry';
-import { read } from '../../src/hard-fork/node';
-import { exportDocument } from '../../src/hard-fork/export';
+import { read } from '../../src/api/node';
+import { exportDocument } from '../../src/api/export';
 import { buildFrontmatter } from '../../src/frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA, DEFAULT_UA, FETCH_TIMEOUT } from '../../src/fetch';
-import type { HardForkReadResult as ReadResult, HardForkReadSuccess as ReadSuccess } from '../../src/hard-fork/contracts';
-import type { HardForkIssue as PublicApiIssue } from '../../src/hard-fork/errors';
+import type { ReadResult, ReadSuccess } from '../../src/api/contracts';
+import type { ApiIssue as PublicApiIssue } from '../../src/api/errors';
 import type { ValidatedDocumentProfile } from '../../src/profile/validation/exporter';
 
 /**

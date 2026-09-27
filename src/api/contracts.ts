@@ -1,5 +1,6 @@
 /**
- * RFC-6101 Story A — hard-fork public contract freeze.
+ * RFC-6101 Story A / RFC-7101 — canonical public contract freeze
+ * (`src/api`, moved out of the hard-fork migration namespace).
  *
  * The single frozen contract surface of the successor engine: the new
  * `read` / `exportDocument` result unions, the closed-set error model, the
@@ -41,11 +42,11 @@ import type {
  * at the outermost layer — no backward-compatible coercion, no field
  * mapping, no ABI tolerance.
  */
-export const HARD_FORK_PROFILE_SCHEMA_VERSIONS: readonly Readonly<ProfileSchemaVersion>[] =
+export const PROFILE_SCHEMA_VERSIONS: readonly Readonly<ProfileSchemaVersion>[] =
 	Object.freeze([PROFILE_SCHEMA_VERSION]);
 
 /** Structural check for a value matching the frozen schema version set. */
-export function isHardForkProfileSchemaVersion(
+export function isProfileSchemaVersion(
 	value: unknown,
 ): value is ProfileSchemaVersion {
 	if (typeof value !== 'object' || value === null) return false;
@@ -53,7 +54,7 @@ export function isHardForkProfileSchemaVersion(
 	return (
 		typeof candidate.major === 'number' &&
 		typeof candidate.minor === 'number' &&
-		HARD_FORK_PROFILE_SCHEMA_VERSIONS.some(
+		PROFILE_SCHEMA_VERSIONS.some(
 			(version) =>
 				version.major === candidate.major && version.minor === candidate.minor,
 		)
@@ -69,7 +70,7 @@ export function isHardForkProfileSchemaVersion(
  * family (the RFC-5102/5103 compatibility target) is not part of the new
  * contract; its runtime removal is Story C.
  */
-export type HardForkExportFormat =
+export type ExportFormat =
 	| 'commonmark'
 	| 'gfm'
 	| 'obsidian'
@@ -77,15 +78,15 @@ export type HardForkExportFormat =
 	| 'plain';
 
 /** Stable enumeration (deterministic order). */
-export const HARD_FORK_EXPORT_FORMATS: readonly HardForkExportFormat[] =
+export const EXPORT_FORMATS: readonly ExportFormat[] =
 	Object.freeze(['commonmark', 'gfm', 'obsidian', 'html', 'plain']);
 
 /** Runtime guard for the closed format set (fail-closed on unknown values). */
-export function isHardForkExportFormat(
+export function isExportFormat(
 	value: unknown,
-): value is HardForkExportFormat {
+): value is ExportFormat {
 	if (typeof value !== 'string') return false;
-	return HARD_FORK_EXPORT_FORMATS.some((format) => format === value);
+	return EXPORT_FORMATS.some((format) => format === value);
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +94,7 @@ export function isHardForkExportFormat(
 // ---------------------------------------------------------------------------
 
 /** Options for the hard-fork `read`. */
-export interface HardForkReadOptions {
+export interface ReadOptions {
 	/** Effective page URL for resolution and extractor matching. Optional. */
 	readonly url?: string;
 	/** Include projected pipeline diagnostics in a successful read. */
@@ -103,35 +104,35 @@ export interface HardForkReadOptions {
 }
 
 /** A successful read: the frozen, validated hard-fork Document Profile. */
-export interface HardForkReadSuccess {
+export interface ReadSuccess {
 	readonly status: 'success';
 	readonly profile: import('../profile/validation/exporter').ValidatedDocumentProfile;
-	readonly diagnostics: readonly import('./errors').HardForkIssue[];
+	readonly diagnostics: readonly import('./errors').ApiIssue[];
 }
 
 /** A recoverable read failure; no profile is produced. */
-export interface HardForkReadFailure {
+export interface ReadFailure {
 	readonly status: 'failure';
-	readonly error: import('./errors').HardForkError;
-	readonly issues: readonly import('./errors').HardForkIssue[];
+	readonly error: import('./errors').ApiError;
+	readonly issues: readonly import('./errors').ApiIssue[];
 }
 
-export type HardForkReadResult =
-	| HardForkReadSuccess
-	| HardForkReadFailure;
+export type ReadResult =
+	| ReadSuccess
+	| ReadFailure;
 
 // ---------------------------------------------------------------------------
 // exportDocument contract
 // ---------------------------------------------------------------------------
 
 /** One complete hard-fork export request. */
-export interface HardForkExportOptions {
-	readonly format: HardForkExportFormat;
+export interface ExportOptions {
+	readonly format: ExportFormat;
 	readonly options?: ExporterOptions;
 }
 
 /** A clean export: output with no applied fallback. */
-export interface HardForkExportSuccess {
+export interface ExportSuccess {
 	readonly status: 'success';
 	readonly output: string;
 	readonly mediaType: ExportMediaType;
@@ -140,7 +141,7 @@ export interface HardForkExportSuccess {
 }
 
 /** A lossy export: output plus queryable per-(kind, strategy) degradations. */
-export interface HardForkExportLossy {
+export interface ExportLossy {
 	readonly status: 'lossy';
 	readonly output: string;
 	readonly mediaType: ExportMediaType;
@@ -150,13 +151,13 @@ export interface HardForkExportLossy {
 }
 
 /** A recoverable export failure; no output is produced. */
-export interface HardForkExportFailure {
+export interface ExportFailure {
 	readonly status: 'failure';
-	readonly error: import('./errors').HardForkError;
-	readonly issues: readonly import('./errors').HardForkIssue[];
+	readonly error: import('./errors').ApiError;
+	readonly issues: readonly import('./errors').ApiIssue[];
 }
 
-export type HardForkExportResult =
-	| HardForkExportSuccess
-	| HardForkExportLossy
-	| HardForkExportFailure;
+export type ExportResult =
+	| ExportSuccess
+	| ExportLossy
+	| ExportFailure;

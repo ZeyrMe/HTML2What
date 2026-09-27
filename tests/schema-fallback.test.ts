@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import { parseDocument } from './helpers';
-import { exportDocument, read } from '../src/hard-fork';
+import { exportDocument, read } from '../src/api';
 
 async function canonicalHtml(html: string): Promise<string> {
 	const url = 'https://schema-fallback.example/article';

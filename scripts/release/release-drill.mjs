@@ -222,8 +222,7 @@ function installAndVerify(tarball, expectedName, expectedVersion) {
 
 		// Resolve every public entrypoint from the consumer copy. The install
 		// omits optional dependencies, so every entrypoint is imported and its
-		// export shape checked: named `read`/`exportDocument` for root/browser/
-		// node/hardfork.
+		// export shape checked: named `read`/`exportDocument` for root/browser/node.
 		/** @type {Array<{id: string, status: string, detail?: string}>} */
 		const entrypointResults = [];
 		for (const entry of PUBLIC_ENTRYPOINTS) {

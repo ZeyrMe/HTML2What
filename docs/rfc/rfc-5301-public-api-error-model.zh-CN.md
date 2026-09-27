@@ -29,13 +29,13 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-5301-public-api-error-
 
 ## 实现与独立验收证据
 
-> 以下为硬分叉前的历史验收记录；其中提到的 legacy UMD 入口（`index.ts`/`index.full.ts`）、`compat` exports 与旧 Defuddle 契约已在 P6.1/RFC-6101 中删除，现役公共面仅剩 `read` / `exportDocument` 与 root/browser/node/hardfork 入口。
+> 以下为硬分叉前的历史验收记录；其中提到的 legacy UMD 入口（`index.ts`/`index.full.ts`）、`compat` exports 与旧 Defuddle 契约已在 P6.1/RFC-6101 中删除，现役公共面仅剩 `read` / `exportDocument` 与 root/browser/node 入口。
 
-- `src/public/contracts.ts`、`errors.ts` 定义冻结的 Profile、Result union、诊断和闭集错误码；预期失败不抛异常，失败结果不携带 `output`。
-- `src/public/node.ts` 负责 Node 字符串输入的 linkedom adapter；`src/public/browser.ts` 只接受标准 `Document` 或注入的 `parseHtml`，不依赖 Node parser。`src/node.ts` 暴露 Node 公共函数。（历史：legacy UMD `index.ts`/`index.full.ts` 当时仍保持旧 Defuddle 契约，以避免把 exporter registry 带入浏览器包；该入口已删。）
+- `src/api/contracts.ts`、`errors.ts` 定义冻结的 Profile、Result union、诊断和闭集错误码；预期失败不抛异常，失败结果不携带 `output`。（历史：早期实现位于 `src/public/contracts.ts`/`errors.ts`，该路径已删除。）
+- `src/api/node.ts` 负责 Node 字符串输入的 linkedom adapter；`src/api/browser.ts` 只接受标准 `Document` 或注入的 `parseHtml`，不依赖 Node parser。（历史：早期实现在 `src/public/node.ts`/`src/public/browser.ts`，legacy UMD `index.ts`/`index.full.ts` 当时仍保持旧 Defuddle 契约，以避免把 exporter registry 带入浏览器包；该入口已删。）
 - `tests/contract/public-api-runtime.test.ts` 覆盖 Node read/export、lossy 结果、Profile/options/format 失败、异常信息隔离，以及 browser adapter 注入 parser；`public-api-types.test-d.ts` 覆盖 union narrowing 和公开类型。
 - 主线程独立验收（历史基线，硬分叉前）：linkedom 与 JSDOM 各 `152 files / 1294 tests`；`npm run build`、`npm run size`、`npm run typecheck`、`lint:types`、`lint:behaviors`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml` 全部通过；release drill 重新生成证据后 root/full/node 入口 smoke 通过（当时的入口集合含 full，现役集合见 RFC-5302）。
-- 包级 root/browser/node exports 与 ESM/CJS 产物属于后续 RFC-5302；compat/full 与 legacy UMD named exports 已不再承诺（见上）。现役入口为 root/browser/node/hardfork，仅暴露 `read` / `exportDocument`（RFC-6101/RFC-6201 边界）。
+- 包级 root/browser/node exports 与 ESM/CJS 产物属于后续 RFC-5302；compat/full 与 legacy UMD named exports 已不再承诺（见上）。现役入口为 root/browser/node，仅暴露 `read` / `exportDocument`（RFC-6101/RFC-6201 边界）。
 
 ## 开放问题
 

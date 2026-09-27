@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'fs';
 import { basename } from 'path';
-import { readDocument } from '../../src/hard-fork/read';
+import { readDocument } from '../../src/api/read';
 import { fingerprintDocument, getFixtures, parseDocument } from '../helpers';
 
 // RFC-6201 Story D batch 4: the immutability guarantee is exercised through

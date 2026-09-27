@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { readDocument } from '../../src/hard-fork/read';
+import { readDocument } from '../../src/api/read';
 import { parseDocument } from '../helpers';
 
 const html = '<!doctype html><html><head><title>Source contract</title></head><body><article><p>Stable article content for the source contract.</p></article></body></html>';

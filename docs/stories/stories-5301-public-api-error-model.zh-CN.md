@@ -2,7 +2,7 @@
 
 父 RFC：[RFC-5301](../rfc/rfc-5301-public-api-error-model.zh-CN.md)  | 顺序：A -> B -> C
 
-当前锚点：`src/public/` 薄驱动 adapter、`node.ts` async function。目标边界：core 不反向导入，包级 exports 留给 RFC-5302。历史锚点中的 legacy UMD `index.ts`/`index.full.ts` 与 compat 入口已在 RFC-6101 中删除，现役公共面仅剩 `read` / `exportDocument`。
+当前锚点：`src/api/` 薄驱动 adapter、Node async function。目标边界：core 不反向导入，包级 exports 留给 RFC-5302。历史锚点中的 legacy UMD `index.ts`/`index.full.ts` 与 compat 入口已在 RFC-6101 中删除；旧实现路径 `src/public/` 也已删除，现役公共面仅剩 `read` / `exportDocument`。
 
 ## Story A：定义 read/export 公共类型
 
@@ -14,7 +14,7 @@
 
 ## Story B：实现 browser/node 公共 adapters
 
-交付：browser/node 入口组装 DomAdapter/transport/clock 并调用同一 orchestrator；无扩展 API。**状态：`implemented`。** Node adapter 仅在 `src/public/node.ts` 引入 linkedom，browser adapter 通过 `parseHtml` 注入。
+交付：browser/node 入口组装 DomAdapter/transport/clock 并调用同一 orchestrator；无扩展 API。**状态：`implemented`。** Node adapter 仅在 `src/api` 的 Node 入口引入 linkedom，browser adapter 通过 `parseHtml` 注入（历史：早期实现在 `src/public/node.ts` / `src/public/browser.ts`，该路径已删除）。
 
 测试：新增 `tests/contract/public-api-runtime.test.ts`，在 linkedom/JSDOM/浏览器兼容环境读取相同 HTML 并导出。
 

@@ -123,7 +123,7 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 		expect(helper).not.toContain('ExtractionSession');
 		expect(helper).not.toContain("from './extraction-session'");
 		expect(helper).not.toContain('DefuddleResponse');
-		expect(helper).not.toMatch(/from '\.\.\/public\//);
+		expect(helper).not.toMatch(/from '\.\.\/(?:public|api)\//);
 		// The helper wires the unique orchestrator; it owns no second pipeline
 		// (single call site through the injected runner).
 		expect(helper.match(/deps\.runStages\(/g)?.length).toBe(1);
@@ -131,9 +131,9 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 		for (const entry of [
 			'src/node.ts',
 			'src/browser.ts',
-			'src/public/index.ts',
-			'src/public/read.ts',
-			'src/public/contracts.ts'
+			'src/api/index.ts',
+			'src/api/read.ts',
+			'src/api/contracts.ts'
 		]) {
 			const source = read(entry);
 			expect(source).not.toContain('canonical-stage-execution');

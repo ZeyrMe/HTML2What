@@ -1,10 +1,11 @@
 /**
- * RFC-6101 Story B — the Node public entry (`defuddle` root and
+ * RFC-6101 Story B / RFC-7101 — the Node public entry (`defuddle` root and
  * `defuddle/node`).
  *
- * The only public surface is the hard-fork contract: `read` (string input
- * parsed with linkedom unless a `parseHtml` port is injected) and
- * `exportDocument`, plus the frozen hard-fork constants and types.
+ * The only public surface is the canonical contract from `src/api`:
+ * `read` (string input parsed with linkedom unless a `parseHtml` port is
+ * injected) and `exportDocument`, plus the frozen contract constants and
+ * types.
  *
  * The legacy `Defuddle` default class, the old response projection
  * (`DefuddleResponse`) and the old option aliases were removed in Story B;
@@ -17,34 +18,34 @@
  * Node's cjs-module-lexer detects for named `import('defuddle')` access.
  */
 
-import { read as nodeReadImpl } from './hard-fork/node';
-import { exportDocument as exportDocumentImpl } from './hard-fork/export';
+import { read as nodeReadImpl } from './api/node';
+import { exportDocument as exportDocumentImpl } from './api/export';
 
 export const read = nodeReadImpl;
 export const exportDocument = exportDocumentImpl;
 
 export {
-	HARD_FORK_PROFILE_SCHEMA_VERSIONS,
-	HARD_FORK_EXPORT_FORMATS,
-	isHardForkExportFormat,
-	isHardForkProfileSchemaVersion,
-	HARD_FORK_ERROR_CODES,
-	createHardForkError,
-	isHardForkErrorCode,
+	PROFILE_SCHEMA_VERSIONS,
+	EXPORT_FORMATS,
+	isExportFormat,
+	isProfileSchemaVersion,
+	API_ERROR_CODES,
+	createApiError,
+	isApiErrorCode,
 	looksLikeLegacyInput,
-} from './hard-fork';
+} from './api';
 export type {
-	HardForkErrorCode,
-	HardForkError,
-	HardForkIssue,
-	HardForkReadOptions,
-	HardForkReadResult,
-	HardForkReadSuccess,
-	HardForkReadFailure,
-	HardForkExportOptions,
-	HardForkExportResult,
-	HardForkExportSuccess,
-	HardForkExportLossy,
-	HardForkExportFailure,
-	HardForkExportFormat,
-} from './hard-fork';
+	ApiErrorCode,
+	ApiError,
+	ApiIssue,
+	ReadOptions,
+	ReadResult,
+	ReadSuccess,
+	ReadFailure,
+	ExportOptions,
+	ExportResult,
+	ExportSuccess,
+	ExportLossy,
+	ExportFailure,
+	ExportFormat,
+} from './api';

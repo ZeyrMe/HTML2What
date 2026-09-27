@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { describe, expect, test } from 'vitest';
-import { read } from '../../src/hard-fork/node';
-import { exportDocument } from '../../src/hard-fork/export';
+import { read } from '../../src/api/node';
+import { exportDocument } from '../../src/api/export';
 import { parseDocument } from '../helpers';
 
 const root = __dirname.replace(/\/tests\/contract$/, '');

@@ -16,7 +16,7 @@
 
 交付：
 
-- root/browser/node/hardfork 只暴露 `read` 与 `exportDocument`；
+- root/browser/node 只暴露 `read` 与 `exportDocument`；
 - `ValidatedDocumentProfile`、`SourceDocument`、`SourceExtractor`、Exporter contract 闭集；
 - 旧 response、旧 ABI、未知 schema/version fail closed；
 - 新 golden manifest 和 capability report 可重复生成。
@@ -36,7 +36,7 @@
 3. 让 concrete extractor 直接实现 `SourceExtractor`，删除 `_base.ts`、旧 adapter 和旧 runner 名称；
 4. 将保留的 retry/fallback 写成显式 policy，并用 DOM-free contract 固定触发与接受矩阵。
 
-当前已完成：公共 `read`/ConversationExtractor canonical 路径、session 多个 helper 拆分、`BaseExtractor`/`_base.ts` 删除、`src/sources/execution.ts` source-owned execution、旧 `extractor-adapter.ts` 删除；本轮增加 `readDocument` source URL contract：explicit URL 会规范化无有效 `Document.URL` 的 linkedom 文档，缺少显式/文档 URL 的输入仍返回 `READ_INPUT_INVALID`，由 `tests/contract/read-source-url-fail-closed.test.ts` 在 linkedom/JSDOM 下锁定；CLI/website 已统一到 `src/hard-fork/*`，并由 `tests/contract/rfc-6201-host-entry-unification.test.ts` 锁定，website host/docs 不再转发 `useAsync`。async-first / 零词 async fallback 的隐式门控已收口为 DOM-free `SourceFallbackPolicy`（`src/sources/fallback-policy.ts`），legacy `useAsync` 仅在 Source policy 内重定义，由 `tests/contract/rfc-6201-source-fallback-policy.test.ts` 与 canonical async extraction contract 锁定。schema.org fallback 的最后一个隐式 session 文档交换也已删除：sanitized clone 通过显式 `Document` 参数传入 retry/sanitize，live working document 永不替换；`replaceWorkingDocument`、`finally` 恢复事务和 session 写回均不存在，由 `tests/contract/schema-org-fallback-host.test.ts` 与 `tests/contract/rfc-6201-canonical-attempt-policy.test.ts` 在 Node/JSDOM 各 15/15 锁定。提交 `adde9a9` 同步重建 release drill evidence；本 Story 的 typecheck、静态 lint、Node 全量 264/2081 与 release-drill 6/6 均通过。全量 JSDOM 仍有 9 个既有 pending 失败，但不属于 Story B 的定向契约缺口。
+当前已完成：公共 `read`/ConversationExtractor canonical 路径、session 多个 helper 拆分、`BaseExtractor`/`_base.ts` 删除、`src/sources/execution.ts` source-owned execution、旧 `extractor-adapter.ts` 删除；本轮增加 `readDocument` source URL contract：explicit URL 会规范化无有效 `Document.URL` 的 linkedom 文档，缺少显式/文档 URL 的输入仍返回 `READ_INPUT_INVALID`，由 `tests/contract/read-source-url-fail-closed.test.ts` 在 linkedom/JSDOM 下锁定；CLI/website 已统一到 `src/api/*`，并由 `tests/contract/rfc-6201-host-entry-unification.test.ts` 锁定，website host/docs 不再转发 `useAsync`。async-first / 零词 async fallback 的隐式门控已收口为 DOM-free `SourceFallbackPolicy`（`src/sources/fallback-policy.ts`），legacy `useAsync` 仅在 Source policy 内重定义，由 `tests/contract/rfc-6201-source-fallback-policy.test.ts` 与 canonical async extraction contract 锁定。schema.org fallback 的最后一个隐式 session 文档交换也已删除：sanitized clone 通过显式 `Document` 参数传入 retry/sanitize，live working document 永不替换；`replaceWorkingDocument`、`finally` 恢复事务和 session 写回均不存在，由 `tests/contract/schema-org-fallback-host.test.ts` 与 `tests/contract/rfc-6201-canonical-attempt-policy.test.ts` 在 Node/JSDOM 各 15/15 锁定。提交 `adde9a9` 同步重建 release drill evidence；本 Story 的 typecheck、静态 lint、Node 全量 264/2081 与 release-drill 6/6 均通过。全量 JSDOM 仍有 9 个既有 pending 失败，但不属于 Story B 的定向契约缺口。
 
 验收：`tests/contract/rfc-6201-canonical-attempt-*.test.ts`、source execution/provider contract、全量 typecheck/test/lint/release checks；最后由主 Agent 独立复跑。
 

@@ -44,6 +44,6 @@ describe('RFC-5302 Story C package smoke', () => {
 		expect(files).toContain('docs/attribution.md');
 		expect(files.some((entry) => /^(tests|fixtures|src|chrome|storage)(\/|$)/.test(entry))).toBe(false);
 		const packageJson = JSON.parse(readFileSync(join(consumer, 'node_modules', 'defuddle', 'package.json'), 'utf8')) as { exports: Record<string, unknown> };
-		expect(Object.keys(packageJson.exports).sort()).toEqual(['.', './browser', './hardfork', './node']);
+		expect(Object.keys(packageJson.exports).sort()).toEqual(['.', './browser', './node']);
 	});
 });

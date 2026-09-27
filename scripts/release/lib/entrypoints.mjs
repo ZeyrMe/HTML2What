@@ -8,7 +8,6 @@ export const PUBLIC_ENTRYPOINTS = Object.freeze([
 	{ id: '.', check: 'named' },
 	{ id: './browser', check: 'named' },
 	{ id: './node', check: 'named' },
-	{ id: './hardfork', check: 'named' },
 ]);
 
 export const PUBLIC_EXPORT_IDS = Object.freeze(

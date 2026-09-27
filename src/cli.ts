@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * RFC-6201 Story D: the CLI production path uses the hard-fork public API
- * (`read` + `exportDocument`) and the canonical Document Profile. It never
+ * RFC-6201 Story D / RFC-7101: the CLI production path uses the canonical
+ * public API (`src/api`: `read` + `exportDocument`) and the canonical Document Profile. It never
  * imports the legacy facade (deleted with `src/defuddle.ts`, RFC-6201
  * Story D batch 3) or the legacy response type,
  * and never mutates a response object.
@@ -10,10 +10,10 @@
 import { Command } from 'commander';
 import { writeFile, readFile } from 'fs/promises';
 import { resolve } from 'path';
-import { read } from './hard-fork/node';
-import { exportDocument } from './hard-fork/export';
+import { read } from './api/node';
+import { exportDocument } from './api/export';
 import type { ExportFormat } from './exporters/contracts';
-import type { HardForkReadResult as ReadResult, HardForkReadSuccess as ReadSuccess } from './hard-fork/contracts';
+import type { ReadResult as ReadResult, ReadSuccess as ReadSuccess } from './api/contracts';
 import type { ValidatedDocumentProfile } from './profile/validation/exporter';
 import type { DocumentProfile, MetadataClaimKey } from './profile/document';
 import type { ProfileNode } from './profile/nodes';

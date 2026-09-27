@@ -35,14 +35,14 @@ public adapter
 
 ### 2.1 Public API
 
-现役稳定入口是 `read(input, options?)` 与 `exportDocument(profile, options?)`。root、browser、node、hardfork 四个 package entry 只暴露新入口及其公共类型。
+现役稳定入口是 `read(input, options?)` 与 `exportDocument(profile, options?)`。root、browser、node 三个 package entry 只暴露新入口及其公共类型（历史上曾含 `./hardfork` 入口，已删除）。
 
 必须满足：
 
 - 结果使用结构化 success/lossy/failure union；旧 `Defuddle` default class、`compat`、`full`、`DefuddleResponse` 和旧 option alias 不可导入、不可运行时恢复。
 - 当前公共 options 闭集仅为 `url`、`diagnostics`、`parseHtml`；`useAsync` 等旧开关必须退役或在 Source policy 中重新定义。当前 RFC 不把 `AbortSignal`/cancellation 暴露为稳定公共字段；内部 cancellation 仍是基础设施能力。
 - `read` 不把 DOM、selector、HTML 中间结果暴露给调用方。
-- package exports、类型消费、CLI、website worker/playground 必须使用同一 `src/hard-fork/*` 公共入口；存在第二套 `src/public/*` 消费面即视为未完成。
+- package exports、类型消费、CLI、website worker/playground 必须使用同一 `src/api/*` 公共入口；存在第二套 `src/public/*` 或 `src/hard-fork/*` 消费面即视为未完成。
 
 ### 2.2 Profile
 

@@ -4,7 +4,7 @@
 // consumer (offline, omit optional dependencies), and verifies every
 // documented package export entry — not absolute dist paths:
 //
-//   `defuddle`, `defuddle/browser`, `defuddle/node`, `defuddle/hardfork`
+//   `defuddle`, `defuddle/browser`, `defuddle/node`
 //     → named `read` and `exportDocument` exports must be present.
 //
 // The install deliberately runs with `--omit=optional` (linkedom/turndown

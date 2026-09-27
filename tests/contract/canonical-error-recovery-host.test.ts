@@ -130,7 +130,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		expect(helper).not.toContain('runOrchestrator');
 		expect(helper).not.toContain('createStagePorts');
 
-		for (const entry of ['src/node.ts', 'src/browser.ts', 'src/public/index.ts', 'src/public/read.ts', 'src/public/contracts.ts']) {
+		for (const entry of ['src/node.ts', 'src/browser.ts', 'src/api/index.ts', 'src/api/read.ts', 'src/api/contracts.ts']) {
 			const source = read(entry);
 			expect(source).not.toContain('canonical-error-recovery');
 			expect(source).not.toContain('recoverCanonicalAttemptError');

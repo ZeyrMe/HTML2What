@@ -10,7 +10,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
-import { read } from '../../src/hard-fork/node';
+import { read } from '../../src/api/node';
 import { createApplicationExtraction } from '../../src/application/extract';
 import {
 	isCanonicalExtractionResult,

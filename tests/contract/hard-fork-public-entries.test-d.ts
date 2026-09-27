@@ -9,22 +9,22 @@ import { expectTypeOf } from 'vitest';
 import {
 	exportDocument,
 	read,
-	type HardForkErrorCode,
-	type HardForkError,
-	type HardForkExportFormat,
-	type HardForkExportOptions,
-	type HardForkExportResult,
-	type HardForkReadOptions,
-	type HardForkReadResult,
+	type ApiErrorCode,
+	type ApiError,
+	type ExportFormat,
+	type ExportOptions,
+	type ExportResult,
+	type ReadOptions,
+	type ReadResult,
 } from '../../src/node';
 import {
 	read as browserRead,
-	type HardForkReadResult as BrowserReadResult,
+	type ReadResult as BrowserReadResult,
 } from '../../src/browser';
 
-const options: HardForkReadOptions = { url: 'https://example.com' };
-const reading: Promise<HardForkReadResult> = read('<article>Body</article>', options);
-expectTypeOf(reading).toEqualTypeOf<Promise<HardForkReadResult>>();
+const options: ReadOptions = { url: 'https://example.com' };
+const reading: Promise<ReadResult> = read('<article>Body</article>', options);
+expectTypeOf(reading).toEqualTypeOf<Promise<ReadResult>>();
 expectTypeOf(browserRead('<article>Body</article>', options)).toEqualTypeOf<Promise<BrowserReadResult>>();
 
 reading.then((result) => {
@@ -35,20 +35,20 @@ reading.then((result) => {
 		}>();
 		expectTypeOf(result.profile.schemaVersion).not.toMatchTypeOf<string>();
 	} else {
-		const error: HardForkError = result.error;
-		const code: HardForkErrorCode = error.code;
-		expectTypeOf(code).toEqualTypeOf<HardForkErrorCode>();
+		const error: ApiError = result.error;
+		const code: ApiErrorCode = error.code;
+		expectTypeOf(code).toEqualTypeOf<ApiErrorCode>();
 	}
 });
 
-const format: HardForkExportFormat = 'gfm';
-const request: HardForkExportOptions = { format };
-const exported: HardForkExportResult = exportDocument({} as never, request);
-expectTypeOf(exported).toEqualTypeOf<HardForkExportResult>();
+const format: ExportFormat = 'gfm';
+const request: ExportOptions = { format };
+const exported: ExportResult = exportDocument({} as never, request);
+expectTypeOf(exported).toEqualTypeOf<ExportResult>();
 if (exported.status === 'success' || exported.status === 'lossy') {
 	const output: string = exported.output;
 	expectTypeOf(output).toBeString();
 } else {
-	const code: HardForkErrorCode = exported.error.code;
-	expectTypeOf(code).toEqualTypeOf<HardForkErrorCode>();
+	const code: ApiErrorCode = exported.error.code;
+	expectTypeOf(code).toEqualTypeOf<ApiErrorCode>();
 }

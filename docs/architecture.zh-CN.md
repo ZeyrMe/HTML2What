@@ -310,13 +310,13 @@ Git 操作要求：
 
 | 入口 | 当前实现 | 现有验证 |
 | --- | --- | --- |
-| 普通 DOM 提取 | package exports、CLI、website 均经 `src/hard-fork/*` 进入 `createApplicationExtraction` / `extractCanonicalAsync`，由 `ExtractionSession` 与唯一 orchestrator 驱动；生产 `src/` 不再 import `src/defuddle.ts` facade | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/contract/rfc-6201-host-entry-unification.test.ts`、`tests/contract/hard-fork-full-manifest.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
+| 普通 DOM 提取 | package exports、CLI、website 均经 `src/api/*` 进入 `createApplicationExtraction` / `extractCanonicalAsync`，由 `ExtractionSession` 与唯一 orchestrator 驱动；生产 `src/` 不再 import `src/defuddle.ts` facade | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/contract/rfc-6201-host-entry-unification.test.ts`、`tests/contract/hard-fork-full-manifest.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
 | `contentSelector` extractor | 每 attempt 以 `contentSelector` 覆盖选项先选定 DOM 根再走统一清理管线；结果经 `extractCanonicalAsync()` 以 `contentHtml` 和 canonical metadata 传递 | `tests/debug.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、template 安全测试 |
 | 直接 `contentHtml` extractor | extractor 返回 HTML 在 source/stage 边界统一清理并合并 canonical metadata；不再向公共 API 组装 legacy response | `tests/extractor-options.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、各平台 extractor fixture |
 | async/API extractor | `ExtractorRegistry` 和 source runtime 只在 application boundary 内运行；公共消费者接收 canonical extraction，网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |
 | Profile/export | `src/node.ts` / `src/browser.ts` 暴露 `read` 与 `exportDocument`；exporter 只接收 validated Profile，不再由 `src/node.ts` 直接调用 legacy `toMarkdown()` | `tests/contract/public-read-canonical-boundary.test.ts`、exporter contract、canonical fixture golden |
 
-这些入口已经共享 canonical extraction 与 Profile/exporter 边界，并且均不再消费 `DefuddleResponse` 或 `src/defuddle.ts` facade；公共类型面已统一到 `src/hard-fork/*`，website host/docs 也不再暴露 `useAsync`。`src/application/extract.ts` 仍把 canonical stage export 映射为 canonical extraction result；这不是旧 response projection。五阶段 find/recover/filter/normalize 仍有 legacy DOM 算法待拆解，属于 RFC-6201 Story B/C 的剩余范围，不是公共兼容能力，也不应重新暴露为 API。
+这些入口已经共享 canonical extraction 与 Profile/exporter 边界，并且均不再消费 `DefuddleResponse` 或 `src/defuddle.ts` facade；公共类型面已统一到 `src/api/*`，website host/docs 也不再暴露 `useAsync`。`src/application/extract.ts` 仍把 canonical stage export 映射为 canonical extraction result；这不是旧 response projection。五阶段 find/recover/filter/normalize 仍有 legacy DOM 算法待拆解，属于 RFC-6201 Story B/C 的剩余范围，不是公共兼容能力，也不应重新暴露为 API。
 
 ## 11. 当前基线事实
 
@@ -336,7 +336,7 @@ Git 操作要求：
 3. `createMarkdownContent` 把多个 Markdown 方言策略混在一个函数中。
 4. 直接返回 `contentHtml` 的 extractor 绕过大部分完整规范化；返回 `contentSelector` 的 extractor 会重新进入完整管线。
 5. `parse()` 在克隆前会修改 live DOM 中的 `srcSet` 和懒加载图片；`removeImages` 也作用于输入文档。
-6. 旧 fixture expected 缺失即失败的 gate 已随 RFC-6201 Story D 退役；现行基线更新必须使用显式 `npm run test:update-hardfork-full-manifest` 或 `npm run test:update-hardfork-goldens`。
+6. 旧 fixture expected 缺失即失败的 gate 已随 RFC-6201 Story D 退役；现行基线更新必须使用显式环境变量 `UPDATE_HARD_FORK_FULL_MANIFEST=1`（运行 `tests/contract/hard-fork-full-manifest.test.ts`）或 `UPDATE_HARD_FORK_GOLDENS=1`（运行 `tests/contract/hard-fork-golden.test.ts`）。
 7. `tests/expected/intermediate/` 过渡 HTML/Profile snapshot gate 已随 RFC-6201 Story D 退役；闭集基线为 `tests/golden/hard-fork/full-manifest.json`。
 8. 代理测试已收敛为纯本地代理选择逻辑，不发起真实网络请求。
 9. 所有站点 extractor、大量规则和 handler 当前仍静态编入同一个 Defuddle 基线；目标是把它们在继承者项目内部分层，而不是先拆成多个互不兼容的产品。

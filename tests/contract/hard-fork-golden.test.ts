@@ -13,7 +13,7 @@
  * required to cover the full closed-set product of fixtures × formats.
  *
  * Update mode: `UPDATE_HARD_FORK_GOLDENS=1 npm test -- hard-fork-golden`
- * (or `npm run test:update-hardfork-goldens`) rewrites the expected output
+ * rewrites the expected output
  * files and manifest; a reviewer must approve every byte change.
  */
 
@@ -22,13 +22,13 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { read } from '../../src/hard-fork/node';
-import { exportDocument } from '../../src/hard-fork/export';
+import { read } from '../../src/api/node';
+import { exportDocument } from '../../src/api/export';
 import type {
-	HardForkExportFormat,
-	HardForkExportResult,
-} from '../../src/hard-fork/contracts';
-import { HARD_FORK_EXPORT_FORMATS } from '../../src/hard-fork/contracts';
+	ExportFormat,
+	ExportResult,
+} from '../../src/api/contracts';
+import { EXPORT_FORMATS } from '../../src/api/contracts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const goldenRoot = join(__dirname, '..', 'golden', 'hard-fork');
@@ -38,7 +38,7 @@ const manifestPath = join(goldenRoot, 'manifest.json');
 
 const UPDATE = process.env.UPDATE_HARD_FORK_GOLDENS === '1';
 
-const OUTPUT_EXTENSIONS: Record<HardForkExportFormat, string> = {
+const OUTPUT_EXTENSIONS: Record<ExportFormat, string> = {
 	commonmark: 'md',
 	gfm: 'md',
 	obsidian: 'md',
@@ -48,7 +48,7 @@ const OUTPUT_EXTENSIONS: Record<HardForkExportFormat, string> = {
 
 interface GoldenEntry {
 	readonly fixture: string;
-	readonly format: HardForkExportFormat;
+	readonly format: ExportFormat;
 	readonly status: 'success' | 'lossy';
 	readonly mediaType: string;
 	readonly outputFile: string;
@@ -58,7 +58,7 @@ interface GoldenEntry {
 interface GoldenManifest {
 	readonly manifestVersion: 1;
 	readonly fixtures: readonly string[];
-	readonly formats: readonly HardForkExportFormat[];
+	readonly formats: readonly ExportFormat[];
 	readonly entries: readonly GoldenEntry[];
 }
 
@@ -66,7 +66,7 @@ function listFixtures(): string[] {
 	return ['basic-article', 'lists-and-quotes', 'table-data', 'inline-typography'];
 }
 
-function outputFileName(fixture: string, format: HardForkExportFormat): string {
+function outputFileName(fixture: string, format: ExportFormat): string {
 	return `${fixture}.${format}.${OUTPUT_EXTENSIONS[format]}`;
 }
 
@@ -76,8 +76,8 @@ function sha256(text: string): string {
 
 async function runExport(
 	fixture: string,
-	format: HardForkExportFormat,
-): Promise<HardForkExportResult> {
+	format: ExportFormat,
+): Promise<ExportResult> {
 	const html = readFileSync(join(fixturesDir, `${fixture}.html`), 'utf8');
 	const url = 'https://example.com/golden/hard-fork';
 	const readResult = await read(html, { url });
@@ -93,7 +93,7 @@ async function buildManifest(): Promise<GoldenManifest> {
 	const fixtures = listFixtures();
 	const entries: GoldenEntry[] = [];
 	for (const fixture of fixtures) {
-		for (const format of HARD_FORK_EXPORT_FORMATS) {
+		for (const format of EXPORT_FORMATS) {
 			const outcome = await runExport(fixture, format);
 			if (outcome.status === 'failure') {
 				throw new Error(
@@ -117,7 +117,7 @@ async function buildManifest(): Promise<GoldenManifest> {
 	const manifest: GoldenManifest = {
 		manifestVersion: 1,
 		fixtures,
-		formats: [...HARD_FORK_EXPORT_FORMATS],
+		formats: [...EXPORT_FORMATS],
 		entries,
 	};
 	if (UPDATE) {
@@ -151,7 +151,7 @@ describe('RFC-6201 Story A: hard-fork golden manifest', () => {
 
 	test('exports are deterministic across two independent runs', async () => {
 		for (const fixture of listFixtures()) {
-			for (const format of HARD_FORK_EXPORT_FORMATS) {
+			for (const format of EXPORT_FORMATS) {
 				const first = await runExport(fixture, format);
 				const second = await runExport(fixture, format);
 				expect(first.status).not.toBe('failure');
@@ -166,9 +166,9 @@ describe('RFC-6201 Story A: hard-fork golden manifest', () => {
 
 	test('manifest covers the full closed-set product of fixtures and formats', async () => {
 		const manifest = await buildManifest();
-		expect(manifest.formats).toEqual([...HARD_FORK_EXPORT_FORMATS]);
+		expect(manifest.formats).toEqual([...EXPORT_FORMATS]);
 		for (const fixture of manifest.fixtures) {
-			for (const format of HARD_FORK_EXPORT_FORMATS) {
+			for (const format of EXPORT_FORMATS) {
 				expect(
 					manifest.entries.some(
 						(entry) => entry.fixture === fixture && entry.format === format,

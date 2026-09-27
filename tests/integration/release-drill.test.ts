@@ -68,7 +68,6 @@ describe('RFC-5304 Story C release drill', () => {
 			{ id: '.', status: 'pass' },
 			{ id: './browser', status: 'pass' },
 			{ id: './node', status: 'pass' },
-			{ id: './hardfork', status: 'pass' },
 		]);
 		expect(report.provenance.offline).toBe(true);
 		expect(report.provenance.installFlags).toEqual(expect.arrayContaining([

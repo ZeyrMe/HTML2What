@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { isAboveContentStart } from '../src/stages/filter/content-boundary';
 import { parseDocument } from './helpers';
 import { read } from '../src/node';
-import { exportDocument } from '../src/hard-fork/export';
+import { exportDocument } from '../src/api/export';
 
 describe('DOM compatibility', () => {
 	test('uses the document URL for metadata without URL meta tags', async () => {

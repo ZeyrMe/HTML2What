@@ -1,5 +1,5 @@
 /**
- * RFC-6101 Story A — the hard-fork `read` API.
+ * RFC-6101 Story A / RFC-7101 — the canonical `read` API (`src/api`).
  *
  * `read(input, options)` reads an HTML string (via the injected `parseHtml`
  * port) or a standard `Document` into the frozen hard-fork Profile. The
@@ -26,14 +26,14 @@ import { createApplicationExtraction } from '../application/extract';
 import { buildValidatedContentProfile } from '../stages/normalize/build-content';
 import { createDomSourceDocument } from '../sources/dom-adapter';
 import { isValidAbsoluteUrl, type UrlSource } from '../core/input/contracts';
-import { createHardForkError, looksLikeLegacyInput } from './errors';
+import { createApiError, looksLikeLegacyInput } from './errors';
 import type {
-	HardForkErrorCode,
-	HardForkIssue,
+	ApiErrorCode,
+	ApiIssue,
 } from './errors';
 import type {
-	HardForkReadOptions,
-	HardForkReadResult,
+	ReadOptions,
+	ReadResult,
 } from './contracts';
 
 /** Structural check for a `Document`-shaped value (no concrete class). */
@@ -45,8 +45,8 @@ function isDocumentLike(value: unknown): value is Document {
 
 /** Re-root profile-boundary issues under `/profile`. */
 function reRootProfileIssues(
-	issues: readonly HardForkIssue[],
-): readonly HardForkIssue[] {
+	issues: readonly ApiIssue[],
+): readonly ApiIssue[] {
 	return issues.map((issue) => ({
 		code: issue.code,
 		path: issue.path === '$' ? '/profile' : `/profile${issue.path}`,
@@ -55,11 +55,11 @@ function reRootProfileIssues(
 }
 
 function failure(
-	code: HardForkErrorCode,
+	code: ApiErrorCode,
 	message: string,
-	issues: readonly HardForkIssue[],
-): HardForkReadResult {
-	const error = createHardForkError(code, message, issues);
+	issues: readonly ApiIssue[],
+): ReadResult {
+	const error = createApiError(code, message, issues);
 	return Object.freeze({
 		status: 'failure' as const,
 		error,
@@ -78,9 +78,9 @@ function failure(
 export async function readDocument(
 	input: unknown,
 	options?: unknown,
-): Promise<HardForkReadResult> {
+): Promise<ReadResult> {
 	// --- Options validation (closed set, fail-closed) ---------------------
-	let optionsRecord: HardForkReadOptions | undefined;
+	let optionsRecord: ReadOptions | undefined;
 	if (options !== undefined) {
 		if (
 			typeof options !== 'object' ||
@@ -91,7 +91,7 @@ export async function readDocument(
 				{ code: 'options-not-an-object', path: '/options', message: 'read options must be a plain object' },
 			]);
 		}
-		optionsRecord = options as HardForkReadOptions;
+		optionsRecord = options as ReadOptions;
 		for (const key of Object.keys(optionsRecord as object)) {
 			if (key !== 'url' && key !== 'diagnostics' && key !== 'parseHtml') {
 				return failure('READ_INPUT_INVALID', 'read options contain an unknown property', [

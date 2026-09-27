@@ -23,8 +23,7 @@
 		"src/node.ts",
 		"src/browser.ts",
 		"src/cli.ts",
-		"src/compatibility.ts",
-		"src/hardfork.ts"
+		"src/compatibility.ts"
 	],
 	"exclude": [
 		"node_modules",

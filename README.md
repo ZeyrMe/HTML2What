@@ -13,13 +13,12 @@ The current public surface and migration status are tracked in:
 
 ## Public API
 
-The package exports four entry paths:
+The package exports three entry paths:
 
 ```text
 .
 ./browser
 ./node
-./hardfork
 ```
 
 The stable verbs are `read` and `exportDocument`.
@@ -41,7 +40,7 @@ if (result.status === 'success') {
 }
 ```
 
-`read` accepts an HTML string or a standard DOM `Document`. `exportDocument` accepts only a validated hard-fork Profile. Supported formats are `commonmark`, `gfm`, `obsidian`, `html`, and `plain`.
+`read` accepts an HTML string or a standard DOM `Document`. `exportDocument` accepts only a validated Profile. Supported formats are `commonmark`, `gfm`, `obsidian`, `html`, and `plain`.
 
 The old `Defuddle` default class and `compat` / `full` package entries are not part of the public API.
 

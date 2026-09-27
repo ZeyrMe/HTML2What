@@ -7,12 +7,12 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { read } from '../../src/hard-fork/node';
-import { exportDocument } from '../../src/hard-fork/export';
+import { read } from '../../src/api/node';
+import { exportDocument } from '../../src/api/export';
 import { createSourceDocument } from '../../src/sources/contracts';
 import { createSourceLoadOutcome } from '../../src/sources/selection/contracts';
 import { PROFILE_SCHEMA_VERSION } from '../../src/profile/document';
-import { HARD_FORK_EXPORT_FORMATS } from '../../src/hard-fork/contracts';
+import { EXPORT_FORMATS } from '../../src/api/contracts';
 
 const html = '<!doctype html><html><head><title>Contract</title></head><body><article><h1>Contract</h1><p>Body.</p></article></body></html>';
 const url = 'https://example.test/contract';
@@ -77,7 +77,7 @@ describe('RFC-6201 Story A: Profile and exporter contracts', () => {
 			expect(outcome.status).toBe('failure');
 			expect('output' in outcome).toBe(false);
 		}
-		for (const format of HARD_FORK_EXPORT_FORMATS) {
+		for (const format of EXPORT_FORMATS) {
 			const outcome = exportDocument(result.profile, { format });
 			expect(['success', 'lossy']).toContain(outcome.status);
 		}

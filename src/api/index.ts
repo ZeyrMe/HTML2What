@@ -1,5 +1,6 @@
 /**
- * RFC-6101 Story A — the frozen hard-fork public contract.
+ * RFC-6101 Story A / RFC-7101 — the frozen canonical public contract
+ * (moved from the `hard-fork` migration namespace to the neutral `src/api`).
  *
  * The successor engine's only stable surface: `read` (string input via the
  * injected `parseHtml` port; use the Node adapter for linkedom-backed
@@ -11,31 +12,31 @@
 export { readDocument as read } from './read';
 export { exportDocument } from './export';
 export {
-	HARD_FORK_PROFILE_SCHEMA_VERSIONS,
-	HARD_FORK_EXPORT_FORMATS,
-	isHardForkExportFormat,
-	isHardForkProfileSchemaVersion,
+	PROFILE_SCHEMA_VERSIONS,
+	EXPORT_FORMATS,
+	isExportFormat,
+	isProfileSchemaVersion,
 } from './contracts';
 export {
-	HARD_FORK_ERROR_CODES,
-	createHardForkError,
-	isHardForkErrorCode,
+	API_ERROR_CODES,
+	createApiError,
+	isApiErrorCode,
 	looksLikeLegacyInput,
 } from './errors';
 export type {
-	HardForkErrorCode,
-	HardForkError,
-	HardForkIssue,
+	ApiErrorCode,
+	ApiError,
+	ApiIssue,
 } from './errors';
 export type {
-	HardForkReadOptions,
-	HardForkReadResult,
-	HardForkReadSuccess,
-	HardForkReadFailure,
-	HardForkExportOptions,
-	HardForkExportResult,
-	HardForkExportSuccess,
-	HardForkExportLossy,
-	HardForkExportFailure,
-	HardForkExportFormat,
+	ReadOptions,
+	ReadResult,
+	ReadSuccess,
+	ReadFailure,
+	ExportOptions,
+	ExportResult,
+	ExportSuccess,
+	ExportLossy,
+	ExportFailure,
+	ExportFormat,
 } from './contracts';

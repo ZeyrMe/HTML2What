@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 const BUDGETS_KB = {
 	'dist/node.js': 260,       // CommonJS node/root entry (hard-fork read + exportDocument)
 	'dist/browser.js': 260,    // CommonJS browser entry (parser-port read + exportDocument)
-	'dist/hardfork.js': 260,   // explicit hard-fork entry (same surface as root)
 };
 
 let failed = false;

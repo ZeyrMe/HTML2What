@@ -311,7 +311,7 @@ describe('RFC-6201 footnote handler module boundaries (fail-closed)', () => {
 	test('footnote handlers stay off the public entry point', () => {
 		const publicEntry = readFileSync(join(__dirname, '../../src/node.ts'), 'utf-8');
 		expect(publicEntry).not.toMatch(/handlers\/footnotes/);
-		const publicDir = readFileSync(join(__dirname, '../../src/hard-fork', 'export.ts'), 'utf-8');
+		const publicDir = readFileSync(join(__dirname, '../../src/api', 'export.ts'), 'utf-8');
 		expect(publicDir).not.toMatch(/handlers\/footnotes/);
 	});
 });

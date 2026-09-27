@@ -1,7 +1,7 @@
 import { beforeAll, describe, test, expect } from 'vitest';
 import { canonicalContentHtml, parseDocument } from './helpers';
 import { read } from '../src/node';
-import { exportDocument } from '../src/hard-fork/export';
+import { exportDocument } from '../src/api/export';
 import { isExtractorClass, SITE_TOKENS } from '../src/utils/comments';
 
 // Covers the canonical extractor boundary: page-authored styling and legacy

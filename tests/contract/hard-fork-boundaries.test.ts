@@ -1,7 +1,7 @@
 /**
  * RFC-6101 Story A — hard-fork module-boundary contract.
  *
- * Locks the static dependency graph of `src/hard-fork/**`: the new entry
+ * Locks the static dependency graph of `src/api/**`: the new entry
  * must not reach the legacy `Defuddle` facade (`src/defuddle.ts`), the
  * compatibility gate (`src/compatibility*`), or the legacy markdown
  * exporter (`src/exporters/legacy-markdown*`, `src/markdown.ts`).
@@ -13,7 +13,7 @@ import { describe, expect, test } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
-const HARD_FORK_DIR = join(__dirname, '../../src/hard-fork');
+const HARD_FORK_DIR = join(__dirname, '../../src/api');
 
 const FORBIDDEN_IMPORT_PATTERNS: readonly { pattern: RegExp; reason: string }[] = [
 	{
@@ -45,7 +45,7 @@ function listHardForkSources(dir: string): string[] {
 }
 
 describe('RFC-6101 Story A hard-fork module boundaries', () => {
-	test('src/hard-fork/** contains TypeScript sources to inspect', () => {
+	test('src/api/** contains TypeScript sources to inspect', () => {
 		expect(listHardForkSources(HARD_FORK_DIR).length).toBeGreaterThan(0);
 	});
 

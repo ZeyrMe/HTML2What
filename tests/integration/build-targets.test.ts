@@ -14,8 +14,7 @@ describe('RFC-5302 Story B build targets', () => {
 	test('emits runtime, declaration, and source-map artifacts for approved entries', () => {
 		for (const relativePath of [
 			'dist/browser.js', 'dist/browser.js.map', 'dist/browser.d.ts',
-			'dist/node.js', 'dist/node.js.map', 'dist/node.d.ts',
-			'dist/hardfork.js', 'dist/hardfork.js.map', 'dist/hardfork.d.ts'
+			'dist/node.js', 'dist/node.js.map', 'dist/node.d.ts'
 		]) {
 			expect(existsSync(join(root, relativePath)), relativePath).toBe(true);
 		}

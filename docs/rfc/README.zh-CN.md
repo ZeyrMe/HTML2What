@@ -201,3 +201,9 @@ proposed -> accepted -> in-progress -> implemented -> superseded
 | [RFC-6101](rfc-6101-hard-fork-new-engine.zh-CN.md)（`implemented`，2026-09-27 随 RFC-6201 最终收口） | 硬分叉公共入口和历史兼容目标废弃 | P6.1 |
 | [RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)（`implemented`，2026-09-27 最终收口；后续仅处理独立 residual/out-of-scope） | 四大核心 contract、canonical IR、五阶段新接线和 legacy 编排退役 | P6.1、RFC-6101 |
 | [RFC-6301](rfc-6301-document-drift-closeout.zh-CN.md)（`implemented`，治理性，仅基于文档证据） | 文档收口与漂移治理；不重新定义代码契约，不产生代码批次 | 引用 RFC-6201 作为执行主线（非阻塞依赖） |
+
+## P7：Canonical 入口减法
+
+| RFC | 决策 | 依赖 |
+| --- | --- | --- |
+| [RFC-7101](rfc-7101-canonical-entrypoint-consolidation.zh-CN.md)（`accepted`） | 删除 hard-fork/public 重复边界，保留唯一 canonical API | P7.1、RFC-6201 |
