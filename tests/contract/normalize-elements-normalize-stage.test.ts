@@ -8,6 +8,14 @@ const srcRoot = join(__dirname, '../../src');
 const standardizePath = join(srcRoot, 'stages/normalize/stage.ts');
 const elementsPath = join(srcRoot, 'stages/normalize/elements.ts');
 
+function headingsSource(): string {
+	return readFileSync(join(srcRoot, 'stages/normalize/headings.ts'), 'utf8');
+}
+
+function imagesSource(): string {
+	return readFileSync(join(srcRoot, 'stages/normalize/images.ts'), 'utf8');
+}
+
 function listSrcFiles(dir: string): string[] {
 	const out: string[] = [];
 	for (const entry of readdirSync(dir)) {
@@ -214,6 +222,43 @@ describe('RFC-6201 Story C — normalize element standardization boundary contra
 		const root = document.getElementById('root')!;
 		normalizeElements(root, document);
 		expect(root.querySelector('code > pre')).not.toBeNull();
+	});
+
+	test('fail-closed: dispatch rule contract is canonical — no dead fastCheck guard, no unread element field, transform is required', () => {
+		const blocksSource = readFileSync(join(srcRoot, 'stages/normalize/blocks.ts'), 'utf8');
+		const elementsSource = readFileSync(elementsPath, 'utf8');
+		// The rule-existence check is the candidate-collection walk itself:
+		// the legacy optional `fastCheck` field and its helper are gone.
+		expect(blocksSource).not.toContain('fastCheck');
+		expect(elementsSource).not.toContain('fastCheck');
+		expect(elementsSource).not.toContain('hasMatchingDescendant');
+		// The `element` metadata field was set by every rule but read by no
+		// consumer; it must not come back.
+		expect(blocksSource).not.toMatch(/element:\s*string;/);
+		expect(blocksSource).not.toMatch(/^\s*element:\s*'/m);
+		expect(headingsSource()).not.toMatch(/^\s*element:\s*'/m);
+		expect(imagesSource()).not.toMatch(/^\s*element:\s*'/m);
+		// A declared rule always carries a transform: the silent transform-less
+		// no-op branch must not reappear in the dispatch loop.
+		expect(blocksSource).toMatch(/transform:\s*\(el: Element, doc: Document\) => Element;/);
+		expect(elementsSource).not.toMatch(/if\s*\(rule\.transform\)/);
+		// Fail-soft selector-error skip semantics stay in the dispatch loop.
+		expect(elementsSource).toContain('collectMatchingDescendants(element, rule.selector)');
+	});
+
+	test('behavior: rules run in declared order over the pre-transform snapshot (picture before lazy img)', () => {
+		const document = parseDocument(
+			'<div id="root"><picture><source srcset="a-800.jpg 800w, a-400.jpg 400w"><img class="lazy" src="a-400.jpg" alt=""></picture></div>'
+		);
+		const root = document.getElementById('root')!;
+		normalizeElements(root, document);
+		const img = root.querySelector('img');
+		expect(img).not.toBeNull();
+		// picture rule promoted the best srcset, then the lazy rule cleaned
+		// the class/token attributes — later rules see earlier transforms.
+		expect(img!.getAttribute('srcset')).toBe('a-800.jpg 800w, a-400.jpg 400w');
+		expect(img!.classList.contains('lazy')).toBe(false);
+		expect(root.querySelector('source')).toBeNull();
 	});
 
 	test('behavior: standardization rules are wired (heading rule from blocks/headings module)', () => {

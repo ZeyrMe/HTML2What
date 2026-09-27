@@ -12,10 +12,7 @@ import { transferContent } from '../../utils/dom';
  */
 export interface StandardizationRule {
 	selector: string;
-	element: string;
-	/** Cheap querySelector guard — skip the full selector scan if this returns null */
-	fastCheck?: string;
-	transform?: (el: Element, doc: Document) => Element;
+	transform: (el: Element, doc: Document) => Element;
 }
 
 // --- Module-private descendant traversal helpers (RFC-6201 Story C) ---
@@ -93,7 +90,6 @@ export const blockRules: StandardizationRule[] = [
 	// Convert divs with paragraph role to actual paragraphs
 	{
 		selector: 'div[data-testid^="paragraph"], div[role="paragraph"]',
-		element: 'p',
 		transform: (el: Element, doc: Document): Element => {
 			const p = doc.createElement('p');
 
@@ -112,7 +108,6 @@ export const blockRules: StandardizationRule[] = [
 	// Convert divs with list roles to actual lists
 	{
 		selector: 'div[role="list"]',
-		element: 'ul',
 		// Custom handler for list type detection and transformation
 		transform: (el: Element, doc: Document): Element => {
 			// First determine if this is an ordered list
@@ -171,7 +166,6 @@ export const blockRules: StandardizationRule[] = [
 	},
 	{
 		selector: 'div[role="listitem"]',
-		element: 'li',
 		// Custom handler for list item content
 		transform: (el: Element, doc: Document): Element => {
 			const content = firstDescendant(el, hasContentClass);

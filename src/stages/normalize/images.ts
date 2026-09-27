@@ -30,7 +30,6 @@ export const imageRules = [
 	// Handle picture elements first to ensure we get the highest resolution
 	{
 		selector: 'picture',
-		element: 'picture',
 		transform: (el: Element, doc: Document): Element => {
 			// Local descendant traversal (childNodes DFS in document order),
 			// matching `querySelectorAll('source')` / `querySelector('img')`
@@ -101,7 +100,6 @@ export const imageRules = [
 	// Handle custom <uni-image-full-width> elements
 	{
 		selector: 'uni-image-full-width',
-		element: 'figure',
 		transform: (el: Element, doc: Document): Element => {
 			const figure = doc.createElement('figure');
 			const img = doc.createElement('img');
@@ -208,7 +206,6 @@ export const imageRules = [
 	// Handle lazy-loaded images
 	{
 		selector: 'img[data-src], img[data-srcset], img[loading="lazy"], img.lazy, img.lazyload, img[src^="data:image/svg+xml"]',
-		element: 'img',
 		transform: (el: Element, doc: Document): Element => {
 			// Check for base64 placeholder images
 			const src = el.getAttribute('src') || '';
@@ -272,7 +269,6 @@ export const imageRules = [
 	// Handle span elements containing images with captions
 	{
 		selector: 'span:has(img)',
-		element: 'span',
 		transform: (el: Element, doc: Document): Element => {
 			try {
 				const hasImage = containsImage(el);
@@ -324,7 +320,6 @@ export const imageRules = [
 	// Standardize complex image elements (figure, picture, source, figcaption)
 	{
 		selector: 'figure, p:has([class*="caption"])',
-		element: 'figure',
 		transform: (el: Element, doc: Document): Element => {
 			try {
 				const hasImage = containsImage(el);

@@ -31,9 +31,16 @@ const ELEMENT_STANDARDIZATION_RULES: StandardizationRule[] = [
  * branches (video player controls and the YouTube embed conversion) moved
  * to the media family (`src/stages/recover/media.ts`), all in RFC-6201
  * batches. The module-level `_debug`
- * flag was replaced by an explicit `debug` parameter at the move; the
- * algorithm itself is unchanged in this move; replacing it is left for
- * later RFC-6201 work.
+ * replaced by an explicit `debug` parameter at the move. RFC-6201 Story C
+ * later closed out the dispatch rule contract itself: the rule-existence
+ * check is the candidate-collection walk (the legacy optional fast-check
+ * guard and its helper were removed — no rule ever declared one), the
+ * `element` metadata field that no consumer read was dropped, and
+ * `transform` became a required rule member so a declared rule can never
+ * silently no-op. Candidate collection (root-excluding pre-order snapshot),
+ * per-rule transform order, and the fail-soft selector-error skip semantics
+ * are the canonical stage contract of this dispatch; the rule transform
+ * bodies were migrated to stage-local walks by earlier RFC-6201 batches.
  */
 export function normalizeElements(
 	element: Element,
@@ -64,16 +71,17 @@ export function normalizeElements(
 	// Convert elements based on standardization rules. Rule discovery is a
 	// root-excluding local walk (childNodes DFS in document order) using
 	// `Element.matches`; the root element itself never matches, and selector
-	// evaluation errors (e.g. `:has()` in environments without support)
-	// keep the legacy skip-rule behavior. Matching elements are collected
-	// into a pre-order snapshot before any transform runs, so replacements
-	// do not disturb the walk.
+	// evaluation errors (e.g. `:has()` in engines without support) keep the
+	// fail-soft skip-rule behavior. Matching elements are collected into a
+	// pre-order snapshot before any transform runs, so replacements do not
+	// disturb the walk. The existence check is this walk itself — there is
+	// no separate fast-check pass, and every declared rule carries a
+	// transform that runs over the collected snapshot in document order.
 	ELEMENT_STANDARDIZATION_RULES.forEach(rule => {
 		const selectorKey = rule.selector.substring(0, 30);
 		stepSE(selectorKey, () => {
 			let elements: Element[];
 			try {
-				if (rule.fastCheck && !hasMatchingDescendant(element, rule.fastCheck)) return;
 				elements = collectMatchingDescendants(element, rule.selector);
 			} catch (e) {
 				// Some selectors use :has() which isn't supported by jsdom/nwsapi.
@@ -81,12 +89,9 @@ export function normalizeElements(
 				return;
 			}
 			elements.forEach(el => {
-				if (rule.transform) {
-					// If there's a transform function, use it to create the new element
-					const transformed = rule.transform(el, doc);
-					el.replaceWith(transformed);
-					processedCount++;
-				}
+				const transformed = rule.transform(el, doc);
+				el.replaceWith(transformed);
+				processedCount++;
 			});
 		});
 	});
@@ -121,18 +126,6 @@ function* walkDescendantElements(node: Node): Generator<Element> {
 			yield* walkDescendantElements(el);
 		}
 	}
-}
-
-/**
- * Root-excluding existence check: whether any descendant of `root` matches
- * `selector`. Selector evaluation errors propagate to the caller so the
- * rule loop can keep its skip-rule behavior.
- */
-function hasMatchingDescendant(root: Element, selector: string): boolean {
-	for (const el of walkDescendantElements(root)) {
-		if (el.matches(selector)) return true;
-	}
-	return false;
 }
 
 /**
