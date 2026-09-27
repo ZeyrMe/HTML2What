@@ -236,6 +236,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 2026-09-27 normalize element-dispatch contract hardening：`normalizeElements` 删除 `fastCheck`/`hasMatchingDescendant` 死路径和未消费的 `element` 元数据，`StandardizationRule.transform` 改为必填；候选收集、声明顺序、`:has()` selector-error skip 与 pre-transform snapshot 语义由新增 fail-closed/行为 contract 锁定。主 Agent 独立验收 Node/JSDOM 定向 contract 各 `17/17`，hard-fork/intermediate golden `3/3`，typecheck、五项静态 lint、`release:check`、release drill `6/6` 及 `git diff --check` 通过；提交 `cda29fe`。该批未改变 golden 期望或父级状态，Story C、Story D、RFC-6201、P6.1 继续为 `in-progress`。
 
+2026-09-27 source contract async-switch retirement：审计确认 `SourceExtractor`、registry provider 与 stage discriminated union 是 canonical Source 基础设施；将 `ExtractionOptions.useAsync` 从生产 `src/` 清除，改为仅内部使用的 `disableAsyncSources`，保留同步/异步 source 能力并把禁用策略显式化。新增 `src/` legacy 标记零出现 fail-closed contract，公共旧字段拒绝测试继续作为负例。主 Agent 独立验收受影响 Node/JSDOM 测试各 `66/66`，source fallback/golden `14/14`，typecheck、五项静态 lint、`release:check`、release drill 和 `git diff --check` 通过；提交 `f0d85b6`。该批不改变 golden 或父级状态，Story C/D、RFC-6201、P6.1 继续为 `in-progress`。
+
 ## 6. 完成判定
 
 只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：

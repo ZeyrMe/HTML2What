@@ -230,6 +230,8 @@
 
 2026-09-27 normalize element-dispatch contract hardening：删除 `fastCheck`/`hasMatchingDescendant` 死路径和未消费的 `element` 规则元数据，将 `StandardizationRule.transform` 收紧为必填；新增 fail-closed 与 picture-before-lazy-img 声明顺序契约，保持 root exclusion、pre-order snapshot、规则顺序和 selector-error skip。主 Agent 独立验收 Node/JSDOM 定向 contract 各 `17/17`，hard-fork/intermediate golden `3/3`，typecheck、五项静态 lint、`release:check`、release drill `6/6` 和 `git diff --check` 全部通过；提交 `cda29fe`。本批仍只推进 Story C，不关闭 Story D、RFC-6201 或 P6.1。
 
+2026-09-27 source contract async-switch retirement：确认 SourceExtractor/registry provider 是 canonical Source 基础设施，将旧 `ExtractionOptions.useAsync` 三态开关替换为内部 `disableAsyncSources`，保留异步 source 能力与离线禁用行为；新增生产 `src/` legacy 标记零出现契约，并更新内部测试调用方。主 Agent 独立验收受影响 Node/JSDOM 测试各 `66/66`，source fallback/golden `14/14`，typecheck、五项静态 lint、`release:check`、release drill 和 `git diff --check` 全部通过；提交 `f0d85b6`。本批仍只推进 Story C，不关闭 Story D、RFC-6201 或 P6.1。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
