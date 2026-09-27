@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { DomAdapter, DomElement, DomNode, DomTextualNode, HandlerResult } from '../../src/handlers/contracts';
 import {
@@ -11,6 +13,7 @@ import {
 import { readMediaEvidence } from '../../src/handlers/media/evidence-reader';
 import type { MediaCandidate } from '../../src/handlers/media/evidence-contracts';
 import * as publicEntry from '../../src/node';
+import * as publicBrowserEntry from '../../src/browser';
 
 interface MutableElement {
 	readonly nodeKind: 'element';
@@ -97,7 +100,7 @@ function candidate(source: MediaCandidate['source'], url: string, order: number,
 	};
 }
 
-describe('RFC-4404 Story B media recover handler', () => {
+describe('media.recover handler contract', () => {
 	test('selects trusted src before a wider lower-trust srcset candidate', () => {
 		const selected = selectPrimaryMediaCandidate([
 			candidate('src', 'https://example.test/direct.jpg', 1),
@@ -166,5 +169,38 @@ describe('RFC-4404 Story B media recover handler', () => {
 		if (!evidence.ok) throw new Error('expected evidence');
 		expect(mediaResourceInputs(evidence.value, 'Hero')).toEqual([{ url: 'https://example.test/hero.jpg', alt: 'Hero', source: 'src' }]);
 		expect(Object.hasOwn(publicEntry, 'mediaRecoverHandler')).toBe(false);
+	});
+
+	test('source boundary is fail-closed: only handler-contract, evidence and diagnostics/profile imports', () => {
+		const source = readFileSync(join(__dirname, '../../src/handlers/media/recover-handler.ts'), 'utf8');
+		const allowed = new Set([
+			'../../diagnostics/catalog',
+			'../../diagnostics/provenance',
+			'../../profile/resources',
+			'../contracts',
+			'./evidence-reader',
+			'./evidence-contracts',
+		]);
+		const imports = [...source.matchAll(/from '([^']+)';/g)].map(m => m[1]!);
+		expect(imports.length).toBeGreaterThan(0);
+		for (const specifier of imports) {
+			expect(allowed.has(specifier)).toBe(true);
+		}
+		expect(source).not.toMatch(/from ['"][^'"]*(application|session|stages\/ports|exporter|extractor|Defuddle|compat|legacy)/);
+		expect(source).not.toMatch(/\b(querySelector|querySelectorAll|closest|getElementById|innerHTML|outerHTML)\b/);
+		expect(source).not.toMatch(/\b(document|window|globalThis|chrome)\s*\./);
+		expect(source).not.toMatch(/export default/);
+		expect(source).not.toMatch(/:\s*any\b|as any\b/);
+	});
+
+	test('stays engine-internal: no module symbol leaks into the public entries', () => {
+		const symbols = [
+			'MEDIA_STATE_ATTR', 'MEDIA_SRC_ATTR', 'MEDIA_SOURCE_ATTR',
+			'mediaRecoverHandler', 'selectPrimaryMediaCandidate', 'mediaResourceInputs',
+		];
+		for (const symbol of symbols) {
+			expect(Object.hasOwn(publicEntry, symbol)).toBe(false);
+			expect(Object.hasOwn(publicBrowserEntry, symbol)).toBe(false);
+		}
 	});
 });

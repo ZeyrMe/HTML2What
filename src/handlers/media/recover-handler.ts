@@ -1,10 +1,11 @@
 /**
- * RFC-4404 Story B — unified media recover handler.
+ * Media family `media.recover` handler (RFC-6201 Store C, canonical
+ * recover-stage contract).
  *
  * One `recover`-stage handler for the media family (lazy `data-*` images,
  * `picture`/`source` variants, srcset, `<noscript>` fallback markup). It
- * reuses the Story A evidence reader (`evidence-reader.ts`) for all
- * candidate detection and the centralized URL policy, then deterministically
+ * delegates all candidate detection and the centralized URL policy to the
+ * media evidence reader (`evidence-reader.ts`), then deterministically
  * selects one primary resource per candidate and restores it onto a single
  * canonical media element.
  *
@@ -20,8 +21,8 @@
  *   element is protected (`verbatim`) so the filter decides later.
  * - All DOM reads/writes go through the injected RFC-4201
  *   `context.adapter`; the only non-subtree input is the candidate's
- *   sibling `<noscript>` (the legacy lazy-image fallback shape), read
- *   like the math handler reads sibling TeX scripts.
+ *   sibling `<noscript>` (the noscript lazy fallback shape), read like the
+ *   math handler reads sibling TeX scripts.
  * - Dangerous URLs fail closed: the reader rejects them into evidence
  *   `rejected` (never candidates), and the adapter independently refuses
  *   dangerous values; an adapter refusal keeps the original node and
@@ -30,19 +31,20 @@
  *   skipped by `applies` on re-runs; a consumed sibling `<noscript>` is
  *   removed exactly once.
  * - Resource registry bridge: `HandlerResult` has no resource channel
- *   (ABI fix is RFC-4201's open question), so the handler records the
+ *   yet (RFC-4201 open question), so the handler records the
  *   selected resource on the marker attributes (`…-src` / `…-source`)
- *   for the Story C canonicalizer, and exports the pure mapping
- *   {@link mediaResourceInputs} that turns reader evidence into
- *   `ResourceInput` values of the RFC-3102 Profile resource registry
- *   contract (http/https only, exactly what `createResourceRegistry`
+ *   for the normalize-stage media dedup/canonicalization consumers, and
+ *   exports the pure mapping {@link mediaResourceInputs} that turns reader
+ *   evidence into `ResourceInput` values of the RFC-3102 Profile resource
+ *   registry contract (http/https only, exactly what `createResourceRegistry`
  *   accepts).
  * - Diagnostics stay inside the closed catalog: reader/adapter failures →
  *   `PIPELINE_RECOVER_FAILED` (recover stage) with a scoped `causeKind`;
  *   clean recoveries and kept fallbacks are audited through provenance
  *   and protection markers only.
- * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`); engine-internal
- *   until Story C switches the media family.
+ * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`);
+ *   the recover-stage media pass (`src/stages/recover/media.ts`) is its
+ *   only engine-internal consumer.
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */
@@ -68,7 +70,7 @@ import { mediaCandidateProvenanceInput } from './evidence-contracts';
 import { MEDIA_SOURCE_PRIORITY } from './evidence-contracts';
 
 // ---------------------------------------------------------------------------
-// Engine-internal recovery marker attributes (Story C canonicalizer input)
+// Engine-internal recovery marker attributes (normalize-stage dedup input)
 // ---------------------------------------------------------------------------
 
 /**
@@ -104,7 +106,7 @@ const CONSUMED_LAZY_ATTRIBUTES: readonly string[] = [
 
 /**
  * Lazy attributes whose mere presence marks a candidate as needing recovery
- * (the shapes the legacy lazy-image rule in the normalize pipeline owned).
+ * (the lazy-loading attribute shapes this recover contract owns).
  */
 const LAZY_ATTRIBUTE_NAMES: readonly string[] = [
 	'data-src',
@@ -150,7 +152,7 @@ function hasMarkedAncestor(node: DomElement): boolean {
 	return false;
 }
 
-/** Sibling `<noscript>` elements of the candidate (legacy lazy fallback). */
+/** Sibling `<noscript>` elements of the candidate (noscript fallback input). */
 function siblingNoscripts(node: DomElement): readonly DomElement[] {
 	const parent = node.parent;
 	if (parent === null) return [];
@@ -211,7 +213,7 @@ function hasRealImageDescendant(container: DomElement): boolean {
 	return false;
 }
 
-/** Mirror of the legacy lazy-context guard: figure or lazy/media class hints. */
+/** Lazy promotion context guard: figure ancestor or lazy/media class hints. */
 function isLazyPromotionContext(node: DomElement): boolean {
 	if (closestWhere(node, current => current.tagName === 'figure') !== undefined) return true;
 	const parent = node.parent;
@@ -261,7 +263,7 @@ function isRealResource(candidate: MediaCandidate): boolean {
 }
 
 /**
- * Deterministic primary selection (RFC-4404): the highest-trust source
+ * Deterministic primary selection (media.recover contract): the highest-trust source
  * that yields a real http(s) resource wins; within that source the largest
  * width descriptor, then the largest density, then document order wins.
  * A placeholder is returned only when no real resource exists anywhere in
@@ -307,9 +309,9 @@ export function selectPrimaryMediaCandidate(
  * candidates are emitted — exactly what `createResourceRegistry`
  * accepts — deduplicated by resolved URL in first-seen (priority) order.
  * Placeholders (`data:image/*`) and rejected/dangerous URLs never enter
- * the registry. The Story C canonicalizer consumes this together with the
- * `data-defuddle-media-src` marker attributes; the ABI itself carries no
- * resource channel yet (RFC-4201 open question).
+ * the registry. The normalize-stage media dedup module consumes this
+ * together with the `data-defuddle-media-src` marker attributes; the ABI
+ * itself carries no resource channel yet (RFC-4201 open question).
  */
 export function mediaResourceInputs(
 	evidence: MediaEvidence,
@@ -439,8 +441,8 @@ export const mediaRecoverHandler: HandlerDefinition = {
 		if (hasMarkedAncestor(node)) return false;
 		if (OWNED_TAGS.has(node.tagName)) return true;
 		// A standalone `<noscript>` fallback (no media sibling to recover onto)
-		// owns its own promotion path — mirrors the legacy `_resolveNoscriptImages`
-		// promote branch that RFC-4404 Story C migrates here.
+		// owns its own promotion path — standalone noscript promotion is part
+		// of this media.recover contract.
 		if (node.tagName === 'noscript') return true;
 		// Lazy placeholders living on non-media wrappers still own an img.
 		return attr(node, 'data-src') !== undefined || attr(node, 'data-srcset') !== undefined;
@@ -513,7 +515,7 @@ export const mediaRecoverHandler: HandlerDefinition = {
 				// Standalone fallback: promote the real resource onto a new img
 				// carrier before the noscript, then consume the noscript. Skips
 				// (fail-closed, `fallback` marker) outside lazy contexts and when
-				// a real image already exists in the container (legacy guards).
+				// a real image already exists in the container (resource dedupe guard).
 				const parent = node.parent;
 				if (parent === null) {
 					adapterMarkFallback(context.adapter, node);
@@ -554,8 +556,8 @@ export const mediaRecoverHandler: HandlerDefinition = {
 					const value = sourceImg === undefined ? undefined : attr(sourceImg, name);
 					if (value !== undefined) context.adapter.setAttribute(carrier, name, value);
 				}
-				// Legacy `_resolveNoscriptImages` semantics with root-relative
-				// fallbacks: the resolved URL is written onto the carrier.
+				// Root-relative fallback semantics: the resolved absolute URL is
+				// written onto the carrier.
 				context.adapter.setAttribute(carrier, 'src', resolvedUrl);
 				context.adapter.setAttribute(carrier, MEDIA_STATE_ATTR, 'recovered');
 				context.adapter.setAttribute(carrier, MEDIA_SRC_ATTR, resolvedUrl);
@@ -586,16 +588,15 @@ export const mediaRecoverHandler: HandlerDefinition = {
 			}
 
 			const currentSrc = attr(target, 'src');
-			// RFC-4404 Story C regression guard (behavior freeze): the recover
-			// stage only owns the shapes the legacy recovery passes touched —
-			// placeholder/missing `src`, or legacy lazy attributes. Healthy
-			// elements (a real http(s) `src`, a plain relative `src`, a
-			// `<picture>` with a live img) are left untouched so the legacy
-			// standardize/exporter path keeps deciding the variant:
-			// `<picture>`/`srcset` win over `src` there, and relative URLs are
-			// resolved by `resolveRelativeUrls` against the document `<base
-			// href>` — not prematurely canonicalized here against the source
-			// URL.
+			// Scope guard (media.recover behavior contract): the recover stage
+		// only owns the placeholder/missing-`src` and lazy-attribute shapes —
+		// healthy elements (a real http(s) `src`, a plain relative `src`, a
+		// `<picture>` with a live img) are left untouched: variant selection
+		// (`<picture>`/srcset winning over `src`) stays with the downstream
+		// normalize/export steps, and relative URLs of healthy elements are
+		// resolved by `resolveRelativeUrls` against the document `<base
+		// href>` — not prematurely canonicalized here against the source
+		// URL.
 			const needsRecovery =
 				LAZY_ATTRIBUTE_NAMES.some(
 					name =>
