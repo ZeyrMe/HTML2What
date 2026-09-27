@@ -4,7 +4,7 @@
 
 > 独立 residual 批次；不复活 P2.4/P6.1 兼容目标，不重新打开 RFC-6201。全程零 golden diff。
 
-## Story A：定义 runtime record 与 preparation boundary（`in-progress`）
+## Story A：定义 runtime record 与 preparation boundary（`implemented`）
 
 **代码落点**
 
@@ -17,6 +17,12 @@
 - 新增 runtime/host contract 测试：runtime 工厂字段初值、preparation 后 context 只读；
 - 复用 `tests/no-mutate-live-doc.test.ts` 作为 ownership clone 回归；
 - Node/JSDOM 定向子集、typecheck。
+
+**验收记录（2026-09-27）**
+
+- `tests/contract/rfc-7201-runtime-preparation.test.ts`、`tests/contract/input-preparation-helpers.test.ts`、`tests/no-mutate-live-doc.test.ts`：24/24 通过；JSDOM runtime contract：7/7 通过；
+- `npm run typecheck`、`git diff --check`：通过；
+- 未修改 golden、公共 API 或 stage 算法；未引入 dual-run、compat 或 rollback flag。
 
 **禁止事项**
 

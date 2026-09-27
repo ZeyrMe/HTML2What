@@ -29,75 +29,49 @@ import {
 import { extractSchemaOrgData } from '../stages/find/schema-org-data';
 import { decodeHTMLEntities } from '../utils/dom';
 import { collectMetaTags } from './meta-tags';
-import { createProcessingContext, type ProcessingContext } from '../core/input/create-context';
-import { prepareDocument } from '../core/input/prepare/runner';
-import { createShadowDomPass } from '../core/input/prepare/shadow-dom';
-import { createStreamingSsrPass } from '../core/input/prepare/streaming-ssr';
-import { normalizeAttributeCasing } from '../core/input/prepare/attribute-casing';
-import { type MobileStyleChange } from '../core/input/prepare/mobile-styles';
-import { cloneDocument } from '../dom/clone-document';
-import { WorkingDocumentCloneError, ReadInputError } from './errors';
-
-/** Pipeline defaults merged once at the context-creating entry (RFC-2101 Story C). */
-const DEFAULT_PARSE_OPTIONS: ExtractionOptions = {
-	removeExactSelectors: true,
-	removePartialSelectors: true,
-	removeHiddenElements: true,
-	removeLowScoring: true,
-	removeSmallImages: true,
-	removeContentPatterns: true,
-	includeReplies: 'extractors'
-};
-
-/** Callers may pass an empty URL meaning "unspecified"; the context treats it as absent. */
-function normalizeExplicitUrl(url: string | undefined): string | undefined {
-	return typeof url === 'string' && url !== '' ? url : undefined;
-}
+import type { ProcessingContext } from '../core/input/create-context';
+import type { MobileStyleChange } from '../core/input/prepare/mobile-styles';
+import {
+	createExtractionRuntimeBase,
+	prepareRuntimeDocument,
+	type ExtractionRuntime
+} from './runtime';
 
 export class ExtractionSession {
-	// this.doc is the engine-owned working document (RFC-2102 Story B):
+	// The explicit runtime record (RFC-7201 Story A): source/working
+	// documents, context, merged options, and the cross-attempt caches all
+	// live on this single record. The session is a thin facade over it so no
+	// second cache state exists.
+	private readonly runtime: ExtractionRuntime;
+
+	// runtime.doc is the engine-owned working document (RFC-2102 Story B):
 	// begin() replaces the caller's document with a clone before the first
 	// mutation. The application schema.org recovery helper
 	// (src/application/schema-org-fallback.ts) passes a sanitized clone as an
 	// explicit retry input; it never reassigns this session-owned document.
-	doc: Document;
+	get doc(): Document {
+		return this.runtime.doc;
+	}
 	// Caller-owned, read-only input document. Kept for reads that need the
 	// live document's window (styleSheets, computed layout, shadow roots);
 	// nothing may ever write to it.
-	readonly sourceDoc: Document;
-	readonly options: ExtractionOptions;
-	readonly context: ProcessingContext;
-	debug: boolean;
-	private _schemaOrgData: unknown;
-	private _schemaOrgExtracted = false;
-	private _metaTags: MetaTagItem[] | undefined;
-	private _metadata: ExtractionMetadataSnapshot | undefined;
-	private _mobileStyles: MobileStyleChange[] | undefined;
-	private _smallImages: Set<string> | undefined;
-	// RFC-2102 Story C: duration (ms) of the entry ownership clone performed
-	// in begin() (source → working document). Folded into the `cloneDocument`
-	// profile entry in runAttempt so the reported clone time covers the
-	// total cloning cost of a parse. Re-measured on every begin() call.
-	private _entryCloneMs = 0;
+	get sourceDoc(): Document {
+		return this.runtime.sourceDoc;
+	}
+	get options(): ExtractionOptions {
+		return this.runtime.options;
+	}
+	get context(): ProcessingContext {
+		return this.runtime.context;
+	}
+	get debug(): boolean {
+		return this.runtime.debug;
+	}
 
 	constructor(doc: Document, options: ExtractionOptions = {}) {
-		const contextResult = createProcessingContext({
-			document: doc,
-			url: normalizeExplicitUrl(options.url)
-		});
-		if (!contextResult.ok) {
-			throw new ReadInputError(contextResult.error);
-		}
-
-		this.doc = doc;
-		this.sourceDoc = doc;
-		this.context = contextResult.context;
-		this.options = {
-			...DEFAULT_PARSE_OPTIONS,
-			...options,
-			url: contextResult.context.source.url
-		};
-		this.debug = options.debug || false;
+		// Invalid input keeps the historical fail-closed ReadInputError
+		// semantics, thrown at construction time.
+		this.runtime = createExtractionRuntimeBase(doc, options);
 	}
 
 	/**
@@ -118,31 +92,11 @@ export class ExtractionSession {
 	 * case, not by this method.
 	 */
 	begin(): void {
-		const doProfile = this.options.profile ?? false;
-		const entryCloneStart = doProfile ? performance.now() : 0;
-		const cloneResult = cloneDocument(this.sourceDoc);
-		const entryCloneMs = doProfile ? Math.round(performance.now() - entryCloneStart) : 0;
-		if (!cloneResult.ok) {
-			throw new WorkingDocumentCloneError(cloneResult.error);
-		}
-		this.doc = cloneResult.document;
-		this._entryCloneMs = entryCloneMs;
-
-		// Prepare the working document before any structural mutation (srcSet
-		// normalization, noscript/lazy image resolution, removeImages): the
-		// shadow DOM read must come from the caller's read-only document (cloneNode
-		// does not copy attached shadow roots), and the source→working mapping
-		// is only exact while the working copy is still pristine. Streaming SSR
-		// resolution runs on the fully flattened light-DOM tree.
-		prepareDocument(this.doc, {
-			passes: [createShadowDomPass(this.sourceDoc), createStreamingSsrPass()]
-		});
-
-		// Normalize non-standard attribute casing (e.g. React SSR outputs
-		// "srcSet" instead of "srcset") before any image processing.
-		if (this.doc.body) {
-			normalizeAttributeCasing(this.doc.body);
-		}
+		// RFC-7201 Story A: the preparation body (timed ownership clone,
+		// shadow-DOM/streaming-SSR passes, attribute-casing normalization)
+		// lives in the runtime preparation boundary. Clone failures throw a
+		// structured error and never fall back to mutating the source.
+		prepareRuntimeDocument(this.runtime);
 	}
 
 	/**
@@ -150,15 +104,15 @@ export class ExtractionSession {
 	 * begin()-derived attempts strip script tags from the working document.
 	 */
 	getSchemaOrgData(): unknown {
-		if (!this._schemaOrgExtracted) {
-			this._schemaOrgData = extractSchemaOrgData({
+		if (!this.runtime.schemaOrgExtracted) {
+			this.runtime.schemaOrgData = extractSchemaOrgData({
 				doc: this.doc,
 				decodeHtmlEntities: (text) => decodeHTMLEntities(this.doc, text),
 				debug: this.debug
 			});
-			this._schemaOrgExtracted = true;
+			this.runtime.schemaOrgExtracted = true;
 		}
-		return this._schemaOrgData;
+		return this.runtime.schemaOrgData;
 	}
 
 	/**
@@ -167,8 +121,8 @@ export class ExtractionSession {
 	 * host; extraction runs at most once per session).
 	 */
 	getMetaTags(): MetaTagItem[] {
-		this._metaTags ??= collectMetaTags(this.doc);
-		return this._metaTags;
+		this.runtime.metaTags ??= collectMetaTags(this.doc);
+		return this.runtime.metaTags;
 	}
 
 	/**
@@ -177,13 +131,13 @@ export class ExtractionSession {
 	 * recovery host; extraction runs at most once per session).
 	 */
 	getMetadata(): ExtractionMetadataSnapshot {
-		this._metadata ??= MetadataExtractor.extract(
+		this.runtime.metadata ??= MetadataExtractor.extract(
 			this.doc,
 			this.getSchemaOrgData(),
 			this.getMetaTags(),
 			this.options.url || this.doc.URL
 		);
-		return this._metadata;
+		return this.runtime.metadata;
 	}
 
 	/**
@@ -236,31 +190,31 @@ export class ExtractionSession {
 			getContext: () => this.context,
 			getBaseOptions: () => this.options,
 			isDebug: () => this.debug,
-			getEntryCloneMs: () => this._entryCloneMs,
+			getEntryCloneMs: () => this.runtime.entryCloneMs,
 			log: (...args: unknown[]) => this._log(...args),
 			// Preserves the historical extracted-flag semantics: a cached miss
 			// (extracted, value undefined) is distinct from never-extracted.
 			getCachedSchemaOrgData: () =>
-				this._schemaOrgExtracted ? this._schemaOrgData : undefined,
+				this.runtime.schemaOrgExtracted ? this.runtime.schemaOrgData : undefined,
 			cacheSchemaOrgData: (data) => {
-				this._schemaOrgData = data;
-				this._schemaOrgExtracted = true;
+				this.runtime.schemaOrgData = data;
+				this.runtime.schemaOrgExtracted = true;
 			},
-			getCachedMetaTags: () => this._metaTags,
+			getCachedMetaTags: () => this.runtime.metaTags,
 			cacheMetaTags: (tags) => {
-				this._metaTags = tags;
+				this.runtime.metaTags = tags;
 			},
-			getCachedMetadata: () => this._metadata,
+			getCachedMetadata: () => this.runtime.metadata,
 			cacheMetadata: (extracted) => {
-				this._metadata = extracted;
+				this.runtime.metadata = extracted;
 			},
-			getCachedMobileStyles: () => this._mobileStyles,
+			getCachedMobileStyles: () => this.runtime.mobileStyles,
 			cacheMobileStyles: (styles) => {
-				this._mobileStyles = styles;
+				this.runtime.mobileStyles = styles;
 			},
-			getCachedSmallImages: () => this._smallImages,
+			getCachedSmallImages: () => this.runtime.smallImages,
 			cacheSmallImages: (images) => {
-				this._smallImages = images;
+				this.runtime.smallImages = images;
 			}
 		};
 	}
@@ -272,7 +226,7 @@ export class ExtractionSession {
 	// ---------------------------------------------------------------------------
 
 	_log(...args: unknown[]): void {
-		if (this.debug) {
+		if (this.runtime.debug) {
 			console.log('html2md:', ...args);
 		}
 	}

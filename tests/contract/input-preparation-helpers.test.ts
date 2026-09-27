@@ -241,7 +241,13 @@ describe('RFC-6201 input-preparation session routing (source lock)', () => {
 
 	test('session imports the migrated helper modules instead of owning them', () => {
 		const sessionSource = src(sessionPath);
-		expect(sessionSource).toContain('../core/input/prepare/attribute-casing');
+		// RFC-7201 Story A: the session routes through the runtime record /
+		// preparation boundary, which owns the migrated helper imports.
+		expect(sessionSource).toContain("from './runtime'");
+		const runtimeSource = src('../../src/application/runtime.ts');
+		expect(runtimeSource).toContain('../core/input/prepare/attribute-casing');
+		expect(runtimeSource).toContain('../core/input/prepare/shadow-dom');
+		expect(runtimeSource).toContain('../core/input/prepare/streaming-ssr');
 		const attemptSource = src('../../src/application/canonical-attempt-execution.ts');
 		expect(attemptSource).toContain("from '../core/input/prepare/mobile-styles'");
 		expect(attemptSource).toContain("from '../core/input/prepare/remove-images'");
