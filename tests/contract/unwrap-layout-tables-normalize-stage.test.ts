@@ -34,7 +34,18 @@ describe('RFC-6201 Story C — normalize layout-table unwrap boundary contract',
 		);
 		const tablesSource = readFileSync(tablesPath, 'utf8');
 		expect(tablesSource).toContain('export function unwrapLayoutTables');
-		expect(tablesSource).toContain("'thead, tfoot, th, caption'");
+		// canonical structure-hint exclusion set (not a legacy comment artifact)
+		expect(tablesSource).toContain(
+			"new Set(['thead', 'tfoot', 'th', 'caption'])"
+		);
+	});
+
+	test('fail-closed: the tables module performs no selector-based scans (no legacy dispatch dependency)', () => {
+		const tablesSource = readFileSync(tablesPath, 'utf8');
+		expect(tablesSource).not.toMatch(/\.\s*querySelector(?:All)?\s*\(/);
+		expect(tablesSource).not.toMatch(/from\s+'\.\.[^']*standardize'/);
+		// no legacy 'unchanged/left for later' residual on the layout-table unwrap
+		expect(tablesSource).not.toMatch(/unwrap[\s\S]{0,80}left for later/i);
 	});
 
 	test('fail-closed: no compatibility alias remains in the pipeline', () => {
@@ -169,6 +180,20 @@ describe('RFC-6201 Story C — normalize layout-table unwrap boundary contract',
 		expect(nested).not.toBeNull();
 		expect(nested!.querySelectorAll('td')).toHaveLength(2);
 		expect(nested!.querySelector('p')!.textContent).toBe('inner');
+	});
+
+	test('behavior: mutation snapshot — nested layout tables are unwrapped in the same pass', () => {
+		// Both tables are snapshotted before mutation; the outer unwrap
+		// replaces the outer table with its single block child (div), and the
+		// still-attached inner layout table is then processed from the same
+		// document-order snapshot.
+		const document = parseDocument(
+			'<div id="root"><table><tr><td><div><table><tr><td><p>inner</p></td></tr></table></div></td></tr></table></div>'
+		);
+		const root = document.getElementById('root')!;
+		unwrapLayoutTables(root);
+		expect(root.querySelector('table')).toBeNull();
+		expect(root.querySelector('p')!.textContent).toBe('inner');
 	});
 
 	test('debug logging: count emits only when debug is true', () => {

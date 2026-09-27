@@ -153,19 +153,28 @@ function unwrapSingleColumnTables(element: Element, doc: Document): number {
 }
 
 /**
- * RFC-6201 Story C — normalize-stage layout-table unwrap.
+ * Canonical normalize-stage contract: layout-table unwrap.
  *
- * `unwrapLayoutTables` migrated verbatim from `src/standardize.ts` as
- * part of the normalize-stage boundary move. Behavior and DOM operations
- * are unchanged: after selector removal, some tables end up with only one
- * non-empty cell (e.g. a TOC cell was emptied). If that cell holds a
- * single block element, the table is just a layout wrapper and should be
- * unwrapped. Tables with explicit structure hints (thead/tfoot/th/caption)
- * are data tables and are skipped; only direct structural cells are
- * checked to avoid matching nested tables. The module-level `_debug` flag
- * was replaced by an explicit `debug` parameter at the move; the algorithm
- * itself is unchanged in this move; replacing it is left for later
- * RFC-6201 work.
+ * After the earlier table steps, some tables end up with exactly one
+ * non-empty cell (e.g. a TOC cell was emptied). Contract, in order:
+ *
+ * 1. Candidate tables are the strict descendants of the supplied root,
+ *    snapshotted in document order before any mutation; the root itself is
+ *    never a candidate. Tables detached by an earlier mutation in the same
+ *    pass are skipped via the parentNode guard.
+ * 2. A table carrying any structure hint (thead/tfoot/th/caption anywhere in
+ *    its subtree) is a data table and is skipped.
+ * 3. Only direct structural cells — the strict table > (tbody >) tr > td
+ *    chain — are counted; nested tables' cells never contribute.
+ * 4. Exactly one non-empty direct cell whose non-empty element children
+ *    reduce to a single block-level element: the table is a layout wrapper
+ *    and is replaced by that single block element. Anything else (multiple
+ *    non-empty cells, inline-only or multi-child body) is preserved.
+ *
+ * The step takes an explicit `debug` flag and reports the per-pass unwrap
+ * count; it has no dependency on the element-standardization dispatch and
+ * performs no selector-based scans — all traversal is local, tag-based, and
+ * port-implementation independent.
  */
 export function unwrapLayoutTables(element: Element, debug: boolean = false): void {
 	const tables = collectDescendants(element, TABLE_TAGS);
@@ -174,12 +183,11 @@ export function unwrapLayoutTables(element: Element, debug: boolean = false): vo
 	for (const table of tables) {
 		if (!table.parentNode) continue;
 
-		// Skip data tables with explicit structure hints (replaces the
-		// table.querySelector('thead, tfoot, th, caption') scan with a local
-		// subtree tag check; same tag set, same skip semantics)
+		// Data tables with any structure hint (thead/tfoot/th/caption)
+		// anywhere in the subtree are skipped (local tag check, no selectors)
 		if (subtreeHasTag(table, STRUCTURE_HINT_TAGS)) continue;
 
-		// Only check direct structural cells to avoid matching nested tables
+        // Only direct structural cells count, so nested tables are never matched
 		const cells = collectDirectStructuralCells(table);
 		const nonEmptyCells = cells.filter(td => td.textContent?.trim());
 
