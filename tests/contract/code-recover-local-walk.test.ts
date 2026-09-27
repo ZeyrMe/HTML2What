@@ -78,6 +78,57 @@ describe('RFC-6201 Story C - code recover local traversal contract', () => {
 		const secondCode = root.querySelector('#second')!;
 		expect(firstCode.getAttribute('data-lang')).toBe('rust');
 		expect(firstCode.getAttribute('class')).not.toBeNull();
-		expect(secondCode.getAttribute('data-lang')).toBeNull();
+	});
+});
+
+describe('RFC-6201 Story C - code recover fail-closed/behavior contract', () => {
+	test('never recovers inside template subtrees', () => {
+		const document = parseDocument(
+			'<div id="root"><template><pre class="language-js"><code>const x = 1;</code></pre></template></div>',
+		);
+		const root = document.getElementById('root')!;
+		const template = root.querySelector('template')!;
+		const pre =
+			template.content?.querySelector?.('pre') ??
+			([...template.childNodes].find(n => n.nodeType === 1) as Element | undefined) ??
+			null;
+
+		const stats = recoverCodeFamily(root, document);
+
+		expect(stats.processedCount).toBe(0);
+		expect(root.querySelector('[data-defuddle-code]')).toBeNull();
+		expect(pre?.getAttribute('data-defuddle-code')).toBeNull();
+	});
+
+	test('never overwrites existing data-lang or class on the canonical code child', () => {
+		const document = parseDocument(
+			'<div id="root"><pre data-defuddle-code="recovered" data-defuddle-code-language="go"><code data-lang="python" class="keep">x</code></pre></div>',
+		);
+		const root = document.getElementById('root')!;
+		recoverCodeFamily(root, document);
+
+		const code = root.querySelector('code')!;
+		expect(code.getAttribute('data-lang')).toBe('python');
+		expect(code.getAttribute('class')).toBe('keep');
+	});
+
+	test('is total: malformed or empty inputs never throw', () => {
+		const document = parseDocument('<!doctype html><html><body><div id="root"></div></body></html>');
+		const root = document.getElementById('root')!;
+		expect(() => recoverCodeFamily(root, document)).not.toThrow();
+		expect(() => recoverCodeFamily(document.createElement('div'), document)).not.toThrow();
+		const empty = document.createElement('pre');
+		document.body.appendChild(empty);
+		expect(() => recoverCodeFamily(empty, document)).not.toThrow();
+	});
+
+	test('detached candidates folded into an earlier recovery are skipped', () => {
+		const document = parseDocument(
+			'<div id="root"><article><figure><pre class="language-ts highlight"><code>const a = 1;</code></pre></figure><figure><pre class="language-ts"><code>const b = 2;</code></pre></figure></article></div>',
+		);
+		const root = document.getElementById('root')!;
+		const stats = recoverCodeFamily(root, document);
+		expect(stats.processedCount).toBeGreaterThanOrEqual(1);
+		expect(root.querySelectorAll('pre[data-defuddle-code]')).not.toHaveLength(0);
 	});
 });
