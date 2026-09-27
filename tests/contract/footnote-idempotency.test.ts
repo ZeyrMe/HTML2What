@@ -71,6 +71,21 @@ describe('RFC-6201 Story C — standardizeFootnotes idempotency contract', () =>
 		expect(main!.querySelector('li#fn\\:2.footnote')).not.toBeNull();
 	});
 
+	test('multiple canonical-looking sections are consolidated instead of being mistaken for one completed pass', () => {
+		const duplicateSections =
+			'<main><p>Intro.</p>' +
+			'<div id="footnotes"><ol><li class="footnote" id="fn:1"><p>One.</p></li></ol></div>' +
+			'<div id="footnotes"><ol><li class="footnote" id="fn:2"><p>Two.</p></li></ol></div>' +
+			'</main>';
+		const doc = parseDocument(duplicateSections);
+		const main = doc.querySelector('main');
+		expect(main).not.toBeNull();
+
+		expect(standardizeFootnotes(main!)).toBe(1);
+		expect(main!.querySelectorAll('div#footnotes')).toHaveLength(1);
+		expect(main!.querySelectorAll('div#footnotes > ol > li.footnote')).toHaveLength(2);
+	});
+
 	test('idempotency holds across DOM backends (linkedom and jsdom)', async () => {
 		const { parseLinkedomHTML } = await import('../../src/utils/linkedom-compat');
 		const linkedomDoc = parseLinkedomHTML(SOURCE_HTML);
