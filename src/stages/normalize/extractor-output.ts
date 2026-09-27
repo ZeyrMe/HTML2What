@@ -1,7 +1,7 @@
 /**
  * Normalize-stage extractor-output sanitization.
  *
- * Migrated verbatim from the historical application-layer extraction-session
+ * Moved verbatim from the application-layer extraction-session
  * sanitize step into an explicit, session-free function. Given the HTML string a
  * site extractor produced, it:
  *

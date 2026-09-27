@@ -433,7 +433,7 @@ const INLINE_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
 	'superscript'
 ]);
 
-/** Inline style tags can appear directly in a legacy block flow. */
+/** Inline style tags can appear directly in a block flow. */
 const INLINE_STYLE_TAGS: ReadonlySet<string> = new Set([
 	'em',
 	'i',
@@ -883,7 +883,7 @@ class Canonicalizer {
 
 	/** Recurse one level deeper in inline context (Story C depth gate).
 	 * `preserveWhitespace`/`preserveBlockBoundaries` are table-cell-only
-	 * flags (RFC-5102 Story C): cells render as one legacy line, so raw
+	 * flags (RFC-5102 Story C): cells render as a single line, so raw
 	 * spacing between br/p/div boundaries must survive canonicalization. */
 	private descendInline(
 		nodes: readonly CanonicalDomNode[],
@@ -1121,7 +1121,7 @@ class Canonicalizer {
 				pendingInline.push(child);
 				continue;
 			}
-			// Legacy pages commonly use a root-level <em>/<strong> around a
+			// Real-world pages commonly use a root-level <em>/<strong> around a
 			// loose paragraph. Treat these style nodes as part of the surrounding
 			// inline run so their emphasis is retained and joins adjacent text.
 			if (INLINE_STYLE_TAGS.has(child.tagName) && !hasBlockProducingDescendant([child])) {
@@ -1574,12 +1574,12 @@ class Canonicalizer {
 			}
 			contentNodes.push(child);
 		}
-		// Story C legacy parity: an image figure (content contains an `<img>`
-		// and no `<p>`) canonicalizes to that image alone, matching the legacy
-		// renderer's figure rule — wrapper links to the full-size asset are
+		// Canonical figure rule: an image figure (content contains an `<img>`
+		// and no `<p>`) canonicalizes to that image alone, matching the
+		// figure rule — wrapper links to the full-size asset are
 		// dropped. Other figure shapes keep their full content.
-		const legacyImage = legacyFigureImage(contentNodes);
-		const children = this.descendBlock(legacyImage === undefined ? contentNodes : [legacyImage]);
+		const figureImageOnlyContent = selectFigureImageOnlyContent(contentNodes);
+		const children = this.descendBlock(figureImageOnlyContent === undefined ? contentNodes : [figureImageOnlyContent]);
 		const captionParts: ProfileInlineNode[] = [];
 		for (const caption of captionNodes) {
 			captionParts.push(...this.descendInline(caption.childNodes));
@@ -1608,7 +1608,7 @@ class Canonicalizer {
 	): ProfileInlineNode[] {
 		const parts: ProfileInlineNode[] = [];
 		let textRun: string[] = [];
-		// Legacy table-cell boundary spacing: adjacent p/div blocks in one
+		// Table-cell boundary spacing: adjacent p/div blocks in one
 		// cell render separated by two spaces, so whitespace-only text between
 		// them is dropped rather than kept as an extra run.
 		let previousWasBoundaryElement = false;
@@ -1831,14 +1831,14 @@ class Canonicalizer {
 }
 
 /**
- * Legacy figure image rule: a figure whose content (outside `<figcaption>`)
+ * Figure image rule: a figure whose content (outside `<figcaption>`)
  * contains at least one `<img>` and no `<p>` element is an image figure, and
- * the legacy renderer emits only that image (plus the caption) — dropping any
+ * canonicalization emits only that image (plus the caption) — dropping any
  * link/container wrappers (e.g. Substack's `<a><div><picture>…` full-size
  * link). Returns the first such `<img>`, or `undefined` when the shape does
  * not match and the children must be canonicalized as-is.
  */
-function legacyFigureImage(contentNodes: readonly CanonicalDomNode[]): CanonicalDomNode | undefined {
+function selectFigureImageOnlyContent(contentNodes: readonly CanonicalDomNode[]): CanonicalDomNode | undefined {
 	let image: CanonicalDomNode | undefined;
 	const stack: CanonicalDomNode[] = [...contentNodes];
 	while (stack.length > 0) {

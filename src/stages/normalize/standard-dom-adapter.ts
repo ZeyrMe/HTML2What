@@ -10,12 +10,12 @@
  *
  * - code: `<pre>` with a `<code>` child → `code-block` (value from the code
  *   element's text content; language from `data-lang` / `data-language` /
- *   `language-*` class evidence, mirroring the legacy renderer's evidence
- *   order).
+ *   `language-*` class evidence, mirroring the standard evidence
+ *   order.
  * - math: `<math>` elements and `math.recover` payload markers
  *   (`data-defuddle-math="recovered"`) → `math-block` / `math-inline`, with
  *   the LaTeX value read from the TeX annotation, `data-latex` or `alttext`
- *   evidence (in the legacy trust order).
+ *   evidence (in the canonical trust order).
  * - footnotes: `<sup id="fnref:*">` citation markers → `footnote-ref`, with
  *   the reference id resolved against the caller-supplied map from host
  *   marker key to engine-minted definition id.
@@ -23,7 +23,7 @@
  *   (values outside the Profile set are not adapted; the element falls back
  *   to structural passthrough).
  * - embeds: YouTube/Twitter/X `<iframe>` embeds → `image` with the canonical
- *   watch/status URL (the legacy embed rule).
+ *   watch/status URL (the canonical embed rule).
  *
  * The adapter never copies `class`/`id`/`data-*` values into the Profile:
  * they are read here, on the DOM side, only to choose a closed semantic
@@ -147,7 +147,7 @@ function getBestImageSrc(el: HostElementLike): string {
 		let bestUrl = '';
 		let bestWidth = 0;
 		// Tokenize by whitespace (CDN URLs can contain commas); `Nw` tokens
-		// close a URL, mirroring the legacy renderer's selection.
+		// close a URL, mirroring the adapter's selection policy.
 		const tokens = srcset.trim().split(/\s+/);
 		const urlParts: string[] = [];
 		for (const token of tokens) {
@@ -173,7 +173,7 @@ function getBestImageSrc(el: HostElementLike): string {
 	return el.getAttribute('src') ?? '';
 }
 
-/** LaTeX trust heuristics shared with the legacy renderer. */
+/** LaTeX trust heuristics used by this adapter. */
 function isLikelyLatexSource(value: string): boolean {
 	return /\\[a-zA-Z]+|[_^{}]|[$&]|\\\\|\\begin\{/.test(value);
 }
@@ -247,7 +247,7 @@ function hasMathMLChildren(el: HostElementLike): boolean {
 	return false;
 }
 
-/** Extract the LaTeX value of a `<math>` element (legacy trust order). */
+/** Extract the LaTeX value of a `<math>` element (canonical trust order). */
 function extractMathLatex(el: HostElementLike): string {
 	const annotation = annotationTex(el);
 	if (annotation !== undefined) return annotation;
@@ -270,7 +270,7 @@ function hasLatexEnvironment(value: string): boolean {
 }
 
 /**
- * Block-math formatting policy shared with the legacy renderer: a bare
+ * Block-math formatting policy: a bare
  * matrix environment from MathML conversion is realigned as `aligned`.
  */
 function formatBlockLatex(value: string): string {
@@ -343,7 +343,7 @@ function embedImageUrl(src: string): string | undefined {
 	return undefined;
 }
 
-/** Code language evidence order shared with the legacy renderer. */
+/** Code language evidence order used by this adapter. */
 function codeLanguage(pre: HostElementLike, code: HostElementLike | undefined): string | undefined {
 	const candidates: Array<() => string | null> = [
 		() => (code === undefined ? null : code.getAttribute('data-lang')),
@@ -541,7 +541,7 @@ function semanticsOf(
 			if (kind === undefined) return undefined;
 			// Title evidence: `data-callout-title` (lifted by the bridge from
 			// `.callout-title-inner`, or set by the recover handler); when absent,
-			// default to the capitalized kind (the legacy renderer's rule).
+			// default to the capitalized kind (the adapter's rule).
 			const explicitTitle = el.getAttribute('data-callout-title')?.trim();
 			const title = explicitTitle === undefined || explicitTitle === ''
 				? kind.charAt(0).toUpperCase() + kind.slice(1)
@@ -692,8 +692,8 @@ function hasBlockProducingDescendant(node: CanonicalDomNode): boolean {
  * - every other element (containers like `div`/`span`/`article`, kept raw
  *   HTML like `sup`/`sub`/`svg`/`video`, unknown custom elements) is a
  *   transparent structural passthrough: its children are canonicalized in
- *   the same slot, so content is preserved even where the legacy flavor
- *   kept the raw HTML.
+ *   the same slot, so content is preserved even where the adapter does
+ *   not keep the raw HTML.
  */
 export function standardDomUnknownHandler(context: UnknownNodeContext): ReturnType<UnknownNodeHandler> {
 	const node = context.node;

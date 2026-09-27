@@ -2,7 +2,7 @@
  * RFC-4404 Story C — media resource deduplication (normalize stage,
  * resource layer).
  *
- * Mechanical extraction of the legacy `Defuddle._deduplicateImages` family
+ * Mechanical extraction of the upstream `Defuddle._deduplicateImages` family
  * of helpers (`_keepBestImage`, `_pickBestImage`, `_noVisibleContentBetween`,
  * `_normalizeSrc`, `_getLargestImageSrc`, URL-width parsing) out of the
  * orchestrator class into the normalize stage, next to the canonicalizer,
@@ -13,7 +13,7 @@
  * frozen RFC-3102 `ResourceRegistry` here — entries are canonicalized and
  * deduplicated by canonical URL, so repeated recovered images yield one
  * registry resource. The registry is the media family's resource-layer
- * output; the DOM dedup policy below is unchanged from the legacy behavior
+ * output; the DOM dedup policy below is unchanged from the frozen upstream behavior
  * (behavior freeze: same groups, same winner selection, same adjacency
  * rules), it only moved layers.
  *

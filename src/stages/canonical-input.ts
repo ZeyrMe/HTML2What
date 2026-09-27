@@ -4,14 +4,14 @@
  * The closed-set, DOM-free metadata view consumed by the five canonical
  * stage modules (src/stages/{find,recover,filter,normalize,export}/canonical-stage.ts). It extends the canonical stage metadata contract
  * with the only additional field the stages touch — the cover/hero image URL
- * — and deliberately carries nothing else from the legacy
- * `ExtractionMetadata` (formerly `DefuddleMetadata`; domain, favicon, parseTime, wordCount, …). Legacy
- * metadata stays confined to the old projection/facade boundary
- * (src/application/extraction-session.ts) rather than a legacy response.
+ * — and carries nothing else from the application-layer
+ * `ExtractionMetadata` (domain, favicon, parseTime, wordCount, …). Application
+ * metadata stays confined to the application session boundary
+ * (src/application/extraction-session.ts) and never reaches the stage view.
  *
  * The cover image is threaded through a mutable holder owned by the attempt
  * input so the normalize stage can record a higher-resolution upgrade
- * without gaining write access to the legacy metadata object.
+ * without gaining write access to the application metadata object.
  */
 
 import type { CanonicalStageMetadata } from '../application/contracts/canonical-extraction';
@@ -29,8 +29,8 @@ export interface CanonicalStageInputMetadata extends CanonicalStageMetadata {
 }
 
 /**
- * Closed stage-only option view. The five ports must not receive the full
- * public/legacy option bag; application code may still pass a wider object
+ * Closed stage-only option view. The stage ports must not receive the full
+ * public option bag; application code may still pass a wider object
  * structurally, but stage code can only consume these fields.
  */
 export interface CanonicalStageOptions {
