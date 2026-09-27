@@ -17,7 +17,7 @@
  *   HTML-tag escape added in `createMarkdownContent` (issue #285). Only `<`
  *   that opens an HTML tag is escaped, so email/URL autolinks and "a < b"
  *   stay intact. Do not "fix" this table without a behavior RFC — the
- *   Story C dual-run compares against the legacy goldens.
+ *   escaping surface is locked by the hard-fork Profile/golden baseline.
  * - `renderCodeSpan` — inline code spans are never escaped (backslashes are
  *   literal inside a span); the delimiter is chosen one backtick longer
  *   than any run inside the value, and a space pads a value that starts or
