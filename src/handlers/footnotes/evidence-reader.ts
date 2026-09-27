@@ -1,5 +1,5 @@
 /**
- * RFC-4405 Story A — footnote reference evidence reader.
+ * RFC-6201 — footnote reference evidence reader.
  *
  * Reads one working-subtree `DomElement` (RFC-4201 structural port) and
  * returns typed evidence about footnote reference markers inside it:
@@ -8,21 +8,22 @@
  * markers) and sidenote (`label.footref`, Tufte-style containers) shapes.
  * It produces candidate ids, labels and a deterministic document order.
  *
- * Story A scope guards:
+ * Canonical reader contract guards:
  * - Read-only: no mutation, no adapter writes, no live collections (the
  *   port snapshots them), no concrete linkedom/JSDOM/browser types, no
  *   host globals. Pure over the snapshot, hence repeatable.
  * - Candidates and non-candidates are explicitly separated: numeric
  *   equation/theorem cross-references and plain numeric content are
  *   reported in `rejected` with a reason, never as references.
- * - Definitions are NOT moved, linked, or resolved — that is Story B.
- *   `candidateId` is a best-effort linkage key only.
+ * - Definitions are NOT moved, linked, or resolved — that is the recover
+ *   handler's job. `candidateId` is a best-effort linkage key only.
  * - Nested markers are merged: when a `sup`/`span` wrapper is accepted,
  *   its descendant anchors are not reported separately.
  * - `pre`/`code` subtrees are protected and never scanned.
  * - Fail-closed: non-element input and pathologically large subtrees
  *   return structured errors; user-shaped input never throws.
- * - Engine-internal: not re-exported by `src/node.ts` (the public entry).
+ * - Engine-internal: not re-exported by `src/node.ts` (the public
+ *   entries are `read` and `exportDocument`).
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */
@@ -348,7 +349,7 @@ function evaluateElement(element: DomElement, budget: { visited: number }): Evid
 	} else if (kind === 'sup' || kind === 'sidenote') {
 		// Bare numeric <sup>1</sup> without any id/href/class/data signal:
 		// plain numeric content must not be misreported (loose hr-separated
-		// patterns become resolvable once Story B reads definitions).
+		// patterns become resolvable once the definition reader runs).
 		if (isMarkerLabel(label)) {
 			return {
 				candidate: false,

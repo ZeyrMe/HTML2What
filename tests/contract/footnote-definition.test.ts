@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type {
 	DomAdapter,
@@ -153,7 +155,7 @@ function find(root: DomElement, predicate: (element: DomElement) => boolean): Do
 	return descendants(root).find(predicate);
 }
 
-describe(`RFC-4405 Story B definition recovery (${process.env.DOM === 'jsdom' ? 'jsdom' : 'linkedom'})`, () => {
+describe(`RFC-6201 footnote definition and recover contract (${process.env.DOM === 'jsdom' ? 'jsdom' : 'linkedom'})`, () => {
 	test('reads list roots and external hidden definitions without mutating the port', () => {
 		const root = port(
 			'<main><p>Claim</p><section class="footnotes"><ol class="footnotes"><li id="fn:1">First note.</li></ol></section><div id="fn-2" hidden>Hidden note.</div></main>',
@@ -256,7 +258,7 @@ describe(`RFC-4405 Story B definition recovery (${process.env.DOM === 'jsdom' ? 
 		expect(find(root, element => element.tagName === 'a')?.attributes[FOOTNOTE_STATE_ATTR]).toBeUndefined();
 	});
 
-	test('family switch scans one content root so references link to external definitions', () => {
+	test('recover family scan covers one content root so references link to external definitions', () => {
 		const document = parseDocument(
 			'<main><p>Claim <sup class="footnote-reference" id="fnref1"><a href="#fn:1">1</a></sup></p><section class="footnotes"><ol class="footnotes"><li id="fn:1">First note.</li></ol></section></main>',
 		);
@@ -270,5 +272,46 @@ describe(`RFC-4405 Story B definition recovery (${process.env.DOM === 'jsdom' ? 
 		expect(reference?.getAttribute(FOOTNOTE_ID_ATTR)).toBe('fn-1');
 		expect(definition?.getAttribute(FOOTNOTE_STATE_ATTR)).toBe('definition');
 		expect(definition?.getAttribute(FOOTNOTE_ID_ATTR)).toBe('fn-1');
+	});
+});
+
+describe('RFC-6201 footnote handler module boundaries (fail-closed)', () => {
+	const handlerModules = [
+		'evidence-contracts.ts',
+		'evidence-reader.ts',
+		'definition-contracts.ts',
+		'definition-reader.ts',
+		'recover-handler.ts',
+	] as const;
+
+	const readModule = (name: (typeof handlerModules)[number]): string =>
+		readFileSync(join(__dirname, '../../src/handlers/footnotes', name), 'utf-8');
+
+	test('no DOM library imports and no host globals in the footnote handlers', () => {
+		for (const name of handlerModules) {
+			const source = readModule(name);
+			expect(source, name).not.toContain("from 'linkedom'");
+			expect(source, name).not.toContain("from 'jsdom'");
+			expect(source, name).not.toMatch(/\bwindow\b/);
+			expect(source, name).not.toMatch(/\bglobalThis\b/);
+			expect(source, name).not.toMatch(/\bprocess\.env\b/);
+			expect(source, name).not.toMatch(/\bchrome\b/);
+		}
+	});
+
+	test('no legacy migration / compatibility surface in the footnote handlers', () => {
+		for (const name of handlerModules) {
+			const source = readModule(name);
+			expect(source, name).not.toMatch(/migration|migrated\s+verbatim|compat\b/i);
+			expect(source, name).not.toContain('Defuddle.parse');
+			expect(source, name).not.toMatch(/family\s+switch/i);
+		}
+	});
+
+	test('footnote handlers stay off the public entry point', () => {
+		const publicEntry = readFileSync(join(__dirname, '../../src/node.ts'), 'utf-8');
+		expect(publicEntry).not.toMatch(/handlers\/footnotes/);
+		const publicDir = readFileSync(join(__dirname, '../../src/hard-fork', 'export.ts'), 'utf-8');
+		expect(publicDir).not.toMatch(/handlers\/footnotes/);
 	});
 });

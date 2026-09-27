@@ -1,12 +1,13 @@
 /**
- * RFC-4405 Story A — footnote reference reader contract tests.
+ * RFC-6201 — footnote reference evidence reader contract tests.
  *
  * Covers the read-only `readFootnoteReferences` evidence reader only:
  * multiple references with deterministic order, numeric anchors, sup /
  * inline / sidenote shapes, href/id/data/role/class evidence, equation
  * and plain-number false positives, backlink separation, repeatability,
- * and fail-closed errors. Definition recovery and linking are Story B and
- * are deliberately not asserted here. No existing goldens are touched.
+ * and fail-closed errors. Definition recovery and linking live in the
+ * definition reader / recover handler contracts and are deliberately not
+ * asserted here. No existing goldens are touched.
  */
 
 import { readFileSync } from 'node:fs';
@@ -105,7 +106,7 @@ function projectRejected(result: ReturnType<typeof readFootnoteReferences>): Arr
 	return result.value.rejected.map(rej => ({ kind: rej.kind, label: rej.label, reason: rej.reason }));
 }
 
-describe(`RFC-4405 Story A: footnote reference reader (${process.env.DOM === 'jsdom' ? 'jsdom' : 'linkedom'})`, () => {
+describe(`RFC-6201 footnote reference evidence reader (${process.env.DOM === 'jsdom' ? 'jsdom' : 'linkedom'})`, () => {
 	test('multiple sup-wrapped anchor references get deterministic ids and order', () => {
 		const root = portFromHtml(
 			`<p>First claim<sup class="footnote-reference" id="fnref1"><a href="#fn:1">1</a></sup> and second<sup class="footnote-reference" id="fnref2"><a href="#fn:2">2</a></sup>.</p>`
@@ -346,7 +347,7 @@ describe(`RFC-4405 Story A: footnote reference reader (${process.env.DOM === 'js
 		expect(reasons.every(reason => reason === 'equation-like-fragment' || reason === 'opaque-fragment')).toBe(true);
 	});
 
-	test('fixture: hr-sup-numbered — bare sups stay non-candidates in Story A', () => {
+	test('fixture: hr-sup-numbered — bare sups stay non-candidates for the reference reader', () => {
 		const result = readFootnoteReferences(portFromFixture('footnotes--hr-sup-numbered.html'));
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;

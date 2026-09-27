@@ -1,13 +1,14 @@
 /**
- * RFC-4405 Story B — footnote definition evidence contracts.
+ * RFC-6201 — footnote definition evidence contracts.
  *
  * Pure types and closed vocabularies for the footnote definition reader
  * (`definition-reader.ts`) and the footnote recover handler
- * (`recover-handler.ts`). Story B locates footnote definitions — list items
- * inside `ol.footnotes`, external labeled blocks, hidden/aria-hidden
- * definitions and Tufte-style sidenotes — and links them to the reference
- * markers read by the Story A reader, without wiring any exporter and
- * without touching the Defuddle orchestrator (Story C).
+ * (`recover-handler.ts`). The canonical definition scan locates footnote
+ * definitions — list items inside `ol.footnotes`, external labeled blocks,
+ * hidden/aria-hidden definitions and Tufte-style sidenotes — and the
+ * recover handler links them to the reference markers read by the
+ * reference reader, without wiring any exporter and without any legacy
+ * orchestration surface.
  *
  * Module constraints (mirroring `evidence-contracts.ts`):
  * - Pure data + closed schemas only. No host globals, no concrete DOM
@@ -56,8 +57,9 @@ export type FootnoteDefinitionRootKind = 'list' | 'section' | 'sidenote';
 /**
  * One definition-side backlink pointing back at a reference marker
  * (`role="doc-backlink"`, `a.footnum`, `#fnref:1`-shaped fragments). The
- * backlink's display symbol must never enter body semantics (RFC-4405), so
- * Story B records it for removal instead of keeping the glyph text.
+ * backlink's display symbol must never enter body semantics, so the
+ * definition scan records it for removal instead of keeping the glyph
+ * text.
  */
 export interface FootnoteBacklinkEvidence {
 	readonly element: DomElement;

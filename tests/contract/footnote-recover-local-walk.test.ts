@@ -6,7 +6,7 @@ import { parseDocument } from '../helpers';
 
 const footnotePath = join(__dirname, '../../src/stages/recover/footnotes.ts');
 
-describe('RFC-6201 Story C - footnote recover local traversal contract', () => {
+describe('RFC-6201 - footnote recover local traversal contract', () => {
 	test('fail-closed: footnote recover uses local traversal for scans and guards', () => {
 		const source = readFileSync(footnotePath, 'utf8')
 			.replace(/\/\*[\s\S]*?\*\//g, '')

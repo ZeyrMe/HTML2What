@@ -1,9 +1,9 @@
 /**
- * RFC-4405 Story B — unified footnote recover handler.
+ * RFC-6201 — unified footnote recover handler.
  *
  * One `recover`-stage handler for the footnote definition family. It reuses
- * the Story A reference reader (`evidence-reader.ts`) and the Story B
- * definition reader (`definition-reader.ts`) and establishes the
+ * the reference reader (`evidence-reader.ts`) and the definition reader
+ * (`definition-reader.ts`) and establishes the
  * bidirectional reference ↔ definition relation as engine-internal marker
  * attributes:
  *
@@ -18,7 +18,7 @@
  *   override the first definition in document order.
  * - Definition container roots (`ol.footnotes`, `#footnotes`,
  *   `role="doc-endnotes"`, sidenote bodies) are marked
- *   `"definition-root"` — the related-root signal Story C consumes when
+ *   "definition-root" — the related-root signal consumed when
  *   moving definitions out of body flow.
  * - Definition-side backlinks (`role="doc-backlink"`, `a.footnum`,
  *   `#fnref:…`) are detached: their display glyphs (↩, ^, "1.") must
@@ -46,8 +46,8 @@
  * - Fail-closed: reader failures and thrown errors return
  *   `status: 'failed'` + `PIPELINE_RECOVER_FAILED` and keep the subtree
  *   protected; user-shaped input never throws.
- * - Engine-internal; not wired into the Defuddle orchestrator and not
- *   exported from `src/node.ts` (the public entry) (family switch is Story C).
+ * - Engine-internal; not exported from `src/node.ts` (the public entries
+ *   are `read` and `exportDocument`).
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */
@@ -67,7 +67,7 @@ import { normalizeFootnoteKey, readFootnoteDefinitions } from './definition-read
 import type { FootnoteDefinitionEvidence } from './definition-contracts';
 
 // ---------------------------------------------------------------------------
-// Engine-internal marker attributes (Story C related-root input)
+// Engine-internal marker attributes (related-root input)
 // ---------------------------------------------------------------------------
 
 /**
@@ -246,8 +246,8 @@ function linkReferencesToDefinitions(
 /**
  * The unified footnote recover handler. Pipeline order note: it must run
  * before hidden-element and low-scoring removal; the returned protection
- * markers (`verbatim`) keep hidden/external definitions alive until Story
- * C moves them into the related-root channel.
+ * markers (`verbatim`) keep hidden/external definitions alive until the
+ * related-root channel collects them out of body flow.
  */
 export const footnoteRecoverHandler: HandlerDefinition = {
 	id: 'footnote.recover',
@@ -393,7 +393,7 @@ export const footnoteRecoverHandler: HandlerDefinition = {
 			}
 
 			// Related roots: definition containers are protected and marked
-			// so Story C can collect them out of body flow. Elements that are
+			// so the related-root channel can collect them out of body flow. Elements that are
 			// themselves definitions (Tufte `span.sidenote` bodies) keep the
 			// more precise `definition` state and are not overwritten.
 			for (const root of roots) {

@@ -1,5 +1,5 @@
 /**
- * RFC-4405 Story B — footnote definition reader.
+ * RFC-6201 — footnote definition reader.
  *
  * Read-only scan of one working-subtree `DomElement` (RFC-4201 port) that
  * locates footnote definitions and definition container roots:
@@ -13,10 +13,10 @@
  *   otherwise delete;
  * - Tufte/Org-Mode sidenote bodies (`span.sidenote`, `div.footnote`).
  * It also records definition-side backlinks (`role="doc-backlink"`,
- * `a.footnum`, `#fnref:…` fragments) so Story B can strip their display
- * glyphs from recovered semantics.
+ * `a.footnum`, `#fnref:…` fragments) so the recover handler can strip their
+ * display glyphs from recovered semantics.
  *
- * Story B scope guards:
+ * Canonical reader contract guards:
  * - Read-only: no mutation, no adapter writes, no concrete
  *   linkedom/JSDOM/browser types, no host globals. Repeatable over the
  *   same snapshot.
@@ -54,7 +54,8 @@ const MAX_LABEL_LENGTH = 16;
 
 /**
  * Own-`id`/`data-footnote-id` prefixes that mark a footnote definition
- * (as opposed to `fnref`-shaped reference ids, which Story A covers and
+ * (as opposed to `fnref`-shaped reference ids, which the reference
+ * reader covers and
  * which are excluded explicitly below).
  */
 const DEFINITION_ID_RE =
@@ -104,7 +105,7 @@ const SIDENOTE_BODY_CLASS_TOKENS: ReadonlySet<string> = new Set([
 	'footnote-body',
 ]);
 
-/** Backlink roles/classes (mirrors the Story A backlink vocabulary). */
+/** Backlink roles/classes (mirrors the reference-reader backlink vocabulary). */
 const BACKLINK_ROLES: ReadonlySet<string> = new Set(['doc-backlink']);
 const BACKLINK_CLASS_TOKENS: ReadonlySet<string> = new Set([
 	'footnum',
@@ -132,7 +133,8 @@ const PROTECTED_TAGS: ReadonlySet<string> = new Set(['pre', 'code', 'script', 's
  * Normalize a linkage key (definition id, href fragment, data-attr value)
  * into the shared join space: lowercase, known footnote prefixes stripped,
  * separator punctuation removed. `fn:1`, `fn1`, `footnote-1` and
- * `cite_note-1` all normalize to `1`, which is exactly the linkage Story B
+ * `cite_note-1` all normalize to `1`, which is exactly the linkage the
+ * recover handler
  * needs; non-prefixed keys (Substack uuids, arXiv ids) pass through
  * punctuation-stripped.
  */

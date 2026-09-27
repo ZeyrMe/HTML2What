@@ -1,12 +1,12 @@
 /**
- * RFC-4405 Story A — footnote reference evidence contracts.
+ * RFC-6201 — footnote reference evidence contracts.
  *
  * Pure types and closed vocabularies for the footnote reference reader
  * (`evidence-reader.ts`). The reader turns one structural `DomElement`
  * subtree (RFC-4201 ABI port) into typed evidence about the footnote
  * references it contains — anchor, sup, inline and sidenote ref markers —
- * without mutating the tree, without moving or linking definitions (Story
- * B), and without any exporter or Profile surface.
+ * without mutating the tree, without moving or linking definitions, and
+ * without any exporter or Profile surface.
  *
  * Module constraints (mirroring `handlers/contracts.ts` and the math/code
  * evidence contracts):
@@ -56,11 +56,11 @@ export type FootnoteEvidenceSource = 'href' | 'id' | 'data-attr' | 'role' | 'cla
  *   fragment carries no footnote vocabulary at all.
  * - `'backlink'`: a definition-side backlink (`role="doc-backlink"`,
  *   `a.footnum`, or a backlink-shaped fragment such as `#fnref:1`,
- *   `#cite_ref-…`, `#_ftnref…`) — evidence that Story B will use to
- *   link definitions, never a reference itself.
+ *   `#cite_ref-…`, `#_ftnref…`) — evidence the definition reader and
+ *   recover handler use to link definitions, never a reference itself.
  * - `'no-structural-evidence'`: numeric content (bare `<sup>1</sup>`, plain
  *   digit text) with no id/href/role/data/class evidence — ordinary numbers
- *   and lone numeric sups must not be reported as references by Story A.
+ *   and lone numeric sups must not be reported as references.
  */
 export type FootnoteRejectReason =
 	| 'equation-like-fragment'
@@ -80,7 +80,7 @@ export type FootnoteRejectReason =
  *   into the wrapper candidate).
  * - `candidateId` is the best-effort definition linkage key derived from
  *   data attributes, href fragment, or normalized own id — `''` when no
- *   linkage key is derivable (Story B may synthesize one).
+ *   linkage key is derivable (the recover handler may synthesize one).
  * - `label` is the trimmed visible marker text; `marker` is the bracketed
  *   digit sequence extracted from it, when one exists.
  * - `order` is a deterministic document-order index over accepted
