@@ -71,6 +71,28 @@ describe('RFC-6201 recover-stage pipeline boundary', () => {
 		expect(pipelineSource).not.toMatch(/from ['"][^'"]*stages\/ports/);
 	});
 
+	test('source boundary is fail-closed: only sibling, normalize-footnotes, canonical-input and profile-resource imports', () => {
+		const pipelineSource = readFileSync(join(srcRoot, 'stages/recover/pipeline.ts'), 'utf8');
+		const imports = [...pipelineSource.matchAll(/from '([^']+)';/g)].map((m) => m[1]!);
+		expect(imports.length).toBeGreaterThan(0);
+		for (const specifier of imports) {
+			expect(specifier.startsWith('./') || specifier.startsWith('../')).toBe(true);
+			expect(specifier).not.toMatch(/application|session|ports|Defuddle|compat|legacy/);
+		}
+		// Positive allowlist: the pipeline may import only from these roots.
+		const allowed = [
+			'../canonical-input',
+			'../normalize/footnotes',
+			'../../profile/resources'
+		];
+		for (const specifier of imports) {
+			if (specifier.startsWith('./')) continue;
+			expect(allowed).toContain(specifier);
+		}
+		// No default-export / class entry points from the hard-fork surface.
+		expect(pipelineSource).not.toMatch(/export (default|class)/);
+	});
+
 	test('null-root semantics remain owned by the canonical port', () => {
 		const document = parseDocument('<html><body><p>no selected root</p></body></html>');
 		const input = {
