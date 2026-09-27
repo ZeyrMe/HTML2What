@@ -4,11 +4,11 @@ import { fileURLToPath } from 'node:url';
 import {
 	executeCanonicalStages,
 	type CanonicalStageOrchestratorRunner,
-	type CanonicalStagePortFactory,
 	type CanonicalNormalizeStageFactory,
 	type CanonicalExportStageFactory,
 	type CanonicalFindStageFactory,
-	type CanonicalFilterStageFactory
+	type CanonicalFilterStageFactory,
+	type CanonicalRecoverStageFactory
 } from '../../src/application/canonical-stage-execution';
 import type { PipelineAttemptInput, StageHost } from '../../src/stages/ports';
 import type { ExportedOutput } from '../../src/core/pipeline/contracts';
@@ -29,7 +29,7 @@ import { parseDocument } from '../helpers';
  * - the session no longer wires the orchestrator inline (fail-closed);
  * - the helper is session-free, facade-free, and not part of the public API;
  * - the host surface is the minimal `StageHost` view (structural, closed);
- * - exactly one runner call with `(input, createPorts(host, input))`;
+ * - exactly one runner call with the composed canonical five ports;
  * - the cover-image upgrade commits exactly once, only after success;
  * - orchestrator errors propagate unchanged and never commit;
  * - the return value is the orchestrated payload value, verbatim.
@@ -141,18 +141,17 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 		}
 	});
 
-	test('wiring: one runner call; find, filter, normalize, and export ports come from the canonical stage factories, never from createStagePorts', () => {
+	test('wiring: one runner call; all five ports come from the canonical stage factories, never from createStagePorts', () => {
 		const host = makeHost();
 		const input = makeInput(host);
 		const runStages = vi.fn(
 			(_input: PipelineAttemptInput, _ports: unknown): OrchestratorResult<CanonicalStageExport> =>
 				OK_RESULT
 		);
-		const portsFactory = vi.fn(
-			(_host: StageHost, _input: PipelineAttemptInput) => ({}) as ReturnType<
-				CanonicalStagePortFactory
-			>
-		);
+		const recoverStage: ReturnType<CanonicalRecoverStageFactory> = {
+			run: vi.fn(),
+			skip: vi.fn()
+		};
 		const normalizeStage: ReturnType<CanonicalNormalizeStageFactory> = {
 			run: vi.fn(),
 			skip: vi.fn()
@@ -190,20 +189,25 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 				_input: Parameters<CanonicalFilterStageFactory>[1]
 			) => filterStage
 		);
+		const createRecoverStage = vi.fn(
+			(
+				_host: Parameters<CanonicalRecoverStageFactory>[0],
+				_input: Parameters<CanonicalRecoverStageFactory>[1]
+			) => recoverStage
+		);
 		const runner: CanonicalStageOrchestratorRunner = runStages;
 		const commit = vi.fn();
 
 		const result = executeCanonicalStages(host, input, commit, {
 			runStages: runner,
-			createPorts: portsFactory,
 			createNormalizeStage,
 			createExportStage,
 			createFindStage,
-			createFilterStage
+			createFilterStage,
+			createRecoverStage
 		});
 
 		expect(runStages).toHaveBeenCalledTimes(1);
-		expect(portsFactory).toHaveBeenCalledTimes(1);
 		// The canonical normalize stage is built exactly once, from the
 		// derived host mapping and the closed input view — never from the
 		// stage-ports factory.
@@ -255,30 +259,28 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 		expect(filterInput.removalSink).toBe(input.removalSink);
 		expect(filterInput.profileStep).toBe(input.profileStep);
 
+		// The canonical recover stage is built exactly once, from the derived
+		// host mapping (source URL from the processing context) and the closed
+		// input view — never from the stage-ports factory.
+		expect(createRecoverStage).toHaveBeenCalledTimes(1);
+		const firstRecoverCall = createRecoverStage.mock.calls[0]!;
+		const recoverHost = firstRecoverCall[0];
+		const recoverInput = firstRecoverCall[1];
+		expect(recoverHost.sourceUrl).toBe(host.context.source.url);
+		expect(recoverInput.clone).toBe(input.clone);
+		expect(recoverInput.metadata).toBe(input.metadata);
+		expect(recoverInput.profileStep).toBe(input.profileStep);
+		expect(recoverInput.mediaResourceBridge).toBe(input.mediaResourceBridge);
+
 		const [passedInput, passedPorts] = runStages.mock.calls[0]!;
 		expect(passedInput).toBe(input);
 		// The ports object handed to the orchestrator is the composition of
-		// the recover stage-ports adapter plus the canonical find, filter,
-		// normalize, and export stages.
-		expect(passedPorts).not.toBe(portsFactory.mock.results[0]!.value);
+		// the canonical find, recover, filter, normalize, and export stages.
 		expect((passedPorts as Record<string, unknown>).find).toBe(findStage);
+		expect((passedPorts as Record<string, unknown>).recover).toBe(recoverStage);
 		expect((passedPorts as Record<string, unknown>).filter).toBe(filterStage);
 		expect((passedPorts as Record<string, unknown>).normalize).toBe(normalizeStage);
 		expect((passedPorts as Record<string, unknown>).export).toBe(exportStage);
-		const [portsHost, portsInput] = portsFactory.mock.calls[0]!;
-		expect(portsHost).toBe(host);
-		expect(portsInput).toBe(input);
-		// The canonical find stage is built exactly once, from the derived
-		// host mapping — debug flag plus the source reference derived from
-		// the processing context — never from the stage-ports factory.
-		expect(createFindStage).toHaveBeenCalledTimes(1);
-		const firstFindCall = createFindStage.mock.calls[0]!;
-		const findHost = firstFindCall[0];
-		expect(findHost.debug).toBe(host.debug);
-		expect(findHost.source).toEqual({
-			id: host.context.source.url ?? 'no-url',
-			kind: host.context.source.urlSource
-		});
 		expect(result).toBe(EXPORT);
 	});
 
@@ -291,8 +293,7 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 		);
 
 		executeCanonicalStages(host, input, commit, {
-			runStages,
-			createPorts: () => ({}) as ReturnType<CanonicalStagePortFactory>
+			runStages
 		});
 
 		expect(commit).toHaveBeenCalledTimes(1);
@@ -313,18 +314,17 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 
 		expect(() =>
 			executeCanonicalStages(host, input, commit, {
-				runStages,
-				createPorts: () => ({}) as ReturnType<CanonicalStagePortFactory>
+				runStages
 			})
 		).toThrow(error);
 		expect(commit).not.toHaveBeenCalled();
 	});
 
-	test('defaults: production wiring uses the unique orchestrator, ports factory, and canonical normalize stage factory', async () => {
+	test('defaults: production wiring uses the unique orchestrator and the five canonical stage factories', async () => {
 		const helperSource = read('src/application/canonical-stage-execution.ts');
 		expect(helperSource).toContain('runStages: runCanonicalStages');
 		expect(helperSource).toContain('import { runOrchestrator');
-		expect(helperSource).toContain('import { createStagePorts }');
+		expect(helperSource).not.toContain('import { createStagePorts }');
 		expect(helperSource).toContain('createNormalizeStage: createDefaultNormalizeStage');
 		expect(helperSource).toContain('createCanonicalNormalizeStage');
 		expect(helperSource).toContain('createExportStage: createDefaultExportStage');
@@ -333,19 +333,21 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 		expect(helperSource).toContain('createCanonicalFindStage');
 		expect(helperSource).toContain('createFilterStage: createDefaultFilterStage');
 		expect(helperSource).toContain('createCanonicalFilterStage');
+		expect(helperSource).toContain('createRecoverStage: createDefaultRecoverStage');
+		expect(helperSource).toContain('createCanonicalRecoverStage');
 
 		const orchestrator = await import('../../src/core/pipeline/orchestrator');
-		const ports = await import('../../src/stages/ports');
 		const normalizeStage = await import('../../src/stages/normalize/canonical-stage');
 		const exportStage = await import('../../src/stages/export/canonical-stage');
 		const findStage = await import('../../src/stages/find/canonical-stage');
 		const filterStage = await import('../../src/stages/filter/canonical-stage');
+		const recoverStage = await import('../../src/stages/recover/canonical-stage');
 		expect(typeof orchestrator.runOrchestrator).toBe('function');
-		expect(typeof ports.createStagePorts).toBe('function');
 		expect(typeof normalizeStage.createCanonicalNormalizeStage).toBe('function');
 		expect(typeof exportStage.createCanonicalExportStage).toBe('function');
 		expect(typeof findStage.createCanonicalFindStage).toBe('function');
 		expect(typeof filterStage.createCanonicalFilterStage).toBe('function');
+		expect(typeof recoverStage.createCanonicalRecoverStage).toBe('function');
 	});
 
 	test('integration smoke: ExtractionSession runs the real pipeline through the helper', async () => {

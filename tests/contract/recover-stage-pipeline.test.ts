@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runRecoverPipeline } from '../../src/stages/recover/pipeline';
-import { createStagePorts, type PipelineAttemptInput } from '../../src/stages/ports';
+import { createCanonicalRecoverStage } from '../../src/stages/recover/canonical-stage';
 import { createCanonicalFindStage } from '../../src/stages/find/canonical-stage';
 import { parseDocument } from '../helpers';
 
@@ -50,11 +50,12 @@ describe('RFC-6201 recover-stage pipeline boundary', () => {
 		expect(bridge.inputs).toEqual([]);
 	});
 
-	test('the port only wires the recover pipeline and canonical envelope', () => {
+	test('the canonical stage only wires the recover pipeline and canonical envelope', () => {
 		const portsSource = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const stageSource = readFileSync(join(srcRoot, 'stages/recover/canonical-stage.ts'), 'utf8');
 		const pipelineSource = readFileSync(join(srcRoot, 'stages/recover/pipeline.ts'), 'utf8');
-		expect(portsSource).toContain("from './recover/pipeline'");
-		expect(portsSource).toContain('runRecoverPipeline(contentElement');
+		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
+		expect(portsSource).not.toContain('runRecoverPipeline');
 		for (const legacySymbol of [
 			'recoverMetadataBlockFamily',
 			'adoptExternalFootnotes',
@@ -66,7 +67,10 @@ describe('RFC-6201 recover-stage pipeline boundary', () => {
 			'standardizeFootnotes'
 		]) {
 			expect(portsSource).not.toContain(legacySymbol);
+			expect(stageSource).not.toContain(legacySymbol);
 		}
+		expect(stageSource).toContain('runRecoverPipeline');
+		expect(stageSource).toContain('createRecoveredContent');
 		expect(pipelineSource).toContain('export interface RecoverPipelineInput');
 		expect(pipelineSource).not.toMatch(/from ['"]\.\.\/\.\.\/application\//);
 		expect(pipelineSource).not.toMatch(/from ['"][^'"]*stages\/ports/);
@@ -111,27 +115,23 @@ describe('RFC-6201 recover-stage pipeline boundary', () => {
 			mediaResourceBridge: { inputs: [] },
 			removalSink: { size: () => 0 } as never,
 			log: () => {}
-		} as PipelineAttemptInput;
-		const host = {
-			debug: false,
-			doc: document,
-			sourceDoc: document,
-			context: {
-				input: { html: '<html></html>', url: 'https://example.com' },
-				options: {},
-				source: { url: 'https://example.com', urlSource: 'explicit' },
-				diagnostics: [],
-				timings: []
-			},
-			options: {}
-		} as Parameters<typeof createStagePorts>[0];
-		const ports = createStagePorts(host, input);
+		};
+		const sourceUrl = 'https://example.com';
+		const recover = createCanonicalRecoverStage(
+			{ sourceUrl },
+			{
+				clone: input.clone,
+				metadata: input.metadata,
+				profileStep: input.profileStep,
+				mediaResourceBridge: input.mediaResourceBridge
+			}
+		);
 		const find = createCanonicalFindStage({
 			debug: false,
-			source: { id: host.context.source.url ?? 'no-url', kind: host.context.source.urlSource }
+			source: { id: sourceUrl, kind: 'explicit' }
 		});
 		const located = find.skip(input);
-		const recovered = ports.recover.run(located);
+		const recovered = recover.run(located);
 		expect(recovered.payload.root).toBeNull();
 		expect(recovered.payload.changes).toEqual([]);
 	});

@@ -5,12 +5,14 @@
  * The wiring historically lived inline at the tail of the canonical attempt
  * body (`runAttemptCanonical` on the application session): hand the closed
  * `PipelineAttemptInput` to the single five-stage core orchestrator together
- * with the stage adapters built by `createStagePorts`, commit the cover-image
+ * with the five canonical stage ports (find, recover, filter, normalize,
+ * export), commit the cover-image
  * upgrade exactly once after the orchestrated attempt returns, and return the
  * canonical export payload value.
  *
  * The helper is a verbatim restructuring of that wiring — same single
- * orchestrator call, same ports factory, same one-shot commit timing, same
+ * orchestrator call, same canonical stage composition, same one-shot commit
+ * timing, same
  * payload projection — so behavior is unchanged. Errors propagate unchanged
  * to the caller's canonical error recovery (`canonical-error-recovery.ts`);
  * nothing here catches, retries, or falls back. No stage logic, no
@@ -22,7 +24,6 @@
 
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
 import type { PipelineAttemptInput, StageContentElement, StageHost } from '../stages/ports';
-import { createStagePorts } from '../stages/ports';
 import {
 	createCanonicalNormalizeStage
 } from '../stages/normalize/canonical-stage';
@@ -30,14 +31,15 @@ import type { NormalizeStageHost } from '../stages/normalize/stage';
 import { createCanonicalExportStage } from '../stages/export/canonical-stage';
 import { createCanonicalFindStage } from '../stages/find/canonical-stage';
 import { createCanonicalFilterStage } from '../stages/filter/canonical-stage';
+import { createCanonicalRecoverStage } from '../stages/recover/canonical-stage';
 import { runOrchestrator, type OrchestratorPorts, type OrchestratorResult } from '../core/pipeline/orchestrator';
 
 const runCanonicalStages: CanonicalStageOrchestratorRunner = runOrchestrator;
-const createCanonicalStagePorts: CanonicalStagePortFactory = createStagePorts;
 const createDefaultNormalizeStage: CanonicalNormalizeStageFactory = createCanonicalNormalizeStage;
 const createDefaultExportStage: CanonicalExportStageFactory = createCanonicalExportStage;
 const createDefaultFindStage: CanonicalFindStageFactory = createCanonicalFindStage;
 const createDefaultFilterStage: CanonicalFilterStageFactory = createCanonicalFilterStage;
+const createDefaultRecoverStage: CanonicalRecoverStageFactory = createCanonicalRecoverStage;
 
 /** Orchestrator runner: same signature as the unique `runOrchestrator`. */
 export type CanonicalStageOrchestratorRunner = typeof runOrchestrator<
@@ -45,9 +47,6 @@ export type CanonicalStageOrchestratorRunner = typeof runOrchestrator<
 	StageContentElement,
 	CanonicalStageExport
 >;
-
-/** Stage-ports factory: same signature as the unique `createStagePorts`. */
-export type CanonicalStagePortFactory = typeof createStagePorts;
 
 /**
  * Canonical normalize stage factory: same signature as the unique
@@ -74,16 +73,20 @@ export type CanonicalFindStageFactory = typeof createCanonicalFindStage;
 export type CanonicalFilterStageFactory = typeof createCanonicalFilterStage;
 
 /**
+ * Canonical recover stage factory: same signature as the unique
+ * `createCanonicalRecoverStage` (src/stages/recover/canonical-stage.ts).
+ */
+export type CanonicalRecoverStageFactory = typeof createCanonicalRecoverStage;
+
+/**
  * Minimal explicit dependencies the execution helper needs beyond the host:
- * the orchestrator runner, the stage-ports factory, and the canonical
- * normalize stage factory. Injectable for contract tests; all default to
- * the single production implementations.
+ * the orchestrator runner and the five canonical stage factories.
+ * Injectable for contract tests; all default to the single production
+ * implementations.
  */
 export interface CanonicalStageExecutionDeps {
 	/** The unique five-stage orchestrator (`src/core/pipeline/orchestrator.ts`). */
 	readonly runStages: CanonicalStageOrchestratorRunner;
-	/** The unique stage-adapter factory (`src/stages/ports.ts`). */
-	readonly createPorts: CanonicalStagePortFactory;
 	/**
 	 * The unique canonical normalize stage factory
 	 * (`src/stages/normalize/canonical-stage.ts`). Defaults to the production
@@ -110,15 +113,21 @@ export interface CanonicalStageExecutionDeps {
 	 * implementation; the filter port is never taken from `createStagePorts`.
 	 */
 	readonly createFilterStage?: CanonicalFilterStageFactory;
+	/**
+	 * The unique canonical recover stage factory
+	 * (`src/stages/recover/canonical-stage.ts`). Defaults to the production
+	 * implementation; the recover port is never taken from
+	 * `createStagePorts`.
+	 */
+	readonly createRecoverStage?: CanonicalRecoverStageFactory;
 }
 
 /**
  * Execute one orchestrated canonical attempt.
  *
  * Semantics frozen from the inline wiring:
- * - exactly one `runStages` call over the composed five ports (the recover
- *   adapter from `createStagePorts` plus the canonical find, filter,
- *   normalize, and export stages) — the fixed five-stage order (find → recover → filter →
+ * - exactly one `runStages` call over the composed five ports (the canonical
+ *   find, recover, filter, normalize, and export stages) — the fixed five-stage order (find → recover → filter →
  *   normalize → export) with no skip directives and no observer;
  * - the cover-image upgrade commits exactly once, only after the orchestrator
  *   returned successfully (never on the throw path);
@@ -134,11 +143,11 @@ export function executeCanonicalStages(
 	commitCoverImageUpgrade: () => void,
 	deps: CanonicalStageExecutionDeps = {
 		runStages: runCanonicalStages,
-		createPorts: createCanonicalStagePorts,
 		createNormalizeStage: createDefaultNormalizeStage,
 		createExportStage: createDefaultExportStage,
 		createFindStage: createDefaultFindStage,
-		createFilterStage: createDefaultFilterStage
+		createFilterStage: createDefaultFilterStage,
+		createRecoverStage: createDefaultRecoverStage
 	}
 ): CanonicalStageExport {
 	// RFC-6201 Store C first narrow batch: the normalize port is built by the
@@ -205,9 +214,22 @@ export function executeCanonicalStages(
 			profileStep: input.profileStep
 		}
 	);
+	// RFC-6201 Store C fifth narrow batch: the recover port is built by the
+	// canonical recover stage factory directly (same host mapping the
+	// historical adapter used — the source URL from the processing
+	// context), never forwarded through `createStagePorts`.
+	const recoverStage = (deps.createRecoverStage ?? createDefaultRecoverStage)(
+		{ sourceUrl: host.context.source.url },
+		{
+			clone: input.clone,
+			metadata: input.metadata,
+			profileStep: input.profileStep,
+			mediaResourceBridge: input.mediaResourceBridge
+		}
+	);
 	const orchestrated: OrchestratorResult<CanonicalStageExport> = deps.runStages(input, {
 		find: findStage,
-		...deps.createPorts(host, input),
+		recover: recoverStage,
 		filter: filterStage,
 		normalize,
 		export: exportStage

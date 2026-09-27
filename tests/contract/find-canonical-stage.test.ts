@@ -6,7 +6,7 @@ import {
 	type CanonicalFindStageHost,
 	type CanonicalFindStagePipelineInput
 } from '../../src/stages/find/canonical-stage';
-import { createStagePorts, type PipelineAttemptInput, type StageHost } from '../../src/stages/ports';
+import type { PipelineAttemptInput, StageHost } from '../../src/stages/ports';
 import { parseDocument } from '../helpers';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -72,8 +72,9 @@ describe('RFC-6201 Store C — canonical find stage contract', () => {
 		expect(portsSource).not.toMatch(/['"`]find['"`]\s*:/);
 		expect(portsSource).not.toContain('locateMainContentElement');
 		expect(portsSource).not.toContain('createLocatedContent');
-		expect(portsSource).toContain("'find' | 'filter' | 'normalize' | 'export'");
-		expect(portsSource).toContain('return { recover };');
+		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
+		expect(portsSource).not.toContain('runRecoverPipeline');
+		expect(portsSource).toContain('return {};');
 		// The production execution helper wires the canonical find stage.
 		const executionSource = readFileSync(executionPath, 'utf8');
 		expect(executionSource).toContain('createCanonicalFindStage');
@@ -213,7 +214,9 @@ describe('RFC-6201 Store C — canonical find stage contract', () => {
 			log: () => {}
 		} as PipelineAttemptInput;
 		void host;
-		void createStagePorts; // recover only; find, filter ports removed
+		// RFC-6201 Store C: every port (find, recover, filter, normalize,
+		// export) moved to the canonical stage modules; the ports factory
+		// wires nothing anymore.
 		const find = createCanonicalFindStage(makeHost());
 		expect(() => find.run(input)).not.toThrow();
 	});

@@ -89,8 +89,9 @@ describe('RFC-6201 Store C — canonical filter stage contract', () => {
 		expect(portsSource).not.toMatch(/['"`]filter['"`]\s*:/);
 		expect(portsSource).not.toContain('runFilterPipeline');
 		expect(portsSource).not.toContain('createFilteredContent');
-		expect(portsSource).toContain("'find' | 'filter' | 'normalize' | 'export'");
-		expect(portsSource).toContain('return { recover };');
+		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
+		expect(portsSource).not.toContain('runRecoverPipeline');
+		expect(portsSource).toContain('return {};');
 		// The production execution helper wires the canonical filter stage.
 		const executionSource = read('src/application/canonical-stage-execution.ts');
 		expect(executionSource).toContain('createCanonicalFilterStage');

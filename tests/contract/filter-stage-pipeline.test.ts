@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runFilterPipeline } from '../../src/stages/filter/pipeline';
 import { createCanonicalFilterStage } from '../../src/stages/filter/canonical-stage';
-import { createStagePorts, type PipelineAttemptInput } from '../../src/stages/ports';
+import type { PipelineAttemptInput } from '../../src/stages/ports';
+import { createCanonicalRecoverStage } from '../../src/stages/recover/canonical-stage';
 import { createCanonicalFindStage } from '../../src/stages/find/canonical-stage';
 import type { RemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink';
 import { parseDocument } from '../helpers';
@@ -192,26 +193,22 @@ describe('RFC-6201 filter-stage pipeline boundary', () => {
 			removalSink: makeSink() as never,
 			log: () => {}
 		} as PipelineAttemptInput;
-		const host = {
-			debug: false,
-			doc: document,
-			sourceDoc: document,
-			context: {
-				input: { html: '<html></html>', url: 'https://example.com' },
-				options: {},
-				source: { url: 'https://example.com', urlSource: 'explicit' },
-				diagnostics: [],
-				timings: []
-			},
-			options: {}
-		} as Parameters<typeof createStagePorts>[0];
-		const ports = createStagePorts(host, input);
+const sourceUrl = 'https://example.com';
+		const recover = createCanonicalRecoverStage(
+			{ sourceUrl },
+			{
+				clone: input.clone,
+				metadata: input.metadata,
+				profileStep: input.profileStep,
+				mediaResourceBridge: input.mediaResourceBridge
+			}
+		);
 		const find = createCanonicalFindStage({
 			debug: false,
-			source: { id: host.context.source.url ?? 'no-url', kind: host.context.source.urlSource }
+			source: { id: sourceUrl, kind: 'explicit' }
 		});
 		const located = find.skip(input);
-		const recovered = ports.recover.run(located);
+		const recovered = recover.run(located);
 		const filter = createCanonicalFilterStage(
 			{ debug: false, url: 'https://example.com' },
 			{
@@ -228,9 +225,7 @@ describe('RFC-6201 filter-stage pipeline boundary', () => {
 		expect(nullRoot.payload.root).toBeNull();
 		expect(nullRoot.payload.removedCount).toBe(0);
 
-		const withRoot = ports.recover.run(
-			find.run(input)
-		);
+		const withRoot = recover.run(find.run(input));
 		const skipped = filter.skip(withRoot);
 		expect(skipped.payload.root).toBe(withRoot.payload.root);
 		expect(skipped.payload.removedCount).toBe(0);

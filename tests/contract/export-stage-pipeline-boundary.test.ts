@@ -48,8 +48,9 @@ describe('RFC-6201 Story C — export-stage canonical payload boundary', () => {
 		expect(portsSource).not.toMatch(/\.\/export\/stage/);
 		expect(portsSource).not.toContain('buildCanonicalFallback');
 		expect(portsSource).not.toContain('createExportedOutput');
-		expect(portsSource).toContain("'find' | 'filter' | 'normalize' | 'export'");
-		expect(portsSource).toContain('return { recover };');
+		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
+		expect(portsSource).not.toContain('runRecoverPipeline');
+		expect(portsSource).toContain('return {};');
 		// The canonical export stage module owns the wiring: helper call, the
 		// null-root fallback, envelope, and skip semantics.
 		expect(canonicalStageSource).toMatch(/import\s*\{\s*runExportStagePipeline/);

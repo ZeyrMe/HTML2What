@@ -62,11 +62,16 @@ describe('RFC-6201 media recover base URL helper migration', () => {
 	});
 
 	test('wiring: recover pipeline calls the migrated helper with the source URL', () => {
-		const source = readFileSync(portsPath, 'utf8');
+		const source = readFileSync(
+			portsPath.replace('stages/ports.ts', 'stages/recover/canonical-stage.ts'),
+			'utf8'
+		);
 		const pipeline = readFileSync(recoverPipelinePath, 'utf8');
 		expect(source).toContain('runRecoverPipeline');
 		expect(pipeline).toContain('mediaRecoverBaseUrl(input.clone, input.sourceUrl)');
 		expect(source).not.toContain('host.mediaRecoverBaseUrl');
+		const ports = readFileSync(portsPath, 'utf8');
+		expect(ports).not.toContain('runRecoverPipeline');
 	});
 
 	test('fail-closed: the base lookup is a stage-native walk, not a selector scan', () => {

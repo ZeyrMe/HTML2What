@@ -63,16 +63,16 @@ describe('RFC-6201 P6.1 — normalize-stage footnote contract', () => {
 	});
 
 	test('recover pipeline owns the interleaved footnote step', () => {
-		const portsSource = readFileSync(
-			join(__dirname, '../../src/stages/ports.ts'),
+		const stageSource = readFileSync(
+			join(__dirname, '../../src/stages/recover/canonical-stage.ts'),
 			'utf8'
 		);
 		const pipelineSource = readFileSync(
 			join(__dirname, '../../src/stages/recover/pipeline.ts'),
 			'utf8'
 		);
-		expect(portsSource).not.toContain('elements/footnotes');
-		expect(portsSource).toContain('runRecoverPipeline');
+		expect(stageSource).not.toContain('elements/footnotes');
+		expect(stageSource).toContain('runRecoverPipeline');
 		expect(pipelineSource).toContain("from '../normalize/footnotes'");
 		expect(pipelineSource).toContain("'standardizeFootnotes'");
 });

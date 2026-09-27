@@ -19,8 +19,9 @@
  * - find: owned by the canonical find stage module
  *   (src/stages/find/canonical-stage.ts) since the RFC-6201 Store C third
  *   narrow batch; this factory no longer wires it.
- * - recover: metadata-block removal plus footnote/callout family recovery —
- *   the steps that rescue content the removal passes would otherwise destroy.
+ * - recover: owned by the canonical recover stage module
+ *   (src/stages/recover/canonical-stage.ts) since the RFC-6201 Store C
+ *   fifth narrow batch; this factory no longer wires it.
  * - filter: owned by the canonical filter stage module
  *   (src/stages/filter/canonical-stage.ts) since the RFC-6201 Store C
  *   fourth narrow batch; this factory no longer wires it.
@@ -29,7 +30,6 @@
  *   first narrow batch; this factory no longer wires it.
  */
 
-import type { CanonicalStageExport } from '../application/contracts/canonical-extraction';
 import type {
 	CanonicalStageInputMetadata,
 	CanonicalStageOptions,
@@ -37,9 +37,6 @@ import type {
 } from './canonical-input';
 import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import type { ProcessingContext } from '../core/input/create-context';
-import { createRecoveredContent, type RecoveredContent } from '../core/pipeline/contracts';
-import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
-import { runRecoverPipeline } from './recover/pipeline';
 
 
 /**
@@ -114,49 +111,19 @@ export interface StageHost {
  * (the step's mutations do not run and the content passes through untouched)
  * so the port contract stays total.
  */
-/** The stage adapters this factory still wires (find, filter, normalize, and export moved out). */
-export interface StagePortsResult
-	extends Omit<
-		OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>,
-		'find' | 'filter' | 'normalize' | 'export'
-	> {}
+/** The stage adapters this factory still wires (none — all five stages moved out). */
+export interface StagePortsResult {}
 
 export function createStagePorts(
-	host: StageHost,
-	input: PipelineAttemptInput
+	_host: StageHost,
+	_input: PipelineAttemptInput
 ): StagePortsResult {
-	const recover: StagePortsResult['recover'] = {
-		run: (previous) => {
-			// RFC-6201 Story C: the full recover-step orchestration sequence
-			// (metadata-block family, external footnote adoption, footnote/
-			// callout/math/code/media recovery families, interleaved footnote
-			// standardization) is owned by the recover-stage module
-			// src/stages/recover/pipeline.ts; this adapter only wires the
-			// canonical stage input/output.
-			const contentElement = previous.payload.root;
-			if (!contentElement) {
-				return createRecoveredContent({ root: null, changes: [] }, previous);
-			}
-			const payload = runRecoverPipeline(contentElement, {
-				clone: input.clone,
-				metadata: input.metadata,
-				profileStep: input.profileStep,
-				mediaResourceBridge: input.mediaResourceBridge,
-				sourceUrl: host.context.source.url
-			});
-
-			return createRecoveredContent(payload, previous);
-		},
-		// Skipping recover leaves the located content untouched.
-		skip: (previous) =>
-			createRecoveredContent({ root: previous.payload.root, changes: [] }, previous)
-	};
-
-	// RFC-6201 Store C: find is wired by the canonical find stage module
-	// (src/stages/find/canonical-stage.ts), filter by the canonical filter
-	// stage module (src/stages/filter/canonical-stage.ts), normalize by the
-	// export by the canonical export stage module
-	// (src/stages/export/canonical-stage.ts) directly in the production
-	// stage-execution helper; this factory no longer owns them.
-	return { recover };
+	// RFC-6201 Store C: all five stage ports (find, recover, filter,
+	// normalize, export) are built by their canonical stage modules and
+	// composed directly by the production stage-execution helper
+	// (src/application/canonical-stage-execution.ts); this factory wires
+	// nothing anymore. It stays until the ports module boundary itself is
+	// deleted in the closing Store C batch (this module still owns the
+	// attempt-input and stage-host types).
+	return {};
 }
