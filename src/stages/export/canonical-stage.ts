@@ -2,8 +2,8 @@
  * RFC-6201 Store C — canonical export stage runner/host contract.
  *
  * Next narrow batch of the Store C wiring migration: the export stage is no
- * longer wired through the compat-style adapter factory (`createStagePorts`
- * in src/stages/ports.ts). This module owns the explicit canonical stage
+ * longer wired through the deleted compat-style adapter factory
+ * (`createStagePorts`). This module owns the explicit canonical stage
  * contract for export: a narrow host view, a purpose-built input view (only
  * the fields the export sequence consumes), and the full port semantics —
  * `run` executes `runExportStagePipeline` over the normalized envelope (with
@@ -16,7 +16,7 @@
  * Module constraints:
  * - Depends only on export-stage sibling modules, the canonical fallback
  *   builder, and the pure core pipeline contracts. No dependency on
- *   `src/application/*`, the extraction session, `src/stages/ports.ts`, the
+ *   `src/application/*`, the extraction session, the deleted compat ports module, the
  *   pipeline adapter module, the pipeline runner, or any public facade.
  * - No host globals; documents, URLs, and the content root are injected.
  */
@@ -31,7 +31,7 @@ import { runExportStagePipeline, type ExportStageInput, type ExportStageHost } f
  * Content element threaded into export. `null` when find located no main
  * content; structurally identical to the pipeline adapter's
  * `StageContentElement` but declared here so this module stays independent
- * of `src/stages/ports.ts`.
+ * of any compat ports module.
  */
 export type ExportStageContentElement = Element | null;
 

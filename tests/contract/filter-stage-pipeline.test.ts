@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runFilterPipeline } from '../../src/stages/filter/pipeline';
 import { createCanonicalFilterStage } from '../../src/stages/filter/canonical-stage';
-import type { PipelineAttemptInput } from '../../src/stages/ports';
+import type { PipelineAttemptInput } from '../../src/stages/canonical-input';
 import { createCanonicalRecoverStage } from '../../src/stages/recover/canonical-stage';
 import { createCanonicalFindStage } from '../../src/stages/find/canonical-stage';
 import type { RemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink';
@@ -152,23 +152,9 @@ describe('RFC-6201 filter-stage pipeline boundary', () => {
 		expect(document.querySelector('nav')).toBeNull();
 	});
 
-	test('the port only wires the filter pipeline, canonical envelope, and skip', () => {
-		const portsSource = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+	test('the ports module is deleted; the pipeline carries no forwarding shell', () => {
+		expect(!existsSync(join(srcRoot, 'stages/ports.ts'))).toBe(true);
 		const pipelineSource = readFileSync(join(srcRoot, 'stages/filter/pipeline.ts'), 'utf8');
-		expect(portsSource).not.toMatch(/['"`]filter['"`]\s*:/);
-		expect(portsSource).not.toContain('runFilterPipeline');
-		expect(portsSource).not.toContain('createFilteredContent');
-		for (const legacySymbol of [
-			'removeSmallImages',
-			'removeHiddenElements',
-			'removeEyebrowLabel',
-			'removeBySelector',
-			'scoreAndRemove',
-			'removeByContentPattern',
-			'removalsBefore'
-		]) {
-			expect(portsSource).not.toContain(legacySymbol);
-		}
 		expect(pipelineSource).toContain('export interface FilterPipelineInput');
 		expect(pipelineSource).not.toMatch(/from ['"]\.\.\/\.\.\/application\//);
 		expect(pipelineSource).not.toMatch(/from ['"][^'"]*stages\/ports/);

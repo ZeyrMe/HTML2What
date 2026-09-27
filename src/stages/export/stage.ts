@@ -3,7 +3,7 @@
  * ports.ts).
  *
  * This module owns the canonical export payload assembly that used to live
- * inline in the `export` port (src/stages/ports.ts): debug selector capture,
+ * inline in the `export` port (historically in the deleted ports module): debug selector capture,
  * the sanitize/serialize sequence (owned by the sibling `sanitize-content.ts`
  * module — `sanitizeStageContent`), word count and parse-time observability,
  * the debug-gated removals/diagnostics projection, the profile-gated profile
@@ -16,7 +16,7 @@
  *   types, the removal diagnostics sink, the diagnostics aggregator, utils,
  *   and the DOM-free extractor-stage merge. No dependency on
  *   `src/application/*` beyond the canonical contract types, the extraction
- *   session, `src/stages/ports.ts`, the pipeline adapter module, or any
+ *   session, the deleted compat ports module, the pipeline adapter module, or any
  *   public facade.
  * - No host globals; the working document and content root are injected.
  * - A null root is not handled here — the port owns the null-root fallback

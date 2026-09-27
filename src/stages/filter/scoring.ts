@@ -10,7 +10,7 @@
  * `src/stages/find/scoring.ts` because find is their only production
  * consumer — this removal pass never calls them (it uses the
  * removal-specific heuristics kept here), so this module owns the whole
- * filter-side scoring surface and never imports the find stage. The filter port (src/stages/ports.ts)
+ * filter-side scoring surface and never imports the find stage. The filter stage (now the canonical filter stage module)
  * only wires canonical inputs: the `removeLowScoring` profile step key,
  * the `removeLowScoring` option gate, the removal diagnostics sink, and the
  * mainContent boundary.

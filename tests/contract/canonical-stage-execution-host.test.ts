@@ -10,7 +10,7 @@ import {
 	type CanonicalFilterStageFactory,
 	type CanonicalRecoverStageFactory
 } from '../../src/application/canonical-stage-execution';
-import type { PipelineAttemptInput, StageHost } from '../../src/stages/ports';
+import type { PipelineAttemptInput, StageHost } from '../../src/stages/canonical-input';
 import type { ExportedOutput } from '../../src/core/pipeline/contracts';
 import type { OrchestratorResult } from '../../src/core/pipeline/orchestrator';
 import type { CanonicalStageExport } from '../../src/application/contracts/canonical-extraction';

@@ -1,10 +1,11 @@
 import { readFileSync } from 'fs';
+import { existsSync } from 'node:fs';
 import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import { locateMainContentElement } from '../../src/stages/find/locate-content';
 import { createCanonicalFindStage } from '../../src/stages/find/canonical-stage';
-import type { PipelineAttemptInput } from '../../src/stages/ports';
+import type { PipelineAttemptInput } from '../../src/stages/canonical-input';
 
 /**
  * RFC-6201 Story C increment — find-stage locate-content boundary contract.
@@ -127,16 +128,8 @@ describe('RFC-6201 find-stage locate-content boundary', () => {
 		expect(skipped.payload.evidence).toEqual(['find-skipped']);
 	});
 
-	test('ports.ts no longer wires the find stage at all', () => {
-		const portsSource = src('../../src/stages/ports.ts');
-		expect(portsSource).not.toContain("closest('[data-defuddle]')");
-		expect(portsSource).not.toContain('findElementBySchemaText');
-		expect(portsSource).not.toContain('getSchemaText');
-		expect(portsSource).not.toContain('locateMainContentElement');
-		expect(portsSource).not.toContain('createLocatedContent');
-		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
-		expect(portsSource).not.toContain('runRecoverPipeline');
-		expect(portsSource).toContain('return {};');
+	test('the ports module is deleted; the canonical find stage owns the locate wiring', () => {
+		expect(!existsSync(join(__dirname, '../../src/stages/ports.ts'))).toBe(true);
 		// The canonical find stage owns the locate wiring.
 		const stageSource = src('../../src/stages/find/canonical-stage.ts');
 		expect(stageSource).toContain('locateMainContentElement');

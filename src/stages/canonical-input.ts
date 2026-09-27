@@ -1,8 +1,8 @@
 /**
  * Canonical stage input metadata (RFC-6201 Story C).
  *
- * The closed-set, DOM-free metadata view consumed by the five stage adapters
- * in src/stages/ports.ts. It extends the canonical stage metadata contract
+ * The closed-set, DOM-free metadata view consumed by the five canonical
+ * stage modules (src/stages/{find,recover,filter,normalize,export}/canonical-stage.ts). It extends the canonical stage metadata contract
  * with the only additional field the stages touch — the cover/hero image URL
  * — and deliberately carries nothing else from the legacy
  * `ExtractionMetadata` (formerly `DefuddleMetadata`; domain, favicon, parseTime, wordCount, …). Legacy
@@ -15,6 +15,8 @@
  */
 
 import type { CanonicalStageMetadata } from '../application/contracts/canonical-extraction';
+import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
+import type { ProcessingContext } from '../core/input/create-context';
 
 /**
  * Canonical metadata consumed by the five stage adapters. Closed set:
@@ -76,4 +78,66 @@ export function isCanonicalStageInputMetadata(
 		if (typeof candidate[field] !== 'string') return false;
 	}
 	return true;
+}
+
+/**
+ * Content element threaded through the five-step pipeline. `null` when find
+ * locates no main content; the recover/filter/normalize ports then pass
+ * through without mutating anything and export produces the sanitized-body
+ * fallback result.
+ */
+export type StageContentElement = Element | null;
+
+/**
+ * Per-attempt pipeline input: a snapshot of everything the five extraction
+ * steps need, captured once per invocation after the extractor routing has
+ * settled. Accumulators (`removalSink`, `profile`) are the same objects the
+ * stages write to, so timings and debug records keep their historical shape
+ * (RFC-2203 Story C: removal records now arrive as deduplicated diagnostics
+ * events and are projected onto the canonical `CanonicalStageRemoval`
+ * snapshot at export); nothing here is replaced while the orchestrator runs.
+ */
+export interface PipelineAttemptInput {
+	/** Per-attempt working clone; the removal steps mutate it. */
+	readonly clone: Document;
+	/** Merged options: defaults + caller options + retry/extractor overrides. */
+	readonly options: CanonicalStageOptions;
+	/** Canonical stage metadata view; DOM-free closed set (RFC-6201 Story C). */
+	readonly metadata: CanonicalStageInputMetadata;
+	/** Cached schema.org data (extracted before scripts are stripped). */
+	readonly schemaOrgData: unknown;
+	/** Small-image URL set measured on the live source document. */
+	readonly smallImages: Set<string>;
+	/** Removal diagnostics sink shared by the removal steps (RFC-2203 Story C). */
+	readonly removalSink: RemovalDiagnosticsSink;
+	/** Profiling wrapper recording per-step durations into `profile`. */
+	readonly profileStep: <T>(name: string, fn: () => T) => T;
+	/** Profile accumulator returned on the success path when profiling is on. */
+	readonly profile: Record<string, number>;
+	/** Whether profiling is enabled (`options.profile ?? false`). */
+	readonly doProfile: boolean;
+	/** Attempt start time, used for `parseTime`. */
+	readonly startTime: number;
+	/** Cover image URL holder; the normalize stage records upgrades here. */
+	readonly coverImage: CoverImageUpgradeBridge;
+	/** Extractor metadata merge armed on the selector/fallback path, if any. */
+	readonly extractorStage: import('./canonical-extractor-merge').ExtractorStageMerge | undefined;
+	/** Engine-internal media resources collected during recover. */
+	readonly mediaResourceBridge: { inputs: readonly import('../profile/resources').ResourceInput[] };
+	/** Explicit log port (RFC-6201 Story C stage host teardown). */
+	readonly log: (...args: unknown[]) => void;
+}
+
+/**
+ * Structural host view of the extraction session. The session
+ * (src/application/extraction-session.ts) implements this interface with its
+ * helper methods; the canonical stage execution helper calls them exactly
+ * where the inline steps did.
+ */
+export interface StageHost {
+	readonly debug: boolean;
+	readonly doc: Document;
+	readonly sourceDoc: Document;
+	readonly context: ProcessingContext;
+	readonly options: Pick<CanonicalStageOptions, 'url' | 'profile'>;
 }

@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { mediaRecoverBaseUrl } from '../../src/stages/recover/media';
-import type { StageHost } from '../../src/stages/ports';
+import type { StageHost } from '../../src/stages/canonical-input';
 import { parseDocument } from '../helpers';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -70,8 +70,7 @@ describe('RFC-6201 media recover base URL helper migration', () => {
 		expect(source).toContain('runRecoverPipeline');
 		expect(pipeline).toContain('mediaRecoverBaseUrl(input.clone, input.sourceUrl)');
 		expect(source).not.toContain('host.mediaRecoverBaseUrl');
-		const ports = readFileSync(portsPath, 'utf8');
-		expect(ports).not.toContain('runRecoverPipeline');
+		expect(existsSync(portsPath)).toBe(false);
 	});
 
 	test('fail-closed: the base lookup is a stage-native walk, not a selector scan', () => {
@@ -110,8 +109,8 @@ describe('RFC-6201 media recover base URL helper migration', () => {
 		// Compile-time lock: the capability key no longer exists on StageHost.
 		const capability: 'mediaRecoverBaseUrl' = null as never;
 		expect(capability).toBeNull();
-		const portsSource = readFileSync(portsPath, 'utf8');
-		expect(portsSource).not.toMatch(/mediaRecoverBaseUrl\(\)/);
+		const contractsSource = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
+		expect(contractsSource).not.toMatch(/mediaRecoverBaseUrl\(\)/);
 		const sessionSource = readFileSync(sessionPath, 'utf8');
 		expect(sessionSource).not.toContain('mediaRecoverBaseUrl');
 	});

@@ -265,8 +265,8 @@ export function executeCanonicalAttempt(
 
 		// RFC-2202 Story B / RFC-2401 Story B: from here on, the five extraction
 		// steps (find/recover/filter/normalize/export) are
-		// sequenced by the pure core orchestrator through the stage adapters
-		// in src/stages/ports.ts. The adapters wrap each step exactly
+		// sequenced by the pure core orchestrator through the canonical stage
+		// ports composed by the stage-execution helper. The adapters wrap each step exactly
 		// as it ran inline — same order, same profileStep keys, same debug
 		// removals, same fallback paths — so the public output is unchanged;
 		// only the sequencing is owned by the core orchestrator.

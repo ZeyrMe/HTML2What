@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'fs';
+import { existsSync } from 'node:fs';
 import { join } from 'path';
 import { findElementBySchemaText, getSchemaText } from '../../src/stages/find/schema';
 import { parseDocument } from '../helpers';
@@ -141,22 +142,18 @@ describe('RFC-6201 find-stage schema.org text family', () => {
 		expect(match?.tagName.toLowerCase()).toBe('article');
 	});
 
-	test('wiring: ports, session, and application route through the new module', () => {
+	test('wiring: the ports module is deleted; session and application route through the new module', () => {
 		// RFC-6201 Store C third narrow batch: the schema calls moved verbatim
 		// into the find-stage locate-content module; the canonical find stage
-		// routes through that boundary (ports no longer wires find at all).
-		const ports = src('../../src/stages/ports.ts');
+		// routes through that boundary (the ports module is deleted).
+		expect(!existsSync(join(__dirname, '../../src/stages/ports.ts'))).toBe(true);
 		const findStage = src('../../src/stages/find/canonical-stage.ts');
 		expect(findStage).toContain("from './locate-content'");
 		expect(findStage).not.toContain("from './schema'");
-		expect(ports).not.toContain("from './find/locate-content'");
-		expect(ports).not.toContain("from './find/schema'");
 		const locateContent = src('../../src/stages/find/locate-content.ts');
 		expect(locateContent).toContain("from './schema'");
 		expect(locateContent).toContain('getSchemaText(input.schemaOrgData)');
 		expect(locateContent).toContain('findElementBySchemaText(input.clone.body, schemaText)');
-		expect(ports).not.toContain('_getSchemaText');
-		expect(ports).not.toContain('_findElementBySchemaText');
 
 		const session = src('../../src/application/extraction-session.ts');
 		expect(session).toContain("from '../stages/find/schema-org-data'");

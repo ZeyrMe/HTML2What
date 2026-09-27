@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import {
@@ -6,7 +6,7 @@ import {
 	type CanonicalFindStageHost,
 	type CanonicalFindStagePipelineInput
 } from '../../src/stages/find/canonical-stage';
-import type { PipelineAttemptInput, StageHost } from '../../src/stages/ports';
+import type { PipelineAttemptInput, StageHost } from '../../src/stages/canonical-input';
 import { parseDocument } from '../helpers';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -67,18 +67,13 @@ function stubDocument(querySelector: Document['querySelector']): Document {
 }
 
 describe('RFC-6201 Store C — canonical find stage contract', () => {
-	test('fail-closed: createStagePorts no longer provides the find port', () => {
-		const portsSource = readFileSync(portsPath, 'utf8');
-		expect(portsSource).not.toMatch(/['"`]find['"`]\s*:/);
-		expect(portsSource).not.toContain('locateMainContentElement');
-		expect(portsSource).not.toContain('createLocatedContent');
-		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
-		expect(portsSource).not.toContain('runRecoverPipeline');
-		expect(portsSource).toContain('return {};');
+	test('fail-closed: the ports module is deleted; the canonical stage is wired directly', () => {
+		expect(existsSync(portsPath)).toBe(false);
 		// The production execution helper wires the canonical find stage.
 		const executionSource = readFileSync(executionPath, 'utf8');
 		expect(executionSource).toContain('createCanonicalFindStage');
 		expect(executionSource).toContain('find: findStage');
+		expect(executionSource).not.toMatch(/stages\/ports|createStagePorts/);
 	});
 
 	test('fail-closed: the canonical find stage depends only inward', () => {

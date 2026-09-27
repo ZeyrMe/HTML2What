@@ -3,7 +3,7 @@
  *
  * Owns the final-content sanitization and serialization gate that
  * historically ran inline in the export stage adapter
- * (src/stages/ports.ts): strip dangerous elements and URI attributes from
+ * (historically in the deleted ports module): strip dangerous elements and URI attributes from
  * the output tree, then serialize — but never serialize a root that is
  * itself unsafe, even after neutralization. Moved verbatim — same DOM
  * operations, same fail-closed gate, same output — so the only change is

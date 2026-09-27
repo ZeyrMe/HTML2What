@@ -1,6 +1,6 @@
 /** RFC-6201 Story B/C: stage export no longer carries DefuddleResponse. */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
 	isCanonicalStageExport,
@@ -8,8 +8,9 @@ import {
 } from '../../src/application/contracts/canonical-extraction';
 
 describe('RFC-6201 canonical stage export boundary', () => {
-	test('stage ports have no legacy response type or format dependency', () => {
-		const source = readFileSync(new URL('../../src/stages/ports.ts', import.meta.url), 'utf8');
+	test('the ports module is deleted; stage contracts have no legacy response type or format dependency', () => {
+		expect(existsSync(new URL('../../src/stages/ports.ts', import.meta.url))).toBe(false);
+		const source = readFileSync(new URL('../../src/stages/canonical-input.ts', import.meta.url), 'utf8');
 		expect(source).not.toMatch(/import[^\n]*DefuddleResponse/);
 		expect(source).not.toContain('defuddle-response');
 	});

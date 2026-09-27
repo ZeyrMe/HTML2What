@@ -2,7 +2,7 @@
  * RFC-6201 Story C — normalize-stage full pipeline (ported from ports.ts).
  *
  * This module owns the complete normalize-step orchestration sequence that
- * used to live inline in the `normalize` port (src/stages/ports.ts): content
+ * used to live inline in the `normalize` port (historically in the deleted ports module): content
  * standardization (`normalizeContent`, below), relative-URL resolution,
  * media image deduplication, and cover/hero image removal with the
  * cover-image upgrade commit back onto the bridge. The bodies are moved
@@ -19,7 +19,8 @@
  * Module constraints:
  * - Depends only on normalize-stage sibling modules, canonical stage input
  *   types, and the profile resource type. No dependency on
- *   `src/application/*`, the extraction session, `src/stages/ports.ts`,
+ *   `src/application/*`, the extraction session, the deleted compat
+ * ports module,
  *   the pipeline adapter module, or any public facade.
  * - No host globals; the working document, source document, and content
  *   root are injected.

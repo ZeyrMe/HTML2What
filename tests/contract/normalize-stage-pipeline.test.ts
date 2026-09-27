@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runNormalizePipeline } from '../../src/stages/normalize/stage';
@@ -204,24 +204,13 @@ describe('RFC-6201 normalize-stage pipeline boundary', () => {
 		expect(steps).toEqual(['normalizeContent', 'resolveRelativeUrls']);
 	});
 
-	test('the canonical stage module owns the normalize wiring; ports.ts no longer forwards it', () => {
-		const portsSource = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+	test('the canonical stage module owns the normalize wiring; the ports module is deleted', () => {
+		expect(!existsSync(join(srcRoot, 'stages/ports.ts'))).toBe(true);
 		const canonicalSource = readFileSync(
 			join(srcRoot, 'stages/normalize/canonical-stage.ts'),
 			'utf8'
 		);
 		const pipelineSource = readFileSync(join(srcRoot, 'stages/normalize/stage.ts'), 'utf8');
-		// RFC-6201 Store C: the compat adapter factory no longer references the
-		// normalize pipeline, its canonical stage module, or its envelope
-		// constructor at all.
-		for (const symbol of [
-			"from './normalize/stage'",
-			"from './normalize/canonical-stage'",
-			'runNormalizePipeline',
-			'createNormalizedContent'
-		]) {
-			expect(portsSource).not.toContain(symbol);
-		}
 		// The canonical stage module wires the pipeline and the envelope.
 		expect(canonicalSource).toContain("from './stage'");
 		expect(canonicalSource).toContain('export function createCanonicalNormalizeStage');

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runRecoverPipeline } from '../../src/stages/recover/pipeline';
@@ -51,11 +51,10 @@ describe('RFC-6201 recover-stage pipeline boundary', () => {
 	});
 
 	test('the canonical stage only wires the recover pipeline and canonical envelope', () => {
-		const portsSource = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const portsDeleted = !existsSync(join(srcRoot, 'stages/ports.ts'));
 		const stageSource = readFileSync(join(srcRoot, 'stages/recover/canonical-stage.ts'), 'utf8');
 		const pipelineSource = readFileSync(join(srcRoot, 'stages/recover/pipeline.ts'), 'utf8');
-		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
-		expect(portsSource).not.toContain('runRecoverPipeline');
+		expect(portsDeleted).toBe(true);
 		for (const legacySymbol of [
 			'recoverMetadataBlockFamily',
 			'adoptExternalFootnotes',
@@ -66,7 +65,6 @@ describe('RFC-6201 recover-stage pipeline boundary', () => {
 			'recoverMediaFamily',
 			'standardizeFootnotes'
 		]) {
-			expect(portsSource).not.toContain(legacySymbol);
 			expect(stageSource).not.toContain(legacySymbol);
 		}
 		expect(stageSource).toContain('runRecoverPipeline');

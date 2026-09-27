@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import {
@@ -12,6 +12,7 @@ import type { RemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink'
 import { parseDocument } from '../helpers';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const exists = (p: string): boolean => existsSync(`${repoRoot}/${p}`);
 const read = (p: string): string => readFileSync(`${repoRoot}/${p}`, 'utf8');
 
 /**
@@ -84,18 +85,13 @@ function recovered(root: Element | null): RecoveredContent<Element | null> {
 }
 
 describe('RFC-6201 Store C — canonical filter stage contract', () => {
-	test('fail-closed: createStagePorts no longer provides the filter port', () => {
-		const portsSource = read('src/stages/ports.ts');
-		expect(portsSource).not.toMatch(/['"`]filter['"`]\s*:/);
-		expect(portsSource).not.toContain('runFilterPipeline');
-		expect(portsSource).not.toContain('createFilteredContent');
-		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
-		expect(portsSource).not.toContain('runRecoverPipeline');
-		expect(portsSource).toContain('return {};');
+	test('fail-closed: the ports module is deleted; the canonical filter stage is wired directly', () => {
+		expect(!exists('src/stages/ports.ts')).toBe(true);
 		// The production execution helper wires the canonical filter stage.
 		const executionSource = read('src/application/canonical-stage-execution.ts');
 		expect(executionSource).toContain('createCanonicalFilterStage');
 		expect(executionSource).toContain('filter: filterStage');
+		expect(executionSource).not.toMatch(/stages\/ports|createStagePorts/);
 	});
 
 	test('fail-closed: the canonical filter stage depends only inward', () => {

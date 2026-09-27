@@ -17,7 +17,7 @@
  * legacy response type, or public facade, and adds no public API.
  */
 
-import type { PipelineAttemptInput } from '../stages/ports';
+import type { PipelineAttemptInput } from '../stages/canonical-input';
 import type { ExtractorStageMerge } from '../stages/canonical-extractor-merge';
 import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import type { MobileStyleChange } from '../core/input/prepare/mobile-styles';

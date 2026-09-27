@@ -3,7 +3,7 @@
  *
  * Fifth narrow batch of the Store C wiring migration: the recover stage is
  * no longer wired through the compat-style adapter factory
- * (`createStagePorts` in src/stages/ports.ts). This module owns the
+ * (the deleted compat adapter factory `createStagePorts`). This module owns the
  * explicit canonical stage contract for recover: a narrow host view (the
  * source document URL used to resolve recovered media URLs), a
  * purpose-built input view (only the fields the recovery sequence
@@ -20,7 +20,7 @@
  * Module constraints:
  * - Depends only on the recover-stage pipeline module and the pure core
  *   pipeline contracts. No dependency on `src/application/*`, the
- *   extraction session, `src/stages/ports.ts`, the pipeline adapter
+ *   extraction session, the deleted compat ports module, the pipeline adapter
  *   module, the pipeline runner, or any public facade.
  * - No host globals; the working clone, content root, and the narrow host
  *   view (source URL) are injected.
@@ -34,7 +34,7 @@ import { runRecoverPipeline, type RecoverPipelineInput } from './pipeline';
  * Content element threaded through the middle stages. `null` when find
  * located no main content; structurally identical to the pipeline adapter's
  * `StageContentElement` but declared here so this module stays independent
- * of `src/stages/ports.ts`.
+ * of any compat ports module.
  */
 export type RecoverStageContentElement = Element | null;
 

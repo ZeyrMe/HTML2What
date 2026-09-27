@@ -22,16 +22,14 @@ const srcRoot = join(__dirname, '../../src');
 describe('RFC-6201 recover-stage metadata-block family ownership', () => {
 	test('legacy removals module is deleted and production src no longer references it', () => {
 		expect(existsSync(join(srcRoot, 'removals/metadata-block.ts'))).toBe(false);
-		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		expect(!existsSync(join(srcRoot, 'stages/ports.ts'))).toBe(true);
 		const stage = readFileSync(
 			join(srcRoot, 'stages/recover/canonical-stage.ts'),
 			'utf8'
 		);
 		const pipeline = readFileSync(join(srcRoot, 'stages/recover/pipeline.ts'), 'utf8');
-		expect(ports).not.toContain('removals/metadata-block');
 		expect(stage).toContain("from './pipeline'");
 		expect(stage).toContain('runRecoverPipeline');
-		expect(ports).not.toContain('runRecoverPipeline');
 		expect(pipeline).toContain("from './metadata-block'");
 		expect(pipeline).toContain("'removeMetadataBlock'");
 	});

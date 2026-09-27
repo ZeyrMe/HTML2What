@@ -1,6 +1,6 @@
 /** RFC-6201 Story C: five-stage attempt input carries a canonical metadata view. */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
 	CANONICAL_STAGE_INPUT_METADATA_FIELDS,
@@ -47,8 +47,9 @@ describe('RFC-6201 canonical stage input metadata', () => {
 		expect(isCanonicalStageInputMetadata([baseMetadata])).toBe(false);
 	});
 
-	test('stage ports no longer depend on legacy metadata or page meta tags', () => {
-		const source = readFileSync(new URL('../../src/stages/ports.ts', import.meta.url), 'utf8');
+	test('the ports module is deleted and stage inputs no longer depend on legacy metadata or page meta tags', () => {
+		expect(existsSync(new URL('../../src/stages/ports.ts', import.meta.url))).toBe(false);
+		const source = readFileSync(new URL('../../src/stages/canonical-input.ts', import.meta.url), 'utf8');
 		expect(source).not.toMatch(/import[\s\S]*DefuddleOptions/);
 		expect(source).not.toMatch(/import[^\n]*DefuddleMetadata/);
 		expect(source).not.toMatch(/import[^\n]*MetaTagItem/);

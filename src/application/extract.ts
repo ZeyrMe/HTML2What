@@ -13,7 +13,7 @@
  *    (`src/core/pipeline/attempt-policy.ts`) — no retry or fallback decision
  *    lives in the facade or in stage functions;
  * 4. invokes the unique orchestrator once per attempt, each on an independent
- *    working clone, via the stage adapters in src/stages/ports.ts;
+ *    working clone, via the canonical stage ports composed by the stage-execution helper;
  * 5. emits the canonical extraction result.
  *
  * Dependency direction (RFC-2401): facade -> this module -> core orchestrator

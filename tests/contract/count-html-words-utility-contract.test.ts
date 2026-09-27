@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import type { StageHost } from '../../src/stages/ports';
+import type { StageHost } from '../../src/stages/canonical-input';
 import { countHtmlWords } from '../../src/utils';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -159,8 +159,9 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 	});
 
 	test('stage ports call the utility, not a host capability', () => {
-		const source = readFileSync(portsPath, 'utf8');
-		expect(source).not.toMatch(/host\.countHtmlWords\b/);
+		expect(existsSync(portsPath)).toBe(false);
+		const contractsSource = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
+		expect(contractsSource).not.toMatch(/host\.countHtmlWords\b/);
 		// RFC-6201 Story C: the canonical payload assembly (including the
 		// countHtmlWords call) moved to the export-stage module.
 		const stageSource = readFileSync(`${repoRoot}/src/stages/export/stage.ts`, 'utf8');
@@ -169,7 +170,7 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 	});
 
 	test('StageHost interface no longer declares countHtmlWords', () => {
-		const source = readFileSync(portsPath, 'utf8');
+		const source = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
 		const interfaceSource =
 			source.match(/export interface StageHost \{[\s\S]*?\n\}/)?.[0] ?? '';
 		expect(interfaceSource.length).toBeGreaterThan(0);
@@ -197,7 +198,7 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 		// The compile-time surface lock above asserts the exact key set;
 		// this runtime check additionally locks each remaining capability
 		// by name in the interface source.
-		const source = readFileSync(portsPath, 'utf8');
+		const source = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
 		const interfaceSource =
 			source.match(/export interface StageHost \{[\s\S]*?\n\}/)?.[0] ?? '';
 		const expectedMembers = [

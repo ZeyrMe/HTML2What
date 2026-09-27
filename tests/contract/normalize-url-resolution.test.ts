@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { join } from 'node:path';
-import type { StageHost } from '../../src/stages/ports';
+import type { StageHost } from '../../src/stages/canonical-input';
 import { resolveRelativeUrls } from '../../src/stages/normalize/urls';
 import { parseDocument } from '../helpers';
 
@@ -105,10 +105,11 @@ describe('RFC-6201 normalize URL resolution family', () => {
 	});
 
 	test('fail-closed: the normalize stage wires the urls module, not StageHost or the port', () => {
-		const ports = readFileSync(portsPath, 'utf8');
-		expect(ports).not.toContain("from './normalize/urls'");
-		expect(ports).not.toContain('host.resolveRelativeUrls');
-		expect(ports).not.toMatch(/resolveRelativeUrls\(element: Element\): void/);
+		expect(existsSync(portsPath)).toBe(false);
+		const contracts = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
+		expect(contracts).not.toContain("from './normalize/urls'");
+		expect(contracts).not.toContain('host.resolveRelativeUrls');
+		expect(contracts).not.toMatch(/resolveRelativeUrls\(element: Element\): void/);
 		const stage = readFileSync(stagePath, 'utf8');
 		expect(stage).toContain("from './urls'");
 		expect(stage).toContain('resolveRelativeUrls(contentElement, input.host.doc, input.host.effectiveUrl)');

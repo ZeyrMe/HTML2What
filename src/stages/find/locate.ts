@@ -9,7 +9,7 @@
  * fallback, same selector stringification. The only change is ownership and
  * injection: the DOM-facing inputs (working document, debug/log ports,
  * selector boundary document) are explicit parameters instead of session
- * state, so the find stage (src/stages/ports.ts) no longer depends on the
+ * state, so the find stage (now the canonical find stage module) no longer depends on the
  * StageHost session surface for location.
  *
  * Module constraints:

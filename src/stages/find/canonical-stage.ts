@@ -2,8 +2,7 @@
  * RFC-6201 Store C — canonical find stage runner/host contract.
  *
  * Third narrow batch of the Store C wiring migration: the find stage is no
- * longer wired through the compat-style adapter factory (`createStagePorts`
- * in src/stages/ports.ts). This module owns the explicit canonical stage
+ * longer wired through the compat-style adapter factory (`createStagePorts`, module removed). This module owns the explicit canonical stage
  * contract for find: a narrow host view (debug flag plus the source
  * reference for the stage envelope), and the full port semantics — `run`
  * executes `locateMainContentElement` (contentSelector query, scored
@@ -18,7 +17,7 @@
  * Module constraints:
  * - Depends only on the find-stage locate module and the pure core pipeline
  *   contracts. No dependency on `src/application/*`, the extraction session,
- *   `src/stages/ports.ts`, the pipeline adapter module, the pipeline runner,
+ *   any compat ports module, the pipeline adapter module, the pipeline runner,
  *   or any public facade.
  * - No host globals; documents, URLs, and the locate ports are injected.
  */
@@ -32,7 +31,7 @@ import { locateMainContentElement } from './locate-content';
  * stages then pass through without touching the DOM and export emits the
  * sanitized-body fallback result. Structurally identical to the pipeline
  * adapter's `StageContentElement` but declared here so this module stays
- * independent of `src/stages/ports.ts`.
+ * independent of any compat ports module (deleted in the RFC-6201 Store C closing batch).
  */
 export type FindStageContentElement = Element | null;
 

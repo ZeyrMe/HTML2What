@@ -32,11 +32,9 @@ describe('RFC-6201 filter-stage content scoring ownership', () => {
 	test('candidate scoring is find-owned, removal scoring is filter-owned, and the five-stage dependency direction is preserved', () => {
 		expect(existsSync(join(srcRoot, 'removals/scoring.ts'))).toBe(false);
 		expect(existsSync(join(srcRoot, 'core/scoring/content.ts'))).toBe(false);
-		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		expect(!existsSync(join(srcRoot, 'stages/ports.ts'))).toBe(true);
 		const stage = readFileSync(join(srcRoot, 'stages/filter/canonical-stage.ts'), 'utf8');
 		const pipeline = readFileSync(join(srcRoot, 'stages/filter/pipeline.ts'), 'utf8');
-		expect(ports).not.toContain("'../removals/scoring'");
-		expect(ports).not.toContain('runFilterPipeline');
 		expect(stage).toContain("from './pipeline'");
 		expect(pipeline).toContain("from './scoring'");
 		expect(pipeline).toContain("'removeLowScoring'");

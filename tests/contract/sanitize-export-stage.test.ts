@@ -88,15 +88,15 @@ describe('RFC-6201 export-stage sanitize/serialize boundary', () => {
 	});
 
 	test('fail-closed: the canonical export stage wires the gate instead of inlining it', () => {
-		const portsSource = readFileSync(portsPath, 'utf8');
+		expect(!existsSync(portsPath)).toBe(true);
 		const canonicalStagePath = `${repoRoot}/src/stages/export/canonical-stage.ts`;
 		const canonicalStageSource = readFileSync(canonicalStagePath, 'utf8');
-		// RFC-6201 Store C: the sanitize call lives in the export-stage
-		// helper, wired by the canonical export stage (no longer by the
-		// compat adapter factory in ports.ts).
-		expect(portsSource).not.toContain("from './export/stage'");
+		// RFC-6201 Store C closing batch: the sanitize call lives in the
+		// export-stage helper, wired by the canonical export stage (the
+		// ports module is deleted).
 		expect(canonicalStageSource).toContain("from './stage'");
-		for (const source of [portsSource, canonicalStageSource]) {
+		{
+			const source = canonicalStageSource;
 			expect(source).not.toContain("from './export/sanitize-content'");
 			expect(source).not.toContain('sanitizeStageContent');
 			expect(source).not.toContain('stripUnsafeElements');

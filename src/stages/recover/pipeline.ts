@@ -14,7 +14,7 @@
  *   module (`stages/normalize/footnotes.ts`, interleaved into the recover
  *   sequence by design), canonical stage input types, and the profile
    * resource type. No dependency on `src/application/*`, the extraction
-   * session, or `src/stages/ports.ts`.
+   * session, or any compat ports module.
  * - No host globals; the working clone and content root are injected.
  */
 

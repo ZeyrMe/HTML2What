@@ -28,11 +28,10 @@ describe('RFC-6201 filter-stage hidden-element removal ownership', () => {
 
 	test('legacy removals module is deleted and the port imports the stage module', () => {
 		expect(existsSync(join(srcRoot, 'removals/hidden.ts'))).toBe(false);
-		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const portsDeleted = !existsSync(join(srcRoot, 'stages/ports.ts'));
+		expect(portsDeleted).toBe(true);
 		const stage = readFileSync(join(srcRoot, 'stages/filter/canonical-stage.ts'), 'utf8');
 		const pipeline = readFileSync(join(srcRoot, 'stages/filter/pipeline.ts'), 'utf8');
-		expect(ports).not.toContain('removals/hidden');
-		expect(ports).not.toContain('runFilterPipeline');
 		expect(stage).toContain("from './pipeline'");
 		expect(pipeline).toContain("from './hidden'");
 		expect(pipeline).toContain("'removeHiddenElements'");

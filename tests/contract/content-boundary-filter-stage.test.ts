@@ -8,7 +8,7 @@ import {
 import { parseDocument } from '../helpers';
 
 const srcRoot = join(__dirname, '../../src');
-const portsSource = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+const portsDeleted = !existsSync(join(srcRoot, 'stages/ports.ts'));
 const contentPatternsSource = readFileSync(join(srcRoot, 'stages/filter/content-patterns.ts'), 'utf8');
 
 /**
@@ -28,7 +28,7 @@ const longProse = Array.from({ length: 5 }, (_, i) =>
 describe('RFC-6201 filter-stage content-boundary ownership', () => {
 	test('legacy root-level module is deleted and no production path references it', () => {
 		expect(existsSync(join(srcRoot, 'content-boundary.ts'))).toBe(false);
-		expect(portsSource).not.toMatch(/content-boundary/);
+		expect(portsDeleted).toBe(true);
 		// The only stage-module reference is the sibling import inside the filter boundary.
 		expect(contentPatternsSource).toMatch(/from '\.\/content-boundary'/);
 		expect(contentPatternsSource).not.toMatch(/\.\.\/\.\.\/content-boundary/);

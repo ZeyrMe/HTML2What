@@ -2,7 +2,7 @@
  * RFC-6201 Story C — filter-stage full pipeline (ported from ports.ts).
  *
  * This module owns the complete filter-step removal sequence that used to
- * live inline in the `filter` port (src/stages/ports.ts): small-image
+ * live inline in the `filter` port (historically in the deleted ports module): small-image
  * removal, hidden-element removal, "eyebrow" label removal, selector-based
  * clutter removal, low-scoring block removal, and content-pattern removal.
  * The bodies are moved verbatim — same order, same profileStep keys, same
@@ -12,7 +12,8 @@
  * Module constraints:
  * - Depends only on sibling filter-stage modules, canonical stage input
  *   types, and the removal diagnostics sink type. No dependency on
- *   `src/application/*`, the extraction session, `src/stages/ports.ts`,
+ *   `src/application/*`, the extraction session, the deleted compat
+ * ports module,
  *   the pipeline adapter module, or any public facade.
  * - No host globals; the working clone, content root, and a narrow
  *   structural host view are injected.

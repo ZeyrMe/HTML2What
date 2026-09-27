@@ -266,7 +266,7 @@ export class ExtractionSession {
 	}
 
 	// ---------------------------------------------------------------------------
-	// Host helpers for the five stage adapters (src/stages/ports.ts).
+	// Host helpers for the five canonical stage modules.
 	// Bodies are verbatim relocations of the historical Defuddle private
 	// methods; the adapters call them exactly where the inline steps did.
 	// ---------------------------------------------------------------------------

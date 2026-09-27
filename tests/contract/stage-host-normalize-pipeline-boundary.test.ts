@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import type { PipelineAttemptInput, StageHost } from '../../src/stages/ports';
+import type { PipelineAttemptInput, StageHost } from '../../src/stages/canonical-input';
 import { normalizeExtractorOutput } from '../../src/stages/normalize/extractor-output';
 import { normalizeContent } from '../../src/stages/normalize/stage';
 import { parseDocument } from '../helpers';
@@ -86,26 +86,27 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		}
 	});
 
-	test('fail-closed: StageHost no longer exposes a normalizeContent capability', () => {
-		const portsSource = readFileSync(portsPath, 'utf8');
-		expect(portsSource).not.toMatch(/^\tnormalizeContent\(/m);
-		expect(portsSource).not.toContain('host.normalizeContent');
+	test('fail-closed: the ports module is deleted and StageHost no longer exposes a normalizeContent capability', () => {
+		expect(existsSync(portsPath)).toBe(false);
+		const contractsSource = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
+		expect(contractsSource).not.toMatch(/^\tnormalizeContent\(/m);
+		expect(contractsSource).not.toContain('host.normalizeContent');
 	});
 
 	test('fail-closed: StageHost no longer exposes a _log capability (log moved to the attempt input port)', () => {
-		const portsSource = readFileSync(portsPath, 'utf8');
-		expect(portsSource).not.toContain('_log(');
-		expect(portsSource).not.toContain('host._log');
+		const contractsSource = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
+		expect(contractsSource).not.toContain('_log(');
+		expect(contractsSource).not.toContain('host._log');
 	});
 
 	test('ownership: PipelineAttemptInput declares the explicit log port; ports log through input.log', () => {
-		const portsSource = readFileSync(portsPath, 'utf8');
-		expect(portsSource).toContain('readonly log: (...args: unknown[]) => void;');
+		const contractsSource = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
+		expect(contractsSource).toContain('readonly log: (...args: unknown[]) => void;');
 		// RFC-6201 Store C third narrow batch: the find adapter (and its log
 		// forwarding) moved out of ports into the canonical find stage; the
 		// locate sequence log calls live in the find-stage module, still
 		// routed through the injected pipeline log port.
-		expect(portsSource).not.toContain('log: (...args) => input.log(...args)');
+		expect(contractsSource).not.toContain('log: (...args) => input.log(...args)');
 		const findStageSource = readFileSync(`${repoRoot}/src/stages/find/canonical-stage.ts`, 'utf8');
 		expect(findStageSource).toContain('log: (...args) => pipeline.log(...args)');
 		// RFC-6201 Story C increment: the locate sequence (with its historical
@@ -117,16 +118,14 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 	});
 
 	test('fail-closed: the canonical normalize stage wires the pipeline helper with unchanged parameter wiring', () => {
-		const portsSource = readFileSync(portsPath, 'utf8');
+		expect(existsSync(portsPath)).toBe(false);
 		const canonicalStagePath = `${repoRoot}/src/stages/normalize/canonical-stage.ts`;
 		const canonicalStageSource = readFileSync(canonicalStagePath, 'utf8');
 		const executionPath = `${repoRoot}/src/application/canonical-stage-execution.ts`;
 		const executionSource = readFileSync(executionPath, 'utf8');
 		const stageSource = readFileSync(stagePath, 'utf8');
-		// RFC-6201 Store C: the compat adapter factory no longer wires the
-		// normalize stage at all.
-		expect(portsSource).not.toMatch(/runNormalizePipeline/);
-		expect(portsSource).not.toMatch(/\.\/normalize\/stage/);
+		// RFC-6201 Store C closing batch: the ports module is deleted; the
+		// canonical normalize stage module wires the helper.
 		// The canonical normalize stage module wires the helper...
 		expect(canonicalStageSource).toMatch(/import\s*\{\s*runNormalizePipeline/);
 		expect(canonicalStageSource).toContain('runNormalizePipeline(contentElement');

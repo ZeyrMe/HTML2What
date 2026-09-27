@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import {
@@ -83,19 +83,13 @@ function normalizedEnvelope(
 }
 
 describe('RFC-6201 Store C — canonical export stage contract', () => {
-	test('fail-closed: createStagePorts no longer provides the export port', () => {
-		const portsSource = readFileSync(portsPath, 'utf8');
-		expect(portsSource).not.toMatch(/['"`]export['"`]\s*:/);
-		expect(portsSource).not.toContain('const exporter');
-		expect(portsSource).not.toContain('runExportStagePipeline');
-		expect(portsSource).not.toContain('buildCanonicalFallback');
-		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
-		expect(portsSource).not.toContain('runRecoverPipeline');
-		expect(portsSource).toContain('return {};');
+	test('fail-closed: the ports module is deleted; the canonical export stage is wired directly', () => {
+		expect(!existsSync(portsPath)).toBe(true);
 		// The production execution helper wires the canonical export stage.
 		const executionSource = readFileSync(executionPath, 'utf8');
 		expect(executionSource).toContain('createCanonicalExportStage');
 		expect(executionSource).toContain('export: exportStage');
+		expect(executionSource).not.toMatch(/stages\/ports|createStagePorts/);
 	});
 
 	test('fail-closed: the canonical export stage depends only inward', () => {

@@ -3,7 +3,7 @@
  *
  * Fourth narrow batch of the Store C wiring migration: the filter stage is
  * no longer wired through the compat-style adapter factory
- * (`createStagePorts` in src/stages/ports.ts). This module owns the explicit
+ * (the deleted compat adapter factory `createStagePorts`). This module owns the explicit
  * canonical stage contract for filter: a narrow host view
  * (`FilterPipelineHost` from ./pipeline — the debug flag plus the effective
  * URL the historical adapter resolved from its host), a purpose-built input
@@ -18,7 +18,7 @@
  * Module constraints:
  * - Depends only on the filter-stage pipeline module and the pure core
  *   pipeline contracts. No dependency on `src/application/*`, the
- *   extraction session, `src/stages/ports.ts`, the pipeline adapter module,
+ *   extraction session, the deleted compat ports module, the pipeline adapter module,
  *   the pipeline runner, or any public facade.
  * - No host globals; the working clone, content root, and the narrow host
  *   view (debug flag, effective URL) are injected.
@@ -32,7 +32,7 @@ import { runFilterPipeline, type FilterPipelineHost, type FilterPipelineInput } 
  * Content element threaded through the middle stages. `null` when find
  * located no main content; structurally identical to the pipeline adapter's
  * `StageContentElement` but declared here so this module stays independent
- * of `src/stages/ports.ts`.
+ * of any compat ports module.
  */
 export type FilterStageContentElement = Element | null;
 

@@ -2,7 +2,7 @@
  * RFC-6201 find-stage locate-content boundary (Story C increment).
  *
  * Owns the main-content location sequence that historically ran inline in
- * the find stage adapter (src/stages/ports.ts): contentSelector query,
+ * the find stage adapter (historically in the deleted ports module): contentSelector query,
  * scored locate fallback, `data-defuddle` extractor-output expansion, and
  * the schema.org articleBody/text refinement for body-only hits. Moved
  * verbatim — same order, same log calls, same fallback/error results — so

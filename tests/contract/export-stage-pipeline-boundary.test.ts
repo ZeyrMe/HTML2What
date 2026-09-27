@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { runExportStagePipeline } from '../../src/stages/export/stage';
@@ -39,26 +39,19 @@ describe('RFC-6201 Story C — export-stage canonical payload boundary', () => {
 		expect(source).not.toMatch(/orchestrator/);
 	});
 
-	test('fail-closed: the canonical export stage wires the helper; ports no longer owns export', () => {
-		const portsSource = readFileSync(portsPath, 'utf8');
+	test('fail-closed: the ports module is deleted; the canonical export stage wires the helper', () => {
+		expect(!existsSync(portsPath)).toBe(true);
 		const canonicalStagePath = `${repoRoot}/src/stages/export/canonical-stage.ts`;
 		const canonicalStageSource = readFileSync(canonicalStagePath, 'utf8');
-		// The compat adapter factory no longer wires the export stage at all.
-		expect(portsSource).not.toMatch(/runExportStagePipeline/);
-		expect(portsSource).not.toMatch(/\.\/export\/stage/);
-		expect(portsSource).not.toContain('buildCanonicalFallback');
-		expect(portsSource).not.toContain('createExportedOutput');
-		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
-		expect(portsSource).not.toContain('runRecoverPipeline');
-		expect(portsSource).toContain('return {};');
 		// The canonical export stage module owns the wiring: helper call, the
 		// null-root fallback, envelope, and skip semantics.
 		expect(canonicalStageSource).toMatch(/import\s*\{\s*runExportStagePipeline/);
 		expect(canonicalStageSource).toContain('runExportStagePipeline(mainContent as HTMLElement');
 		expect(canonicalStageSource).toContain('buildCanonicalFallback');
 		expect(canonicalStageSource).toContain('createExportedOutput');
-		// The assembly machinery stays out of both wiring modules.
-		for (const source of [portsSource, canonicalStageSource]) {
+		// The assembly machinery stays out of the wiring module.
+		{
+			const source = canonicalStageSource;
 			expect(source).not.toContain('sanitizeStageContent');
 			expect(source).not.toContain('countHtmlWords');
 			expect(source).not.toContain('createDiagnosticAggregator');

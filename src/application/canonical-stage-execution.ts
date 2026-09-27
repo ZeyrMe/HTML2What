@@ -23,7 +23,7 @@
  */
 
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
-import type { PipelineAttemptInput, StageContentElement, StageHost } from '../stages/ports';
+import type { PipelineAttemptInput, StageContentElement, StageHost } from '../stages/canonical-input';
 import {
 	createCanonicalNormalizeStage
 } from '../stages/normalize/canonical-stage';
@@ -90,34 +90,36 @@ export interface CanonicalStageExecutionDeps {
 	/**
 	 * The unique canonical normalize stage factory
 	 * (`src/stages/normalize/canonical-stage.ts`). Defaults to the production
-	 * implementation; the normalize port is never taken from
-	 * `createStagePorts`.
+	 * implementation; the normalize port is always
+	 * the canonical stage factory product.
 	 */
 	readonly createNormalizeStage?: CanonicalNormalizeStageFactory;
 	/**
 	 * The unique canonical export stage factory
 	 * (`src/stages/export/canonical-stage.ts`). Defaults to the production
-	 * implementation; the export port is never taken from
-	 * `createStagePorts`.
+	 * implementation; the export port is always the
+	 * canonical stage factory product.
 	 */
 	readonly createExportStage?: CanonicalExportStageFactory;
 	/**
 	 * The unique canonical find stage factory
 	 * (`src/stages/find/canonical-stage.ts`). Defaults to the production
-	 * implementation; the find port is never taken from `createStagePorts`.
+	 * implementation; the find port is always the canonical
+	 * stage factory product.
 	 */
 	readonly createFindStage?: CanonicalFindStageFactory;
 	/**
 	 * The unique canonical filter stage factory
 	 * (`src/stages/filter/canonical-stage.ts`). Defaults to the production
-	 * implementation; the filter port is never taken from `createStagePorts`.
+	 * implementation; the filter port is always the canonical
+	 * stage factory product.
 	 */
 	readonly createFilterStage?: CanonicalFilterStageFactory;
 	/**
 	 * The unique canonical recover stage factory
 	 * (`src/stages/recover/canonical-stage.ts`). Defaults to the production
-	 * implementation; the recover port is never taken from
-	 * `createStagePorts`.
+	 * implementation; the recover port is always the
+	 * canonical stage factory product.
 	 */
 	readonly createRecoverStage?: CanonicalRecoverStageFactory;
 }
@@ -152,8 +154,7 @@ export function executeCanonicalStages(
 ): CanonicalStageExport {
 	// RFC-6201 Store C first narrow batch: the normalize port is built by the
 	// canonical normalize stage factory directly (same host mapping and input
-	// view the historical adapter used), never forwarded through
-	// `createStagePorts`.
+	// view the historical adapter used).
 	const normalizeHost: NormalizeStageHost = {
 		sourceDoc: host.sourceDoc,
 		doc: host.doc,
@@ -171,7 +172,7 @@ export function executeCanonicalStages(
 	// RFC-6201 Store C third narrow batch: the find port is built by the
 	// canonical find stage factory directly (same host mapping the historical
 	// adapter used — debug flag plus the source reference derived from the
-	// processing context), never forwarded through `createStagePorts`.
+	// processing context).
 	const findStage = (deps.createFindStage ?? createDefaultFindStage)({
 		debug: host.debug,
 		source: {
@@ -181,8 +182,7 @@ export function executeCanonicalStages(
 	});
 	// RFC-6201 Store C next narrow batch: the export port is built by the
 	// canonical export stage factory directly (same host mapping and input
-	// view the historical adapter used), never forwarded through
-	// `createStagePorts`.
+	// view the historical adapter used).
 	const exportStage = (deps.createExportStage ?? createDefaultExportStage)(
 		{
 			doc: host.doc,
@@ -201,8 +201,7 @@ export function executeCanonicalStages(
 	// RFC-6201 Store C fourth narrow batch: the filter port is built by the
 	// canonical filter stage factory directly (same host mapping the
 	// historical adapter used — debug flag plus the effective URL resolved
-	// from the host options or the working document), never forwarded
-	// through `createStagePorts`.
+	// from the host options or the working document).
 	const filterStage = (deps.createFilterStage ?? createDefaultFilterStage)(
 		{ debug: host.debug, url: host.options.url || host.doc.URL || '' },
 		{
@@ -217,7 +216,7 @@ export function executeCanonicalStages(
 	// RFC-6201 Store C fifth narrow batch: the recover port is built by the
 	// canonical recover stage factory directly (same host mapping the
 	// historical adapter used — the source URL from the processing
-	// context), never forwarded through `createStagePorts`.
+	// context).
 	const recoverStage = (deps.createRecoverStage ?? createDefaultRecoverStage)(
 		{ sourceUrl: host.context.source.url },
 		{

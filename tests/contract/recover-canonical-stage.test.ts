@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import {
@@ -13,6 +13,7 @@ import type { ResourceInput } from '../../src/profile/resources';
 import { parseDocument } from '../helpers';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const exists = (p: string): boolean => existsSync(`${repoRoot}/${p}`);
 const read = (p: string): string => readFileSync(`${repoRoot}/${p}`, 'utf8');
 
 /**
@@ -77,17 +78,13 @@ function makeStageInput(
 }
 
 describe('RFC-6201 Store C — canonical recover stage contract', () => {
-	test('fail-closed: createStagePorts no longer provides the recover port', () => {
-		const portsSource = read('src/stages/ports.ts');
-		expect(portsSource).not.toMatch(/['"`]recover['"`]\s*:/);
-		expect(portsSource).not.toContain('runRecoverPipeline');
-		expect(portsSource).not.toContain('createRecoveredContent');
-		expect(portsSource).toContain('return {};');
+	test('fail-closed: the ports module is deleted; the canonical recover stage is wired directly', () => {
+		expect(!exists('src/stages/ports.ts')).toBe(true);
 		// The production execution helper wires the canonical recover stage.
 		const executionSource = read('src/application/canonical-stage-execution.ts');
 		expect(executionSource).toContain('createCanonicalRecoverStage');
 		expect(executionSource).toContain('recover: recoverStage');
-		expect(executionSource).not.toContain('import { createStagePorts }');
+		expect(executionSource).not.toMatch(/stages\/ports|createStagePorts/);
 	});
 
 	test('fail-closed: the canonical recover stage depends only inward', () => {
