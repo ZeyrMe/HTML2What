@@ -250,6 +250,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 2026-09-27 normalize spans contract closeout：`convertDataAsSpans`、`convertBlockSpans`、`standardizeDropCaps`、`unwrapBareSpans` 已确认无旧 runtime/dispatch/selector-engine/dom-adapter 依赖，全部使用 root-scoped preorder/postorder local walk；删除迁移叙事并新增 import surface fail-closed contract。Node/JSDOM 三个 spans contract 各 `45/45`，typecheck、五项 lint、`release:check`、release-drill 与 `git diff --check` 通过；提交 `d7fe863`。未修改 golden 或父级状态，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
 
+2026-09-27 normalize URL contract closeout：`resolveRelativeUrls` 已确认是 canonical stage-native pure function，显式处理 subtree descendants 与 document-level first `<base>`，保留 href/src/srcset/poster、fragment、invalid-base fallback 和 empty-url no-op 语义；删除 historical/session migration 说明并新增 2 个行为 contract。Node/JSDOM URL+pipeline 各 `26/26`，typecheck、五项 lint、`release:check`、release-drill 与 `git diff --check` 通过；提交 `1901cdb`。未修改 golden 或父级状态，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
+
 ## 6. 完成判定
 
 只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：

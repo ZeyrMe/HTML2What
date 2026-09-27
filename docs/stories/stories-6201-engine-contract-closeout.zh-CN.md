@@ -244,6 +244,8 @@
 
 2026-09-27 normalize spans contract closeout：跨度转换、drop-cap 合并和 bare-span 解包的 canonical local-walk/import 边界已锁定；新增模块 import surface fail-closed contract，Node/JSDOM 三个直接 contract 各 `45/45`，release-drill `6/6`，提交 `d7fe863`。本 Story 子批不关闭 Story C/D，既定正则近似匹配与稳定 step 命名保留，未修改 golden。
 
+2026-09-27 normalize URL contract closeout：URL/base/fragment/srcset/poster 解析的 stage-native 输入边界、显式遍历与 invalid-base fallback 已锁定；Node/JSDOM URL+pipeline `26/26`，release-drill `6/6`，提交 `1901cdb`。本 Story 子批不关闭 Story C/D，未修改 golden。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
