@@ -25,7 +25,9 @@
  * - normalize: owned by the canonical normalize stage module
  *   (src/stages/normalize/canonical-stage.ts) since the RFC-6201 Store C
  *   first narrow batch; this factory no longer wires it.
- * - export: sanitize, serialize, and emit a canonical stage payload.
+ * - export: owned by the canonical export stage module
+ *   (src/stages/export/canonical-stage.ts) since the RFC-6201 Store C
+ *   next narrow batch; this factory no longer wires it.
  */
 
 import type { CanonicalStageExport } from '../application/contracts/canonical-extraction';
@@ -36,23 +38,11 @@ import type {
 } from './canonical-input';
 import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import type { ProcessingContext } from '../core/input/create-context';
-import {
-	createExportedOutput,
-	createFilteredContent,
-	createLocatedContent,
-	createRecoveredContent,
-	type ExportedOutput,
-	type FilteredContent,
-	type LocatedContent,
-	type RecoveredContent,
-	type StageSourceReference
-} from '../core/pipeline/contracts';
+import { createFilteredContent, createLocatedContent, createRecoveredContent, type FilteredContent, type LocatedContent, type RecoveredContent, type StageSourceReference } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
 import { locateMainContentElement } from './find/locate-content';
-import { runExportStagePipeline } from './export/stage';
 import { runRecoverPipeline } from './recover/pipeline';
 import { runFilterPipeline } from './filter/pipeline';
-import { buildCanonicalFallback } from './canonical-fallback';
 
 
 /**
@@ -127,11 +117,11 @@ export interface StageHost {
  * (the step's mutations do not run and the content passes through untouched)
  * so the port contract stays total.
  */
-/** The four stage adapters this factory still wires (normalize moved out). */
+/** The stage adapters this factory still wires (normalize and export moved out). */
 export interface StagePortsResult
 	extends Omit<
 		OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>,
-		'normalize'
+		'normalize' | 'export'
 	> {}
 
 export function createStagePorts(
@@ -245,71 +235,10 @@ export function createStagePorts(
 			createFilteredContent({ root: previous.payload.root, removedCount: 0 }, previous)
 	};
 
-	const exporter: StagePortsResult['export'] = {
-		run: (previous) => {
-			const mainContent = previous.payload.root;
-			if (!mainContent) {
-				// Nothing was located: emit the canonical fallback payload.
-				return createExportedOutput(
-					{
-						format: 'canonical-stage',
-						value: buildCanonicalFallback({
-							doc: host.doc,
-							effectiveUrl: host.options.url,
-							metadata: input.metadata,
-							startTime: input.startTime,
-							extractorStage: input.extractorStage,
-						}),
-					},
-					previous
-				);
-			}
-
-			// RFC-6201 Story C: the canonical export payload assembly
-			// (sanitize, word count, parse-time observability, debug-gated
-			// removals/diagnostics projection, profile attachment, and the
-			// extractor-stage metadata merge) is owned by the export-stage
-			// module src/stages/export/stage.ts; this adapter only wires the
-			// canonical stage input/output and keeps the null-root fallback.
-			return createExportedOutput(
-				{
-					format: 'canonical-stage',
-					value: runExportStagePipeline(mainContent as HTMLElement, {
-						metadata: input.metadata,
-						startTime: input.startTime,
-						removalSink: input.removalSink,
-						profile: host.options.profile ? input.profile : undefined,
-						extractorStage: input.extractorStage,
-						host: {
-							doc: host.doc,
-							debug: host.debug,
-							profile: host.options.profile
-						}
-					})
-				},
-				previous
-			);
-		},
-		// Skipping export cannot serialize the content element; emit the
-		// sanitized-body fallback result instead. (Legacy never skips.)
-		skip: (previous) =>
-			createExportedOutput(
-				{
-					format: 'canonical-stage',
-					value: buildCanonicalFallback({
-						doc: host.doc,
-						effectiveUrl: host.options.url,
-						metadata: input.metadata,
-						startTime: input.startTime,
-						extractorStage: input.extractorStage,
-					}),
-				},
-				previous
-			)
-	};
-
 	// RFC-6201 Store C: normalize is wired by the canonical normalize stage
-	// module (src/stages/normalize/canonical-stage.ts) directly in the
-	// production stage-execution helper; this factory no longer owns it.
-	return { find, recover, filter, export: exporter };
+	// module (src/stages/normalize/canonical-stage.ts) and export by the
+	// canonical export stage module (src/stages/export/canonical-stage.ts)
+	// directly in the production stage-execution helper; this factory no
+	// longer owns them.
+	return { find, recover, filter };
 }

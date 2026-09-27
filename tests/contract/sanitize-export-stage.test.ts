@@ -87,15 +87,21 @@ describe('RFC-6201 export-stage sanitize/serialize boundary', () => {
 		expect(source).not.toMatch(/querySelectorAll/);
 	});
 
-	test('fail-closed: the export adapter wires the gate instead of inlining it', () => {
+	test('fail-closed: the canonical export stage wires the gate instead of inlining it', () => {
 		const portsSource = readFileSync(portsPath, 'utf8');
-		// RFC-6201 Story C: the sanitize call itself moved to the export-stage
-		// helper; the port wires the helper instead.
-		expect(portsSource).toContain("from './export/stage'");
-		expect(portsSource).not.toContain("from './export/sanitize-content'");
-		expect(portsSource).not.toContain('sanitizeStageContent');
-		expect(portsSource).not.toContain('stripUnsafeElements');
-		expect(portsSource).not.toMatch(/unsafeContentRoot/);
+		const canonicalStagePath = `${repoRoot}/src/stages/export/canonical-stage.ts`;
+		const canonicalStageSource = readFileSync(canonicalStagePath, 'utf8');
+		// RFC-6201 Store C: the sanitize call lives in the export-stage
+		// helper, wired by the canonical export stage (no longer by the
+		// compat adapter factory in ports.ts).
+		expect(portsSource).not.toContain("from './export/stage'");
+		expect(canonicalStageSource).toContain("from './stage'");
+		for (const source of [portsSource, canonicalStageSource]) {
+			expect(source).not.toContain("from './export/sanitize-content'");
+			expect(source).not.toContain('sanitizeStageContent');
+			expect(source).not.toContain('stripUnsafeElements');
+			expect(source).not.toMatch(/unsafeContentRoot/);
+		}
 	});
 
 	test('fail-closed: the sanitize-content module depends only inward', () => {

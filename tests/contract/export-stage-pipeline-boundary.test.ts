@@ -39,25 +39,40 @@ describe('RFC-6201 Story C — export-stage canonical payload boundary', () => {
 		expect(source).not.toMatch(/orchestrator/);
 	});
 
-	test('fail-closed: ports wires the helper and no longer inlines payload assembly', () => {
-		const source = readFileSync(portsPath, 'utf8');
-		expect(source).toMatch(/import\s*\{\s*runExportStagePipeline\s*\}\s*from\s*'\.\/export\/stage'/);
-		expect(source).toContain('runExportStagePipeline(mainContent as HTMLElement');
-		// The assembly machinery moved out of the port.
-		expect(source).not.toContain('sanitizeStageContent');
-		expect(source).not.toContain('countHtmlWords');
-		expect(source).not.toContain('createDiagnosticAggregator');
-		expect(source).not.toContain('aggregateRemovalSnapshot');
-		expect(source).not.toContain('mergeExtractorStageCanonical');
-		expect(source).not.toContain('getElementSelector');
-		// The port keeps the null-root fallback, envelope, and skip.
-		expect(source).toContain('buildCanonicalFallback');
-		expect(source).toContain('createExportedOutput');
+	test('fail-closed: the canonical export stage wires the helper; ports no longer owns export', () => {
+		const portsSource = readFileSync(portsPath, 'utf8');
+		const canonicalStagePath = `${repoRoot}/src/stages/export/canonical-stage.ts`;
+		const canonicalStageSource = readFileSync(canonicalStagePath, 'utf8');
+		// The compat adapter factory no longer wires the export stage at all.
+		expect(portsSource).not.toMatch(/runExportStagePipeline/);
+		expect(portsSource).not.toMatch(/\.\/export\/stage/);
+		expect(portsSource).not.toContain('buildCanonicalFallback');
+		expect(portsSource).not.toContain('createExportedOutput');
+		expect(portsSource).toContain("'normalize' | 'export'");
+		expect(portsSource).toContain('return { find, recover, filter };');
+		// The canonical export stage module owns the wiring: helper call, the
+		// null-root fallback, envelope, and skip semantics.
+		expect(canonicalStageSource).toMatch(/import\s*\{\s*runExportStagePipeline/);
+		expect(canonicalStageSource).toContain('runExportStagePipeline(mainContent as HTMLElement');
+		expect(canonicalStageSource).toContain('buildCanonicalFallback');
+		expect(canonicalStageSource).toContain('createExportedOutput');
+		// The assembly machinery stays out of both wiring modules.
+		for (const source of [portsSource, canonicalStageSource]) {
+			expect(source).not.toContain('sanitizeStageContent');
+			expect(source).not.toContain('countHtmlWords');
+			expect(source).not.toContain('createDiagnosticAggregator');
+			expect(source).not.toContain('aggregateRemovalSnapshot');
+			expect(source).not.toContain('mergeExtractorStageCanonical');
+			expect(source).not.toContain('getElementSelector');
+		}
 	});
 
-	test('fail-closed: ports keeps the profile gate in the helper wiring', () => {
-		const source = readFileSync(portsPath, 'utf8');
-		expect(source).toContain('profile: host.options.profile ? input.profile : undefined');
+	test('fail-closed: the production execution helper keeps the profile gate in the export wiring', () => {
+		const executionSource = readFileSync(
+			`${repoRoot}/src/application/canonical-stage-execution.ts`,
+			'utf8'
+		);
+		expect(executionSource).toContain('profile: host.options.profile ? input.profile : undefined');
 	});
 
 	test('behavior: helper assembles the canonical payload with locked field order and gates', () => {
