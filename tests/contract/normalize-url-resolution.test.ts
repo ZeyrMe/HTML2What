@@ -15,9 +15,9 @@ const urlsPath = `${repoRoot}/src/stages/normalize/urls.ts`;
 /**
  * RFC-6201 normalize URL resolution family contract.
  *
- * `resolveRelativeUrls` moved verbatim from ExtractionSession into
- * src/stages/normalize/urls.ts as an explicitly injected function
- * `(element, doc, effectiveUrl)`. These tests lock the fail-closed contract:
+ * `resolveRelativeUrls` in src/stages/normalize/urls.ts is an explicitly
+ * injected function `(element, doc, effectiveUrl)`. These tests lock the
+ * fail-closed contract:
  * base href handling, href/src/poster/srcset rewrites (including comma URLs
  * in srcset), fragment-only hrefs staying relative, escaped quoted URLs,
  * invalid-URL fallback, no-URL no-op, and the stage wiring owning the call
@@ -25,7 +25,7 @@ const urlsPath = `${repoRoot}/src/stages/normalize/urls.ts`;
  *
  * The rewrite set and the `<base href>` lookup are collected by a
  * stage-owned explicit element traversal (root-scoped for the subtree,
- * document-wide pre-order walk for `base`), not root-wide selector scans.
+ * document-wide pre-order walk for `base`), never selector scans.
  */
 
 // Compile-time lock: StageHost no longer carries a resolveRelativeUrls capability.
@@ -127,8 +127,8 @@ describe('RFC-6201 normalize URL resolution family', () => {
 			'<!doctype html><html><body><div href="rel.html" src="rel.png" poster="p.jpg"></div></body></html>',
 			'https://example.com/page'
 		);
-		// The root div carries url-bearing attributes itself; matching the
-		// historical descendant-only querySelectorAll scans, they stay intact.
+		// The root div carries url-bearing attributes itself; only descendants
+		// are rewritten, so they stay intact.
 		const root = doc.querySelector('div')!;
 		resolveRelativeUrls(root, doc, 'https://example.com/page');
 		expect(root.getAttribute('href')).toBe('rel.html');
@@ -150,6 +150,27 @@ describe('RFC-6201 normalize URL resolution family', () => {
 		);
 		expect(el.querySelector('video')!.getAttribute('poster')).toBe('https://example.com/v.jpg');
 		expect(el.querySelector('source')!.getAttribute('src')).toBe('https://example.com/so.mp4');
+	});
+
+	test('invalid <base href> falls back to the effective URL', () => {
+		const doc = parseDocument(
+			'<!doctype html><html><head><base href="http://[invalid"></head>' +
+				'<body><a href="x.html">x</a></body></html>',
+			'https://example.com/page'
+		);
+		resolveRelativeUrls(doc.body, doc, 'https://example.com/page');
+		expect(doc.querySelector('a')!.getAttribute('href')).toBe('https://example.com/x.html');
+	});
+
+	test('absolute URLs and empty attributes are left unchanged', () => {
+		const el = body(
+			'<a href="https://other.example.org/a">a</a><img src="" srcset=""><a href="">e</a>'
+		);
+		resolveRelativeUrls(el, el.ownerDocument!, 'https://example.com/page');
+		expect(el.querySelectorAll('a')[0]!.getAttribute('href')).toBe('https://other.example.org/a');
+		expect(el.querySelector('img')!.getAttribute('src')).toBe('');
+		expect(el.querySelector('img')!.getAttribute('srcset')).toBe('');
+		expect(el.querySelectorAll('a')[1]!.getAttribute('href')).toBe('');
 	});
 
 	test('base href lookup is an explicit document walk: base outside the subtree still applies', () => {

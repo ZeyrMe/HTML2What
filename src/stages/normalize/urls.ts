@@ -2,9 +2,7 @@
  * RFC-6201 Story C — normalize-stage URL resolution family.
  *
  * Resolves relative `href`, `src`, `srcset`, and `poster` URLs to absolute
- * URLs inside a DOM element, migrated verbatim from the historical
- * `ExtractionSession.resolveRelativeUrls` step into an explicit
- * injected function. Behavior is fail-closed:
+ * URLs inside a DOM element via an explicitly injected function. Behavior is fail-closed:
  *
  * - No effective URL → no-op (nothing is rewritten).
  * - Document `<base href>` (resolved against the effective URL) is the
@@ -21,24 +19,20 @@
  *
  * Module constraints:
  * - The rewrite set is collected by a stage-owned, root-scoped explicit
- *   element traversal (document order over the injected element's subtree),
- *   replacing the historical root-wide attribute selector scans
- *   (`[href]`, `[src]`, `[srcset]`, `[poster]`). No selector engines, no
- *   session/orchestrator imports.
+ *   element traversal (document order over the injected element's subtree,
+ *   descendants only). No selector engines, no session/orchestrator imports.
  * - The `<base href>` lookup remains document-wide (it lives in `<head>`,
- *   outside the injected subtree) but is also collected by an explicit
- *   pre-order element walk instead of a `base[href]` selector lookup.
+ *   outside the injected subtree) and is also collected by an explicit
+ *   pre-order element walk.
  */
 
 /**
  * Resolve relative URLs to absolute within a DOM element.
  *
- * @param element Root element whose subtree is rewritten in place. Like the
- *   historical descendant-only attribute selector scans, the root element
- *   itself is not examined — only its descendants.
+ * @param element Root element whose subtree is rewritten in place. Only the
+ *   root's descendants are examined; the root element itself is not.
  * @param doc Document used to look up `<base href>` (document-wide, since the
- *   base lives in `<head>` outside the subtree, matching the historical
- *   behavior).
+ *   base lives in `<head>` outside the subtree).
  * @param effectiveUrl Effective page URL (`options.url || doc.URL`). When
  *   empty the call is a no-op.
  */
@@ -48,8 +42,7 @@ export function resolveRelativeUrls(element: Element, doc: Document, effectiveUr
 
 	// Respect <base href> for relative URL resolution, matching browser
 	// behavior. Collected by an explicit pre-order walk of the document tree
-	// (first `base` carrying an `href` attribute in document order), replacing
-	// the historical `base[href]` selector lookup on the document.
+	// (first `base` carrying an `href` attribute in document order).
 	let baseUrl = docUrl;
 	const baseEl = findFirstBaseElement(doc);
 	if (baseEl) {
@@ -109,10 +102,8 @@ export function resolveRelativeUrls(element: Element, doc: Document, effectiveUr
 	};
 
 	const processElement = (el: Element): void => {
-		// Per-element rewrite order matches the historical family order
-		// (all hrefs, then srcs, then srcsets, then posters); since `resolve`
-		// is pure and each attribute is independent, the results are
-		// identical.
+		// Each attribute is independent and `resolve` is pure, so per-element
+		// rewrite order (href, src, srcset, poster) does not affect results.
 		const href = el.getAttribute('href');
 		if (href) el.setAttribute('href', resolve(href));
 		const src = el.getAttribute('src');
@@ -124,9 +115,7 @@ export function resolveRelativeUrls(element: Element, doc: Document, effectiveUr
 	};
 
 	// Root-scoped explicit traversal over the injected element's own subtree
-	// (the root element itself is not examined, matching the historical
-	// descendant-only attribute selector scans). Replaces the previous
-	// root-wide selector scans for href/src/srcset/poster.
+	// (descendants only; the root element itself is not examined).
 	const walk = (node: Element): void => {
 		for (const child of Array.from(node.children)) {
 			processElement(child);
@@ -137,9 +126,8 @@ export function resolveRelativeUrls(element: Element, doc: Document, effectiveUr
 }
 
 /**
- * First `base` element carrying an `href` attribute in document order, or
- * null. Explicit pre-order walk replacing the historical `base[href]`
- * selector lookup on the document.
+ * First `base` element carrying an `href` attribute in document order
+ * (explicit pre-order document walk); null if none.
  */
 function findFirstBaseElement(doc: Document): Element | null {
 	const root = doc.documentElement;
