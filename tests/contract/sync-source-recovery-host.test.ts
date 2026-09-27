@@ -279,7 +279,7 @@ describe('RFC-6201 Story B — sync source routing application helper', () => {
 		const url = 'https://example.test/no-extractor';
 		const session = new ExtractionSession(
 			parseDocument('<article><h1>T</h1><p>Body text here.</p></article>', url),
-			{ url, useAsync: false }
+			{ url, disableAsyncSources: true }
 		);
 		session.begin();
 		const result = session.runAttemptCanonical();

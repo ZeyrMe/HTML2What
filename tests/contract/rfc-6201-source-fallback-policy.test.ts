@@ -11,7 +11,8 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
 	resolveSourceFallbackPolicy,
@@ -29,18 +30,18 @@ const useCaseSource = readFileSync(
 	'utf8',
 );
 
-describe('RFC-6201 SourceFallbackPolicy: legacy switch redefinition', () => {
+describe('RFC-6201 SourceFallbackPolicy: canonical switch resolution', () => {
 	test('unset (undefined) keeps async sources enabled', () => {
 		const policy = resolveSourceFallbackPolicy({});
 		expect(policy.asyncSourceMode).toBe('enabled');
 	});
 
-	test('explicit true keeps async sources enabled', () => {
-		expect(resolveSourceFallbackPolicy({ useAsync: true }).asyncSourceMode).toBe('enabled');
+	test('explicit false keeps async sources enabled', () => {
+		expect(resolveSourceFallbackPolicy({ disableAsyncSources: false }).asyncSourceMode).toBe('enabled');
 	});
 
-	test('only an explicit false disables async sources', () => {
-		expect(resolveSourceFallbackPolicy({ useAsync: false }).asyncSourceMode).toBe('disabled');
+	test('only an explicit true disables async sources', () => {
+		expect(resolveSourceFallbackPolicy({ disableAsyncSources: true }).asyncSourceMode).toBe('disabled');
 	});
 
 	test('resolved policy is frozen with the historical zero-word threshold', () => {
@@ -52,7 +53,7 @@ describe('RFC-6201 SourceFallbackPolicy: legacy switch redefinition', () => {
 
 describe('RFC-6201 SourceFallbackPolicy: trigger matrix', () => {
 	const enabled = resolveSourceFallbackPolicy({});
-	const disabled = resolveSourceFallbackPolicy({ useAsync: false });
+	const disabled = resolveSourceFallbackPolicy({ disableAsyncSources: true });
 
 	test('preferred async source runs exactly when the policy is enabled', () => {
 		expect(shouldRunPreferredAsyncSource(enabled)).toBe(true);
@@ -67,7 +68,7 @@ describe('RFC-6201 SourceFallbackPolicy: trigger matrix', () => {
 	});
 
 	test('evaluators are stable for the frozen default policy instance', () => {
-		const again: SourceFallbackPolicy = resolveSourceFallbackPolicy({ useAsync: true });
+		const again: SourceFallbackPolicy = resolveSourceFallbackPolicy({ disableAsyncSources: false });
 		expect(shouldRunPreferredAsyncSource(again)).toBe(
 			shouldRunPreferredAsyncSource(enabled),
 		);
@@ -93,5 +94,22 @@ describe('RFC-6201 SourceFallbackPolicy: fail-closed source (no inline gates)', 
 	test('the application use case resolves the policy once instead of reading useAsync gates', () => {
 		expect(useCaseSource).toContain('resolveSourceFallbackPolicy');
 		expect(useCaseSource).not.toContain('session.options.useAsync !== false');
+	});
+
+	test('fail-closed: the legacy useAsync switch is fully retired from src/', () => {
+		// Story C source-contract residual closeout: the legacy `useAsync`
+		// switch no longer exists anywhere in the engine source. The internal
+		// capability survives only as the explicit `disableAsyncSources` knob
+		// consumed by the canonical policy resolution above.
+		const srcRoot = fileURLToPath(new URL('../../src', import.meta.url));
+		const offenders: string[] = [];
+		for (const file of readdirSync(srcRoot, { recursive: true })) {
+			const path = String(file);
+			if (!path.endsWith('.ts')) continue;
+			if (readFileSync(join(srcRoot, path), 'utf8').includes('useAsync')) {
+				offenders.push(path);
+			}
+		}
+		expect(offenders).toEqual([]);
 	});
 });

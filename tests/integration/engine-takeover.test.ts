@@ -41,7 +41,7 @@ describe('RFC-2401 Story B engine takeover', () => {
 	test('canonical extraction applies retry policy on independent attempts', async () => {
 		const extraction = createApplicationExtraction({
 			document: shortDocument(),
-			options: { debug: true, useAsync: false }
+			options: { debug: true, disableAsyncSources: true }
 		});
 
 		const result = await extraction.extractCanonicalAsync();
@@ -72,7 +72,7 @@ describe('RFC-2401 Story B engine takeover', () => {
 		const extraction = createApplicationExtraction({
 			document,
 			url: 'https://request.example/page',
-			options: { url: 'https://options.example/page', useAsync: false },
+			options: { url: 'https://options.example/page', disableAsyncSources: true },
 			signal: controller.signal
 		});
 

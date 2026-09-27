@@ -36,7 +36,7 @@ describe('Performance', () => {
 			const extraction = createApplicationExtraction({
 				document: doc,
 				url,
-				options: { url, useAsync: false, fetch: offlineFetch },
+				options: { url, disableAsyncSources: true, fetch: offlineFetch },
 			});
 			const canonical = await extraction.extractCanonicalAsync();
 			if (canonical.status === 'failure') throw new Error(`canonical extraction failed: ${canonical.message}`);

@@ -64,7 +64,7 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 	test('empty document returns a canonical export directly', () => {
 		const session = new ExtractionSession(parseDocument('<html><body></body></html>', 'https://example.test/empty'), {
 			url: 'https://example.test/empty',
-			useAsync: false,
+			disableAsyncSources: true,
 		});
 		session.begin();
 		// Simulate a broken working document (the guard is defensive after begin()).
@@ -93,7 +93,7 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 		);
 		const session = new ExtractionSession(
 			parseDocument('<html><body><p>fallback body</p></body></html>', 'https://example.test/error'),
-			{ url: 'https://example.test/error', useAsync: false },
+			{ url: 'https://example.test/error', disableAsyncSources: true },
 		);
 		session.begin();
 		const result = session.runAttemptCanonical();
@@ -114,7 +114,7 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 		const extraction = createApplicationExtraction({
 			document: parseDocument('<html><body><p>legacy body</p></body></html>', 'https://example.test/legacy-error'),
 			url: 'https://example.test/legacy-error',
-			options: { useAsync: false },
+			options: { disableAsyncSources: true },
 		});
 		const result = await extraction.extractCanonicalAsync();
 

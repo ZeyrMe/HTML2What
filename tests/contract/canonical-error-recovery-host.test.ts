@@ -219,7 +219,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		);
 		const session = new ExtractionSession(
 			parseDocument('<html><body><p>fallback body</p></body></html>', HOST_URL),
-			{ url: HOST_URL, useAsync: false }
+			{ url: HOST_URL, disableAsyncSources: true }
 		);
 		session.begin();
 		const result = session.runAttemptCanonical();

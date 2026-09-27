@@ -76,7 +76,7 @@ describe('RFC-6201 canonical stage input metadata', () => {
 			</body></html>`;
 		const session = new ExtractionSession(parseDocument(html, 'https://example.test/cover'), {
 			url: 'https://example.test/cover',
-			useAsync: false,
+			disableAsyncSources: true,
 		});
 		session.begin();
 		const canonical = session.runAttemptCanonical();
@@ -89,7 +89,7 @@ describe('RFC-6201 canonical stage input metadata', () => {
 	test('five-stage behavior is unchanged: metadata and fallback still work', () => {
 		const session = new ExtractionSession(
 			parseDocument('<html><body><p>Just a body without main content markers.</p></body></html>', 'https://example.test/fallback'),
-			{ url: 'https://example.test/fallback', useAsync: false },
+			{ url: 'https://example.test/fallback', disableAsyncSources: true },
 		);
 		session.begin();
 		const result = session.runAttemptCanonical();

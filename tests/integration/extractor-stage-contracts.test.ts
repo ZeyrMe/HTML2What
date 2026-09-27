@@ -242,7 +242,7 @@ describe('RFC-2201 Story C extractor integration', () => {
 		const extraction = createApplicationExtraction({
 			document,
 			url: URL_,
-			options: { url: URL_, useAsync: false },
+			options: { url: URL_, disableAsyncSources: true },
 		});
 		const result = await extraction.extractCanonicalAsync();
 
@@ -268,7 +268,7 @@ describe('RFC-2201 Story C extractor integration', () => {
 		const extraction = createApplicationExtraction({
 			document,
 			url: URL_,
-			options: { url: URL_, useAsync: false },
+			options: { url: URL_, disableAsyncSources: true },
 		});
 		const result = await extraction.extractCanonicalAsync();
 
@@ -295,7 +295,7 @@ describe('RFC-2201 Story C extractor integration', () => {
 		const extraction = createApplicationExtraction({
 			document,
 			url: URL_,
-			options: { url: URL_, useAsync: false },
+			options: { url: URL_, disableAsyncSources: true },
 		});
 		const result = await extraction.extractCanonicalAsync();
 
@@ -320,7 +320,7 @@ describe('RFC-2201 Story C extractor integration', () => {
 		const extraction = createApplicationExtraction({
 			document,
 			url: URL_,
-			options: { url: URL_, useAsync: false },
+			options: { url: URL_, disableAsyncSources: true },
 		});
 		const result = await extraction.extractCanonicalAsync();
 

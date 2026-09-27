@@ -80,7 +80,7 @@ describe('RFC-6201 canonical synchronous attempt', () => {
 	test('normal orchestrator output bypasses legacy response assembly', () => {
 		const session = new ExtractionSession(
 			parseDocument('<article><h1>Title</h1><p>Body text.</p></article>', 'https://example.test/sync'),
-			{ url: 'https://example.test/sync', useAsync: false },
+			{ url: 'https://example.test/sync', disableAsyncSources: true },
 		);
 		session.begin();
 		const result = session.runAttemptCanonical();
@@ -97,7 +97,7 @@ describe('RFC-6201 canonical synchronous attempt', () => {
 		);
 		const session = new ExtractionSession(
 			parseDocument('<html><body><p>source body</p></body></html>', 'https://example.test/extractor'),
-			{ url: 'https://example.test/extractor', useAsync: false },
+			{ url: 'https://example.test/extractor', disableAsyncSources: true },
 		);
 		session.begin();
 		const result = session.runAttemptCanonical();

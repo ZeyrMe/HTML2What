@@ -151,7 +151,8 @@ function createCanonicalAttemptPolicyHost(
  * Host port for the canonical async extraction orchestrator (RFC-6201 Story
  * B/D): the explicit, minimal surface the helper may touch — the resolved
  * DOM-free source fallback policy (the RFC-6201 §2.1 redefinition of the
- * legacy `useAsync` switch), both async source-extraction runners, and the
+ * retired legacy async switch via the internal `disableAsyncSources`
+ * capability knob), both async source-extraction runners, and the
  * synchronous canonical attempt chain. The use-case boundary keeps only the
  * fail-closed stage-payload guard and the abort failure mapping.
  */
@@ -161,7 +162,7 @@ function createCanonicalAsyncExtractionHost(
 ): CanonicalAsyncExtractionHost {
 	return {
 		getSourceFallbackPolicy: () => resolveSourceFallbackPolicy({
-			useAsync: session.options.useAsync
+			disableAsyncSources: session.options.disableAsyncSources
 		}),
 		tryPreferredAsyncExtraction: () =>
 			tryAsyncSourceExtraction(

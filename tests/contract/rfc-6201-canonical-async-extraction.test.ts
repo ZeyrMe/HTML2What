@@ -61,7 +61,7 @@ function createScriptedHost(config: {
 		calls,
 		getSourceFallbackPolicy: () => {
 			calls.push(`policy:${config.prefersAsync ? 'enabled' : 'disabled'}`);
-			return resolveSourceFallbackPolicy({ useAsync: config.prefersAsync });
+			return resolveSourceFallbackPolicy({ disableAsyncSources: !config.prefersAsync });
 		},
 		tryPreferredAsyncExtraction: async () => {
 			calls.push('preferred');

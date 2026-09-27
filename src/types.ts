@@ -80,11 +80,17 @@ export interface ExtractionOptions {
 	removeImages?: boolean;
 
 	/**
-	 * Allow async extractors to fetch content from third-party APIs
-	 * when no content can be extracted from the local HTML.
-	 * Defaults to true
+	 * Internal-only runner capability knob (RFC-6201 source contract
+	 * residual closeout): when `true`, the async source-extraction path
+	 * (preferred async extractor and zero-word async fallback) is disabled
+	 * for the request. This is NOT a public read option — the public and
+	 * hard-fork entries reject the retired legacy async switch fail-closed —
+	 * and it is consumed exclusively by `resolveSourceFallbackPolicy`
+	 * (src/sources/fallback-policy.ts) as the canonical source policy input.
+	 * Retained for internal hosts/tests that must run fully offline.
+	 * Defaults to false
 	 */
-	useAsync?: boolean;
+	disableAsyncSources?: boolean;
 
 	/**
 	 * Toggle hidden element removal

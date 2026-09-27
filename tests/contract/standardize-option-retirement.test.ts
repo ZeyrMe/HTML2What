@@ -76,7 +76,7 @@ describe('RFC-6201 — standardize option gate retirement', () => {
 			<p>Body with a footnote reference.<sup><a href="#fn1" id="ref1">1</a></sup></p>
 			<section class="footnotes"><ol><li id="fn1"><p>First footnote.</p></li></ol></section>
 			</article></body></html>`;
-		const options: ExtractionOptions = { url: 'https://example.test/fn', useAsync: false };
+		const options: ExtractionOptions = { url: 'https://example.test/fn', disableAsyncSources: true };
 		const session = new ExtractionSession(parseDocument(html, 'https://example.test/fn'), options);
 		session.begin();
 		const canonical = session.runAttemptCanonical();
