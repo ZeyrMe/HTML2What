@@ -1,5 +1,5 @@
 /**
- * RFC-4405 Story C — callout evidence contracts.
+ * RFC-6201 — canonical callout evidence contracts.
  *
  * Pure types and closed vocabularies for the callout evidence reader
  * (`evidence-reader.ts`). The reader turns one structural `DomElement`
@@ -92,7 +92,7 @@ export type CalloutSource =
  * - `'default'`: the derived default title (capitalized kind).
  *
  * Priority order is `element` → `data-attr` → `default`; the Obsidian
- * title element wins over `data-callout-title` (Story C decision).
+ * title element wins over `data-callout-title` (canonical priority).
  */
 export type CalloutTitleSource = 'element' | 'data-attr' | 'default';
 

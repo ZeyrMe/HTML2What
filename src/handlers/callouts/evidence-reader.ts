@@ -1,11 +1,10 @@
 /**
- * RFC-4405 Story C — callout evidence reader.
+ * RFC-6201 — canonical callout evidence reader.
  *
  * Read-only classification of one `DomElement` (RFC-4201 ABI port) into a
  * {@link CalloutEvidence} candidate: GitHub markdown alerts, Bootstrap
  * alerts, Obsidian publish callouts, Hugo/Docsy admonitions and callout
- * asides. Mirrors the classification the legacy callout pass
- * performed, plus the Story C additions:
+ * asides. The canonical classification contract:
  *
  * - kind mapping through the closed {@link CALLOUT_KIND_SET}; unknown page
  *   types are reported with `kindDegraded` (the handler degrades them to
@@ -39,7 +38,7 @@ const MAX_TYPE_LENGTH = 64;
 /** Bound on any page-derived title string kept in evidence. */
 const MAX_TITLE_LENGTH = 256;
 
-/** Hugo/Docsy admonition type classes (closed set, legacy parity). */
+/** Hugo/Docsy admonition type classes (closed set). */
 const ADMONITION_TYPE_CLASSES: ReadonlySet<string> = new Set([
 	'info', 'warning', 'note', 'tip', 'danger', 'caution', 'important',
 	'abstract', 'success', 'question', 'failure', 'bug', 'example', 'quote',
@@ -79,7 +78,7 @@ function capitalize(value: string): string {
 }
 
 /**
- * Explicit-title priority (Story C decision), shared by every source
+ * Explicit-title priority (canonical contract), shared by every source
  * shape: title element → `data-callout-title` attribute → default.
  * A present, non-blank title element always wins over the attribute.
  */
@@ -249,7 +248,7 @@ function admonitionShape(element: DomElement): SourceShape {
 function obsidianShape(element: DomElement): SourceShape {
 	const rawType = bounded(element.attributes['data-callout'] ?? '', MAX_TYPE_LENGTH);
 	// Explicit-title priority: the Obsidian title element wins over the
-	// `data-callout-title` attribute (Story C decision); evidence only —
+	// `data-callout-title` attribute (canonical priority); evidence only —
 	// the handler never rewrites an Obsidian title in place.
 	const titleElement = findDescendant(
 		element,
@@ -324,8 +323,8 @@ export function readCalloutEvidence(node: DomNode): CalloutEvidenceResult {
 		node.tagName === 'aside' &&
 		firstClassMatching(node, token => token.startsWith('callout')) !== undefined;
 
-	// Legacy parity: an admonition that already carries `data-callout`
-	// (a previous conversion of this or the legacy pass) is skipped.
+	// An admonition that already carries `data-callout` (the standardized
+	// shape, e.g. a previous conversion by this handler) is skipped.
 	if (
 		node.attributes['data-callout'] !== undefined &&
 		!isGithubAlert &&

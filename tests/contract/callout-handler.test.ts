@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import * as publicEntry from '../../src/node';
+import * as publicFullEntry from '../../src/browser';
 import type {
 	DomAdapter,
 	DomElement,
@@ -134,7 +137,7 @@ function titleOf(callout: MutableElement): string {
 	return title.textContent;
 }
 
-describe(`RFC-4405 Story C callout recover handler (${process.env.DOM === 'jsdom' ? 'jsdom' : 'linkedom'})`, () => {
+describe(`RFC-6201 canonical callout recover handler (${process.env.DOM === 'jsdom' ? 'jsdom' : 'linkedom'})`, () => {
 	test.each([
 		['github', '<div class="markdown-alert markdown-alert-warning"><p class="markdown-alert-title">Heads up</p><p>Body</p></div>', 'warning', 'Heads up'],
 		['bootstrap', '<div class="alert alert-danger"><h4 class="alert-heading">Stop</h4><p>Body</p></div>', 'danger', 'Stop'],
@@ -208,5 +211,32 @@ describe(`RFC-4405 Story C callout recover handler (${process.env.DOM === 'jsdom
 		const result = calloutRecoverHandler.run(candidate, context());
 		expect(result).toMatchObject({ status: 'failed', changed: false, diagnostics: [{ code: 'PIPELINE_RECOVER_FAILED' }] });
 		expect(JSON.stringify(candidate, (key, value: unknown) => key === 'parent' ? undefined : value)).toBe(before);
+	});
+
+	// ---------------------------------------------------------------------
+	// Import/host/public boundary (fail-closed)
+	// -------------------------------------------------------------------
+
+	test('the reader, contracts and handler stay free of host globals and DOM-library imports in source (import boundary)', () => {
+		const root = new URL('../../src/handlers/callouts/', import.meta.url);
+		for (const modulePath of ['evidence-contracts.ts', 'evidence-reader.ts', 'recover-handler.ts']) {
+			const source = readFileSync(new URL(modulePath, root), 'utf8')
+				// Scan code only; prose comments may mention host globals.
+				.replace(/\/\*[\s\S]*?\*\//g, '')
+				.replace(/^\s*\/\/.*$/gm, '');
+			expect(source, modulePath).not.toMatch(/\bwindow\b/);
+			expect(source, modulePath).not.toMatch(/\bdocument\s*\./);
+			expect(source, modulePath).not.toMatch(/\blocation\s*\./);
+			expect(source, modulePath).not.toMatch(/\bglobalThis\b/);
+			expect(source, modulePath).not.toMatch(/from\s+'(jsdom|linkedom)/);
+		}
+	});
+
+	test('the callout handler surface is not re-exported by the runtime public API', () => {
+		for (const entry of [publicEntry, publicFullEntry]) {
+			for (const key of Object.keys(entry)) {
+				expect(key.toLowerCase()).not.toContain('callout');
+			}
+		}
 	});
 });

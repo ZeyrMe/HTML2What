@@ -1,13 +1,13 @@
 /**
- * RFC-4405 Story C — unified callout recover handler.
+ * RFC-6201 — unified callout recover handler.
  *
  * One `recover`-stage handler for the callout family (GitHub markdown
  * alerts, Bootstrap alerts, Obsidian publish callouts, Hugo/Docsy
- * admonitions, callout asides). It reuses the Story C evidence reader for
+ * admonitions, callout asides). It reuses the canonical evidence reader for
  * candidate detection, maps the page type/title/content onto the closed
  * callout kind vocabulary and rebuilds the standardized
  * `<div class="callout" data-callout="…">` shape the markdown exporter
- * consumes — byte-compatible with the retired legacy callout pass output.
+ * consumes.
  *
  * Scope guards (mirroring the math/code/media/footnotes family handlers):
  * - Closed kind mapping: unknown page types degrade to `note` with a
@@ -27,7 +27,7 @@
  *   `context.adapter`; no concrete linkedom/JSDOM types, no host globals,
  *   no exporter or Profile surface.
  * - Idempotent: converted elements no longer match any source shape
- *   (structural idempotency, same as the legacy pass); a repeated walk
+ *   (structural idempotency); a repeated walk
  *   reports zero changes.
  * - Fail-closed: reader failures and thrown errors return
  *   `status: 'failed'` + `PIPELINE_RECOVER_FAILED` and keep the original
@@ -239,7 +239,7 @@ export const calloutRecoverHandler: HandlerDefinition = {
 
 				const contentSource = evidence.contentElement ?? node;
 				// Detach the explicit title element first so it never leaks
-				// into the transferred content (legacy parity).
+				// into the transferred content.
 				const titleElement = evidence.titleElement;
 				if (titleElement !== undefined && titleElement.parent !== null) {
 					adapter.removeChild(titleElement.parent, titleElement);
