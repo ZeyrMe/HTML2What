@@ -148,7 +148,7 @@ describe('RFC-6201 Story B — async source recovery application helper', () => 
 		const extract = read('src/application/extract.ts');
 		expect(extract).toContain("from './async-source-recovery'");
 		expect(extract).toContain('tryAsyncSourceExtraction(');
-		expect(extract).toContain('createAsyncSourceRecoveryHost(session)');
+		expect(extract).toContain('createAsyncSourceRecoveryHost(runtime)');
 
 		// The helper is not part of the public API surface.
 		for (const entry of ['src/node.ts', 'src/browser.ts', 'src/api/index.ts', 'src/api/read.ts', 'src/api/contracts.ts']) {

@@ -149,6 +149,9 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 			'utf8',
 		);
 		expect(extractSource).not.toContain('projectCanonicalStageToLegacy');
-		expect(extractSource).toMatch(/session\.runAttemptCanonical\(/);
+		// RFC-7201 Story B: the boundary executes attempts over the explicit
+		// runtime record; the session facade is no longer on the production path.
+		expect(extractSource).not.toContain("from './extraction-session'");
+		expect(extractSource).toMatch(/runCanonicalAttemptOnRuntime\(runtime/);
 	});
 });

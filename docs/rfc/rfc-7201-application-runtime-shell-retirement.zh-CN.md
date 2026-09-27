@@ -81,5 +81,5 @@ api -> application(extract + runtime + preparation + host) -> core/stages/source
 | # | 问题 | 关闭 Story |
 | --- | --- | --- |
 | Q1 | runtime record 的精确字段集与 lazy 语义等价性证明方式 | Story A（已关闭：字段封闭集与 cache 初值由 contract 锁定） |
-| Q2 | host 工厂参数形态（runtime 是否与 attempt document 分开传）及 `normalizeExplicitUrl` 归属 | Story A（preparation 已关闭）/ Story B（host） |
+| Q2 | host 工厂参数形态（runtime 是否与 attempt document 分开传）及 `normalizeExplicitUrl` 归属 | Story A/B（已关闭：preparation 与四类 host 均显式接收 runtime） |
 | Q3 | 现有测试中哪些断言绑定 session 内部形态、需要改写为 contract 断言，删除范围最终清单 | Story C |

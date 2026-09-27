@@ -30,7 +30,7 @@
 - 不在 runtime record 上添加方法或继承；
 - 不引入模块级可变状态。
 
-## Story B：迁移 fallback/async/policy/attempt host（`planned`）
+## Story B：迁移 fallback/async/policy/attempt host（`implemented`）
 
 **代码落点**
 
@@ -42,6 +42,13 @@
 - schema fallback document contract、async extractor、attempt policy 现有回归全部保持；
 - 新增 host contract 测试：lazy cache 命中/失效顺序（重复 schema.org 提取只发生一次）、`AttemptPolicy` 重试事实矩阵不变；
 - Node/JSDOM 全量、golden 零 diff。
+
+**验收记录（2026-09-27）**
+
+- runtime host wiring 与 schema/async/sync/canonical recovery contract：49/49 通过；
+- `npm run typecheck`、`lint:boundaries`、`lint:module-boundaries`、`lint:innerhtml`、`git diff --check`：通过；
+- 生产 `extract.ts` 不再导入 `ExtractionSession`，runtime 是唯一 cache 宿主；未修改 golden、公共 API 或 stage 算法；
+- 全量测试剩余 2 个 `release-drill` stale-dist 环境失败，已在基线 `6d001cd` 复现，留待 Story C 的 release 验收清理。
 
 **禁止事项**
 

@@ -62,7 +62,10 @@ describe('RFC-6201 canonical synchronous attempt', () => {
 			'utf8',
 		);
 		expect(source).not.toMatch(/session\.runAttempt\(/);
-		expect(source).toMatch(/session\.runAttemptCanonical\(/);
+		// RFC-7201 Story B: the production path executes attempts over the
+		// explicit runtime record, not the session facade.
+		expect(source).not.toContain("from './extraction-session'");
+		expect(source).toMatch(/runCanonicalAttemptOnRuntime\(runtime/);
 		expect(sessionSource).not.toContain('buildSourceExtractorCanonical');
 		// RFC-6201 Story B: the sync extractor routing now lives in the pure
 		// canonical attempt helper; the session only delegates to that owner.

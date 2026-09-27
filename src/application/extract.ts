@@ -8,20 +8,23 @@
  *
  * 1. consumes an `ExtractionRequest` (RFC-2401 Story A contract);
  * 2. performs preparation (RFC-2103) and the context/ownership clone
- *    (RFC-2101/2102) through the extraction session;
+ *    (RFC-2101/2102) through the explicit extraction runtime record
+ *    (RFC-7201: `src/application/runtime.ts` — the production path no
+ *    longer hosts state on `ExtractionSession`, which remains only for
+ *    the Story C closeout);
  * 3. evaluates the frozen retry fact matrix as `AttemptPolicy` rules
  *    (`src/core/pipeline/attempt-policy.ts`) — no retry or fallback decision
- *    lives in the facade or in stage functions;
+ *    lives in the boundary or in stage functions;
  * 4. invokes the unique orchestrator once per attempt, each on an independent
  *    working clone, via the canonical stage ports composed by the stage-execution helper;
  * 5. emits the canonical extraction result.
  *
- * Dependency direction (RFC-2401): facade -> this module -> core orchestrator
+ * Dependency direction (RFC-2401): entries -> this module -> core orchestrator
  * -> stage ports. This module never imports the facade, and the facade never
  * imports stage/handler/extractor/markdown implementations.
  */
 
-import type { ExtractionOptions } from '../types';
+import type { ExtractionOptions, MetaTagItem } from '../types';
 import {
 	runAsyncExtractor,
 	runPreferredAsyncExtractor
@@ -47,7 +50,6 @@ import {
 	applySchemaOrgFallback,
 	type SchemaOrgFallbackHost
 } from './schema-org-fallback';
-import { ExtractionSession } from './extraction-session';
 import {
 	runCanonicalAttemptPolicy,
 	type CanonicalAttempt,
@@ -61,6 +63,21 @@ import {
 	runCanonicalAsyncExtraction,
 	type CanonicalAsyncExtractionHost
 } from './canonical-async-extraction';
+import {
+	executeCanonicalAttempt,
+	type CanonicalAttemptExecutionHost
+} from './canonical-attempt-execution';
+import { buildEmptyDocumentCanonicalExport } from './canonical-attempt-fallbacks';
+import { extractSchemaOrgData } from '../stages/find/schema-org-data';
+import { decodeHTMLEntities } from '../utils/dom';
+import { collectMetaTags } from './meta-tags';
+import { MetadataExtractor } from '../metadata';
+import type { ExtractionMetadataSnapshot } from './canonical-stage-metadata';
+import {
+	createExtractionRuntimeBase,
+	prepareRuntimeDocument,
+	type ExtractionRuntime
+} from './runtime';
 
 /**
  * Public handle returned by `createApplicationExtraction`. The facade holds
@@ -83,96 +100,242 @@ function throwIfAborted(signal: AbortSignal | undefined, boundary: string): void
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Runtime state accessors (RFC-7201 Story B).
+//
+// These plain functions are the verbatim relocation of the historical
+// `ExtractionSession` private state helpers: the debug log and the lazy
+// cross-attempt caches. Bodies are unchanged except that `this._x` reads and
+// writes the explicit runtime record. Exported for contract tests of the
+// cache semantics; not public API.
+// ---------------------------------------------------------------------------
+
+/** Debug log port over the runtime record (historical `session._log`). */
+export function logRuntime(
+	runtime: ExtractionRuntime,
+	...args: unknown[]
+): void {
+	if (runtime.debug) {
+		console.log('html2md:', ...args);
+	}
+}
+
 /**
- * Host port for the schema.org recovery helper (RFC-6201 Story B): the
- * explicit, minimal session view the helper may touch — working document
- * access, one canonical attempt over an explicit sanitized clone, schema
- * HTML sanitization against that clone, and the debug log. The session
- * itself no longer owns the fallback, and its working document is never
- * swapped.
+ * Lazily extract and cache schema.org data. Must be called before
+ * preparation-derived attempts strip script tags from the working document.
+ * Preserves the historical extracted-flag semantics: a cached miss (extracted,
+ * value `undefined`) is distinct from never-extracted.
  */
-function createSchemaOrgFallbackHost(session: ExtractionSession): SchemaOrgFallbackHost {
+export function getRuntimeSchemaOrgData(runtime: ExtractionRuntime): unknown {
+	if (!runtime.schemaOrgExtracted) {
+		runtime.schemaOrgData = extractSchemaOrgData({
+			doc: runtime.doc,
+			decodeHtmlEntities: (text: string): string => decodeHTMLEntities(runtime.doc, text),
+			debug: runtime.debug
+		});
+		runtime.schemaOrgExtracted = true;
+	}
+	return runtime.schemaOrgData;
+}
+
+/**
+ * Cached meta tags across attempts (extraction runs at most once per
+ * runtime).
+ */
+export function getRuntimeMetaTags(runtime: ExtractionRuntime): MetaTagItem[] {
+	runtime.metaTags ??= collectMetaTags(runtime.doc);
+	return runtime.metaTags;
+}
+
+/**
+ * Cached incumbent metadata across attempts (extraction runs at most once
+ * per runtime; consumes the schema.org and meta-tag caches).
+ */
+export function getRuntimeMetadata(
+	runtime: ExtractionRuntime
+): ExtractionMetadataSnapshot {
+	runtime.metadata ??= MetadataExtractor.extract(
+		runtime.doc,
+		getRuntimeSchemaOrgData(runtime),
+		getRuntimeMetaTags(runtime),
+		runtime.options.url || runtime.doc.URL
+	);
+	return runtime.metadata;
+}
+
+/**
+ * Host port for the canonical attempt-execution helper (RFC-7201 Story B):
+ * the explicit, minimal runtime view the helper may touch — live getters
+ * over the runtime state plus the cross-attempt caches. No other runtime
+ * internals are exposed; the helper owns the attempt sequence. An explicit
+ * attempt document is consumed as a closed-over explicit input only —
+ * `runtime.doc` is never reassigned. Exported for contract tests; not
+ * public API.
+ */
+export function createAttemptExecutionHost(
+	runtime: ExtractionRuntime,
+	attemptDocument?: Document
+): CanonicalAttemptExecutionHost {
+	const workingDocument = attemptDocument ?? runtime.doc;
 	return {
-		getWorkingDocument: (): Document => session.doc,
+		getWorkingDocument: () => workingDocument,
+		getSourceDocument: () => runtime.sourceDoc,
+		getContext: () => runtime.context,
+		getBaseOptions: () => runtime.options,
+		isDebug: () => runtime.debug,
+		getEntryCloneMs: () => runtime.entryCloneMs,
+		log: (...args: unknown[]) => logRuntime(runtime, ...args),
+		// Preserves the historical extracted-flag semantics: a cached miss
+		// (extracted, value undefined) is distinct from never-extracted.
+		getCachedSchemaOrgData: () =>
+			runtime.schemaOrgExtracted ? runtime.schemaOrgData : undefined,
+		cacheSchemaOrgData: (data) => {
+			runtime.schemaOrgData = data;
+			runtime.schemaOrgExtracted = true;
+		},
+		getCachedMetaTags: () => runtime.metaTags,
+		cacheMetaTags: (tags) => {
+			runtime.metaTags = tags;
+		},
+		getCachedMetadata: () => runtime.metadata,
+		cacheMetadata: (extracted) => {
+			runtime.metadata = extracted;
+		},
+		getCachedMobileStyles: () => runtime.mobileStyles,
+		cacheMobileStyles: (styles) => {
+			runtime.mobileStyles = styles;
+		},
+		getCachedSmallImages: () => runtime.smallImages,
+		cacheSmallImages: (images) => {
+			runtime.smallImages = images;
+		}
+	};
+}
+
+/**
+ * Run one extraction attempt with the given options override over the
+ * explicit runtime record. One attempt = extractor routing, an independent
+ * working clone, and the five-stage orchestrated pipeline. No retry
+ * decisions are made here. The attempt body is canonical-only: every branch
+ * (empty document, extractor html stage, orchestrated pipeline, error
+ * fallback) builds a `CanonicalStageExport` directly; the boundary below
+ * guards the closed stage contract before assembling the canonical
+ * extraction result. Exported for contract tests; not public API.
+ */
+export function runCanonicalAttemptOnRuntime(
+	runtime: ExtractionRuntime,
+	overrideOptions: Partial<ExtractionOptions> = {},
+	attemptDocument?: Document
+): CanonicalStageExport {
+	const startTime = Date.now();
+	const attemptDoc = attemptDocument ?? runtime.doc;
+	if (!attemptDoc.documentElement) {
+		return buildEmptyDocumentCanonicalExport(Date.now() - startTime);
+	}
+	return executeCanonicalAttempt(
+		createAttemptExecutionHost(runtime, attemptDocument),
+		overrideOptions,
+		startTime
+	);
+}
+
+/**
+ * Host port for the schema.org recovery helper (RFC-6201 Story B, RFC-7201
+ * Story B over the runtime record): the explicit, minimal runtime view the
+ * helper may touch — working document access, one canonical attempt over an
+ * explicit sanitized clone, schema HTML sanitization against that clone, and
+ * the debug log. The runtime itself never swaps its working document.
+ * Exported for contract tests; not public API.
+ */
+export function createSchemaOrgFallbackHost(
+	runtime: ExtractionRuntime
+): SchemaOrgFallbackHost {
+	return {
+		getWorkingDocument: (): Document => runtime.doc,
 		runCanonicalAttempt: (overrideOptions, document) =>
-			session.runAttemptCanonical(overrideOptions, document),
+			runCanonicalAttemptOnRuntime(runtime, overrideOptions, document),
 		sanitizeSchemaHtml: (schemaText: string, document: Document): string =>
-			sanitizeExtractorHtml(document, schemaText, session.options.url, session.debug),
-		log: (...args: unknown[]): void => session._log(...args)
+			sanitizeExtractorHtml(document, schemaText, runtime.options.url, runtime.debug),
+		log: (...args: unknown[]): void => logRuntime(runtime, ...args)
 	};
 }
 
 /**
  * Host port for the async source-extractor recovery helper (RFC-6201 Story
- * B): the explicit, minimal session view the helper may touch — working
- * document, resolved/explicit effective URL, extractor options, schema.org
- * data, the metadata cache, and the debug flag. The session itself no
- * longer owns the async fallback.
+ * B, RFC-7201 Story B over the runtime record): the explicit, minimal
+ * runtime view the helper may touch — working document, resolved/explicit
+ * effective URL, extractor options, schema.org data, the metadata cache,
+ * and the debug flag. Exported for contract tests; not public API.
  */
-function createAsyncSourceRecoveryHost(session: ExtractionSession): AsyncSourceRecoveryHost {
+export function createAsyncSourceRecoveryHost(
+	runtime: ExtractionRuntime
+): AsyncSourceRecoveryHost {
 	return {
-		getWorkingDocument: (): Document => session.doc,
-		getResolvedUrl: (): string => session.options.url || session.doc.URL,
-		getExplicitUrl: (): string | undefined => session.options.url,
-		getSchemaOrgData: (): unknown => session.getSchemaOrgData(),
+		getWorkingDocument: (): Document => runtime.doc,
+		getResolvedUrl: (): string => runtime.options.url || runtime.doc.URL,
+		getExplicitUrl: (): string | undefined => runtime.options.url,
+		getSchemaOrgData: (): unknown => getRuntimeSchemaOrgData(runtime),
 		getSourceExtractorOptions: () => ({
-			includeReplies: session.options.includeReplies ?? 'extractors',
-			language: session.options.language,
-			fetch: session.options.fetch
+			includeReplies: runtime.options.includeReplies ?? 'extractors',
+			language: runtime.options.language,
+			fetch: runtime.options.fetch
 		}),
-		getMetadata: () => session.getMetadata(),
-		isDebug: (): boolean => session.debug
+		getMetadata: () => getRuntimeMetadata(runtime),
+		isDebug: (): boolean => runtime.debug
 	};
 }
 
 /**
  * Host port for the canonical attempt retry-policy executor (RFC-6201
- * Story B/D): the explicit, minimal session view the executor may touch —
- * one canonical attempt, working-document access for hidden-selector
- * resolution, the schema.org fallback application, the debug log, and the
- * abort boundary. The use case itself no longer owns the legacy retry
- * sequencing.
+ * Story B/D, RFC-7201 Story B over the runtime record): the explicit,
+ * minimal runtime view the executor may touch — one canonical attempt,
+ * working-document access for hidden-selector resolution, the schema.org
+ * fallback application, the debug log, and the abort boundary. The use
+ * case itself owns no legacy retry sequencing. Exported for contract
+ * tests; not public API.
  */
-function createCanonicalAttemptPolicyHost(
-	session: ExtractionSession,
+export function createCanonicalAttemptPolicyHost(
+	runtime: ExtractionRuntime,
 	checkAborted: (boundary: string) => void
 ): CanonicalAttemptPolicyHost {
 	return {
-		runCanonicalAttempt: (overrideOptions) => session.runAttemptCanonical(overrideOptions),
-		getWorkingDocument: (): Document => session.doc,
+		runCanonicalAttempt: (overrideOptions) =>
+			runCanonicalAttemptOnRuntime(runtime, overrideOptions),
+		getWorkingDocument: (): Document => runtime.doc,
 		applySchemaOrgFallback: (schemaText, incumbentStage) =>
-			applySchemaOrgFallback(createSchemaOrgFallbackHost(session), schemaText, incumbentStage),
-		log: (...args: unknown[]): void => session._log(...args),
+			applySchemaOrgFallback(createSchemaOrgFallbackHost(runtime), schemaText, incumbentStage),
+		log: (...args: unknown[]): void => logRuntime(runtime, ...args),
 		throwIfAborted: checkAborted
 	};
 }
 
 /**
- * Host port for the canonical async extraction orchestrator (RFC-6201 Story
- * B/D): the explicit, minimal surface the helper may touch — the resolved
- * DOM-free source fallback policy (the RFC-6201 §2.1 redefinition of the
- * retired legacy async switch via the internal `disableAsyncSources`
- * capability knob), both async source-extraction runners, and the
- * synchronous canonical attempt chain. The use-case boundary keeps only the
- * fail-closed stage-payload guard and the abort failure mapping.
+ * Host port for the canonical async extraction orchestrator (RFC-6201
+ * Story B/D, RFC-7201 Story B over the runtime record): the explicit,
+ * minimal surface the helper may touch — the resolved DOM-free source
+ * fallback policy (the RFC-6201 §2.1 redefinition of the retired legacy
+ * async switch via the internal `disableAsyncSources` capability knob),
+ * both async source-extraction runners, and the synchronous canonical
+ * attempt chain. The use-case boundary keeps only the fail-closed
+ * stage-payload guard and the abort failure mapping.
  */
 function createCanonicalAsyncExtractionHost(
-	session: ExtractionSession,
+	runtime: ExtractionRuntime,
 	runSyncCanonicalExtraction: () => CanonicalStageExport
 ): CanonicalAsyncExtractionHost {
 	return {
 		getSourceFallbackPolicy: () => resolveSourceFallbackPolicy({
-			disableAsyncSources: session.options.disableAsyncSources
+			disableAsyncSources: runtime.options.disableAsyncSources
 		}),
 		tryPreferredAsyncExtraction: () =>
 			tryAsyncSourceExtraction(
-				createAsyncSourceRecoveryHost(session),
+				createAsyncSourceRecoveryHost(runtime),
 				runPreferredAsyncExtractor,
 			),
 		runSyncCanonicalExtraction,
 		tryAsyncFallbackExtraction: () =>
 			tryAsyncSourceExtraction(
-				createAsyncSourceRecoveryHost(session),
+				createAsyncSourceRecoveryHost(runtime),
 				runAsyncExtractor,
 			),
 	};
@@ -228,14 +391,14 @@ export function assembleCanonicalExtractionResult(
 }
 
 /**
- * Create the production extraction runtime for one request. The session (and
- * its processing context) is created once; invalid input throws
+ * Create the production extraction runtime for one request. The runtime
+ * record (and its processing context) is created once; invalid input throws
  * `ReadInputError` (engine-internal structured input error; the pre-fork
  * `Defuddle*` classes were renamed by the RFC-6201 Story C/D closeout).
  */
 export function createApplicationExtraction(request: ExtractionRequest<Document>): ApplicationExtraction {
 	// URL precedence: an explicitly provided `request.url` overrides
-	// `options.url`. An empty string passes through as-is and the session's
+	// `options.url`. An empty string passes through as-is and the runtime's
 	// `normalizeExplicitUrl` treats it as "unspecified" (document/base href
 	// resolution takes over), so only a non-empty request URL wins.
 	const options: ExtractionOptions = request.url !== undefined
@@ -243,17 +406,17 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 		: request.options;
 	const signal = request.signal;
 	const checkAborted = (boundary: string): void => throwIfAborted(signal, boundary);
-	const session = new ExtractionSession(request.document, options);
+	const runtime = createExtractionRuntimeBase(request.document, options);
 
 	const extractCanonicalAttempt = (attempts: AttemptSummary[]): CanonicalAttempt => {
 		checkAborted('before synchronous extraction');
-		session.begin();
+		prepareRuntimeDocument(runtime);
 		checkAborted(`before initial attempt`);
 		const initial: CanonicalAttempt = {
-			stage: session.runAttemptCanonical(),
-			schemaOrgData: session.getSchemaOrgData(),
+			stage: runCanonicalAttemptOnRuntime(runtime),
+			schemaOrgData: getRuntimeSchemaOrgData(runtime),
 		};
-		return runCanonicalAttemptPolicy(createCanonicalAttemptPolicyHost(session, checkAborted), initial, attempts);
+		return runCanonicalAttemptPolicy(createCanonicalAttemptPolicyHost(runtime, checkAborted), initial, attempts);
 	};
 
 	return {
@@ -270,7 +433,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			let result: CanonicalStageExport;
 			try {
 				result = await runCanonicalAsyncExtraction(
-					createCanonicalAsyncExtractionHost(session, () => {
+					createCanonicalAsyncExtractionHost(runtime, () => {
 						const attempts: AttemptSummary[] = [];
 						return extractCanonicalAttempt(attempts).stage;
 					}),
@@ -288,7 +451,7 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			return assembleCanonicalExtractionResult(result);
 		},
 		get effectiveUrl(): string | undefined {
-			return session.effectiveUrl;
+			return runtime.context.source.url;
 		}
 	};
 }
