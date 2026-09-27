@@ -256,3 +256,6 @@
 - 不得修改旧 expected/golden 来掩盖 canonical 漂移；必须新增或更新 canonical manifest 并记录原因。
 - 每轮验收成功后采用 `英文类型(英文作用域): 中文句子` 的 Conventional Commit。
 - A-D 全部完成、四大 contract/运行时/退役/rebaseline 四项证据齐全后，才可关闭 RFC-6201 与 P6.1。
+2026-09-27 recover code contract closeout：代码恢复 family 的 `code > pre`、template/protected ancestor、detached-root、首个后代 code 和 marker 保留语义已由 canonical local-walk 与 fail-closed contract 锁定；Node/JSDOM 定向集合 `20/20`，typecheck、五项 lint、release checks 通过，提交 `838d092`。本 Story 子批不关闭 Story C/D；handler 层迁移叙事及其他 recover family 继续排队，未修改 golden。
+
+2026-09-27 recover footnote contract closeout：脚注恢复与外部脚注接纳已完成 canonical 边界收口，补齐 import-surface、跨文档 root、null-root fail-closed 证据并去除 RFC-440x/迁移叙事；Node/JSDOM 定向集合各 `22/22`，typecheck、五项 lint 和 `git diff --check` 通过，提交 `1d4e218`。本 Story 子批不关闭 Story C/D；重复调用幂等性、recover pipeline 同族 residual 和 Profile/golden rebaseline 仍未完成，未修改 golden。
