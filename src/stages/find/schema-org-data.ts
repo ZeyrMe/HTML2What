@@ -4,7 +4,7 @@
  *
  * Owns the DOM extraction of schema.org data that historically lived as the
  * session method `_extractSchemaOrgData`, moved verbatim: same
- * `script[type="application/ld+json"]` query, same comment/CDATA stripping
+ * `script[type="application/ld+json"]` matching, same comment/CDATA stripping
  * chain, same `@graph` flattening, same parse-error semantics (log and skip
  * the script, keep processing the remaining ones), same recursive HTML-entity
  * decoding of every decoded string value. The only change is ownership and
@@ -43,15 +43,46 @@ export interface ExtractSchemaOrgDataInput {
  * array or appended as-is; string values (at any depth) are decoded through
  * the injected entity-decode port. Scripts that fail to parse are logged
  * (`console.error`) and skipped without aborting the extraction.
+ *
+ * Story C replaces the document-wide selector-engine scan
+ * (`querySelectorAll`) with a module-private, document-order `childNodes`
+ * DFS over the injected document, matching each element against the same
+ * `script[type="application/ld+json"]` selector via `Element.matches`:
+ * selector semantics (HTML tag case-insensitivity, exact attribute
+ * name/value matching) and document (script) order are preserved without
+ * depending on the selector engine's traversal strategy.
  */
+
+const SCHEMA_ORG_SCRIPT_SELECTOR = 'script[type="application/ld+json"]';
+
+/**
+ * Collect `application/ld+json` script elements in document order via an
+ * explicit `childNodes` depth-first traversal of the whole injected document
+ * (root-excluding: the Document node itself is not an element).
+ */
+function collectSchemaOrgScripts(doc: Document, out: Element[]): void {
+	// Snapshot childNodes: it is a live NodeList, and a static traversal keeps
+	// iteration deterministic even if the tree mutates mid-scan.
+	const visit = (parent: Node): void => {
+		for (const child of Array.from(parent.childNodes)) {
+			if (child.nodeType !== 1 /* Node.ELEMENT_NODE */) continue;
+			const el = child as Element;
+			if (el.matches(SCHEMA_ORG_SCRIPT_SELECTOR)) out.push(el);
+			visit(el);
+		}
+	};
+	visit(doc);
+}
+
 export function extractSchemaOrgData(input: ExtractSchemaOrgDataInput): unknown[] {
 	const doc = input.doc;
 	const debug = input.debug ?? false;
 	const decodeHtmlEntities = input.decodeHtmlEntities;
-	const schemaScripts = doc.querySelectorAll('script[type="application/ld+json"]');
+	const schemaScripts: Element[] = [];
+	collectSchemaOrgScripts(doc, schemaScripts);
 	const rawSchemaItems: unknown[] = [];
 
-	schemaScripts.forEach(script => {
+	for (const script of schemaScripts) {
 		let jsonContent = script.textContent || '';
 
 		try {
@@ -74,7 +105,7 @@ export function extractSchemaOrgData(input: ExtractSchemaOrgDataInput): unknown[
 				console.error('html2md: Problematic JSON content:', jsonContent);
 			}
 		}
-	});
+	}
 
 	const decodeStringsInObject = (item: unknown): unknown => {
 		if (typeof item === 'string') {
