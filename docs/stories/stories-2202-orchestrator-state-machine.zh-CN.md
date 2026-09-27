@@ -20,11 +20,13 @@
 
 验收：orchestrator 不导入 `elements/*`、`removals/*`、extractor 或 markdown 实现。
 
-## Story C：加入回退、重试与取消
+## Story C：加入回退、重试与取消（历史，已被 RFC-7301 退役）
 
 交付：把 schema fallback/async source fallback 表达为显式 policy，加入 attempt 与 AbortSignal；阶段不得自行重跑管线。
 
 测试：新增 `tests/integration/pipeline-fallback.test.ts`，覆盖 source 失败回 DOM、schema fallback、取消和 retry 上限；复用 `tests/schema-fallback.test.ts`。
 
 验收：每次回退从指定阶段开始，不重复 recover/filter 已完成结果。
+
+历史说明（RFC-7301）：本 Story 交付的 orchestrator policy wrapper（`runOrchestratorWithPolicy` 及其 policy-only 类型/辅助函数）没有生产调用者，已由 [RFC-7301](../rfc/rfc-7301-orchestrator-policy-shell-retirement.zh-CN.md) 删除；`tests/integration/pipeline-fallback.test.ts` 一并退役。source fallback、attempt retry 和取消的现役唯一所有者是 application policy contract（`src/application/canonical-async-extraction.ts`、`src/application/canonical-attempt-policy.ts`、`src/sources/fallback-policy.ts`）。固定五阶段 `runOrchestrator` 保留为唯一基础设施 runner。
 

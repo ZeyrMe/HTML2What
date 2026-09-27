@@ -17,7 +17,6 @@ import {
 } from '../../src/core/pipeline/contracts';
 import {
 	runOrchestrator,
-	runOrchestratorWithPolicy,
 	type OrchestratorPorts
 } from '../../src/core/pipeline/orchestrator';
 
@@ -158,27 +157,22 @@ describe('RFC-3301 Story B unknown catch value mapper', () => {
 		})).toThrow(cause);
 	});
 
-	test('maps an exhausted source fallback at the terminal source boundary', async () => {
+	test('maps an exhausted source fallback at the terminal source boundary', () => {
 		const cause = { name: 'FetchError', message: 'source failed' };
-		const failures: unknown[] = [];
-		const clock = { now: vi.fn(() => 0) };
-		const sources = [
-			{ id: 'api', run: () => { throw new Error('api failed'); } },
-			{ id: 'dom', run: () => { throw cause; } }
-		];
+		// RFC-7301: the orchestrator policy wrapper is retired; the terminal
+		// `source` boundary mapping is pinned directly against the mapper, and
+		// source fallback itself is owned by the application policy contract
+		// (tests/contract/rfc-6201-source-fallback-policy.test.ts).
+		const failure = mapThrownToPipelineFailure(cause, 'source', { attemptId: 'source-dom' });
 
-		await expect(runOrchestratorWithPolicy({ source: 'fixture' }, portsThatFailAtFind(cause), {
-			sources,
-			observer: { clock, onFailure: failure => failures.push(failure) }
-		})).rejects.toBe(cause);
-		expect(failures).toHaveLength(1);
-		expect(failures[0]).toMatchObject({
+		expect(failure).toMatchObject({
 			code: 'PIPELINE_SOURCE_FAILED',
 			stage: 'parse',
 			boundary: 'source',
 			attemptId: 'source-dom',
 			cause
 		});
+		expect(Object.isFrozen(failure)).toBe(true);
 	});
 
 	test('keeps hostile thrown objects total and deterministic', () => {

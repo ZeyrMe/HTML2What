@@ -8,6 +8,8 @@ Story 拆分：[A/B/C 与测试计划](../stories/stories-2202-orchestrator-stat
 
 由唯一 orchestrator 推进阶段状态。重试、adapter 回退和可恢复失败只在 orchestrator 中决策，阶段函数本身不递归调用完整管线。
 
+历史说明（RFC-7301）：本文“在 orchestrator 中决策重试/回退”的表述描述的是已退役的历史 policy wrapper，不是现役实现。现役 `runOrchestrator` 只推进固定五阶段顺序与状态记录；source fallback、attempt retry 和取消由 application policy contract（`src/application/canonical-async-extraction.ts`、`src/application/canonical-attempt-policy.ts`、`src/sources/fallback-policy.ts`）唯一承担，不存在第二套 fallback 状态机。
+
 ## 状态模型
 
 每阶段有 `pending/running/succeeded/skipped/failed`。只有显式策略可从 failed 转为 fallback；重试必须记录原因、次数和替代输入。默认阶段顺序固定，不提供用户自定义任意排序。

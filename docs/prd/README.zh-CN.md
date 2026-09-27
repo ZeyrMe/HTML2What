@@ -55,9 +55,10 @@ P0 基线加固
 
 | P7.1 | `implemented`：[Canonical 公共入口收口](p7-1-canonical-entrypoint-consolidation.zh-CN.md) | 删除 hard-fork/public 重复边界，保留唯一最终入口 |
 
-## P8：Application runtime shell 退役
+## P8：Application/runtime shell 减法
 
-| P8.1 | `in-progress`：[Application runtime shell 退役](p8-1-application-runtime-shell-retirement.zh-CN.md) | 将 `ExtractionSession` 拆为显式 runtime record + preparation/host 函数并删除该 class；独立 residual，不重开 RFC-6201 |
+| P8.1 | `implemented`：[Application runtime shell 退役](p8-1-application-runtime-shell-retirement.zh-CN.md) | `ExtractionSession` 已删除，runtime record + preparation/host 函数成为唯一宿主 |
+| P8.2 | `implemented`：[Orchestrator policy shell 退役](p8-2-orchestrator-policy-shell-retirement.zh-CN.md) | 删除未被生产使用的 policy wrapper，保留固定五阶段 runner 与 application policy |
 
 ## P0 前置门禁（不计 PRD）
 

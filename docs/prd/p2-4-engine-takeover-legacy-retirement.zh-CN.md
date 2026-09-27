@@ -46,7 +46,7 @@
 1. **公共 API 不变**：`Defuddle` 类签名、`DefuddleResponse` 形状、UMD/node 导出与切换前一致；下游类型检查零变化。
 2. **行为零回归**：209 个 Markdown golden 零 diff；`npm test`、JSDOM 回归、extractor XSS、no-mutate-live-doc 全部通过。
 3. **唯一 orchestrator**：代码搜索确认 `parseInternal` 与 `runOrchestratedPipeline` 已删除；不存在第二个完整管线入口；orchestrator 状态转换测试仍通过。
-4. **attempt 隔离**：每次 quality retry 使用独立的 working clone，不重复修改 live DOM、不累加重复输出（由 no-mutate 与 pipeline-fallback 测试覆盖）。
+4. **attempt 隔离**：每次 quality retry 使用独立的 working clone，不重复修改 live DOM、不累加重复输出（由 no-mutate 测试覆盖；历史上的 pipeline-fallback 测试随 RFC-7301 的 orchestrator policy wrapper 退役而删除，retry 隔离由 application attempt policy 契约测试覆盖）。
 5. **facade 无策略**：legacy facade 不再包含 retry、fallback、stage sequencing 决策；这些决策只存在于 orchestrator 的 `AttemptPolicy`。
 6. **永久门禁保留**：输入校验、DOM ownership、sanitizer、Profile validator、handler ABI、公共契约（API 形状、golden、XSS、no-mutate）门禁全部保留且通过。
 7. **迁移门禁可删且已删**：legacy/new diff、compat adapter 存在性、重复 projection 断言等迁移期门禁在退役条件满足后被删除，删除本身有记录与评审。

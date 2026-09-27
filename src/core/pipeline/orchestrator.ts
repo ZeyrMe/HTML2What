@@ -21,25 +21,13 @@
  * - Fail-fast: a port that throws settles its own stage as `failed` and the
  *   error propagates unchanged; later stages are never invoked.
  *
- * RFC-2202 Story C adds `runOrchestratorWithPolicy`, an async policy wrapper
- * around the same fixed stage order. Policy concerns it owns:
- * - Source fallback: an ordered list of `OrchestratorSource`s is tried before
- *   the first stage; the first source that succeeds supplies the pipeline
- *   input and execution starts at `find`. A failed source never re-runs a
- *   stage, because fallback happens entirely before the stage pipeline.
- * - Per-stage retries: every stage port may be retried up to `maxRetries`
- *   times through the pure `retryStage` transition, so a retried stage keeps
- *   its full `failed ... succeeded` attempt history.
- * - Cancellation: the caller's `AbortSignal` is polled at every source
- *   attempt and every stage boundary; once aborted no further port runs and
- *   `OrchestratorAbortError` propagates.
- *
- * RFC-2203: both policy fallback paths are observable. When a source fails
- * and another source remains, and when a stage attempt fails while retry
- * budget remains, the orchestrator publishes an isolated terminal
- * `fallback` event (with a `recoverable` error snapshot) in addition to the
- * attempt's `failure` event, so observers can see recovery decisions
- * without inspecting thrown errors.
+ * RFC-7301 retired the historical async policy wrapper that used to live
+ * in this module. Source
+ * fallback, attempt retry, and cancellation are owned exclusively by the
+ * canonical application policy contracts
+ * (`application/canonical-async-extraction.ts`,
+ * `application/canonical-attempt-policy.ts`, `sources/fallback-policy.ts`);
+ * this module stays the pure fixed-order runner only.
  *
  * RFC-2203 Story B adds optional stage observation. When the caller supplies
  * an `observer`, every attempt reads its injected `MonotonicClock` before the
@@ -80,7 +68,6 @@ import {
 import {
 	completeStage,
 	createStageState,
-	retryStage,
 	startStage,
 	StageTransitionError,
 	type StageState
@@ -178,43 +165,12 @@ export interface OrchestratorOptions {
 	readonly observer?: StageObserver;
 }
 
-/**
- * One input source a policy run may fall back to (RFC-2202 Story C).
- *
- * `run` resolves the pipeline input for the `find` stage. It receives the
- * caller's abort signal and may return a promise; a rejected `run` moves the
- * policy to the next source instead of failing the run.
- */
-export interface OrchestratorSource<I> {
-	readonly id: string;
-	run(signal?: AbortSignal): I | PromiseLike<I>;
-}
-
-/** Thrown when a policy run observes `options.signal.aborted`. */
+/** Thrown when a cooperative cancellation boundary observes an aborted signal. */
 export class OrchestratorAbortError extends Error {
 	constructor(message: string) {
 		super(message);
 		this.name = 'OrchestratorAbortError';
 	}
-}
-
-/** Options for one policy-aware orchestrator run. */
-export interface OrchestratorPolicyOptions<I> extends OrchestratorOptions {
-	/** Signal polled before every source attempt and stage boundary. */
-	readonly signal?: AbortSignal;
-	/**
-	 * Ordered fallback sources tried before the first stage. The first
-	 * source whose `run` resolves supplies the pipeline input; when every
-	 * source fails, the last error propagates. An empty or omitted list uses
-	 * `input` directly.
-	 */
-	readonly sources?: readonly OrchestratorSource<I>[];
-	/**
-	 * Retries granted to each stage port beyond its first attempt.
-	 * Defaults to `0`; negative and non-finite values throw
-	 * `StageTransitionError` before any source or port is invoked.
-	 */
-	readonly maxRetries?: number;
 }
 
 /** Result of one orchestrator run: the export envelope, per-stage states, and stage timings. */
@@ -291,234 +247,9 @@ export function runOrchestrator<I, E, V>(
 }
 
 /**
- * Run the fixed five-stage pipeline with retry, source-fallback, and
- * cancellation policy (RFC-2202 Story C).
- *
- * Source fallback happens entirely before the first stage: sources are tried
- * in order, a source error moves to the next source (the last error is kept
- * and rethrown if every source fails), and the first success resumes at
- * `find`. Each stage boundary then follows the same fixed order as
- * `runOrchestrator`: `run` stages succeed once or fail after exhausting
- * their `maxRetries` retries (the retried stage keeps its full
- * `failed ... succeeded` attempt history), `skip`-directed stages call
- * `port.skip` and settle as `skipped`, and an exhausted or throwing stage
- * propagates its original error without invoking any later stage. The
- * signal is polled before every source attempt and stage boundary; once
- * aborted, `OrchestratorAbortError` propagates and no further port runs.
- *
- * Ports stay synchronous; their results are awaited through
- * `Promise.resolve` so a port may upgrade to async without a policy change.
- * Observation follows RFC-2203 Story B: the same `options.observer` drives
- * per-attempt events (a retried stage publishes `start`/`failure` for each
- * failed attempt before the final `start`/`success`) and the settling
- * attempt's duration is recorded in `timings`.
- */
-export async function runOrchestratorWithPolicy<I, E, V>(
-	input: I,
-	ports: OrchestratorPorts<I, E, V>,
-	options: OrchestratorPolicyOptions<I> = {}
-): Promise<OrchestratorResult<V>> {
-	const skip = validateSkipDirectives(options.skip);
-	const maxRetries = validateMaxRetries(options.maxRetries);
-	const signal = options.signal;
-	const states: StageState[] = [];
-	const timings = createTimingsRecord();
-	const instrumentation = createStageInstrumentation(options.observer, timings);
-
-	const pipelineInput = await resolvePipelineInput(
-		input,
-		options.sources,
-		signal,
-		instrumentation
-	);
-
-	const located = await executeStageWithPolicy(
-		'find',
-		skip.has('find'),
-		ports.find,
-		pipelineInput,
-		maxRetries,
-		signal,
-		states,
-		instrumentation
-	);
-	const recovered = await executeStageWithPolicy(
-		'recover',
-		skip.has('recover'),
-		ports.recover,
-		located,
-		maxRetries,
-		signal,
-		states,
-		instrumentation
-	);
-	const filtered = await executeStageWithPolicy(
-		'filter',
-		skip.has('filter'),
-		ports.filter,
-		recovered,
-		maxRetries,
-		signal,
-		states,
-		instrumentation
-	);
-	const normalized = await executeStageWithPolicy(
-		'normalize',
-		skip.has('normalize'),
-		ports.normalize,
-		filtered,
-		maxRetries,
-		signal,
-		states,
-		instrumentation
-	);
-	const exported = await executeStageWithPolicy(
-		'export',
-		skip.has('export'),
-		ports.export,
-		normalized,
-		maxRetries,
-		signal,
-		states,
-		instrumentation
-	);
-
-	return { output: exported, stages: Object.freeze(states), timings: Object.freeze(timings) };
-}
-
-/**
- * Resolve the pipeline input through the ordered fallback sources.
- *
- * Without sources (or with an empty list) the passed `input` is used as-is.
- * Each source attempt is preceded by an abort check and receives the signal;
- * a throwing or rejecting source moves to the next one, keeping the last
- * error so it can propagate unchanged when every source fails. Every source
- * failure that moves to a next source publishes an isolated `fallback`
- * event attributed to the `find` stage (the pipeline entry the source feeds)
- * with the failed source's attempt id (RFC-2203).
- */
-async function resolvePipelineInput<I>(
-	input: I,
-	sources: readonly OrchestratorSource<I>[] | undefined,
-	signal: AbortSignal | undefined,
-	instrumentation: StageInstrumentation
-): Promise<I> {
-	if (!sources || sources.length === 0) {
-		return input;
-	}
-	let lastError: unknown;
-	let lastSourceId: string | undefined;
-	for (let index = 0; index < sources.length; index += 1) {
-		const source = sources[index];
-		if (source === undefined) {
-			continue;
-		}
-		throwIfAborted(signal, `before source '${source.id}'`);
-		try {
-			return await Promise.resolve(source.run(signal));
-		} catch (error) {
-			lastError = error;
-			lastSourceId = source.id;
-			const next = sources[index + 1];
-			if (next !== undefined) {
-				instrumentation.fallback(
-					'find',
-					`source-${source.id}`,
-					error,
-					`source '${source.id}' failed; falling back to '${next.id}'`
-				);
-			}
-		}
-	}
-	instrumentation.reportFailure(
-		'source',
-		lastSourceId === undefined ? undefined : `source-${lastSourceId}`,
-		lastError
-	);
-	throw lastError;
-}
-
-/**
- * Execute one stage under retry and cancellation policy.
- *
- * A skip-directed stage invokes `port.skip` once and settles as `skipped`.
- * A running stage retries its port up to `maxRetries` extra times through
- * the pure `retryStage` transition, so the settled state keeps every failed
- * attempt before the final `succeeded` one. When retries are exhausted the
- * stage settles as `failed` and the original error propagates unchanged.
- * The signal is polled before every port invocation; once aborted the
- * `OrchestratorAbortError` propagates and the port is never called.
- *
- * With an observer wired in, every attempt publishes `start` before the
- * port call and exactly one terminal `success`/`skip`/`failure` event after
- * it (RFC-2203 Story B); a throwing listener never changes this behavior.
- */
-async function executeStageWithPolicy<S extends StageName, I, O>(
-	stage: S,
-	skipStage: boolean,
-	port: StagePort<I, O>,
-	input: I,
-	maxRetries: number,
-	signal: AbortSignal | undefined,
-	states: StageState[],
-	instrumentation: StageInstrumentation
-): Promise<O> {
-	if (skipStage) {
-		throwIfAborted(signal, `before stage '${stage}'`);
-		const attempt = attemptId(stage, 1);
-		let state = startStage(createStageState(stage), attempt);
-		const probe = instrumentation.begin(stage, attempt);
-		try {
-			const output = await Promise.resolve(port.skip(input));
-			state = completeStage(state, 'skipped', SKIP_REASON);
-			probe.settle('skip');
-			states.push(state);
-			return output;
-		} catch (error) {
-			probe.fail(error);
-			throw error;
-		}
-	}
-
-	let state = createStageState(stage);
-	let lastError: unknown;
-	const maxAttempts = maxRetries + 1;
-	let attemptCount = 0;
-	while (attemptCount < maxAttempts) {
-		throwIfAborted(signal, `before stage '${stage}'`);
-		attemptCount += 1;
-		const attempt = attemptId(stage, attemptCount);
-		state = attemptCount === 1 ? startStage(state, attempt) : retryStage(state, attempt);
-		const probe = instrumentation.begin(stage, attempt);
-		try {
-			const output = await Promise.resolve(port.run(input));
-			state = completeStage(state, 'succeeded');
-			probe.settle('success');
-			states.push(state);
-			return output;
-		} catch (error) {
-			lastError = error;
-			state = completeStage(state, 'failed', describeError(error));
-			probe.fail(error);
-			if (attemptCount < maxAttempts) {
-				instrumentation.fallback(
-					stage,
-					attempt,
-					error,
-					`stage '${stage}' failed on attempt ${String(attemptCount)} of ${String(maxAttempts)}; retrying`
-				);
-			}
-		}
-	}
-	states.push(state);
-	throw lastError;
-}
-
-/**
  * Execute one stage: `pending -> running -> succeeded | skipped`, recording
  * the final state in `states`. On error the current attempt settles as
- * `failed` (keeping the recorded history truthful for Story C's retry
- * policy) and the original error is rethrown unchanged so the orchestrator
+ * `failed` and the original error is rethrown unchanged so the orchestrator
  * stops before invoking any later stage. Observation follows RFC-2203 Story
  * B: the `start` timestamp is taken and its event published before the port
  * call, and exactly one terminal `success`/`skip`/`failure` event follows;
@@ -578,32 +309,6 @@ function validateSkipDirectives(directives: readonly StageName[] | undefined): R
 	return skip;
 }
 
-/**
- * Validate the retry budget before any source or port is invoked. Negative
- * and non-finite (or non-integer) values are rejected with
- * `StageTransitionError`; an omitted budget means zero retries.
- */
-function validateMaxRetries(maxRetries: number | undefined): number {
-	if (maxRetries === undefined) {
-		return 0;
-	}
-	if (typeof maxRetries !== 'number' || !Number.isInteger(maxRetries) || maxRetries < 0) {
-		throw new StageTransitionError(
-			`runOrchestratorWithPolicy: maxRetries must be a non-negative finite integer, received ${String(maxRetries)}`
-		);
-	}
-	return maxRetries;
-}
-
-/** Throw `OrchestratorAbortError` when the caller's signal is already aborted. */
-function throwIfAborted(signal: AbortSignal | undefined, boundary: string): void {
-	if (signal?.aborted) {
-		throw new OrchestratorAbortError(
-			`runOrchestratorWithPolicy: aborted ${boundary}`
-		);
-	}
-}
-
 /** Deterministic attempt id for a stage's nth execution in a run. */
 function attemptId(stage: StageName, attempt: number): string {
 	return `${stage}-attempt-${String(attempt)}`;
@@ -632,13 +337,6 @@ interface StageInstrumentation {
 	 */
 	begin(stage: StageName, attemptId: string): StageAttemptProbe;
 	/**
-	 * Publish an isolated terminal `fallback` event (RFC-2203): the pipeline
-	 * recovered from `cause` by moving to a next source or a retry attempt.
-	 * The error snapshot is marked `recoverable` and, like every listener
-	 * call, never changes stage output or the propagated error.
-	 */
-	fallback(stage: StageName, attempt: string, cause: unknown, summary: string): void;
-	/**
 	 * Hand `cause` to the observer's `onFailure` hook as a mapped
 	 * `PipelineFailure` (RFC-3301 Story B). Isolated by contract.
 	 */
@@ -654,7 +352,6 @@ const DISABLED_ATTEMPT_PROBE: StageAttemptProbe = {
 /** Fully inert instrumentation returned when no observer was supplied. */
 const DISABLED_INSTRUMENTATION: StageInstrumentation = {
 	begin: () => DISABLED_ATTEMPT_PROBE,
-	fallback: () => undefined,
 	reportFailure: () => undefined
 };
 
@@ -720,17 +417,6 @@ function createStageInstrumentation(
 		}
 	};
 	return {
-		fallback(stage, attempt, cause, summary) {
-			publish(
-				createStageEvent({
-					type: 'fallback',
-					stage,
-					attemptId: attempt,
-					summary,
-						error: mapStageError(cause, { recoverable: true })
-				})
-			);
-		},
 		reportFailure,
 		begin(stage, attempt) {
 			const startedAt = clock.now();
