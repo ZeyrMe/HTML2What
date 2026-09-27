@@ -1,13 +1,12 @@
 /**
- * RFC-4404 Story C — production wiring for the media family switch.
+ * Media family recover pass (RFC-6201 Store C, canonical stage-native).
  *
- * Runs the unified `media.recover` handler (Story B) over the working
- * content subtree through the shared RFC-4201 `StandardDomAdapter` (the
- * same adapter the math/code recover passes use — no concrete
+ * Runs the unified `media.recover` handler over the working content
+ * subtree through the shared RFC-4201 `StandardDomAdapter` (the same
+ * adapter the math/code recover passes use — no concrete
  * linkedom/JSDOM import, no host globals, no exporter dependency). This
- * replaces the legacy body-level `_resolveNoscriptImages` pass (noscript /
- * lazy placeholder promotion) that used to run in `Defuddle.parse()`
- * before content selection.
+ * pass owns noscript fallback promotion and lazy placeholder recovery
+ * for the media family.
  *
  * Ordering contract (mirrors the handler's documented requirement): media
  * recovery runs in the `recover` stage, *before* hidden-element removal,
@@ -74,8 +73,8 @@ const MEDIA_URL_PATTERN = /^https?:\/\//i;
 const CARRIER_TAGS = new Set(['img', 'video', 'audio', 'iframe']);
 
 /**
- * Local ancestor walks (RFC-6201 Story C): replace `Element.closest`
- * with explicit `parentElement` traversal so the module stays free of
+ * Local ancestor walks (RFC-6201): explicit `parentElement` traversal
+ * instead of `Element.closest` so the module stays free of
  * engine-wide query APIs. Tag comparisons lowercase the tag name to
  * stay HTML case-insensitive, like the selector engine did.
  */
@@ -120,9 +119,8 @@ function recoveryCarrier(element: Element): Element {
 
 /**
  * Root-scoped explicit `childNodes` DFS: the first `img` descendant of
- * `element` in document order, or `undefined`. Unlike a `querySelector`
- * call this never escapes the passed-in subtree and never matches the
- * root itself.
+ * `element` in document order, or `undefined`. Never escapes the
+ * passed-in subtree and never matches the root itself.
  */
 function firstDescendantImg(node: Element): Element | undefined {
 	for (const child of Array.from(node.childNodes)) {
@@ -137,9 +135,8 @@ function firstDescendantImg(node: Element): Element | undefined {
 
 /**
  * Local, whole-tree-scan-free element walk: collects `node`'s element
- * descendants (never `node` itself) in document order. Replaces the legacy
- * `querySelectorAll('*')` / attribute-selector subtree scans with an
- * explicit `childNodes` recursion; the caller decides per element.
+ * descendants (never `node` itself) in document order via explicit
+ * `childNodes` recursion; the caller decides per element.
  */
 function collectDescendantElements(
 	node: Element,
@@ -212,7 +209,7 @@ function standardizeMediaElements(root: Element, doc: Document): number {
 }
 
 /**
- * Run the Story C media recovery pass over `root`:
+ * Run the media recovery pass over `root`:
  *
  * 1. walk the subtree in document order and hand every element that
  *    `applies` to the unified `media.recover` handler;
@@ -236,11 +233,10 @@ export function recoverMediaFamily(
 	const adapter = new StandardDomAdapter(doc);
 	const context: HandlerContext = { adapter, params: {}, sourceUrl };
 
-	// Local childNodes recursion replaces the legacy `querySelectorAll('*')`
-	// snapshot; it excludes the root itself, so seed the walk with the root:
-	// a working-content root that is itself a media candidate (e.g. a
-	// content element that is the sole <picture>) must be handed to the
-	// handler too.
+	// Root-scoped childNodes recursion (excludes the root itself) — seed
+	// the walk with the root: a working-content root that is itself a
+	// media candidate (e.g. a content element that is the sole <picture>)
+	// must be handed to the handler too.
 	const descendants: Element[] = [];
 	collectDescendantElements(root, () => true, descendants);
 	const candidates: Element[] = [root, ...descendants];
@@ -279,10 +275,9 @@ export function recoverMediaFamily(
 	// resolved URL in first-seen/document order).
 	const seen = new Set<string>();
 	const resourceInputs: ResourceInput[] = [];
-	// Local recursion replaces the legacy
-	// `querySelectorAll([data-…-state="recovered"])` scan; it excludes the
-	// root itself, so include it explicitly when it is the marked carrier
-	// (a root that is the sole media element).
+	// Root-scoped recursion (excludes the root itself), so include it
+	// explicitly when it is the marked carrier (a root that is the sole
+	// media element).
 	const marked: Element[] = [];
 	if (root.getAttribute(MEDIA_STATE_ATTR) === 'recovered') marked.push(root);
 	collectDescendantElements(
@@ -310,10 +305,9 @@ export function recoverMediaFamily(
 }
 
 /**
- * Effective base URL for the media recover stage (RFC-6201 migration of the
- * legacy `ExtractionSession.mediaRecoverBaseUrl` StageHost capability):
- * the document `<base href>` resolved against the effective page URL,
- * falling back to the page URL — identical policy to `resolveRelativeUrls`.
+ * Effective base URL for the media recover stage: the document
+ * `<base href>` resolved against the effective page URL, falling back
+ * to the page URL — identical policy to `resolveRelativeUrls`.
  *
  * Pure and fail-closed: no session, no host, no globals. Without an
  * effective page URL the answer is `null` (the media recover handler then

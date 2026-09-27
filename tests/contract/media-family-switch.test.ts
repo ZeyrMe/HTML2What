@@ -6,7 +6,7 @@ import { deduplicateMediaImages } from '../../src/stages/normalize/media-resourc
 
 const fixtureUrl = 'https://www.example.com/article/test-article';
 
-describe('RFC-4404 Story C media family switch', () => {
+describe('media family recover pass (recover stage)', () => {
 	test('promotes lazy noscript figures before the filter stage', () => {
 		const html = readFileSync(`${__dirname}/../fixtures/issues--227-noscript-lazy-images.html`, 'utf8');
 		const document = parseDocument(html, fixtureUrl);
