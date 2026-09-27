@@ -11,7 +11,7 @@
 - `ports.ts` 与 `src/application/*` 已由 Pi 按 Story C 窄批次逐行审计：运行时代码是 canonical stage adapter、attempt/fallback 基础设施和显式 `CanonicalStageExport` 装配；没有发现可安全迁移的旧编排器职责。剩余 retry/fallback 行为矩阵属于冻结行为，必须等待 Profile/golden 证据，不以删除基础设施方式清理。
 - 本轮已独立验收并提交 `ac07c6a`（中性错误/日志契约与 release drill evidence）和 `1808dbd`（删除 6 个零引用迁移期 intermediate golden，并新增退役 fail-closed contract）。
 - D-6 能力/降级最终汇总已补齐：`buildCapabilityDegradationFinalSummary` 将五格式 capability registry 与 `tests/golden/hard-fork/full-manifest.json` 的实际 degradation evidence 做确定性、fail-closed 交叉校验；新增 8 项 contract。独立验收为定向 4 文件/40 测试、typecheck、module-boundary lint、build、release:check、release:drill 全部通过。审计同时修正 GFM 与 Obsidian table claim 为 `plain-text`，与当前 renderer 和 manifest 事实一致；未修改 golden/manifest。
-- 当前独立验证：Story D 定向 5 文件/21 测试、Node 全量 312/2167、JSDOM 全量 312 文件/2166 通过/1 skip、typecheck、release:check、release:drill、git diff --check 全部通过；Story D 仍因 capability/degradation 汇总未闭合而保持进行中。
+- 当前独立验证：Store D 定向 6 文件/36 测试、Node 全量 318/2258、JSDOM 318 文件/2257 通过/1 skip、typecheck、五项 lint、release:check、release:drill、git diff --check 全部通过；Store D 已于 2026-09-27 关闭，剩余阻塞仅属 Story C。
 - 知识治理事实面：代码 `changed-and-verified`；运行态 `not-applicable`（无部署面）；文档 `changed-and-verified`；规则 `verified-current`；记忆 `generated-read-only`；工作区当前无未提交改动。
 
 | 对象 | 当前状态 | 结论 |
@@ -155,7 +155,7 @@ input adapter / SourceDocument
 | ExtractionSession retry/fallback policy | implemented | synchronous attempt chain 由 `AttemptPolicy` 固定，source async-first / zero-word fallback 由 `SourceFallbackPolicy` 固定；`adde9a9` 删除 schema.org fallback 的 session document exchange，显式 clone/document contract 与异常路径由 Node/JSDOM 15/15 contract 锁定 | RFC-6201 Story B 已完成 |
 | recover family 算法本体 | pending | media/code/math/callout/footnote 的候选与保护性 selector 已局部化；`raw-latex.ts` 的跨 root script 环境门禁是基础设施保留项，其余家族算法仍需逐项对齐新 Profile 行为矩阵 | RFC-6201 Story C，按 bounded context 分批 |
 | normalize 其余算法本体 | pending | 许多函数已 stage-owned；URL resolution family（`3ae6a4e`）与 SVG family 已完成算法替换，其余仍是原 legacy 算法 | RFC-6201 Story C，逐项 contract 后替换 |
-| legacy fixture/intermediate golden | implemented-with-residual-history | `full-manifest.json` 已成为活动基线：209 个 fixture × 5 格式 = 1045 条 entry，零 read/export 失败，845 success / 200 lossy，并有 degradation 汇总；旧 fixture/intermediate 测试、canonical/intermediate 产物、更新脚本和 release pipeline gate 已删除，旧根路径与 gate id 有 fail-closed 证据 | RFC-6201 Story D 已完成该子项；历史 Markdown expected 仍是非活动清理候选，不再参与验收 |
+| legacy fixture/intermediate golden | implemented | `full-manifest.json` 已成为活动基线：209 个 fixture × 5 格式 = 1045 条 entry，零 read/export 失败，845 success / 200 lossy，并有 degradation 汇总；旧 fixture/intermediate 测试、canonical/intermediate 产物、更新脚本和 release pipeline gate 已删除，旧根路径与 gate id 有 fail-closed 证据；历史 Markdown expected 已于提交 `2b4a821` 删除 | RFC-6201 Story D 已完成 |
 | subscript/superscript | implemented | 已补独立 `inline-typography` fixture、五种 exporter Profile/golden、manifest entry 和 fail-closed capability contract；Node/JSDOM golden 各 11/11，exporter/capability contract 14/14 | RFC-6201 Story D；并入最终 capability/degradation 汇总 |
 | JSDOM table-layout fixture 输出漂移 | implemented-with-skip | 当前串行全量 Node 305/305 文件、2261/2261 测试通过；JSDOM 305/305 文件、2260 通过，唯一 12,000 层深树 fixture 因 JSDOM 构造能力跳过，无失败 | 最终 rebaseline 保留 skip 原因和 backend capability 边界 |
 | P2/P3/P4/P5 历史条目 | deferred/merge | 不是缺代码这么简单，而是父级 contract 已被硬分叉重新定义 | 不补旧验收；RFC-6201 完成后按能力重新验收 |
@@ -175,7 +175,7 @@ input adapter / SourceDocument
 
 1. Story B 已完成：session retry/fallback 语义均通过显式 policy 或 document 输入 contract，且不再交换 working document。
 2. 继续完成 Story C：把剩余 recover/normalize 算法逐个迁入新 bounded context，并以 Node/JSDOM contract 验收。
-3. 最后完成 Story D：迁移所有新 golden、行为矩阵、capability/degradation report，确认旧 runtime/门禁/迁移材料零可达；subscript/superscript 专项证据已不再是待办。
+3. Story D 已于 2026-09-27 关闭：新 golden、行为矩阵、capability/degradation report 均为唯一 active 基线，旧 runtime/门禁/迁移材料零可达，普通 release rollback drill 保留。
 4. 每轮由 Pi 执行生产代码和自测，主 Agent 编写/运行独立测试；验收通过后使用 `英文类型(英文作用域): 中文句子` 提交。
 
 只有同时满足以下条件，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：
@@ -345,3 +345,4 @@ input adapter / SourceDocument
 2026-09-27 RFC-6201 Store C 第三窄批次已验收：find 阶段已从 `createStagePorts` 中拆出，新增 `src/stages/find/canonical-stage.ts` 的 stage-native host/input/port contract；生产 `canonical-stage-execution` 直接组合 canonical find/normalize/export ports 与 recover/filter，再交给唯一五阶段 orchestrator。`contentSelector` 仍保留为用户显式输入边界。Node/JSDOM find 相关定向集合各 `58/58`，主 Agent 独立复跑 typecheck、五项静态 lint、`release:check` 均通过；代码提交 `21434ff`。本批未修改 golden/expected，recover/filter 仍待迁移，RFC-6201、Story C/D 与 P6.1 继续 `in-progress`。
 2026-09-27 RFC-6201 Store C Recover 接线批次已验收：新增 `src/stages/recover/canonical-stage.ts`，将 recover host/input/port contract 从 `createStagePorts` 中拆出；生产 `canonical-stage-execution` 直接组合 canonical recover port，保留 metadata-block、footnote/callout/math/code/media 顺序、media resource bridge、source URL、null-root passthrough、changes envelope、profile step 与异常传播。主 Agent 独立验收 Recover 相关 Node/JSDOM 10 个 contract 文件各 `71/71`，`npm run typecheck`、五项 lint、`npm run release:check` 与 `git diff --check` 全部通过；代码提交 `0f6675e`。`ports.ts`/`createStagePorts` 空壳清理、Store D 退役与最终 rebaseline 仍未完成，RFC-6201、Story C/D 与 P6.1 继续 `in-progress`。
 2026-09-27 RFC-6201 Store C cleanup 已验收：删除 `src/stages/ports.ts` 与 `createStagePorts`，将 `PipelineAttemptInput`/`StageHost` 等共享契约归位到 `src/stages/canonical-input.ts`，五阶段生产组合只依赖 canonical stage factories。主 Agent 独立串行全量 Node `318/2258` 全通过，JSDOM `318` 文件、`2257` 通过、`1` 个深树 fixture skip；typecheck、五项 lint、`release:check` 与 `git diff --check` 全通过，代码提交 `bae98f7`。Store C 的生产 adapter wiring 已清零，但 Store D 的旧门禁/迁移材料退役、Profile/capability 与 golden rebaseline 尚未完成，RFC-6201、Story C/D 与 P6.1 继续 `in-progress`。
+2026-09-27 RFC-6201 Store D 最终材料边界收口已验收：残余扫描确认旧版本兼容 gate、family migration/dual-run harness、legacy/new rollback 材料、`tests/expected/intermediate` 与旧 golden 活动 gate 均零可达且由 fail-closed contract 锁定；历史 Markdown expected 已于提交 `2b4a821` 删除；生产 `src` 唯一残余的已删迁移材料引用（`text-policy.ts` dual-run 注释）已删除，代码提交 `9e7dd7c`。canonical hard-fork manifest/full-manifest 与 capability/degradation final summary 为唯一 active 行为基线；普通 release candidate rollback drill 完整保留（drill 6/6、pipeline 5/5）。Store D 定向 6 文件 36/36、typecheck、五项 lint、`release:check`、`release:drill`、`git diff --check` 全部通过；全量基线 Node 318/2258、JSDOM 2257/2258+1 skip。Store D 关闭为 `implemented`；RFC-6201 与 P6.1 继续 `in-progress`，剩余阻塞仅属 Story C 的 residual algorithm/Profile/golden 证据。

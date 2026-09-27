@@ -200,7 +200,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 ### Story D：退役旧材料并切换最终基线
 
-状态：`in-progress`
+状态：`implemented`
 
 ### 2026-09-27 审计补充
 
@@ -218,7 +218,9 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 5. migration harness、dual-run diff 与 rollback material；
 6. legacy fixture/intermediate golden，迁移到新的 Profile/golden/capability 基线。
 
-前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；本轮已完成宿主入口统一以及旧 fixture/intermediate 活动 gate 退役。Story D 不能完成的原因是 residual legacy stage 算法、历史 Markdown expected 清理与 capability/degradation report 最终汇总尚未闭合。subscript/superscript 专项证据和当前 Node/JSDOM 回归已通过，不再是阻塞项。正常 release rollback 不在删除范围内。
+前 1-5 项的生产退役已大部分完成，并有 fail-closed contract；本轮已完成宿主入口统一以及旧 fixture/intermediate 活动 gate 退役。subscript/superscript 专项证据和当前 Node/JSDOM 回归已通过，不再是阻塞项。正常 release rollback 不在删除范围内。
+
+2026-09-27 Store D 最终材料边界收口：残余扫描确认旧版本兼容 gate、family migration/dual-run harness、legacy/new rollback 材料、`tests/expected/intermediate` 与旧 golden 活动 gate 均零可达且由 fail-closed contract 锁定；历史 Markdown expected 已于提交 `2b4a821` 删除；唯一残余引用（`text-policy.ts` dual-run 注释）已删除（提交 `9e7dd7c`）。canonical hard-fork manifest/full-manifest 与 capability/degradation final summary 宣布为唯一 active 行为基线。Store D 定向 6 文件 36/36、release-pipeline/release-drill 11/11、typecheck、五项 lint、`release:check`、`release:drill`、`git diff --check` 全部通过；全量基线 Node 318/2258、JSDOM 2257/2258+1 skip。普通 release candidate rollback drill 完整保留。Store D 关闭；RFC 剩余阻塞仅剩 Story C 的 residual algorithm/Profile/golden 证据。
 
 ## 5. 当前事实与未完成原因
 
@@ -230,7 +232,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 | --- | --- | --- |
 | 五阶段 residual 算法 | find scoring fallback 已收紧并 fail closed；media、code、math、callout、footnote recover 的候选/保护性 selector 扫描已替换为局部遍历；`raw-latex.ts` 仅保留跨工作 root 的 document-wide MathJax/KaTeX script 环境门禁。recover family 算法本体、其他阶段 residual algorithms 与新 Profile 行为矩阵/golden 仍未闭合 | stage contract + 行为矩阵 + 新 Profile golden |
 | normalize 算法本体 | `removeHtmlComments`、`removeOrphanedDividers`、`removeEmptyElements`、`stripExtraBrElements`、`replaceCustomElements`、`stripUnwantedAttributes`、flatten block collection、special-link anchor/heading collection、obsolete-element removal、bare-span unwrapping、drop-cap traversal、span conversion、permalink-anchor traversal、heading title/nav processing、trailing-heading collection、URL resolution family（urls.ts root-scoped 子树遍历 + `<base href>` 显式 document 先序遍历）、SVG family（svg.ts 的 root/descendant/style/non-rendered ancestor 局部遍历）和 tables family（tables.ts 的 descendant/structural-cell 局部遍历）已完成算法替换；多个 cleanup/normalize 模块仍为原算法 | normalize replacement contract + golden |
-| legacy fixtures/intermediate golden | 已建立并启用全量 hard-fork digest 基线：209 个 HTML fixture × 5 个 exporter = 1045 条 entry，`failedFixtures=[]`，845 success / 200 lossy，degradation 分类已汇总；旧 fixture/intermediate 测试、canonical/intermediate 产物和更新脚本已删除，release pipeline 已切换到 hard-fork golden。历史 Markdown expected 仍保留为待后续清理的非活动材料 | 新 manifest 由 `tests/contract/hard-fork-full-manifest.test.ts` 锁定；旧 gate id、旧 golden 根和旧更新脚本均有 fail-closed 证据 |
+| legacy fixtures/intermediate golden | implemented | 已建立并启用全量 hard-fork digest 基线：209 个 HTML fixture × 5 个 exporter = 1045 条 entry，`failedFixtures=[]`，845 success / 200 lossy，degradation 分类已汇总；旧 fixture/intermediate 测试、canonical/intermediate 产物和更新脚本已删除，release pipeline 已切换到 hard-fork golden。历史 Markdown expected 已于提交 `2b4a821` 删除，不再存在非活动候选材料 | 新 manifest 由 `tests/contract/hard-fork-full-manifest.test.ts` 锁定；旧 gate id、旧 golden 根和旧更新脚本均有 fail-closed 证据 |
 | subscript/superscript 证据 | 已补齐独立 fixture、五种 exporter Profile/golden、manifest entry 和 fail-closed capability contract；Node/JSDOM 各 11/11，exporter/capability contract 14/14 | 已满足 Story D 专项证据；已并入最终 capability/degradation 汇总 |
 | JSDOM 全量回归 | 当前串行全量为 2260 通过、1 个 12,000 层深树 fixture 跳过、无失败；跳过原因是 JSDOM 自身无法构造该深度，不是生产行为失败 | 保留 skip 原因证据，并在最终 rebaseline 中明确深树 fixture 的后端能力边界 |
 

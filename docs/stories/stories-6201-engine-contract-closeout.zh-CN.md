@@ -83,13 +83,21 @@
 
 ## Story D：旧材料退役与最终基线
 
-状态：`in-progress`
+状态：`implemented`
 
 ### 2026-09-27 batch-6 evidence
 
 - 删除 `tests/expected/footnotes--numeric-anchor-id.html`、`issues--sidebar-toggle-checkbox.html`、`math--equation-table-mathml.html`、`small-images--svg-icon-viewbox.html` 及 `tests/expected/intermediate/author-contact-block.{html,profile.json}`；grep/contract 证明它们无测试、脚本、CI 或发布入口引用，属于迁移期 intermediate golden，不是正常 rollback 材料。
 - 新增 `tests/contract/rfc-6201-intermediate-golden-retirement.test.ts`，与 release-pipeline、legacy-compat、no-legacy-test-helpers、hard-fork-full-manifest 定向集合共 21/21 通过；typecheck、静态 lint、release:check、release:drill 通过。
 - 本批提交：`1808dbd refactor(test): 退役零引用迁移期 golden`。Node 全量 312/2167、JSDOM 全量 312 文件/2166 通过/1 skip 已独立验收；Story D 仍为 `in-progress`，只剩 capability/degradation 汇总和最终材料边界确认。
+
+### 2026-09-27 最终材料边界收口（Store D 完成）
+
+- 材料/基线审计：canonical 基线为 `tests/golden/hard-fork/manifest.json`（4 fixture × 5 格式共 20 entry）、`tests/golden/hard-fork/full-manifest.json`（209 fixture × 5 格式共 1045 entry、`failedFixtures=[]`、845 success / 200 lossy）与 `src/exporter-capabilities.ts` 导出的 capability/degradation final summary；三者互为闭集交叉校验，是唯一 active 行为基线。
+- 残余扫描：`tests/expected/` 与 `tests/expected/intermediate/` 均不存在；历史 Markdown expected 已于提交 `2b4a821` 删除；旧版本兼容 gate、family migration/dual-run harness、legacy/new rollback 材料由 `rfc-6201-legacy-compat-material`、`no-legacy-test-helpers`、`rfc-6201-intermediate-golden-retirement`、`legacy-math-facade-retirement`、`legacy-callout-retirement`、`rfc-6201-story-d1-legacy-response-type-retirement` 等 fail-closed contract 锁定为不可达。生产 `src/` 中唯一残余的已删迁移材料引用是 `src/exporters/markdown-shared/text-policy.ts` 的 dual-run 注释，本批删除（提交 `9e7dd7c`）。
+- 保留材料：普通 release candidate rollback drill（`scripts/release/release-drill.mjs` 的 rollback-target/build/pack/integrity/consumer 步骤）属发布治理基础设施，完整保留，6/6 通过；`release-pipeline` 已切换 hard-fork golden 根，5/5 通过。
+- 门禁验证：Store D 定向 contract（legacy-compat-material、intermediate-golden-retirement、capability-degradation-final-summary、hard-fork-contract、hard-fork-golden、hard-fork-full-manifest）6 文件 36/36；release-pipeline + release-drill 11/11；typecheck、五项静态 lint、`release:check`、`release:drill`、`git diff --check` 全部通过。全量基线由主 Agent 独立验收为 Node 318/2258、JSDOM 2257/2258+1 skip。
+- 结论：Store D 关闭。RFC-6201 整体仍为 `in-progress`，剩余阻塞全部属于 Story C 的 residual algorithm/Profile 行为矩阵/golden 证据，不属于 Store D 范围。
 - D-6 汇总已完成：新增 `buildCapabilityDegradationFinalSummary` 及 8 项 contract，将 capability registry 与 hard-fork full-manifest 的格式闭集、entry/status 总数、degradation `kind:strategy`、descriptor 与 fallback strategy 做确定性 fail-closed 交叉校验。GFM/Obsidian table claim 已按当前 renderer 事实修正为 `plain-text`，未改 golden/manifest。定向 4 文件/40 测试、typecheck、module-boundary lint、build、release:check、release:drill 全部通过；Story D 现在只剩最终材料边界确认与 rebaseline。
 
 最新 normalize cleanup children-snapshot 批次（2026-09-26）：`removeEmptyElements` 的递归清理改为对每个 owner 的 `children` 建立静态快照，再执行后代移除，避免 live HTMLCollection 在相邻空 descendant 删除时发生索引漂移。新增 `tests/contract/cleanup-children-snapshot.test.ts`，覆盖 fail-closed 静态检查与相邻节点回归；cleanup、remove-empty-elements、remove-obsolete-elements、whitespace 与 tight-inline spacing 相关 Node/JSDOM contract 共 56/56 通过。七项全局门禁（typecheck、五项 lint、release:check）均通过；该批不改变 Story C/D、RFC-6201 或 P6.1 的整体状态，仍为 `in-progress`。
