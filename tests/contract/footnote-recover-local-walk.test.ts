@@ -17,6 +17,15 @@ describe('RFC-6201 Story C - footnote recover local traversal contract', () => {
 		expect(source).not.toMatch(/\.\s*closest\s*\(/);
 	});
 
+	test('fail-closed: footnote recover module has no legacy runtime or host DOM dependency', () => {
+		const source = readFileSync(footnotePath, 'utf8');
+		expect(source).not.toMatch(/from\s+'(?:[./]*)(?:application\/|.*session|.*ports)/);
+		expect(source).not.toContain("from 'linkedom'");
+		expect(source).not.toContain("from 'jsdom'");
+		expect(source).not.toContain('Defuddle.parse');
+		expect(source).not.toMatch(/migration|migrated\s+verbatim/i);
+	});
+
 	test('does not run footnote recovery for a root inside template', () => {
 		const document = parseDocument('<template></template>');
 		const template = document.querySelector('template')!;

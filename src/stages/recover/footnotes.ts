@@ -1,40 +1,37 @@
 /**
- * RFC-4405 Story C — production wiring for the footnote family recover pass.
+ * Canonical RFC-6201 recover-stage footnote family contract.
  *
- * Runs the Story B `footnote.recover` handler over the working content
- * subtree as an *independent* candidate pass inside the recover family,
+ * Runs the unified `footnote.recover` handler over the working content
+ * subtree as an independent candidate pass inside the recover family,
  * through the shared RFC-4201 `StandardDomAdapter` (no concrete
  * linkedom/JSDOM import, no host globals, no exporter dependency). It
  * never imports — and is never imported by — the callout family; the two
  * families only share the recover-stage slot.
  *
- * The pass runs *before* hidden-element removal (that is when hidden and
- * out-of-body footnote definitions are still observable) and *before* the
- * legacy `standardizeFootnotes` normalization, which keeps producing the
- * standardized footnote output unchanged. The handler only establishes
+ * Ordering contract: the pass runs before hidden-element removal (when
+ * hidden and out-of-body footnote definitions are still observable) and
+ * before footnote standardization, which keeps producing the standardized
+ * footnote output unchanged. The handler only establishes
  * engine-internal marker attributes (`data-defuddle-footnote*`) and
- * diagnostics/provenance; it never moves definitions, so the legacy
- * standardization path neither double-runs nor changes existing output.
+ * diagnostics/provenance; it never moves definitions, so the
+ * standardization pass neither double-runs nor changes existing output.
  *
- * Unlike the math/callout/code families — where each candidate is
- * self-contained — a footnote reference and its definition can live in
- * different branches of the content root (an in-body `sup` ref next to a
- * hidden or externally adopted `<ol class="footnotes">` section). The
- * handler therefore runs *exactly once* over the whole content root: one
- * root-wide scan sees both sides and establishes the relation, instead of
- * per-candidate local scans that can never see an external definition.
- * The handler's own `data-defuddle-footnote-scan` marker makes repeated
- * passes over the same root cheap no-ops.
+ * A footnote reference and its definition can live in different branches
+ * of the content root (an in-body `sup` ref next to a hidden or externally
+ * adopted `<ol class="footnotes">` section). The handler therefore runs
+ * exactly once over the whole content root: one root-wide scan sees both
+ * sides and establishes the relation, instead of per-candidate local
+ * scans that can never see an external definition. The handler's own
+ * `data-defuddle-footnote-scan` marker makes repeated passes over the
+ * same root cheap no-ops.
  *
- * Fail-closed: the handler is total and never throws; reader failures keep
- * the original subtree and report `PIPELINE_RECOVER_FAILED`.
+ * Fail-closed: the handler is total and never throws; reader failures
+ * keep the original subtree and report `PIPELINE_RECOVER_FAILED`.
  *
- * RFC-6201 incremental batch: the arXiv LaTeXML `ltx_note_outer` removal
- * and `ltx_ref` link unwrap moved verbatim from the normalize stage
- * (`src/stages/normalize/elements.ts`) into this footnote-family pass, as
- * the private helper `recoverLatexmlFootnoteMarks` below. Both cleanup
- * rules are footnote/cross-reference marks on arXiv LaTeXML output, so
- * they belong to the footnote family boundary. Behavior is unchanged:
+ * The arXiv LaTeXML `ltx_note_outer` removal and `ltx_ref` link unwrap
+ * belong to the footnote-family boundary: both rules target
+ * footnote/cross-reference marks on arXiv LaTeXML output. They run as the
+ * private `recoverLatexmlFootnoteMarks` helper below. Behavior:
  * `span.ltx_note_outer` is removed, `a.ltx_ref` is replaced by its full
  * textContent only when it contains a `span.ltx_ref_tag` (or
  * `span.ltx_text.ltx_ref_tag`), other `ltx_ref` links are preserved. Both
@@ -54,8 +51,7 @@ export interface FootnoteRecoveryStats {
 }
 
 /**
- * RFC-6201 batch — arXiv LaTeXML footnote/cross-reference mark cleanup,
- * migrated verbatim from the normalize stage (`normalizeElements`):
+ * arXiv LaTeXML footnote/cross-reference mark cleanup:
  *
  * - Remove hidden `span.ltx_note_outer` spans (CSS display:none on
  *   arxiv.org); they contain duplicated footnote marks and
@@ -66,7 +62,6 @@ export interface FootnoteRecoveryStats {
  *   but their parent links would be removed by the exact selector
  *   `a[href^="#"][class*="ref" i]`. Fix by replacing the link with its
  *   full textContent. Links without a ref tag are preserved.
- *
  * Returns the number of LaTeXML marks removed/unwrapped. Naturally
  * idempotent: after one pass no matching elements remain.
  */
@@ -104,7 +99,7 @@ function recoverLatexmlFootnoteMarks(root: Element, doc: Document): number {
 }
 
 /**
- * RFC-6201 Story C — local `childNodes` recursion helpers.
+ * Local `childNodes` recursion helpers.
  *
  * The recover family must not rely on root-wide `querySelectorAll`
  * scans for per-candidate collection; these private walkers collect or
@@ -143,11 +138,10 @@ function hasClassToken(el: Element, token: string): boolean {
 }
 
 /**
- * RFC-6201 Story C — module-private, self-inclusive template containment
- * check via `parentElement` ancestor walk (case-insensitive HTML tag name).
- * Replaces the `root.closest('template')` dependency; semantically
- * equivalent: returns true when `root` itself is a `<template>` or any
- * ancestor element is.
+ * Module-private, self-inclusive template containment check via
+ * `parentElement` ancestor walk (case-insensitive HTML tag name).
+ * Returns true when `root` itself is a `<template>` or any ancestor
+ * element is.
  */
 function isSelfOrAncestorTemplate(root: Element): boolean {
 	let current: Element | null = root;
@@ -159,8 +153,8 @@ function isSelfOrAncestorTemplate(root: Element): boolean {
 }
 
 /**
- * Run the Story B footnote recovery pass over `root`: hand the whole
- * content root — exactly once — to the unified `footnote.recover` handler.
+ * Run the unified footnote recovery pass over `root`: hand the whole
+ * content root — exactly once — to the `footnote.recover` handler.
  * The handler scans its own subtree for references and definitions and
  * links them, so no per-candidate pre-walk is performed; its idempotency
  * guard (`data-defuddle-footnote-scan="done"` on the root) makes a second
@@ -179,16 +173,15 @@ export function recoverFootnoteFamily(root: Element, doc: Document): FootnoteRec
 	const view = adapter.view(root);
 	const result = footnoteRecoverHandler.run(view, context);
 
-	// RFC-6201 batch: LaTeXML footnote/cross-reference mark cleanup runs in
-	// the same footnote-family pass (see recoverLatexmlFootnoteMarks).
+	// LaTeXML footnote/cross-reference mark cleanup runs in the same
+	// footnote-family pass (see recoverLatexmlFootnoteMarks).
 	const latexmlMarks = recoverLatexmlFootnoteMarks(root, doc);
 
 	return { processedCount: latexmlMarks + (result.changed ? 1 : 0) };
 }
 
 /**
- * RFC-6201 batch — external footnote-section adoption, migrated verbatim
- * from the extraction session's `adoptExternalFootnotes` host helper.
+ * External footnote-section adoption (canonical recover-stage contract).
  *
  * Moves footnote sections that live outside the main content element into
  * it. Candidates are `div`/`section`/`aside` elements whose class or id
