@@ -14,14 +14,14 @@ import { removeOrphanedDividers } from './cleanup';
  * standardized footnote list container, removes consumed source nodes via the
  * pending-removal pass, and reports whether the subtree changed.
  *
- * Pipeline contract: `standardizeFootnotes` is invoked exactly once per
- * normalize run, and its output is only guaranteed correct for that single
- * pass. It is NOT idempotent — a second run over the standardized output may
- * re-collect or mutate nodes (e.g. re-detect the appended footnote list or
- * rewritten backrefs). Repeated-invocation idempotency is an open residual
- * tracked for a future audit round; callers must not rely on it.
- * `FOOTNOTE_SECTION_RE` is the shared heading heuristic consumed by the
- * recover stage's external-footnote adoption.
+ * Pipeline contract: `standardizeFootnotes` is idempotent over its own
+ * output. A subtree already carrying a canonical footnote section (a single
+ * `div#footnotes` whose only child is an `ol` of `li.footnote` items with
+ * `fn:N` ids, with no other footnote-list sources and no non-canonical
+ * inline references) is left untouched and reported as 0 changes; a second
+ * call never re-appends or rewrites footnote output. `FOOTNOTE_SECTION_RE`
+ * is the shared heading heuristic consumed by the recover stage's
+ * external-footnote adoption.
  */
 
 // Matches heading text for loose footnote section delimiters
@@ -2037,12 +2037,87 @@ class FootnoteHandler {
 	}
 }
 
+// A footnote section produced by a previous standardizeFootnotes pass:
+// div#footnotes > ol > li.footnote#fn:N. Recognizing the exact canonical
+// shape keeps first-pass sources (e.g. pages using their own #footnotes id)
+// fail-closed unless the whole subtree is already in canonical form.
+function isCanonicalFootnoteSection(el: Element): boolean {
+	if (el.id !== 'footnotes' || el.tagName.toLowerCase() !== 'div') return false;
+	const children = Array.from(el.children);
+	if (children.length !== 1) return false;
+	const list = children[0];
+	if (!list || list.tagName.toLowerCase() !== 'ol' || list.children.length === 0) {
+		return false;
+	}
+	return Array.from(list.children).every(li =>
+		li.tagName.toLowerCase() === 'li'
+		&& li.classList?.contains('footnote')
+		&& /^fn:\d+$/.test(li.id));
+}
+
+// An inline reference already rewritten to the canonical
+// <sup id="fnref:N[-K]"><a href="#fn:N">N</a></sup> form.
+function isCanonicalInlineReference(el: Element): boolean {
+	if (el.tagName.toLowerCase() !== 'sup' || !/^fnref:\d+(-\d+)?$/.test(el.id)) return false;
+	const children = Array.from(el.children);
+	if (children.length !== 1) return false;
+	const link = children[0];
+	return !!link
+		&& link.tagName.toLowerCase() === 'a'
+		&& /^#fn:\d+$/.test(link.getAttribute('href') || '');
+}
+
+// RFC-6201 Story C residual: true when the subtree is entirely the output of a
+// previous standardizeFootnotes pass — one canonical footnote section and no
+// remaining non-canonical footnote lists or inline references. Depth-first
+// childNodes walks (root excluded, document order); no selector engine against
+// the live document beyond Element.matches over the collected snapshot.
+function isAlreadyStandardized(element: Element): boolean {
+	const canonicalSections: Element[] = [];
+	const lists: Element[] = [];
+	const inlineRefs: Element[] = [];
+	const visit = (node: Node): void => {
+		for (const child of Array.from(node.childNodes)) {
+			if (!isElement(child)) continue;
+			if (isCanonicalFootnoteSection(child)) canonicalSections.push(child);
+			if (child.matches(FOOTNOTE_LIST_SELECTORS)) lists.push(child);
+			if (child.matches(FOOTNOTE_INLINE_REFERENCES)) inlineRefs.push(child);
+			visit(child);
+		}
+	};
+	visit(element);
+	const section = canonicalSections[0];
+	if (!section) return false;
+	// Any other footnote list outside the canonical section means there are
+	// unconsumed sources — run the full pass.
+	if (lists.some(list => !section.contains(list))) return false;
+	// Any non-canonical inline reference outside the canonical section must be
+	// rewritten by the full pass (canonical backrefs live inside the section,
+	// and the inner anchors of canonical refs sit inside their sup).
+	const isInsideCanonicalSup = (el: Element): boolean => {
+		let current: Element | null = el.parentElement;
+		while (current && current !== element) {
+			if (isCanonicalInlineReference(current)) return true;
+			current = current.parentElement;
+		}
+		return false;
+	};
+	return inlineRefs.every(ref =>
+		section.contains(ref)
+		|| isCanonicalInlineReference(ref)
+		|| isInsideCanonicalSup(ref));
+}
+
 export function standardizeFootnotes(element: Element): number {
 	const doc = element.ownerDocument;
 	if (!doc) {
 		// No document available
 		return 0;
 	}
+
+	// Idempotency guard: a subtree already standardized by a previous pass is
+	// left untouched — no re-collection, re-appending, or rewriting.
+	if (isAlreadyStandardized(element)) return 0;
 
 	const before = element.innerHTML;
 	const handler = new FootnoteHandler(doc);
