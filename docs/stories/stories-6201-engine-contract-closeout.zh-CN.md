@@ -248,6 +248,8 @@
 
 2026-09-27 normalize flatten contract closeout：包装器展平三 pass、root-bounded callout protection 与嵌套 block 行为的 canonical local-walk 边界已锁定；Node/JSDOM flatten + callout `15/15`，release-drill `6/6`，提交 `3ead099`。本 Story 子批不关闭 Story C/D，既定 root 外 depth 统计与 LWN residual 保留，未修改 golden。
 
+2026-09-27 normalize whitespace contract closeout：空白规范化、inline/block 边界、footnote marker、tight inline 与跨 DOM fallback 的 canonical stage contract 已锁定；Node/JSDOM whitespace + pipeline `34/34`，release-drill `6/6`，提交 `ac7f5e7`。本 Story 子批不关闭 Story C/D，LWN 时区 residual 保留，未修改 golden。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
