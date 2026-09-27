@@ -206,4 +206,10 @@ proposed -> accepted -> in-progress -> implemented -> superseded
 
 | RFC | 决策 | 依赖 |
 | --- | --- | --- |
-| [RFC-7101](rfc-7101-canonical-entrypoint-consolidation.zh-CN.md)（`accepted`） | 删除 hard-fork/public 重复边界，保留唯一 canonical API | P7.1、RFC-6201 |
+| [RFC-7101](rfc-7101-canonical-entrypoint-consolidation.zh-CN.md)（`implemented`，2026-09-27 随 P7.1 收口） | 删除 hard-fork/public 重复边界，保留唯一 canonical API | P7.1、RFC-6201 |
+
+## P8：Application runtime shell 退役
+
+| RFC | 决策 | 依赖 |
+| --- | --- | --- |
+| [RFC-7201](rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`proposed`） | 将 `ExtractionSession` class 拆为显式 runtime record + preparation/host 函数并删除；独立 residual，不重开 RFC-6201 | P8.1、RFC-6201、RFC-7101 |

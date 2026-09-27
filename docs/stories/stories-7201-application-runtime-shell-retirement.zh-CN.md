@@ -1,0 +1,68 @@
+# RFC-7201 Stories：Application runtime shell 退役
+
+父 RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`proposed`）  | Story pack 状态：`planned`
+
+> 独立 residual 批次；不复活 P2.4/P6.1 兼容目标，不重新打开 RFC-6201。全程零 golden diff。
+
+## Story A：定义 runtime record 与 preparation boundary
+
+**代码落点**
+
+- 新增 `src/application/runtime.ts`（或在 `extract.ts` 内联，实施时二选一并记录）：`ExtractionRuntime` 类型与工厂函数，字段逐一对照 `extraction-session.ts` 现有私有字段（`_schemaOrgData`、`_schemaOrgExtracted`、`_metaTags`、`_metadata`、`_mobileStyles`、`_smallImages`、`_entryCloneMs`、context）。
+- 新增 `prepareDocument`（含 `normalizeExplicitUrl` 吸收）：ownership clone、URL 归一化、`ProcessingContext` 构造、entry clone 计时。
+- 本 Story 不删除 `ExtractionSession`；runtime record 先与 session 并存但由 extract.ts 实际使用或仅类型就绪（以不产生 dual path 为前提：不引入运行时开关）。
+
+**测试范围**
+
+- 新增 runtime/host contract 测试：runtime 工厂字段初值、preparation 后 context 只读；
+- 复用 `tests/no-mutate-live-doc.test.ts` 作为 ownership clone 回归；
+- Node/JSDOM 定向子集、typecheck。
+
+**禁止事项**
+
+- 不改动 stage 算法、golden、公共 API；
+- 不在 runtime record 上添加方法或继承；
+- 不引入模块级可变状态。
+
+## Story B：迁移 fallback/async/policy/attempt host
+
+**代码落点**
+
+- `src/application/extract.ts`：四个 host 工厂改为 `(runtime, …) => Host` 的普通函数（schema fallback、async source recovery、canonical attempt policy、canonical attempt execution host），方法体从 session 私有方法逐字搬迁，仅把 `this._x` 改为 `runtime.x`；
+- `ExtractionSession` 在本 Story 结束时仍存在与否取决于搬迁完成度，但生产路径必须不再经过 session。
+
+**测试范围**
+
+- schema fallback document contract、async extractor、attempt policy 现有回归全部保持；
+- 新增 host contract 测试：lazy cache 命中/失效顺序（重复 schema.org 提取只发生一次）、`AttemptPolicy` 重试事实矩阵不变；
+- Node/JSDOM 全量、golden 零 diff。
+
+**禁止事项**
+
+- 不改变 `AttemptPolicy`/`SourceFallbackPolicy` 语义与求值顺序；
+- 不重写 stage 算法；
+- 不新增兼容投影或 dual path。
+
+## Story C：删除 ExtractionSession、迁移测试和文档
+
+**代码落点**
+
+- 删除 `src/application/extraction-session.ts` 与全部 `ExtractionSession` 引用（39 nodes / 19 files 影响面内的 import、类型、注释性 API 说明按实际代码清理）；
+- 删除/迁移所有 session-specific test seams（构造、子类化、mock session 的辅助）；
+- 更新架构文档、PRD/RFC/Story 索引与审计快照中对 `ExtractionSession` 的现役描述。
+
+**测试范围**
+
+- `rg "ExtractionSession" src/` 零命中作为 fail-closed 静态证据（可落为契约测试）；
+- Node/JSDOM 全量、typecheck、build、lint 五项、release:check、golden/full-manifest 零 diff、`git diff --check`。
+
+**禁止事项**
+
+- 不保留任何兼容 alias、rollback flag、runtime dual path；回滚仅允许 `git revert`；
+- 不修改 `tests/golden` 期望值。
+
+## 独立验收（pack 级）
+
+- 生产 src 零 `ExtractionSession`；
+- extract.ts 直接持有 runtime record，preparation/host 为显式函数；
+- 全部门禁绿色且 golden 零 diff 后，父 PRD P8.1 与 RFC-7201 方可标 `implemented`。
