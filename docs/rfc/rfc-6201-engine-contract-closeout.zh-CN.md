@@ -252,6 +252,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 2026-09-27 normalize URL contract closeout：`resolveRelativeUrls` 已确认是 canonical stage-native pure function，显式处理 subtree descendants 与 document-level first `<base>`，保留 href/src/srcset/poster、fragment、invalid-base fallback 和 empty-url no-op 语义；删除 historical/session migration 说明并新增 2 个行为 contract。Node/JSDOM URL+pipeline 各 `26/26`，typecheck、五项 lint、`release:check`、release-drill 与 `git diff --check` 通过；提交 `1901cdb`。未修改 golden 或父级状态，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
 
+2026-09-27 normalize flatten contract closeout：`flattenWrapperElements` 已确认是 canonical stage-native three-pass local recursion，callout ancestor guard 以 flatten root 为界，嵌套 block 解包与 mutation order 保持不变；清除 legacy/migration 说明并新增无 selector/runtime/dispatch/engine 依赖 contract。Node/JSDOM flatten + callout 各 `15/15`，typecheck、五项 lint、`release:check`、release-drill 与 `git diff --check` 通过；提交 `3ead099`。未修改 golden 或父级状态，Case 6 root 外 nesting-depth 与 LWN 日期 residual 保持记录，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
+
 ## 6. 完成判定
 
 只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：
