@@ -8,7 +8,7 @@ import { parseDocument } from '../helpers';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
 const recoverPipelinePath = `${repoRoot}/src/stages/recover/pipeline.ts`;
-const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
+const hostsPath = `${repoRoot}/src/application/runtime-hosts.ts`;
 
 const pageUrl = 'https://www.example.com/article/test-article';
 
@@ -111,7 +111,7 @@ describe('RFC-6201 media recover base URL helper migration', () => {
 		expect(capability).toBeNull();
 		const contractsSource = readFileSync(`${repoRoot}/src/stages/canonical-input.ts`, 'utf8');
 		expect(contractsSource).not.toMatch(/mediaRecoverBaseUrl\(\)/);
-		const sessionSource = readFileSync(sessionPath, 'utf8');
-		expect(sessionSource).not.toContain('mediaRecoverBaseUrl');
+		const hostsSource = readFileSync(hostsPath, 'utf8');
+		expect(hostsSource).not.toContain('mediaRecoverBaseUrl');
 	});
 });

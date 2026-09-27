@@ -2,7 +2,7 @@
  * RFC-6201 — canonical fallback builder.
  *
  * Builds the no-content fallback as a canonical stage payload without
- * ExtractionSession/StageHost dependencies: DOM access goes through the
+ * runtime-shell/StageHost dependencies: DOM access goes through the
  * shared fallback-body serializer only, and the extractor-stage merge is the
  * pure DOM-free projection from canonical-extractor-merge.
  */

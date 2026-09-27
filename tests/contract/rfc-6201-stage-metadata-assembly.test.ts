@@ -71,9 +71,9 @@ describe('RFC-6201 canonical stage metadata assembly (application helper)', () =
 		expect(snapshot.image).toBe(baseSnapshot.image);
 	});
 
-	test('fail-closed: the session no longer assembles the stage metadata inline', () => {
+	test('fail-closed: the runtime host layer no longer assembles the stage metadata inline', () => {
 		const sessionSource = readFileSync(
-			new URL('../../src/application/extraction-session.ts', import.meta.url),
+			new URL('../../src/application/runtime-hosts.ts', import.meta.url),
 			'utf8',
 		);
 		const attemptSource = readFileSync(

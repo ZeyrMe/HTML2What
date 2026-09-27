@@ -10,7 +10,7 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
 const pipelinePath = `${repoRoot}/src/stages/normalize/stage.ts`;
 const extractorOutputPath = `${repoRoot}/src/stages/normalize/extractor-output.ts`;
-const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
+const hostsPath = `${repoRoot}/src/application/runtime-hosts.ts`;
 const legacyStandardizePath = `${repoRoot}/src/standardize.ts`;
 const locateContentPath = `${repoRoot}/src/stages/find/locate-content.ts`;
 const stagePath = `${repoRoot}/src/stages/normalize/stage.ts`;
@@ -153,8 +153,8 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		expect(stageSource).not.toMatch(/from\s+'\.\.\/standardize'/);
 	});
 
-	test('fail-closed: the extraction session no longer defines a normalizeContent forwarding method', () => {
-		const source = readFileSync(sessionPath, 'utf8');
+	test('fail-closed: the runtime host layer no longer defines a normalizeContent forwarding method', () => {
+		const source = readFileSync(hostsPath, 'utf8');
 		expect(source).not.toMatch(/\tnormalizeContent\(/);
 		expect(source).not.toMatch(/normalizeContent\(element, metadata/);
 	});

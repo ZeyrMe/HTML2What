@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'vitest';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseDocument } from '../helpers';
 import {
 	createExtractionRuntimeBase,
 	prepareExtractionRuntime,
 	type ExtractionRuntime
 } from '../../src/application/runtime';
+import { createApplicationExtraction } from '../../src/application/extract';
 import {
-	createApplicationExtraction,
 	createAsyncSourceRecoveryHost,
 	createAttemptExecutionHost,
 	createCanonicalAttemptPolicyHost,
@@ -15,7 +17,7 @@ import {
 	getRuntimeMetadata,
 	getRuntimeSchemaOrgData,
 	runCanonicalAttemptOnRuntime
-} from '../../src/application/extract';
+} from '../../src/application/runtime-hosts';
 import {
 	runCanonicalAttemptPolicy,
 	type CanonicalAttempt
@@ -29,10 +31,12 @@ import type { MobileStyleChange } from '../../src/core/input/prepare/mobile-styl
  * RFC-7201 Story B — production host wiring over the explicit runtime
  * record.
  *
- * The four production host surfaces in `src/application/extract.ts` (schema
- * fallback, async source recovery, canonical attempt policy, canonical
- * attempt execution) are plain functions of an explicit `ExtractionRuntime`;
- * the production path no longer hosts state on `ExtractionSession`. These
+ * The four production host surfaces in
+ * `src/application/runtime-hosts.ts` (schema fallback, async source
+ * recovery, canonical attempt policy, canonical attempt execution) are
+ * plain functions of an explicit `ExtractionRuntime`; RFC-7201 Story C
+ * deleted the extraction-session shell, leaving the runtime record plus
+ * these explicit host functions as the only production path. These
  * tests lock:
  *
  * - the host factories read live runtime state (working document, resolved
@@ -146,10 +150,12 @@ describe('RFC-7201 Story B: host factories take the explicit runtime record', ()
 		const stage = runCanonicalAttemptOnRuntime(runtime);
 		expect(typeof stage.contentHtml).toBe('string');
 
-		const empty = createExtractionRuntimeBase(
-			// No documentElement: the fail-closed empty-document guard branch.
-			{ URL: HOST_URL, cloneNode: () => { throw new Error('unused'); } } as unknown as Document
-		);
+		// No documentElement: the fail-closed empty-document guard branch.
+		const emptyDocumentStub: unknown = {
+			URL: HOST_URL,
+			cloneNode: (): never => { throw new Error('unused'); }
+		};
+		const empty = createExtractionRuntimeBase(emptyDocumentStub as Document);
 		const emptyStage = runCanonicalAttemptOnRuntime(empty);
 		expect(emptyStage.contentHtml).toBe('');
 		expect(emptyStage.observability.wordCount).toBe(0);
@@ -326,5 +332,58 @@ describe('RFC-7201 Story B: production entry drives the runtime record end-to-en
 			status: 'failure',
 			code: 'aborted'
 		});
+	});
+});
+
+describe('RFC-7201 Story C: the extraction-session runtime shell is retired', () => {
+	const srcRoot = join(__dirname, '../../src');
+
+	function listProductionFiles(dir: string): string[] {
+		const out: string[] = [];
+		for (const entry of readdirSync(dir)) {
+			const full = join(dir, entry);
+			if (statSync(full).isDirectory()) {
+				out.push(...listProductionFiles(full));
+			} else if (/\.ts$/.test(entry)) {
+				out.push(full);
+			}
+		}
+		return out;
+	}
+
+	test('fail-closed: src/application/extraction-session.ts is deleted', () => {
+		expect(existsSync(join(srcRoot, 'application/extraction-session.ts'))).toBe(false);
+	});
+
+	test('fail-closed: production src has zero ExtractionSession / extraction-session references', () => {
+		const violations: string[] = [];
+		for (const file of listProductionFiles(srcRoot)) {
+			const source = readFileSync(file, 'utf8');
+			if (source.includes('ExtractionSession')) {
+				violations.push(`${file}: ExtractionSession`);
+			}
+		}
+		// The module path may only appear in historical "retired/deleted by
+		// RFC-7201 Story C" provenance comments, never as an import.
+		for (const file of listProductionFiles(srcRoot)) {
+			const source = readFileSync(file, 'utf8');
+			if (/from ['"][^'"]*extraction-session['"]/.test(source)) {
+				violations.push(`${file}: extraction-session import`);
+			}
+		}
+		expect(violations).toEqual([]);
+	});
+
+	test('fail-closed: no compat alias, dual path, or rollback flag replaces the shell', () => {
+		const extract = readFileSync(join(srcRoot, 'application/extract.ts'), 'utf8');
+		const hosts = readFileSync(join(srcRoot, 'application/runtime-hosts.ts'), 'utf8');
+		const runtime = readFileSync(join(srcRoot, 'application/runtime.ts'), 'utf8');
+		for (const source of [extract, hosts, runtime]) {
+			expect(source).not.toMatch(/compat|legacyResponse|rollback|ExtractionSession/i);
+			expect(source).not.toContain('class ');
+		}
+		// The runtime record + explicit host functions are the only production path.
+		expect(extract).toContain("from './runtime'");
+		expect(extract).toContain("from './runtime-hosts'");
 	});
 });

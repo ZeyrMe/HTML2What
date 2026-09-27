@@ -1,6 +1,7 @@
 /**
- * RFC-6201 find-stage location family (migrated from the extraction
- * session, src/application/extraction-session.ts).
+ * RFC-6201 find-stage location family (migrated verbatim out of the retired
+ * extraction-session runtime shell; the shell was deleted by RFC-7201
+ * Story C).
  *
  * Owns the four find-family helpers that historically lived as session
  * methods — `findMainContent`, `findTableBasedContent`,

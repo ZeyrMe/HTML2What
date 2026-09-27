@@ -1,8 +1,9 @@
 /**
  * Normalize-stage extractor-output sanitization.
  *
- * Moved verbatim from the application-layer extraction-session
- * sanitize step into an explicit, session-free function. Given the HTML string a
+ * Moved verbatim from the application-layer session sanitize step into an
+ * explicit, session-free function (the retired shell was deleted by
+ * RFC-7201 Story C). Given the HTML string a
  * site extractor produced, it:
  *
  * 1. returns empty input unchanged,

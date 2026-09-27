@@ -2,8 +2,8 @@
  * RFC-6201 Story B: schema.org fallback as an explicit application recovery
  * helper.
  *
- * The fallback logic historically lived as the implicit
- * `ExtractionSession.applySchemaOrgFallbackCanonical` method. This module
+ * The fallback logic historically lived as an implicit method of the
+ * retired extraction-session runtime shell (deleted by RFC-7201 Story C). This module
  * owns the recovery sequencing as a pure function over an explicit,
  * minimal host port: it can read the current working document, run one
  * canonical attempt against an explicit document, emit a log line, and
@@ -24,7 +24,8 @@ import { countHtmlWords } from '../utils';
 
 /**
  * Minimal explicit host surface the recovery helper may touch. Implemented
- * by the application use case over the `ExtractionSession`; the helper
+ * by the application runtime hosts (src/application/runtime-hosts.ts);
+ * the helper
  * performs no other DOM or session access. Each document-consuming port
  * receives the caller's sanitized clone as an explicit argument.
  */

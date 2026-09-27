@@ -202,7 +202,7 @@ describe('RFC-6201 canonical attempt pre-context', () => {
 		expect(helperSource).not.toMatch(/compat|alias/i);
 
 		const sessionSource = readFileSync(
-			new URL('../../src/application/extraction-session.ts', import.meta.url),
+			new URL('../../src/application/runtime-hosts.ts', import.meta.url),
 			'utf8'
 		);
 		// The attempt body delegates to the owner helper; pre-context remains

@@ -5,7 +5,8 @@ import {
 	recoverCanonicalAttemptError,
 	type CanonicalErrorRecoveryHost
 } from '../../src/application/canonical-error-recovery';
-import { ExtractionSession } from '../../src/application/extraction-session';
+import { prepareExtractionRuntime } from '../../src/application/runtime';
+import { runCanonicalAttemptOnRuntime } from '../../src/application/runtime-hosts';
 import type { ExtractorStageMerge } from '../../src/stages/canonical-extractor-merge';
 import type { CanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 import { parseDocument } from '../helpers';
@@ -49,11 +50,12 @@ class BrokenExtractor implements SourceExtractor {
  * RFC-6201: canonical error fallback as an explicit application helper
  * (src/application/canonical-error-recovery.ts).
  *
- * The catch branch of `ExtractionSession.runAttemptCanonical` moved into a
+ * The catch branch of the historical attempt body moved into a
  * pure function over a minimal explicit host port (plus injectable fallback
  * body serializer and word counter). These tests lock:
  *
- * - the session no longer inlines the error fallback (fail-closed);
+ * - the runtime host layer no longer inlines the error fallback
+ *   (fail-closed);
  * - the helper is session-free and not part of the public API;
  * - the host surface is closed (five explicit ports);
  * - the error is logged with the historical console.error prefix before any
@@ -64,8 +66,8 @@ class BrokenExtractor implements SourceExtractor {
  *   word count, and the rounded elapsed attempt time;
  * - an armed extractor stage merges into the error result exactly like the
  *   historical wrapper did; without one the export is returned unmerged;
- * - ExtractionSession still recovers real processing errors through the
- *   helper (integration smoke).
+ * - the runtime host path still recovers real processing errors through
+ *   the helper (integration smoke).
  */
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -109,13 +111,13 @@ afterEach(() => {
 });
 
 describe('RFC-6201 — canonical error fallback application helper', () => {
-	test('fail-closed: ExtractionSession no longer inlines the error fallback', () => {
-		const session = read('src/application/extraction-session.ts');
-		expect(session).not.toContain('buildErrorCanonicalExport(');
-		expect(session).not.toContain('serializeFallbackBody');
-		expect(session).not.toContain("console.error('Defuddle'");
-		expect(session).not.toMatch(/\bmergeExtractorStageCanonical\(/);
-		expect(session).toContain('executeCanonicalAttempt(');
+	test('fail-closed: the runtime host layer no longer inlines the error fallback', () => {
+		const hosts = read('src/application/runtime-hosts.ts');
+		expect(hosts).not.toContain('buildErrorCanonicalExport(');
+		expect(hosts).not.toContain('serializeFallbackBody');
+		expect(hosts).not.toContain("console.error('Defuddle'");
+		expect(hosts).not.toMatch(/\bmergeExtractorStageCanonical\(/);
+		expect(hosts).toContain('executeCanonicalAttempt(');
 		const helper = read('src/application/canonical-attempt-execution.ts');
 		expect(helper).toContain('recoverCanonicalAttemptError(');
 	});
@@ -209,7 +211,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		expect('variables' in plain).toBe(false);
 	});
 
-	test('ExtractionSession still recovers real processing errors through the helper (integration smoke)', () => {
+	test('the runtime host path still recovers real processing errors through the helper (integration smoke)', () => {
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		// Force the catch branch: a registered extractor whose extract() throws
 		// fails inside the attempt body (same mechanism as the neighboring
@@ -217,12 +219,11 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
 			(doc, url, schemaOrgData, options) => new BrokenExtractor(doc, url, schemaOrgData, options)
 		);
-		const session = new ExtractionSession(
+		const runtime = prepareExtractionRuntime(
 			parseDocument('<html><body><p>fallback body</p></body></html>', HOST_URL),
 			{ url: HOST_URL, disableAsyncSources: true }
 		);
-		session.begin();
-		const result = session.runAttemptCanonical();
+		const result = runCanonicalAttemptOnRuntime(runtime);
 
 		expect(consoleError).toHaveBeenCalledWith('Error processing document:', expect.objectContaining({ message: 'boom' }));
 		expect(result.contentHtml).toContain('fallback body');

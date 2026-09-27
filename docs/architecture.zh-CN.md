@@ -5,7 +5,7 @@
 > 当前代码基线：Defuddle `0.19.4`，冻结提交
 > `d4c4bad0dc96ca31b2383328e38061cc1490db47`。
 >
-> 本文说明目标架构与阶段职责；现役公共契约只以 RFC-6201 为准。公共 API 已完成硬分叉切换；ExtractionSession 内部 policy 和 stage adapter/算法仍有迁移项。旧 `DefuddleResponse` projection 已不在生产路径，剩余 canonical extraction mapping 不构成兼容 API。
+> 本文说明目标架构与阶段职责；现役公共契约只以 RFC-6201 为准。公共 API 已完成硬分叉切换；ExtractionSession runtime shell 已由 RFC-7201 删除，生产运行时为显式 `ExtractionRuntime` record + preparation/host 函数（stage adapter/算法仍有迁移项）。旧 `DefuddleResponse` projection 已不在生产路径，剩余 canonical extraction mapping 不构成兼容 API。
 
 ## 当前范围
 
@@ -310,7 +310,7 @@ Git 操作要求：
 
 | 入口 | 当前实现 | 现有验证 |
 | --- | --- | --- |
-| 普通 DOM 提取 | package exports、CLI、website 均经 `src/api/*` 进入 `createApplicationExtraction` / `extractCanonicalAsync`，由 `ExtractionSession` 与唯一 orchestrator 驱动；生产 `src/` 不再 import `src/defuddle.ts` facade | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/contract/rfc-6201-host-entry-unification.test.ts`、`tests/contract/hard-fork-full-manifest.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
+| 普通 DOM 提取 | package exports、CLI、website 均经 `src/api/*` 进入 `createApplicationExtraction` / `extractCanonicalAsync`，由显式 `ExtractionRuntime` record（`runtime.ts` + `runtime-hosts.ts`）与唯一 orchestrator 驱动；生产 `src/` 不再 import `src/defuddle.ts` facade | `tests/contract/public-read-canonical-boundary.test.ts`、`tests/contract/rfc-6201-host-entry-unification.test.ts`、`tests/contract/hard-fork-full-manifest.test.ts`、`tests/debug.test.ts`、linkedom/JSDOM 双后端 |
 | `contentSelector` extractor | 每 attempt 以 `contentSelector` 覆盖选项先选定 DOM 根再走统一清理管线；结果经 `extractCanonicalAsync()` 以 `contentHtml` 和 canonical metadata 传递 | `tests/debug.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、template 安全测试 |
 | 直接 `contentHtml` extractor | extractor 返回 HTML 在 source/stage 边界统一清理并合并 canonical metadata；不再向公共 API 组装 legacy response | `tests/extractor-options.test.ts`、`tests/integration/extractor-stage-contracts.test.ts`、各平台 extractor fixture |
 | async/API extractor | `ExtractorRegistry` 和 source runtime 只在 application boundary 内运行；公共消费者接收 canonical extraction，网络只通过注入的 `fetch` | `tests/extractor-options.test.ts`、平台 transcript/API 测试、fixture 离线 fetch |

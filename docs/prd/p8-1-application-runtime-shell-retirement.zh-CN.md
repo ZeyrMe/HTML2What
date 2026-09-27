@@ -1,6 +1,6 @@
 # P8.1 Application runtime shell 退役
 
-状态：`in-progress`  | 依赖：P6.1、RFC-6201、P7.1（RFC-7101）  | RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)
+状态：`implemented`  | 依赖：P6.1、RFC-6201、P7.1（RFC-7101）  | RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)
 
 ## 背景
 
@@ -42,6 +42,22 @@ Graph Assisted 在 commit `8a16e0d` 之后重建为 654 files / 8855 nodes / 846
 3. Node（linkedom）与 JSDOM 全量测试、typecheck、build、lint 五项、release:check、golden/full-manifest 全部通过；
 4. `git diff --check` 干净，golden digest 零 diff；
 5. 文档（架构、Story、审计快照）不再把 `ExtractionSession` 描述为现役 runtime。
+
+## 最终验收矩阵（Story C，2026-09-27）
+
+| 验收项 | 结果 |
+| --- | --- |
+| `rg 'ExtractionSession' src/` | 零命中（契约测试锁死：`tests/contract/rfc-7201-runtime-host-wiring.test.ts` Story C describe） |
+| `src/application/extraction-session.ts` | 已删除；生产路径 = `runtime.ts`（record + preparation）+ `runtime-hosts.ts`（host 工厂与 lazy cache）+ `extract.ts`（use case） |
+| Node/JSDOM 全量测试 | 319 files / 2270 passed + 1 skipped，零失败 |
+| `npm run typecheck` / `npm run build` | 通过 |
+| lint 五项（types/behaviors/boundaries/module-boundaries/innerhtml） | 全部通过（`lint:types` 的 3 处 Story A/B 遗留 nested assertion 已在 Story C 改写为单一断言，非基线掩盖；HEAD 基线复现过同样失败） |
+| `npm run release:check` / release-drill | 通过；`docs/generated/release/drill-report.json` 为源码树变更后的合法再生成（tarball 大小/哈希随代码搬迁变化，非 stale-dist 基线问题） |
+| golden / full-manifest | 零 diff（全量测试内含 golden 校验） |
+| `git diff --check` | 干净 |
+| 兼容面 | 无 compat alias、无 dual path、无 rollback flag；`runtime.ts`/`runtime-hosts.ts`/`extract.ts` 无 `class `，无公共 API 扩张 |
+
+Story C 同时收拢了 Story B 为测试导出的内部 host 函数：`logRuntime`、`getRuntime*` 懒 cache、`createAttemptExecutionHost`、`runCanonicalAttemptOnRuntime`、`createSchemaOrgFallbackHost`、`createAsyncSourceRecoveryHost`、`createCanonicalAttemptPolicyHost` 迁至 `src/application/runtime-hosts.ts`；`extract.ts` 仅保留 use case、fail-closed 边界与私有 async 组合 host。
 
 ## 风险与回滚
 

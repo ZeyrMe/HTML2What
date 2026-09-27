@@ -101,11 +101,11 @@ function recordingHost(options: {
 }
 
 describe('RFC-6201 Story B — schema.org fallback application recovery helper', () => {
-	test('fail-closed: ExtractionSession no longer defines applySchemaOrgFallbackCanonical', () => {
-		const session = read('src/application/extraction-session.ts');
-		expect(session).not.toContain('applySchemaOrgFallbackCanonical');
-		expect(session).not.toContain('planSchemaOrgFallback');
-		expect(session).not.toContain('stripUnsafeElements');
+	test('fail-closed: the runtime host layer no longer defines applySchemaOrgFallbackCanonical', () => {
+		const hosts = read('src/application/runtime-hosts.ts');
+		expect(hosts).not.toContain('applySchemaOrgFallbackCanonical');
+		expect(hosts).not.toContain('planSchemaOrgFallback');
+		expect(hosts).not.toContain('stripUnsafeElements');
 	});
 
 	test('fail-closed: helper exists and production wiring lives in the application use case', () => {
@@ -120,9 +120,11 @@ describe('RFC-6201 Story B — schema.org fallback application recovery helper',
 		expect(helper).not.toMatch(/^import .*from '\.\.\/application/m);
 
 		const extract = read('src/application/extract.ts');
-		expect(extract).toContain("from './schema-org-fallback'");
-		expect(extract).toContain('applySchemaOrgFallback(');
-		expect(extract).toContain('createSchemaOrgFallbackHost(runtime)');
+		expect(extract).toContain("from './runtime-hosts'");
+		const hosts = read('src/application/runtime-hosts.ts');
+		expect(hosts).toContain("from './schema-org-fallback'");
+		expect(hosts).toContain('applySchemaOrgFallback(');
+		expect(hosts).toContain('createSchemaOrgFallbackHost(runtime)');
 
 		// The helper is not part of the public API surface.
 		for (const entry of ['src/node.ts', 'src/browser.ts', 'src/api/index.ts', 'src/api/read.ts', 'src/api/contracts.ts']) {

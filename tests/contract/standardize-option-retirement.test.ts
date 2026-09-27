@@ -13,7 +13,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
-import { ExtractionSession } from '../../src/application/extraction-session';
+import { prepareExtractionRuntime } from '../../src/application/runtime';
+import { runCanonicalAttemptOnRuntime } from '../../src/application/runtime-hosts';
 import type { ExtractionOptions } from '../../src/types';
 
 const SRC_ROOT = join(__dirname, '../../src');
@@ -60,11 +61,10 @@ describe('RFC-6201 — standardize option gate retirement', () => {
 	});
 
 	test('fail-closed: pipeline defaults no longer seed standardize: true', () => {
-		const source = readFileSync(
-			join(SRC_ROOT, 'application/extraction-session.ts'),
-			'utf8',
-		);
-		expect(source).not.toContain('standardize: true');
+		for (const module of ['application/runtime.ts', 'application/runtime-hosts.ts']) {
+			const source = readFileSync(join(SRC_ROOT, module), 'utf8');
+			expect(source).not.toContain('standardize: true');
+		}
 	});
 
 	test('behavior: canonical recover/normalize standardizes footnotes with empty options', () => {
@@ -77,9 +77,8 @@ describe('RFC-6201 — standardize option gate retirement', () => {
 			<section class="footnotes"><ol><li id="fn1"><p>First footnote.</p></li></ol></section>
 			</article></body></html>`;
 		const options: ExtractionOptions = { url: 'https://example.test/fn', disableAsyncSources: true };
-		const session = new ExtractionSession(parseDocument(html, 'https://example.test/fn'), options);
-		session.begin();
-		const canonical = session.runAttemptCanonical();
+		const runtime = prepareExtractionRuntime(parseDocument(html, 'https://example.test/fn'), options);
+		const canonical = runCanonicalAttemptOnRuntime(runtime);
 		// The footnote section is adopted into the canonical output; the
 		// standardization passes now run unconditionally.
 		expect(canonical.contentHtml).toContain('First footnote.');

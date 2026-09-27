@@ -155,13 +155,13 @@ describe('RFC-6201 find-stage schema.org text family', () => {
 		expect(locateContent).toContain('getSchemaText(input.schemaOrgData)');
 		expect(locateContent).toContain('findElementBySchemaText(input.clone.body, schemaText)');
 
-		const session = src('../../src/application/extraction-session.ts');
-		expect(session).toContain("from '../stages/find/schema-org-data'");
-		expect(session).not.toContain('planSchemaOrgFallback');
-		expect(session).not.toContain('applySchemaOrgFallback');
-		expect(session).not.toContain('_getSchemaText');
-		expect(session).not.toContain('_findElementBySchemaText');
-		expect(session).not.toContain('_extractSchemaOrgData');
+		const hosts = src('../../src/application/runtime-hosts.ts');
+		expect(hosts).toContain("from '../stages/find/schema-org-data'");
+		expect(hosts).not.toContain('planSchemaOrgFallback');
+		expect(hosts).not.toContain('applySchemaOrgFallbackCanonical');
+		expect(hosts).not.toContain('_getSchemaText');
+		expect(hosts).not.toContain('_findElementBySchemaText');
+		expect(hosts).not.toContain('_extractSchemaOrgData');
 
 		// RFC-6201 Story B: the fallback sequencing moved to the application
 		// recovery helper; the plan is computed there against a sanitized clone.

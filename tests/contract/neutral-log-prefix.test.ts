@@ -9,7 +9,7 @@ const srcRoot = join(__dirname, '../../src');
 // and identifiers are out of scope here.
 const LOG_OWNERS = [
 	'utils.ts',
-	'application/extraction-session.ts',
+	'application/runtime-hosts.ts',
 	'stages/find/schema-org-data.ts',
 	'core/input/prepare/mobile-styles.ts'
 ] as const;

@@ -9,7 +9,7 @@ import { parseDocument } from '../helpers';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
 const stagePath = `${repoRoot}/src/stages/normalize/stage.ts`;
-const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
+const hostsPath = `${repoRoot}/src/application/runtime-hosts.ts`;
 const urlsPath = `${repoRoot}/src/stages/normalize/urls.ts`;
 
 /**
@@ -185,11 +185,11 @@ describe('RFC-6201 normalize URL resolution family', () => {
 		expect(main.querySelector('a')!.getAttribute('href')).toBe('https://example.com/root/x.html');
 	});
 
-	test('fail-closed: the extraction session no longer defines a resolveRelativeUrls method', () => {
-		const session = readFileSync(sessionPath, 'utf8');
-		expect(session).not.toMatch(/^\tresolveRelativeUrls\(/m);
-		expect(session).not.toContain('this.resolveRelativeUrls(');
-		expect(session).not.toContain("from '../stages/normalize/urls'");
+	test('fail-closed: the runtime host layer no longer defines a resolveRelativeUrls method', () => {
+		const hosts = readFileSync(hostsPath, 'utf8');
+		expect(hosts).not.toMatch(/^\tresolveRelativeUrls\(/m);
+		expect(hosts).not.toContain('this.resolveRelativeUrls(');
+		expect(hosts).not.toContain("from '../stages/normalize/urls'");
 		// URL resolution for extractor output now lives in the normalize-stage
 		// extractor-output module, injected with the effective URL explicitly.
 		const extractorOutput = readFileSync(

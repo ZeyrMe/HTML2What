@@ -15,7 +15,7 @@ import { describe, expect, test } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ReadInputError, WorkingDocumentCloneError } from '../../src/application/errors';
-import { ExtractionSession } from '../../src/application/extraction-session';
+import { createExtractionRuntimeBase } from '../../src/application/runtime';
 import { parseDocument } from '../helpers';
 
 const SRC_ROOT = join(__dirname, '../../src');
@@ -68,17 +68,17 @@ describe('RFC-6201 application error class rename', () => {
 		expect(error.message).toContain('undefined-window');
 	});
 
-	test('ExtractionSession surfaces ReadInputError for invalid input', () => {
+	test('the extraction runtime surfaces ReadInputError for invalid input', () => {
 		expect(
-			() => new ExtractionSession('not-a-document' as never, {}),
+			() => createExtractionRuntimeBase('not-a-document' as never, {}),
 		).toThrow(ReadInputError);
 	});
 
-	test('ExtractionSession accepts a valid document', () => {
-		const session = new ExtractionSession(
+	test('the extraction runtime accepts a valid document', () => {
+		const runtime = createExtractionRuntimeBase(
 			parseDocument('<html><body><p>ok</p></body></html>', 'https://example.com/a'),
 			{},
 		);
-		expect(session.effectiveUrl).toBe('https://example.com/a');
+		expect(runtime.context.source.url).toBe('https://example.com/a');
 	});
 });

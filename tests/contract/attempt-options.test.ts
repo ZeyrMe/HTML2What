@@ -49,10 +49,10 @@ describe('buildExtractorSelectorAttemptOptions', () => {
 	});
 });
 
-describe('session delegates selector-stage option adaptation', () => {
-	test('extraction-session no longer owns the legacy inline rebuild', () => {
+describe('the runtime host layer delegates selector-stage option adaptation', () => {
+	test('the runtime host layer no longer owns the legacy inline rebuild', () => {
 		const sessionSource = readFileSync(
-			fileURLToPath(new URL('../../src/application/extraction-session.ts', import.meta.url)),
+			fileURLToPath(new URL('../../src/application/runtime-hosts.ts', import.meta.url)),
 			'utf8',
 		);
 		expect(sessionSource).not.toMatch(/removeLowScoring:\s*false/);

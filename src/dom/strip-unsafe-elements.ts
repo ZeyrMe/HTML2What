@@ -3,8 +3,8 @@ import { isDangerousUrl } from '../utils/dom';
 /**
  * DOM-facing sanitization/security module (normalize/stage boundary).
  *
- * Relocated verbatim from the legacy ExtractionSession._stripUnsafeElements
- * helper. The semantic policy lives in src/profile/security/url-policy.ts
+ * Relocated verbatim from the retired extraction-session runtime shell's
+ * unsafe-element stripping helper (shell deleted by RFC-7201 Story C). The semantic policy lives in src/profile/security/url-policy.ts
  * (DOM-free); this module owns the DOM traversal that applies it.
  */
 

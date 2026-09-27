@@ -212,4 +212,4 @@ proposed -> accepted -> in-progress -> implemented -> superseded
 
 | RFC | 决策 | 依赖 |
 | --- | --- | --- |
-| [RFC-7201](rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`accepted`） | 将 `ExtractionSession` class 拆为显式 runtime record + preparation/host 函数并删除；独立 residual，不重开 RFC-6201 | P8.1、RFC-6201、RFC-7101 |
+| [RFC-7201](rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`implemented`） | 将 `ExtractionSession` class 拆为显式 runtime record + preparation/host 函数并删除；独立 residual，不重开 RFC-6201 | P8.1、RFC-6201、RFC-7101 |

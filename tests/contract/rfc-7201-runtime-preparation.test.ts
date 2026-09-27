@@ -94,16 +94,16 @@ describe('RFC-7201 extraction runtime preparation', () => {
 	});
 
 	test('clone failure stays fail-closed with WorkingDocumentCloneError and never falls back to the source', () => {
-		const broken = {
+		const brokenCloneStub: unknown = {
 			URL: PAGE_URL,
 			cloneNode(this: never) {
 				throw new Error('clone boom');
 			}
-		} as unknown as Document;
-		expect(() => prepareExtractionRuntime(broken)).toThrow(WorkingDocumentCloneError);
+		};
+		expect(() => prepareExtractionRuntime(brokenCloneStub as Document)).toThrow(WorkingDocumentCloneError);
 
-		const notADocument = { URL: PAGE_URL } as unknown as Document;
-		expect(() => prepareExtractionRuntime(notADocument)).toThrow(WorkingDocumentCloneError);
+		const urlOnlyStub: unknown = { URL: PAGE_URL };
+		expect(() => prepareExtractionRuntime(urlOnlyStub as Document)).toThrow(WorkingDocumentCloneError);
 	});
 
 	test('runtime type is a plain record (no hidden session machinery)', () => {

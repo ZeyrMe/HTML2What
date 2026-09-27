@@ -1,6 +1,6 @@
 # RFC-7201 Stories：Application runtime shell 退役
 
-父 RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`accepted`）  | Story pack 状态：`in-progress`
+父 RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`implemented`）  | Story pack 状态：`implemented`
 
 > 独立 residual 批次；不复活 P2.4/P6.1 兼容目标，不重新打开 RFC-6201。全程零 golden diff。
 
@@ -56,7 +56,7 @@
 - 不重写 stage 算法；
 - 不新增兼容投影或 dual path。
 
-## Story C：删除 ExtractionSession、迁移测试和文档（`planned`）
+## Story C：删除 ExtractionSession、迁移测试和文档（`implemented`）
 
 **代码落点**
 
@@ -73,6 +73,14 @@
 
 - 不保留任何兼容 alias、rollback flag、runtime dual path；回滚仅允许 `git revert`；
 - 不修改 `tests/golden` 期望值。
+
+**验收记录（2026-09-27）**
+
+- 删除清单：`src/application/extraction-session.ts`；生产 `src/` 零 `ExtractionSession`（`rg 'ExtractionSession' src/` 零命中，并由 `tests/contract/rfc-7201-runtime-host-wiring.test.ts` 的 Story C fail-closed 锁死：文件不存在、零 session import、无 compat/rollback/class）；
+- 生产路径收敛：`runtime.ts`（record + preparation）+ `runtime-hosts.ts`（Story B 为测试导出的 host 工厂与 lazy cache 函数收拢至此内部模块，未扩张公共 package API）+ `extract.ts`（use case 与 fail-closed 边界）；
+- 测试迁移：session 构造/源锁断言全部改写为 runtime/host/application contract（清单见 RFC-7201 Q3 关闭记录），行为断言与 golden 期望未动；
+- 全量 Node/JSDOM：319 files / 2270 passed + 1 skipped；typecheck、build、lint 五项、release:check、`git diff --check` 全部通过；golden/full-manifest 零 diff；
+- 遗留处置：Story B 记录的 2 个 `release-drill` stale-dist 失败经复核并非环境问题，而是 Story C 代码搬迁改变 tarball 大小/哈希后生成的旧 drill 证据过期；已用官方 `node scripts/release/release-drill.mjs --write` 再生成 `docs/generated/release/drill-report.json`（未改任何测试基线）；另修复 Story A/B 遗留的 3 处 `lint:types` nested assertion（HEAD 基线复现过同样失败，属 RFC-7201 测试自身问题，非基线掩盖）。
 
 ## 独立验收（pack 级）
 

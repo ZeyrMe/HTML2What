@@ -1,5 +1,6 @@
 /**
- * Meta-tag collection (RFC-6201 Story B bounded extraction-session teardown).
+ * Meta-tag collection (RFC-6201 Story B bounded extraction-runtime teardown;
+ * the retired extraction-session shell was deleted by RFC-7201 Story C).
  *
  * Source-independent relocation of the extraction session's historical
  * `_collectMetaTags()` / `_decodeHTMLEntities()` pair: the helper receives a

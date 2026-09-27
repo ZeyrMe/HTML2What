@@ -7,15 +7,15 @@ import { countHtmlWords } from '../../src/utils';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const utilsPath = `${repoRoot}/src/utils.ts`;
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
-const sessionPath = `${repoRoot}/src/application/extraction-session.ts`;
+const hostsPath = `${repoRoot}/src/application/runtime-hosts.ts`;
 const extractPath = `${repoRoot}/src/application/extract.ts`;
 
 /**
  * RFC-6201 countHtmlWords forwarding migration contract.
  *
  * `countHtmlWords` is a shared DOM-free utility in src/utils.ts. The
- * `StageHost.countHtmlWords` capability and the `ExtractionSession`
- * forwarding method are deleted: session, extract attempt policy, and
+ * `StageHost.countHtmlWords` capability and the historical runtime-shell
+ * forwarding method are deleted: the runtime host layer, extract attempt policy, and
  * stage ports all call the utility directly. These tests lock the
  * fail-closed contract: utility counting behavior, zero host forwarding,
  * and an unchanged StageHost capability surface (no other capability was
@@ -130,12 +130,12 @@ describe('countHtmlWords — StageHost forwarding removed (fail-closed)', () => 
 		expect(utilsSource).toContain('export function countHtmlWords(content: string): number');
 	});
 
-	test('session no longer owns or forwards the countHtmlWords capability', () => {
-		const source = readFileSync(sessionPath, 'utf8');
+	test('the runtime host layer no longer owns or forwards the countHtmlWords capability', () => {
+		const source = readFileSync(hostsPath, 'utf8');
 		expect(source).not.toMatch(/this\.countHtmlWords\b/);
 		expect(source).not.toMatch(/countHtmlWords\(content: string\): number/);
-		// Canonical error recovery owns the direct utility call; the session only
-		// adapts its host and delegates the fallback branch.
+		// Canonical error recovery owns the direct utility call; the host layer
+		// only adapts the runtime and delegates the fallback branch.
 		expect(source).not.toMatch(/import\s*{[^}]*\bcountHtmlWords\b[^}]*}\s*from\s*'\.\.\/utils'/);
 		const recoverySource = readFileSync(
 			fileURLToPath(new URL('../../src/application/canonical-error-recovery.ts', import.meta.url)),

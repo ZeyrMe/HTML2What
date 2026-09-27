@@ -7,7 +7,8 @@ import {
 	isCanonicalStageInputMetadata,
 } from '../../src/stages/canonical-input';
 import { parseDocument } from '../helpers';
-import { ExtractionSession } from '../../src/application/extraction-session';
+import { prepareExtractionRuntime } from '../../src/application/runtime';
+import { runCanonicalAttemptOnRuntime } from '../../src/application/runtime-hosts';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 
 const baseMetadata = {
@@ -55,14 +56,14 @@ describe('RFC-6201 canonical stage input metadata', () => {
 		expect(source).not.toMatch(/import[^\n]*MetaTagItem/);
 		expect(source).not.toContain('pageMetaTags');
 		expect(source).not.toContain('buildBodyFallbackResponse');
-		const sessionSource = readFileSync(
-			new URL('../../src/application/extraction-session.ts', import.meta.url),
+		const hostsSource = readFileSync(
+			new URL('../../src/application/runtime-hosts.ts', import.meta.url),
 			'utf8',
 		);
-		expect(sessionSource).not.toMatch(/import[^\n]*DefuddleMetadata/);
-		// Legacy response assembly is no longer part of the session boundary.
-		expect(sessionSource).not.toContain('buildBodyFallbackResponse');
-		expect(sessionSource).not.toContain('getLegacyProjectionContext');
+		expect(hostsSource).not.toMatch(/import[^\n]*DefuddleMetadata/);
+		// Legacy response assembly is no longer part of the runtime host layer.
+		expect(hostsSource).not.toContain('buildBodyFallbackResponse');
+		expect(hostsSource).not.toContain('getLegacyProjectionContext');
 	});
 
 	test('cover image upgrade flows through the canonical stage boundary', () => {
@@ -75,12 +76,11 @@ describe('RFC-6201 canonical stage input metadata', () => {
 			<img src="https://example.test/cover.png" srcset="https://example.test/cover@2x.png 1200w" alt="">
 			<p>More body text.</p></article>
 			</body></html>`;
-		const session = new ExtractionSession(parseDocument(html, 'https://example.test/cover'), {
+		const runtime = prepareExtractionRuntime(parseDocument(html, 'https://example.test/cover'), {
 			url: 'https://example.test/cover',
 			disableAsyncSources: true,
 		});
-		session.begin();
-		const canonical = session.runAttemptCanonical();
+		const canonical = runCanonicalAttemptOnRuntime(runtime);
 		expect(isCanonicalStageExport(canonical)).toBe(true);
 		// The cover duplicate is removed before canonical export. The image
 		// upgrade is an attempt-local bridge concern, not a legacy response field.
@@ -88,12 +88,11 @@ describe('RFC-6201 canonical stage input metadata', () => {
 	});
 
 	test('five-stage behavior is unchanged: metadata and fallback still work', () => {
-		const session = new ExtractionSession(
+		const runtime = prepareExtractionRuntime(
 			parseDocument('<html><body><p>Just a body without main content markers.</p></body></html>', 'https://example.test/fallback'),
 			{ url: 'https://example.test/fallback', disableAsyncSources: true },
 		);
-		session.begin();
-		const result = session.runAttemptCanonical();
+		const result = runCanonicalAttemptOnRuntime(runtime);
 		expect(isCanonicalStageExport(result)).toBe(true);
 		expect(result.metadata.title).toBeTypeOf('string');
 		expect(result.observability.wordCount).toBeGreaterThan(0);

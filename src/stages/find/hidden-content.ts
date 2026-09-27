@@ -1,6 +1,7 @@
 /**
- * RFC-6201 find-stage hidden-content family (migrated from the extraction
- * session, src/application/extraction-session.ts).
+ * RFC-6201 find-stage hidden-content family (migrated verbatim out of the
+ * retired extraction-session runtime shell; the shell was deleted by
+ * RFC-7201 Story C).
  *
  * Owns the hidden-content selector strategy that historically lived as the
  * session method `findLargestHiddenContentSelector` — moved verbatim: same

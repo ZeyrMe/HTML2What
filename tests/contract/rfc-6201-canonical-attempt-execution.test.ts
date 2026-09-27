@@ -51,15 +51,15 @@ describe('RFC-6201 Story B — canonical attempt execution boundary', () => {
 		expect(host).not.toContain('DefuddleResponse');
 	});
 
-	test('fail-closed: session keeps only the empty-document guard and helper delegation', () => {
-		const source = read('src/application/extraction-session.ts');
-		const methodStart = source.indexOf('\n\trunAttemptCanonical(');
-		const methodEnd = source.indexOf('\n\t/**\n\t * Narrow host surface', methodStart);
+	test('fail-closed: the runtime host attempt keeps only the empty-document guard and helper delegation', () => {
+		const source = read('src/application/runtime-hosts.ts');
+		const methodStart = source.indexOf('export function runCanonicalAttemptOnRuntime(');
+		const methodEnd = source.indexOf('\n}', methodStart);
 		expect(methodStart).toBeGreaterThan(-1);
 		expect(methodEnd).toBeGreaterThan(methodStart);
 		const method = source.slice(methodStart, methodEnd);
 		expect(method).toContain('buildEmptyDocumentCanonicalExport');
-		expect(method).toContain('executeCanonicalAttempt(this.attemptExecutionHost(), overrideOptions, startTime)');
+		expect(method).toContain('executeCanonicalAttempt(');
 		for (const legacyStep of [
 			'createRemovalDiagnosticsSink',
 			'routeSyncSourceExtraction',

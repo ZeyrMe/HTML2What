@@ -6,7 +6,12 @@ import {
 	type AsyncSourceRecoveryHost
 } from '../../src/application/async-source-recovery';
 import type { CanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
-import { ExtractionSession } from '../../src/application/extraction-session';
+import { createExtractionRuntimeBase } from '../../src/application/runtime';
+import {
+	createAsyncSourceRecoveryHost,
+	getRuntimeMetaTags,
+	getRuntimeMetadata
+} from '../../src/application/runtime-hosts';
 import type { CanonicalExtractorIncumbentMetadata } from '../../src/stages/canonical-extractor-output';
 import type { ExtractorRunner } from '../../src/sources/execution';
 import { parseDocument } from '../helpers';
@@ -15,11 +20,11 @@ import { parseDocument } from '../helpers';
  * RFC-6201 Story B: async source-extractor fallback as an explicit
  * application recovery helper (src/application/async-source-recovery.ts).
  *
- * The fallback sequencing moved out of `ExtractionSession` (the implicit
+ * The fallback sequencing moved out of the historical runtime shell (the implicit
  * `tryAsyncSourceExtractorCanonical` method is gone) into a pure function
  * over a minimal explicit host port. These tests lock:
  *
- * - the session no longer defines/owns the async fallback method
+ * - the runtime host layer no longer defines/owns the async fallback method
  *   (fail-closed);
  * - the production wiring lives in `src/application/extract.ts`;
  * - the helper's host surface is closed (working document, resolved and
@@ -128,12 +133,12 @@ afterEach(() => {
 });
 
 describe('RFC-6201 Story B — async source recovery application helper', () => {
-	test('fail-closed: ExtractionSession no longer defines tryAsyncSourceExtractorCanonical', () => {
-		const session = read('src/application/extraction-session.ts');
-		expect(session).not.toContain('tryAsyncSourceExtractorCanonical');
-		expect(session).not.toContain('ExtractorRunner');
-		expect(session).not.toContain('runAsyncExtractor');
-		expect(session).not.toContain('runPreferredAsyncExtractor');
+	test('fail-closed: the runtime host layer no longer defines tryAsyncSourceExtractorCanonical', () => {
+		const hosts = read('src/application/runtime-hosts.ts');
+		expect(hosts).not.toContain('tryAsyncSourceExtractorCanonical');
+		expect(hosts).not.toContain('ExtractorRunner');
+		expect(hosts).not.toContain('runAsyncExtractor');
+		expect(hosts).not.toContain('runPreferredAsyncExtractor');
 	});
 
 	test('fail-closed: helper exists, is session-free, and production wiring lives in the application use case', () => {
@@ -148,7 +153,12 @@ describe('RFC-6201 Story B — async source recovery application helper', () => 
 		const extract = read('src/application/extract.ts');
 		expect(extract).toContain("from './async-source-recovery'");
 		expect(extract).toContain('tryAsyncSourceExtraction(');
-		expect(extract).toContain('createAsyncSourceRecoveryHost(runtime)');
+		// RFC-7201 Story C: the host factory moved to the consolidated host
+		// module; the use case consumes it from there.
+		expect(extract).toContain("from './runtime-hosts'");
+		const hosts = read('src/application/runtime-hosts.ts');
+		expect(hosts).toContain("from './async-source-recovery'");
+		expect(hosts).toContain('createAsyncSourceRecoveryHost(');
 
 		// The helper is not part of the public API surface.
 		for (const entry of ['src/node.ts', 'src/browser.ts', 'src/api/index.ts', 'src/api/read.ts', 'src/api/contracts.ts']) {
@@ -250,14 +260,14 @@ describe('RFC-6201 Story B — async source recovery application helper', () => 
 			<body><p>body</p></body></html>`,
 			HOST_URL
 		);
-		const session = new ExtractionSession(doc, { url: HOST_URL });
+		const runtime = createExtractionRuntimeBase(doc, { url: HOST_URL });
 
-		const metaA = session.getMetaTags();
-		const metaB = session.getMetaTags();
+		const metaA = getRuntimeMetaTags(runtime);
+		const metaB = getRuntimeMetaTags(runtime);
 		expect(metaA).toBe(metaB);
 
-		const mdA = session.getMetadata();
-		const mdB = session.getMetadata();
+		const mdA = getRuntimeMetadata(runtime);
+		const mdB = getRuntimeMetadata(runtime);
 		expect(mdA).toBe(mdB);
 		expect(mdA.title).toBe('Cache');
 		expect(mdA.author).toBe('c');

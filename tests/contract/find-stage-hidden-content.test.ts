@@ -122,7 +122,7 @@ describe('RFC-6201 find-stage hidden-content strategy', () => {
 
 describe('RFC-6201 hidden-content strategy migration locks (source)', () => {
 	const modulePath = '../../src/stages/find/hidden-content.ts';
-	const sessionPath = '../../src/application/extraction-session.ts';
+	const hostsPath = '../../src/application/runtime-hosts.ts';
 	const extractPath = '../../src/application/extract.ts';
 
 	test('the attempt policy executor calls the migrated strategy with the injected working document', () => {
@@ -135,12 +135,12 @@ describe('RFC-6201 hidden-content strategy migration locks (source)', () => {
 		expect(extractSource).not.toContain('findLargestHiddenContentSelector');
 	});
 
-	test('the session no longer owns the hidden-content helper body', () => {
-		const sessionSource = src(sessionPath);
-		expect(sessionSource).not.toContain('HIDDEN_EXACT_SKIP_SELECTOR');
-		expect(sessionSource).not.toContain('findLargestHiddenContentSelector');
-		expect(sessionSource).not.toContain('getElementSelector');
-		expect(sessionSource).not.toContain('countWords(');
+	test('the runtime host layer no longer owns the hidden-content helper body', () => {
+		const hostsSource = src(hostsPath);
+		expect(hostsSource).not.toContain('HIDDEN_EXACT_SKIP_SELECTOR');
+		expect(hostsSource).not.toContain('findLargestHiddenContentSelector');
+		expect(hostsSource).not.toContain('getElementSelector');
+		expect(hostsSource).not.toContain('countWords(');
 	});
 
 	test('the module stays inside the find-stage boundary (no session/orchestrator/extractor/exporter imports)', () => {

@@ -6,8 +6,9 @@
  * with the only additional field the stages touch — the cover/hero image URL
  * — and carries nothing else from the application-layer
  * `ExtractionMetadata` (domain, favicon, parseTime, wordCount, …). Application
- * metadata stays confined to the application session boundary
- * (src/application/extraction-session.ts) and never reaches the stage view.
+ * metadata stays confined to the application runtime boundary
+ * (src/application/runtime.ts + runtime-hosts.ts) and never reaches the
+ * stage view.
  *
  * The cover image is threaded through a mutable holder owned by the attempt
  * input so the normalize stage can record a higher-resolution upgrade
@@ -129,10 +130,10 @@ export interface PipelineAttemptInput {
 }
 
 /**
- * Structural host view of the extraction session. The session
- * (src/application/extraction-session.ts) implements this interface with its
- * helper methods; the canonical stage execution helper calls them exactly
- * where the inline steps did.
+ * Structural host view of the extraction runtime. The application attempt
+ * host (src/application/runtime-hosts.ts,
+ * `createAttemptExecutionHost`) implements this interface; the canonical
+ * stage execution helper calls it exactly where the inline steps did.
  */
 export interface StageHost {
 	readonly debug: boolean;

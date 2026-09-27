@@ -105,13 +105,13 @@ const OK_RESULT: OrchestratorResult<CanonicalStageExport> = {
 };
 
 describe('RFC-6201 — canonical stage execution application helper', () => {
-	test('fail-closed: ExtractionSession no longer wires the orchestrator inline', () => {
-		const session = read('src/application/extraction-session.ts');
-		expect(session).not.toMatch(/\brunOrchestrator\(/);
-		expect(session).not.toMatch(/\bcreateStagePorts\(/);
-		expect(session).not.toContain('output.payload.value');
-		expect(session).not.toContain('.commitCoverImageUpgrade()');
-		expect(session).toContain('executeCanonicalAttempt(');
+	test('fail-closed: the runtime host layer no longer wires the orchestrator inline', () => {
+		const hosts = read('src/application/runtime-hosts.ts');
+		expect(hosts).not.toMatch(/\brunOrchestrator\(/);
+		expect(hosts).not.toMatch(/\bcreateStagePorts\(/);
+		expect(hosts).not.toContain('output.payload.value');
+		expect(hosts).not.toContain('.commitCoverImageUpgrade()');
+		expect(hosts).toContain('executeCanonicalAttempt(');
 		const attempt = read('src/application/canonical-attempt-execution.ts');
 		expect(attempt).toContain('executeCanonicalStages(');
 	});
@@ -350,15 +350,15 @@ describe('RFC-6201 — canonical stage execution application helper', () => {
 		expect(typeof recoverStage.createCanonicalRecoverStage).toBe('function');
 	});
 
-	test('integration smoke: ExtractionSession runs the real pipeline through the helper', async () => {
-		const { ExtractionSession } = await import('../../src/application/extraction-session');
+	test('integration smoke: the runtime host path runs the real pipeline through the helper', async () => {
+		const { prepareExtractionRuntime } = await import('../../src/application/runtime');
+		const { runCanonicalAttemptOnRuntime } = await import('../../src/application/runtime-hosts');
 		const doc = parseDocument(
 			'<!doctype html><html><head><title>t</title></head><body><article><p>hello world of content here</p></article></body></html>',
 			HOST_URL
 		);
-		const session = new ExtractionSession(doc, { url: HOST_URL });
-		session.begin();
-		const result = session.runAttemptCanonical();
+		const runtime = prepareExtractionRuntime(doc, { url: HOST_URL });
+		const result = runCanonicalAttemptOnRuntime(runtime);
 		expect(result.contentHtml).toContain('hello world');
 	});
 });

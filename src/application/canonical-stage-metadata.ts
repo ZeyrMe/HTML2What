@@ -1,10 +1,10 @@
 /**
  * Canonical stage metadata assembly for one extraction attempt
- * (RFC-6201 Story B: ExtractionSession 内部拆解).
+ * (RFC-6201 Story B: 运行时 shell 内部拆解；该 shell 已由 RFC-7201 Story C 删除).
  *
  * Internal application helper — not part of the public package exports.
- * It owns exactly what used to be assembled inline inside
- * `ExtractionSession.runAttemptCanonical()`:
+ * It owns exactly what used to be assembled inline inside the historical
+ * `runAttemptCanonical()` attempt body:
  *
  * - the closed seven-field `CanonicalStageInputMetadata` projection of the
  *   session's metadata snapshot (a value snapshot taken at assembly time;

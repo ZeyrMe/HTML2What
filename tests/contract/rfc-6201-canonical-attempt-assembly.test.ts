@@ -173,15 +173,15 @@ describe('RFC-6201 canonical attempt assembly (input)', () => {
 		expect(helperSource).not.toMatch(/DefuddleResponse/);
 
 		const sessionSource = readFileSync(
-			new URL('../../src/application/extraction-session.ts', import.meta.url),
+			new URL('../../src/application/runtime-hosts.ts', import.meta.url),
 			'utf8'
 		);
 		const attemptSource = readFileSync(
 			new URL('../../src/application/canonical-attempt-execution.ts', import.meta.url),
 			'utf8'
 		);
-		// The per-attempt clone is owned by the canonical attempt helper, not the
-		// session's thin delegation wrapper.
+		// The per-attempt clone is owned by the canonical attempt helper, not
+		// the runtime host delegation layer.
 		expect(sessionSource).not.toContain('cloneNode(true)');
 		expect(sessionSource).toContain('executeCanonicalAttempt(');
 		expect(attemptSource).toContain('assembleCanonicalAttemptClone');

@@ -1,6 +1,6 @@
 # RFC-7201：Application runtime shell 退役
 
-状态：`accepted`  | 父 PRD：[P8.1](../prd/p8-1-application-runtime-shell-retirement.zh-CN.md)
+状态：`implemented`  | 父 PRD：[P8.1](../prd/p8-1-application-runtime-shell-retirement.zh-CN.md)
 
 > 独立 residual：不复活 P2.4/P6.1 的兼容目标，不重新打开 RFC-6201。RFC-6201 交付的 contract（`AttemptPolicy`、`SourceFallbackPolicy`、schema fallback document、五阶段 orchestrator）全部原样复用，本 RFC 只改变它们的宿主形态。
 
@@ -82,4 +82,20 @@ api -> application(extract + runtime + preparation + host) -> core/stages/source
 | --- | --- | --- |
 | Q1 | runtime record 的精确字段集与 lazy 语义等价性证明方式 | Story A（已关闭：字段封闭集与 cache 初值由 contract 锁定） |
 | Q2 | host 工厂参数形态（runtime 是否与 attempt document 分开传）及 `normalizeExplicitUrl` 归属 | Story A/B（已关闭：preparation 与四类 host 均显式接收 runtime） |
-| Q3 | 现有测试中哪些断言绑定 session 内部形态、需要改写为 contract 断言，删除范围最终清单 | Story C |
+| Q3 | 现有测试中哪些断言绑定 session 内部形态、需要改写为 contract 断言，删除范围最终清单 | Story C（已关闭：最终清单见下） |
+
+### Q3 关闭记录（Story C，2026-09-27）
+
+绑定 session 内部形态并已改写为 runtime/host/application contract 断言的测试（行为断言保留，golden 期望未动）：
+
+- `tests/contract/canonical-error-recovery-host.test.ts`（fail-closed 源锁改指 `runtime-hosts.ts`；集成 smoke 改 `prepareExtractionRuntime` + `runCanonicalAttemptOnRuntime`）；
+- `tests/contract/standardize-option-retirement.test.ts`（默认合源锁改指 `runtime.ts`/`runtime-hosts.ts`）；
+- `tests/contract/rfc-6201-canonical-attempt-fallbacks.test.ts`（空文档/错误 fallback 集成与源锁改指 runtime host 层）；
+- `tests/contract/rfc-6201-async-stage.test.ts`（手写 host 改为生产 `createAsyncSourceRecoveryHost`）；
+- `tests/contract/{sync,async}-source-recovery-host.test.ts`、`tests/contract/schema-org-fallback-host.test.ts`（源锁改指 `runtime-hosts.ts`，cache 行为用 `getRuntimeMetaTags`/`getRuntimeMetadata`）；
+- `tests/contract/rfc-6201-{stage-input,sync-attempt,application-error-rename,meta-tags-helper,canonical-attempt-execution,canonical-live-measurements,canonical-attempt-assembly,canonical-attempt-precontext,stage-metadata-assembly}.test.ts`、`tests/contract/attempt-options.test.ts`；
+- `tests/contract/input-preparation-helpers.test.ts`、`tests/contract/canonical-stage-execution-host.test.ts`（动态导入 session 改为 runtime/runtime-hosts）；
+- `tests/contract/{find-stage-schema,find-stage-schema-extraction,find-stage-hidden-content,stage-host-normalize-pipeline-boundary,count-html-words-utility-contract,media-recover-base-url,normalize-url-resolution,neutral-log-prefix}.test.ts`（仅源锁路径改指）；
+- 新增 fail-closed 静态锁：`tests/contract/rfc-7201-runtime-host-wiring.test.ts` Story C describe（文件不存在 + 生产 src 零 `ExtractionSession`/零 session import + 无 compat/rollback/class）。
+
+删除清单：`src/application/extraction-session.ts`（唯一生产删除）；session 构造、子类化、mock 辅助零残留。最终验收见父 PRD P8.1 的验收矩阵。

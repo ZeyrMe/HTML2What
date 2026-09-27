@@ -1,6 +1,7 @@
 /**
- * RFC-6201 find-stage schema.org JSON-LD extraction strategy (migrated from
- * the extraction session, src/application/extraction-session.ts).
+ * RFC-6201 find-stage schema.org JSON-LD extraction strategy (migrated
+ * verbatim out of the retired extraction-session runtime shell; the shell
+ * was deleted by RFC-7201 Story C).
  *
  * Owns the DOM extraction of schema.org data that historically lived as the
  * session method `_extractSchemaOrgData`, moved verbatim: same

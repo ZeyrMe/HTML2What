@@ -8,7 +8,7 @@
  * The normal extraction pipeline already removes script/style/etc. via
  * EXACT_SELECTORS, so only these raw-body paths need to sanitize here.
  *
- * Independent of ExtractionSession and StageHost: DOM access goes through
+ * Independent of any extraction runtime shell and StageHost: DOM access goes through
  * the shared DOM utilities only.
  */
 

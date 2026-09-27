@@ -165,14 +165,14 @@ describe('RFC-6201 find-stage schema.org fallback plan', () => {
 });
 
 describe('RFC-6201 schema extraction wiring locks', () => {
-	test('session routes through the extracted strategies (source lock)', () => {
-		const session = src('../../src/application/extraction-session.ts');
-		expect(session).toContain('extractSchemaOrgData({');
-		expect(session).toContain("decodeHtmlEntities: (text) => decodeHTMLEntities(this.doc, text)");
+	test('the runtime host layer routes through the extracted strategies (source lock)', () => {
+		const hosts = src('../../src/application/runtime-hosts.ts');
+		expect(hosts).toContain('extractSchemaOrgData({');
+		expect(hosts).toContain('decodeHTMLEntities(runtime.doc, text)');
 		// RFC-6201 Story B: the fallback sequencing (and with it the
 		// planSchemaOrgFallback call) moved to the application recovery helper.
-		expect(session).not.toContain('planSchemaOrgFallback');
-		expect(session).not.toContain('_extractSchemaOrgData');
+		expect(hosts).not.toContain('planSchemaOrgFallback');
+		expect(hosts).not.toContain('_extractSchemaOrgData');
 
 		const helper = src('../../src/application/schema-org-fallback.ts');
 		expect(helper).toContain('planSchemaOrgFallback(safeDoc, schemaText)');

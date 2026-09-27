@@ -2,7 +2,8 @@
 
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
-import { ExtractionSession } from '../../src/application/extraction-session';
+import { prepareExtractionRuntime } from '../../src/application/runtime';
+import { createAsyncSourceRecoveryHost } from '../../src/application/runtime-hosts';
 import {
 	tryAsyncSourceExtraction,
 	type AsyncSourceRecoveryHost
@@ -12,23 +13,14 @@ import { isCanonicalStageExport } from '../../src/application/contracts/canonica
 
 describe('RFC-6201 canonical async extractor stage', () => {
 	test('does not assemble a DefuddleResponse for async extractor output', async () => {
-		const session = new ExtractionSession(
-			parseDocument('<html><head><title>Page</title></head><body></body></html>', 'https://example.test/page'),
-			{ url: 'https://example.test/page' },
+		// RFC-7201 Story C: the production host over the explicit runtime
+		// record replaces the retired session facade.
+		const host: AsyncSourceRecoveryHost = createAsyncSourceRecoveryHost(
+			prepareExtractionRuntime(
+				parseDocument('<html><head><title>Page</title></head><body></body></html>', 'https://example.test/page'),
+				{ url: 'https://example.test/page' },
+			),
 		);
-		const host: AsyncSourceRecoveryHost = {
-			getWorkingDocument: () => session.doc,
-			getResolvedUrl: () => session.options.url || session.doc.URL,
-			getExplicitUrl: () => session.options.url,
-			getSchemaOrgData: () => session.getSchemaOrgData(),
-			getSourceExtractorOptions: () => ({
-				includeReplies: session.options.includeReplies ?? 'extractors',
-				language: session.options.language,
-				fetch: session.options.fetch
-			}),
-			getMetadata: () => session.getMetadata(),
-			isDebug: () => session.debug
-		};
 		const runner: ExtractorRunner = async () => ({
 			extractorId: 'example',
 			contentHtml: '<article><h1>Extracted</h1><p>Body</p></article>',

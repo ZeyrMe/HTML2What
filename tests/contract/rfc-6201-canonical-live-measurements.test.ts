@@ -111,7 +111,7 @@ describe('RFC-6201 canonical live measurements', () => {
 		expect(helperSource).not.toContain('export class');
 
 		const sessionSource = readFileSync(
-			new URL('../../src/application/extraction-session.ts', import.meta.url),
+			new URL('../../src/application/runtime-hosts.ts', import.meta.url),
 			'utf8'
 		);
 		// The attempt body delegates to the owner helper; cache preparation is

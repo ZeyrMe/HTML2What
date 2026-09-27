@@ -1,6 +1,7 @@
 /**
- * RFC-6201 find-stage schema.org fallback plan (strategy extracted from the
- * extraction session, src/application/extraction-session.ts).
+ * RFC-6201 find-stage schema.org fallback plan (strategy extracted from
+ * the retired extraction-session runtime shell; the shell was deleted by
+ * RFC-7201 Story C).
  *
  * Owns the pure decision half of the session method
  * `applySchemaOrgFallbackCanonical`: given the sanitized working document and

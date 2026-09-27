@@ -8,7 +8,8 @@ import {
 	type SyncSourceRouting
 } from '../../src/application/sync-source-recovery';
 import type { ExtractorSyncRun } from '../../src/sources/execution';
-import { ExtractionSession } from '../../src/application/extraction-session';
+import { prepareExtractionRuntime } from '../../src/application/runtime';
+import { runCanonicalAttemptOnRuntime } from '../../src/application/runtime-hosts';
 import type { CanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 import { parseDocument } from '../helpers';
 
@@ -16,11 +17,11 @@ import { parseDocument } from '../helpers';
  * RFC-6201 Story B: synchronous source-extractor routing as an explicit
  * application helper (src/application/sync-source-recovery.ts).
  *
- * The routing branch moved out of `ExtractionSession.runAttemptCanonical`
- * into a pure function over a minimal explicit host port (plus an injectable
- * sync runner defaulting to `runSyncExtractor`). These tests lock:
+ * The routing branch moved out of the historical attempt body into a pure
+ * function over a minimal explicit host port (plus an injectable sync
+ * runner defaulting to `runSyncExtractor`). These tests lock:
  *
- * - the session no longer inlines the sync routing (fail-closed);
+ * - the runtime host layer no longer inlines the sync routing (fail-closed);
  * - the helper is session-free and not part of the public API;
  * - the host surface is closed (nine explicit ports);
  * - `none` returns `none` without touching further caches;
@@ -132,13 +133,13 @@ afterEach(() => {
 });
 
 describe('RFC-6201 Story B — sync source routing application helper', () => {
-	test('fail-closed: ExtractionSession no longer inlines the sync routing', () => {
-		const session = read('src/application/extraction-session.ts');
-		expect(session).not.toContain('runSyncExtractor(');
-		expect(session).not.toContain("stageInput.kind === 'html'");
-		expect(session).not.toContain("stageInput.contentSelector");
-		expect(session).not.toContain('buildExtractorSelectorAttemptOptions');
-		expect(session).toContain('executeCanonicalAttempt(');
+	test('fail-closed: the runtime host layer no longer inlines the sync routing', () => {
+		const hosts = read('src/application/runtime-hosts.ts');
+		expect(hosts).not.toContain('runSyncExtractor(');
+		expect(hosts).not.toContain("stageInput.kind === 'html'");
+		expect(hosts).not.toContain("stageInput.contentSelector");
+		expect(hosts).not.toContain('buildExtractorSelectorAttemptOptions');
+		expect(hosts).toContain('executeCanonicalAttempt(');
 		expect(read('src/application/canonical-attempt-execution.ts')).toContain('routeSyncSourceExtraction(');
 	});
 
@@ -275,14 +276,13 @@ describe('RFC-6201 Story B — sync source routing application helper', () => {
 		expect(optsArg).toMatchObject({ includeReplies: 'extractors' });
 	});
 
-	test('ExtractionSession still routes the real registry through the helper (integration smoke)', () => {
+	test('the runtime host path still routes the real registry through the helper (integration smoke)', () => {
 		const url = 'https://example.test/no-extractor';
-		const session = new ExtractionSession(
+		const runtime = prepareExtractionRuntime(
 			parseDocument('<article><h1>T</h1><p>Body text here.</p></article>', url),
 			{ url, disableAsyncSources: true }
 		);
-		session.begin();
-		const result = session.runAttemptCanonical();
+		const result = runCanonicalAttemptOnRuntime(runtime);
 		expect(result.contentHtml).toContain('<article>');
 	});
 });

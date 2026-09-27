@@ -67,13 +67,13 @@ describe('RFC-6201 meta-tag collection helper', () => {
 	});
 });
 
-describe('RFC-6201 meta-tag helper session wiring locks', () => {
-	test('session routes through the helper and no longer defines the private methods', () => {
-		const session = src('../../src/application/extraction-session.ts');
-		expect(session).toContain("from './meta-tags'");
-		expect(session).toContain('collectMetaTags(this.doc)');
-		expect(session).not.toContain('_collectMetaTags');
-		expect(session).not.toContain('_decodeHTMLEntities');
+describe('RFC-6201 meta-tag helper runtime wiring locks', () => {
+	test('the runtime host layer routes through the helper and defines no private methods', () => {
+		const hosts = src('../../src/application/runtime-hosts.ts');
+		expect(hosts).toContain("from './meta-tags'");
+		expect(hosts).toContain('collectMetaTags(runtime.doc)');
+		expect(hosts).not.toContain('_collectMetaTags');
+		expect(hosts).not.toContain('_decodeHTMLEntities');
 	});
 
 	test('the helper is the only production source with the collection logic', () => {

@@ -11,7 +11,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseDocument } from '../helpers';
-import { ExtractionSession } from '../../src/application/extraction-session';
+import { prepareExtractionRuntime } from '../../src/application/runtime';
+import { runCanonicalAttemptOnRuntime } from '../../src/application/runtime-hosts';
 import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 import { createApplicationExtraction } from '../../src/application/extract';
 import { ExtractorRegistry } from '../../src/extractor-registry';
@@ -52,8 +53,8 @@ class BrokenExtractor implements SourceExtractor {
 	}
 }
 
-const sessionSourcePath = fileURLToPath(
-	new URL('../../src/application/extraction-session.ts', import.meta.url),
+const hostsSourcePath = fileURLToPath(
+	new URL('../../src/application/runtime-hosts.ts', import.meta.url),
 );
 
 afterEach(() => {
@@ -62,14 +63,13 @@ afterEach(() => {
 
 describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 	test('empty document returns a canonical export directly', () => {
-		const session = new ExtractionSession(parseDocument('<html><body></body></html>', 'https://example.test/empty'), {
+		const runtime = prepareExtractionRuntime(parseDocument('<html><body></body></html>', 'https://example.test/empty'), {
 			url: 'https://example.test/empty',
 			disableAsyncSources: true,
 		});
-		session.begin();
-		// Simulate a broken working document (the guard is defensive after begin()).
-		session.doc.documentElement?.remove();
-		const result = session.runAttemptCanonical();
+		// Simulate a broken working document (the guard is defensive after preparation).
+		runtime.doc.documentElement?.remove();
+		const result = runCanonicalAttemptOnRuntime(runtime);
 
 		expect(isCanonicalStageExport(result)).toBe(true);
 		expect(result.contentHtml).toBe('');
@@ -91,12 +91,11 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 		vi.spyOn(ExtractorRegistry, 'findExtractor').mockImplementation(
 			(doc, url, schemaOrgData, options) => new BrokenExtractor(doc, url, schemaOrgData, options),
 		);
-		const session = new ExtractionSession(
+		const runtime = prepareExtractionRuntime(
 			parseDocument('<html><body><p>fallback body</p></body></html>', 'https://example.test/error'),
 			{ url: 'https://example.test/error', disableAsyncSources: true },
 		);
-		session.begin();
-		const result = session.runAttemptCanonical();
+		const result = runCanonicalAttemptOnRuntime(runtime);
 
 		expect(isCanonicalStageExport(result)).toBe(true);
 		expect(result.contentHtml).toContain('fallback body');
@@ -123,21 +122,21 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 		expect(result.contentHtml).toContain('legacy body');
 	});
 
-	test('the session is canonical-only with no legacy projection surface', () => {
-		const source = readFileSync(sessionSourcePath, 'utf8');
+	test('the runtime host layer is canonical-only with no legacy projection surface', () => {
+		const source = readFileSync(hostsSourcePath, 'utf8');
 		const attemptSource = readFileSync(
 			fileURLToPath(new URL('../../src/application/canonical-attempt-execution.ts', import.meta.url)),
 			'utf8',
 		);
 		expect(source).toContain('buildEmptyDocumentCanonicalExport');
 		// RFC-6201: the error fallback moved into the application helper; the
-		// session only adapts the host and delegates the attempt.
+		// host layer only adapts the runtime and delegates the attempt.
 		expect(source).toContain('executeCanonicalAttempt(');
 		expect(attemptSource).toContain('recoverCanonicalAttemptError(');
 		expect(source).not.toContain('buildErrorCanonicalExport');
 		expect(source).not.toContain('serializeFallbackBody');
 		expect(source).not.toContain('countHtmlWords(');
-		// The session no longer assembles or projects legacy responses.
+		// The host layer no longer assembles or projects legacy responses.
 		expect(source).not.toMatch(/\brunAttempt\(/);
 		expect(source).not.toContain('projectCanonicalStageToLegacy');
 		expect(source).not.toContain('projectLegacyResponseToCanonicalStage');
@@ -149,9 +148,10 @@ describe('RFC-6201 Story D: canonical attempt fallback isolation', () => {
 			'utf8',
 		);
 		expect(extractSource).not.toContain('projectCanonicalStageToLegacy');
-		// RFC-7201 Story B: the boundary executes attempts over the explicit
-		// runtime record; the session facade is no longer on the production path.
-		expect(extractSource).not.toContain("from './extraction-session'");
+		// RFC-7201 Story C: the boundary executes attempts over the explicit
+		// runtime record through the consolidated host module; the retired
+		// extraction-session shell is deleted from production src.
+		expect(extractSource).not.toContain('extraction-session');
 		expect(extractSource).toMatch(/runCanonicalAttemptOnRuntime\(runtime/);
 	});
 });

@@ -236,14 +236,8 @@ describe('RFC-6201 input-preparation image removal', () => {
 	});
 });
 
-describe('RFC-6201 input-preparation session routing (source lock)', () => {
-	const sessionPath = '../../src/application/extraction-session.ts';
-
-	test('session imports the migrated helper modules instead of owning them', () => {
-		const sessionSource = src(sessionPath);
-		// RFC-7201 Story A: the session routes through the runtime record /
-		// preparation boundary, which owns the migrated helper imports.
-		expect(sessionSource).toContain("from './runtime'");
+describe('RFC-6201 input-preparation runtime routing (source lock)', () => {
+	test('the runtime layer imports the migrated helper modules instead of owning them', () => {
 		const runtimeSource = src('../../src/application/runtime.ts');
 		expect(runtimeSource).toContain('../core/input/prepare/attribute-casing');
 		expect(runtimeSource).toContain('../core/input/prepare/shadow-dom');
@@ -251,12 +245,17 @@ describe('RFC-6201 input-preparation session routing (source lock)', () => {
 		const attemptSource = src('../../src/application/canonical-attempt-execution.ts');
 		expect(attemptSource).toContain("from '../core/input/prepare/mobile-styles'");
 		expect(attemptSource).toContain("from '../core/input/prepare/remove-images'");
-		// The private host-helper bodies are retired from the session.
-		expect(sessionSource).not.toContain('_normalizeAttributes');
-		expect(sessionSource).not.toContain('_evaluateMediaQueries');
-		expect(sessionSource).not.toContain('private applyMobileStyles');
-		expect(sessionSource).not.toContain('private removeImages');
-		expect(sessionSource).not.toContain('MOBILE_WIDTH');
+		// RFC-7201 Story C: the private host-helper bodies stay retired from
+		// every runtime-layer module (the session shell is deleted).
+		for (const runtimeModule of ['../../src/application/runtime.ts', '../../src/application/runtime-hosts.ts']) {
+			const moduleSource = src(runtimeModule);
+			expect(moduleSource).not.toContain('_normalizeAttributes');
+			expect(moduleSource).not.toContain('_evaluateMediaQueries');
+			expect(moduleSource).not.toContain('private applyMobileStyles');
+			expect(moduleSource).not.toContain('private removeImages');
+			expect(moduleSource).not.toContain('MOBILE_WIDTH');
+			expect(moduleSource).not.toContain('extraction-session');
+		}
 	});
 
 	test('evaluation stays bound to the read-only source document, cached across attempts', () => {
@@ -268,20 +267,20 @@ describe('RFC-6201 input-preparation session routing (source lock)', () => {
 		expect(assemblySource).toMatch(/applyMobileStyles\(\s*clone,\s*host\.getMobileStyles\(\)\s*\)/);
 	});
 
-	test('begin() normalizes attribute casing on the working document only', async () => {
-		const { ExtractionSession } = await import('../../src/application/extraction-session');
+	test('preparation normalizes attribute casing on the working document only', async () => {
+		const { prepareExtractionRuntime } = await import('../../src/application/runtime');
 		const doc = parseDocument(
 			'<!doctype html><html><body><article><p>text words here</p><img srcSet="a.png"></article></body></html>',
 			PAGE_URL
 		);
-		const session = new ExtractionSession(doc, {});
-		session.begin();
+		const runtime = prepareExtractionRuntime(doc, {});
 		expect(doc.body!.querySelector('img')!.getAttribute('srcSet')).toBe('a.png');
-		expect(session.doc.body!.querySelector('img')!.getAttribute('srcset')).toBe('a.png');
+		expect(runtime.doc.body!.querySelector('img')!.getAttribute('srcset')).toBe('a.png');
 	});
 
 	test('removeImages option routes to the migrated module before the attempt', async () => {
-		const { ExtractionSession } = await import('../../src/application/extraction-session');
+		const { prepareExtractionRuntime } = await import('../../src/application/runtime');
+		const { runCanonicalAttemptOnRuntime } = await import('../../src/application/runtime-hosts');
 		const doc = parseDocument(
 			`<!doctype html><html><body><article>
 			<p>${'meaningful article text '.repeat(40)}</p>
@@ -289,9 +288,8 @@ describe('RFC-6201 input-preparation session routing (source lock)', () => {
 		</article></body></html>`,
 			PAGE_URL
 		);
-		const session = new ExtractionSession(doc, { removeImages: true });
-		session.begin();
-		const result = session.runAttemptCanonical();
+		const runtime = prepareExtractionRuntime(doc, { removeImages: true });
+		const result = runCanonicalAttemptOnRuntime(runtime);
 		expect(result.contentHtml).not.toContain('<img');
 	});
 });
