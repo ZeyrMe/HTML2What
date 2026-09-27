@@ -240,6 +240,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 2026-09-27 normalize layout-table unwrap contract closeout：`unwrapLayoutTables` 的 strict-descendant snapshot、structure-hint exclusion、直属 structural-cell 判定、单 block replacement 和 mutation guard 已明确为 canonical stage contract；删除 legacy 搬运说明并新增无 selector/旧 dispatch 依赖的 fail-closed 与嵌套 snapshot 行为 contract。主 Agent 独立验收 Node/JSDOM tables contract 各 `27/27`，typecheck、五项静态 lint、`release:check`、release drill 与 `git diff --check` 通过；提交 `a6d8102`。`standardizeTables` 主 family 仍为独立 residual，父级状态不变，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
 
+2026-09-27 normalize table-standardization contract closeout：`standardizeTables` 的 remove-empty/unwrap-single-column 两步顺序、candidate snapshot、nested-table isolation、direct-cell 判定和 combined debug count 已固化为 canonical contract；删除 legacy/migrated 归属说明，新增无旧 dispatch 依赖及嵌套 mutation 行为回归。主 Agent 独立验收 tables/elements/unwrap/pipeline contract Node/JSDOM 各 `53/53`，typecheck、五项静态 lint、`release:check`、release drill 和 `git diff --check` 通过；提交 `dbf925c`。该批未改变 golden 或父级状态，footnotes 仍为独立 residual，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
+
 ## 6. 完成判定
 
 只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：
