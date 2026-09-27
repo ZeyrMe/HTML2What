@@ -23,10 +23,15 @@
 import type { CanonicalStageExport } from './contracts/canonical-extraction';
 import type { PipelineAttemptInput, StageContentElement, StageHost } from '../stages/ports';
 import { createStagePorts } from '../stages/ports';
+import {
+	createCanonicalNormalizeStage
+} from '../stages/normalize/canonical-stage';
+import type { NormalizeStageHost } from '../stages/normalize/stage';
 import { runOrchestrator, type OrchestratorPorts, type OrchestratorResult } from '../core/pipeline/orchestrator';
 
 const runCanonicalStages: CanonicalStageOrchestratorRunner = runOrchestrator;
 const createCanonicalStagePorts: CanonicalStagePortFactory = createStagePorts;
+const createDefaultNormalizeStage: CanonicalNormalizeStageFactory = createCanonicalNormalizeStage;
 
 /** Orchestrator runner: same signature as the unique `runOrchestrator`. */
 export type CanonicalStageOrchestratorRunner = typeof runOrchestrator<
@@ -39,24 +44,39 @@ export type CanonicalStageOrchestratorRunner = typeof runOrchestrator<
 export type CanonicalStagePortFactory = typeof createStagePorts;
 
 /**
+ * Canonical normalize stage factory: same signature as the unique
+ * `createCanonicalNormalizeStage` (src/stages/normalize/canonical-stage.ts).
+ */
+export type CanonicalNormalizeStageFactory = typeof createCanonicalNormalizeStage;
+
+/**
  * Minimal explicit dependencies the execution helper needs beyond the host:
- * the orchestrator runner and the stage-ports factory. Injectable for
- * contract tests; both default to the single production implementations.
+ * the orchestrator runner, the stage-ports factory, and the canonical
+ * normalize stage factory. Injectable for contract tests; all default to
+ * the single production implementations.
  */
 export interface CanonicalStageExecutionDeps {
 	/** The unique five-stage orchestrator (`src/core/pipeline/orchestrator.ts`). */
 	readonly runStages: CanonicalStageOrchestratorRunner;
 	/** The unique stage-adapter factory (`src/stages/ports.ts`). */
 	readonly createPorts: CanonicalStagePortFactory;
+	/**
+	 * The unique canonical normalize stage factory
+	 * (`src/stages/normalize/canonical-stage.ts`). Defaults to the production
+	 * implementation; the normalize port is never taken from
+	 * `createStagePorts`.
+	 */
+	readonly createNormalizeStage?: CanonicalNormalizeStageFactory;
 }
 
 /**
  * Execute one orchestrated canonical attempt.
  *
  * Semantics frozen from the inline wiring:
- * - exactly one `runStages(input, createPorts(host, input))` call — the fixed
- *   five-stage order (find → recover → filter → normalize → export) with no
- *   skip directives and no observer;
+ * - exactly one `runStages` call over the composed five ports (the four
+ *   stage adapters from `createStagePorts` plus the canonical normalize
+ *   stage) — the fixed five-stage order (find → recover → filter →
+ *   normalize → export) with no skip directives and no observer;
  * - the cover-image upgrade commits exactly once, only after the orchestrator
  *   returned successfully (never on the throw path);
  * - the return value is the orchestrated export payload value
@@ -71,13 +91,32 @@ export function executeCanonicalStages(
 	commitCoverImageUpgrade: () => void,
 	deps: CanonicalStageExecutionDeps = {
 		runStages: runCanonicalStages,
-		createPorts: createCanonicalStagePorts
+		createPorts: createCanonicalStagePorts,
+		createNormalizeStage: createDefaultNormalizeStage
 	}
 ): CanonicalStageExport {
-	const orchestrated: OrchestratorResult<CanonicalStageExport> = deps.runStages(
-		input,
-		deps.createPorts(host, input)
-	);
+	// RFC-6201 Store C first narrow batch: the normalize port is built by the
+	// canonical normalize stage factory directly (same host mapping and input
+	// view the historical adapter used), never forwarded through
+	// `createStagePorts`.
+	const normalizeHost: NormalizeStageHost = {
+		sourceDoc: host.sourceDoc,
+		doc: host.doc,
+		debug: host.debug,
+		effectiveUrl: host.options.url || host.doc.URL,
+		sourceUrl: host.context.source.url
+	};
+	const normalize = (deps.createNormalizeStage ?? createDefaultNormalizeStage)(normalizeHost, {
+		metadata: input.metadata,
+		profileStep: input.profileStep,
+		subProfile: input.doProfile ? input.profile : undefined,
+		mediaResourceBridge: input.mediaResourceBridge,
+		coverImage: input.coverImage
+	});
+	const orchestrated: OrchestratorResult<CanonicalStageExport> = deps.runStages(input, {
+		...deps.createPorts(host, input),
+		normalize
+	});
 	commitCoverImageUpgrade();
 	return orchestrated.output.payload.value;
 }

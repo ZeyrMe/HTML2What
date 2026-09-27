@@ -22,7 +22,9 @@
  *   the steps that rescue content the removal passes would otherwise destroy.
  * - filter: the removal passes (small images, hidden elements, selectors,
  *   scoring, content patterns).
- * - normalize: standardization, URL resolution, image dedupe/cover removal.
+ * - normalize: owned by the canonical normalize stage module
+ *   (src/stages/normalize/canonical-stage.ts) since the RFC-6201 Store C
+ *   first narrow batch; this factory no longer wires it.
  * - export: sanitize, serialize, and emit a canonical stage payload.
  */
 
@@ -38,18 +40,15 @@ import {
 	createExportedOutput,
 	createFilteredContent,
 	createLocatedContent,
-	createNormalizedContent,
 	createRecoveredContent,
 	type ExportedOutput,
 	type FilteredContent,
 	type LocatedContent,
-	type NormalizedContent,
 	type RecoveredContent,
 	type StageSourceReference
 } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
 import { locateMainContentElement } from './find/locate-content';
-import { runNormalizePipeline } from './normalize/stage';
 import { runExportStagePipeline } from './export/stage';
 import { runRecoverPipeline } from './recover/pipeline';
 import { runFilterPipeline } from './filter/pipeline';
@@ -128,16 +127,23 @@ export interface StageHost {
  * (the step's mutations do not run and the content passes through untouched)
  * so the port contract stays total.
  */
+/** The four stage adapters this factory still wires (normalize moved out). */
+export interface StagePortsResult
+	extends Omit<
+		OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>,
+		'normalize'
+	> {}
+
 export function createStagePorts(
 	host: StageHost,
 	input: PipelineAttemptInput
-): OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport> {
+): StagePortsResult {
 	const source: StageSourceReference = {
 		id: host.context.source.url ?? 'no-url',
 		kind: host.context.source.urlSource
 	};
 
-	const find: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['find'] = {
+	const find: StagePortsResult['find'] = {
 		run: (pipeline) => {
 			// Find main content. The locate sequence (contentSelector query,
 			// scored fallback, data-defuddle expansion, schema.org text
@@ -180,7 +186,7 @@ export function createStagePorts(
 			)
 	};
 
-	const recover: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['recover'] = {
+	const recover: StagePortsResult['recover'] = {
 		run: (previous) => {
 			// RFC-6201 Story C: the full recover-step orchestration sequence
 			// (metadata-block family, external footnote adoption, footnote/
@@ -207,7 +213,7 @@ export function createStagePorts(
 			createRecoveredContent({ root: previous.payload.root, changes: [] }, previous)
 	};
 
-	const filter: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['filter'] = {
+	const filter: StagePortsResult['filter'] = {
 		run: (previous) => {
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
@@ -239,42 +245,7 @@ export function createStagePorts(
 			createFilteredContent({ root: previous.payload.root, removedCount: 0 }, previous)
 	};
 
-	const normalize: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['normalize'] = {
-		run: (previous) => {
-			const contentElement = previous.payload.root;
-			if (!contentElement) {
-				return createNormalizedContent({ root: null, html: '' }, previous);
-			}
-
-			// RFC-6201 Story C: the complete normalize-step orchestration
-			// sequence (content standardization through the normalize-stage
-			// pipeline, relative-URL resolution, media image deduplication,
-			// and cover/hero removal with the cover-image commit) is owned by
-			// the normalize-stage module src/stages/normalize/stage.ts; this
-			// adapter only wires the canonical stage input/output.
-			const payload = runNormalizePipeline(contentElement, {
-				metadata: input.metadata,
-				profileStep: input.profileStep,
-				subProfile: input.doProfile ? input.profile : undefined,
-				mediaResourceBridge: input.mediaResourceBridge,
-				coverImage: input.coverImage,
-				host: {
-					sourceDoc: host.sourceDoc,
-					doc: host.doc,
-					debug: host.debug,
-					effectiveUrl: host.options.url || host.doc.URL,
-					sourceUrl: host.context.source.url
-				}
-			});
-
-			return createNormalizedContent(payload, previous);
-		},
-		// Skipping normalize leaves the filtered content untouched.
-		skip: (previous) =>
-			createNormalizedContent({ root: previous.payload.root, html: '' }, previous)
-	};
-
-	const exporter: OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>['export'] = {
+	const exporter: StagePortsResult['export'] = {
 		run: (previous) => {
 			const mainContent = previous.payload.root;
 			if (!mainContent) {
@@ -337,5 +308,8 @@ export function createStagePorts(
 			)
 	};
 
-	return { find, recover, filter, normalize, export: exporter };
+	// RFC-6201 Store C: normalize is wired by the canonical normalize stage
+	// module (src/stages/normalize/canonical-stage.ts) directly in the
+	// production stage-execution helper; this factory no longer owns it.
+	return { find, recover, filter, export: exporter };
 }

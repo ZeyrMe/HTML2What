@@ -110,24 +110,34 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		expect(locateContentSource).toContain("input.log('Found content element via schema.org text')");
 	});
 
-	test('fail-closed: normalize stage wires the stage pipeline helper with unchanged parameter wiring', () => {
-		const source = readFileSync(portsPath, 'utf8');
+	test('fail-closed: the canonical normalize stage wires the pipeline helper with unchanged parameter wiring', () => {
+		const portsSource = readFileSync(portsPath, 'utf8');
+		const canonicalStagePath = `${repoRoot}/src/stages/normalize/canonical-stage.ts`;
+		const canonicalStageSource = readFileSync(canonicalStagePath, 'utf8');
+		const executionPath = `${repoRoot}/src/application/canonical-stage-execution.ts`;
+		const executionSource = readFileSync(executionPath, 'utf8');
 		const stageSource = readFileSync(stagePath, 'utf8');
-		expect(source).toMatch(/import\s*\{\s*runNormalizePipeline\s*\}\s*from\s*'\.\/normalize\/stage'/);
-		expect(source).toContain('runNormalizePipeline(contentElement');
-		// The port resolves the historical values and hands them to the helper:
-		// live source doc, working doc, debug, effective URL, context source
-		// URL, and the doProfile-gated sub-profile.
-		expect(source).toContain('sourceDoc: host.sourceDoc');
-		expect(source).toContain('doc: host.doc');
-		expect(source).toContain('debug: host.debug');
-		expect(source).toContain('effectiveUrl: host.options.url || host.doc.URL');
-		expect(source).toContain('sourceUrl: host.context.source.url');
-		expect(source).toContain('subProfile: input.doProfile ? input.profile : undefined');
-		expect(source).not.toContain('normalizeContent(');
-		expect(source).not.toContain('host.standardizeContent');
-		expect(source).not.toContain("profileStep('standardizeContent'");
-		expect(source).not.toMatch(/from\s+'\.\.\/standardize'/);
+		// RFC-6201 Store C: the compat adapter factory no longer wires the
+		// normalize stage at all.
+		expect(portsSource).not.toMatch(/runNormalizePipeline/);
+		expect(portsSource).not.toMatch(/\.\/normalize\/stage/);
+		// The canonical normalize stage module wires the helper...
+		expect(canonicalStageSource).toMatch(/import\s*\{\s*runNormalizePipeline/);
+		expect(canonicalStageSource).toContain('runNormalizePipeline(contentElement');
+		expect(canonicalStageSource).toContain('createNormalizedContent(payload, previous)');
+		// ...and the production execution helper resolves the historical host
+		// values: live source doc, working doc, debug, effective URL, context
+		// source URL, and the doProfile-gated sub-profile.
+		expect(executionSource).toContain('sourceDoc: host.sourceDoc');
+		expect(executionSource).toContain('doc: host.doc');
+		expect(executionSource).toContain('debug: host.debug');
+		expect(executionSource).toContain('effectiveUrl: host.options.url || host.doc.URL');
+		expect(executionSource).toContain('sourceUrl: host.context.source.url');
+		expect(executionSource).toContain('subProfile: input.doProfile ? input.profile : undefined');
+		expect(executionSource).not.toContain('normalizeContent(');
+		expect(executionSource).not.toContain('host.standardizeContent');
+		expect(executionSource).not.toContain("profileStep('standardizeContent'");
+		expect(executionSource).not.toMatch(/from\s+'\.\.\/standardize'/);
 		// The stage owns the content sequence directly: live source-doc argument,
 		// debug flag, and sub-profile accumulator.
 		expect(stageSource).toContain('export function normalizeContent');

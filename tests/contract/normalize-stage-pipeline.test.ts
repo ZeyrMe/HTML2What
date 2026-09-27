@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runNormalizePipeline } from '../../src/stages/normalize/stage';
-import { createStagePorts, type PipelineAttemptInput } from '../../src/stages/ports';
+import {
+	createCanonicalNormalizeStage,
+	type CanonicalNormalizeStageInput,
+	type NormalizeStageContentElement
+} from '../../src/stages/normalize/canonical-stage';
+import {
+	createFilteredContent,
+	createLocatedContent,
+	createRecoveredContent,
+	type FilteredContent
+} from '../../src/core/pipeline/contracts';
 import { parseDocument } from '../helpers';
 
 const srcRoot = join(__dirname, '../../src');
@@ -194,88 +204,105 @@ describe('RFC-6201 normalize-stage pipeline boundary', () => {
 		expect(steps).toEqual(['normalizeContent', 'resolveRelativeUrls']);
 	});
 
-	test('the port only wires the normalize pipeline, canonical envelope, and skip', () => {
+	test('the canonical stage module owns the normalize wiring; ports.ts no longer forwards it', () => {
 		const portsSource = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const canonicalSource = readFileSync(
+			join(srcRoot, 'stages/normalize/canonical-stage.ts'),
+			'utf8'
+		);
 		const pipelineSource = readFileSync(join(srcRoot, 'stages/normalize/stage.ts'), 'utf8');
-		expect(portsSource).toContain("from './normalize/stage'");
-		expect(portsSource).toContain('runNormalizePipeline(contentElement');
-		for (const legacySymbol of [
-			'normalizeContent(',
-			'resolveRelativeUrls(',
-			'deduplicateMediaImages(',
-			'removeCoverImage(',
-			"from './normalize/urls'",
-			"from './normalize/media-resources'"
+		// RFC-6201 Store C: the compat adapter factory no longer references the
+		// normalize pipeline, its canonical stage module, or its envelope
+		// constructor at all.
+		for (const symbol of [
+			"from './normalize/stage'",
+			"from './normalize/canonical-stage'",
+			'runNormalizePipeline',
+			'createNormalizedContent'
 		]) {
-			expect(portsSource).not.toContain(legacySymbol);
+			expect(portsSource).not.toContain(symbol);
 		}
+		// The canonical stage module wires the pipeline and the envelope.
+		expect(canonicalSource).toContain("from './stage'");
+		expect(canonicalSource).toContain('export function createCanonicalNormalizeStage');
+		expect(canonicalSource).toContain('runNormalizePipeline(contentElement');
+		expect(canonicalSource).toContain('createNormalizedContent');
 		expect(pipelineSource).toContain('export interface NormalizePipelineInput');
 		expect(pipelineSource).toContain('export function runNormalizePipeline');
 		// Inward dependencies only: no application layer, no reverse port
 		// import, no session/response/facade/orchestrator references.
-		expect(pipelineSource).not.toMatch(/from ['"]\.\.\/\.\.\/application\//);
-		expect(pipelineSource).not.toMatch(/from ['"][^'"]*stages\/ports/);
-		expect(pipelineSource).not.toMatch(/ExtractionSession|DefuddleResponse|orchestrator/);
+		for (const source of [canonicalSource, pipelineSource]) {
+			expect(source).not.toMatch(/from ['"]\.\.\/\.\.\/application\//);
+			expect(source).not.toMatch(/from ['"][^'"]*stages\/ports/);
+			expect(source).not.toMatch(/ExtractionSession|DefuddleResponse|orchestrator/);
+		}
 	});
 
-	test('null-root passthrough and skip semantics remain owned by the canonical port', () => {
+	test('null-root passthrough and skip semantics remain owned by the canonical normalize stage', () => {
 		const document = parseDocument('<html><body><p>no selected root</p></body></html>');
-		const input = {
-			clone: document,
-			options: {},
-			schemaOrgData: undefined,
-			metadata,
-			smallImages: new Set<string>(),
-			extractorStage: undefined,
-			profileStep: <T,>(_name: string, fn: () => T): T => fn(),
-			profile: {},
-			doProfile: false,
-			startTime: Date.now(),
-			coverImage: { current: '' },
-			mediaResourceBridge: { inputs: [] },
-			removalSink: { size: () => 0 } as never,
-			log: () => {}
-		} as PipelineAttemptInput;
-		const host = {
-			debug: false,
-			doc: document,
-			sourceDoc: document,
-			context: {
-				input: { html: '<html></html>', url: 'https://example.com' },
-				options: {},
-				source: { url: 'https://example.com', urlSource: 'explicit' },
-				diagnostics: [],
-				timings: []
-			},
-			options: {}
-		} as Parameters<typeof createStagePorts>[0];
-		const ports = createStagePorts(host, input);
-		const located = ports.find.skip(input);
-		const recovered = ports.recover.run(located);
-		const filtered = ports.filter.run(recovered);
+		const source = { id: 'https://example.com', kind: 'explicit' as const };
 
-		const nullRoot = ports.normalize.run(filtered);
+		const makeStageInput = (): CanonicalNormalizeStageInput => ({
+			metadata,
+			profileStep: <T,>(_name: string, fn: () => T): T => fn(),
+			subProfile: undefined,
+			mediaResourceBridge: { inputs: [] },
+			coverImage: { current: '' }
+		});
+		const makeHost = (doc: Document) => ({
+			sourceDoc: doc,
+			doc,
+			debug: false,
+			effectiveUrl: 'https://example.com/page',
+			sourceUrl: 'https://example.com/page'
+		});
+
+		const nullEnvelope: FilteredContent<NormalizeStageContentElement> =
+			createFilteredContent(
+				{ root: null, removedCount: 0 },
+				createRecoveredContent(
+					{ root: null, changes: [] },
+					createLocatedContent(
+						{ root: null, titleRoot: null, relatedRoots: [], confidence: 0, evidence: [] },
+						source
+					)
+				)
+			);
+
+		const stage = createCanonicalNormalizeStage(makeHost(document), makeStageInput());
+		const nullRoot = stage.run(nullEnvelope);
 		expect(nullRoot.payload.root).toBeNull();
 		expect(nullRoot.payload.html).toBe('');
+		// Skipping with a null root is the same pass-through envelope.
+		const skippedNull = stage.skip(nullEnvelope);
+		expect(skippedNull.payload.root).toBeNull();
+		expect(skippedNull.payload.html).toBe('');
 
 		// With a located root, skipping normalize leaves the filtered
 		// content untouched and serializes nothing.
 		const rootDocument = parseDocument(
 			'<html><body><main><h1>Article</h1><p>Body text.</p></main></body></html>'
 		);
-		const rootInput: PipelineAttemptInput = {
-			...input,
-			clone: rootDocument,
-			options: { contentSelector: 'main' }
-		} as PipelineAttemptInput;
-		const rootHost = { ...host, doc: rootDocument, sourceDoc: rootDocument };
-		const rootPorts = createStagePorts(rootHost as Parameters<typeof createStagePorts>[0], rootInput);
-		const found = rootPorts.find.run(rootInput);
-		const recoveredRoot = rootPorts.recover.run(found);
-		const filteredRoot = rootPorts.filter.run(recoveredRoot);
-
-		const skipped = rootPorts.normalize.skip(filteredRoot);
-		expect(skipped.payload.root).toBe(filteredRoot.payload.root);
+		const root = rootDocument.querySelector('main')!;
+		const rootEnvelope: FilteredContent<NormalizeStageContentElement> = createFilteredContent(
+			{ root, removedCount: 0 },
+			createRecoveredContent(
+				{ root, changes: [] },
+				createLocatedContent(
+					{ root, titleRoot: null, relatedRoots: [], confidence: 1, evidence: [] },
+					source
+				)
+			)
+		);
+		const rootStage = createCanonicalNormalizeStage(makeHost(rootDocument), makeStageInput());
+		const skipped = rootStage.skip(rootEnvelope);
+		expect(skipped.payload.root).toBe(rootEnvelope.payload.root);
 		expect(skipped.payload.html).toBe('');
+
+		// Running the canonical stage over a located envelope produces the
+		// normalized payload contract (empty html; export serializes later).
+		const ran = rootStage.run(rootEnvelope);
+		expect(ran.payload.root).toBe(root);
+		expect(ran.payload.html).toBe('');
 	});
 });
