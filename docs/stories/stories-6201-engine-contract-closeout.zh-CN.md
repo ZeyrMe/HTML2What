@@ -228,6 +228,8 @@
 
 当前最新独立全量基线覆盖旧批次记录的 9 项 JSDOM pending：现在无失败，仅保留 JSDOM 无法构造 12,000 层深树的 1 个明确 skip；旧数字作为历史批次证据保留，不再代表当前状态。
 
+2026-09-27 normalize element-dispatch contract hardening：删除 `fastCheck`/`hasMatchingDescendant` 死路径和未消费的 `element` 规则元数据，将 `StandardizationRule.transform` 收紧为必填；新增 fail-closed 与 picture-before-lazy-img 声明顺序契约，保持 root exclusion、pre-order snapshot、规则顺序和 selector-error skip。主 Agent 独立验收 Node/JSDOM 定向 contract 各 `17/17`，hard-fork/intermediate golden `3/3`，typecheck、五项静态 lint、`release:check`、release drill `6/6` 和 `git diff --check` 全部通过；提交 `cda29fe`。本批仍只推进 Story C，不关闭 Story D、RFC-6201 或 P6.1。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。

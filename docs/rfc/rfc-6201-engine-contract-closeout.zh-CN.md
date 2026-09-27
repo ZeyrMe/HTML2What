@@ -234,6 +234,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 | subscript/superscript 证据 | 已补齐独立 fixture、五种 exporter Profile/golden、manifest entry 和 fail-closed capability contract；Node/JSDOM 各 11/11，exporter/capability contract 14/14 | 已满足 Story D 专项证据；已并入最终 capability/degradation 汇总 |
 | JSDOM 全量回归 | 当前串行全量为 2260 通过、1 个 12,000 层深树 fixture 跳过、无失败；跳过原因是 JSDOM 自身无法构造该深度，不是生产行为失败 | 保留 skip 原因证据，并在最终 rebaseline 中明确深树 fixture 的后端能力边界 |
 
+2026-09-27 normalize element-dispatch contract hardening：`normalizeElements` 删除 `fastCheck`/`hasMatchingDescendant` 死路径和未消费的 `element` 元数据，`StandardizationRule.transform` 改为必填；候选收集、声明顺序、`:has()` selector-error skip 与 pre-transform snapshot 语义由新增 fail-closed/行为 contract 锁定。主 Agent 独立验收 Node/JSDOM 定向 contract 各 `17/17`，hard-fork/intermediate golden `3/3`，typecheck、五项静态 lint、`release:check`、release drill `6/6` 及 `git diff --check` 通过；提交 `cda29fe`。该批未改变 golden 期望或父级状态，Story C、Story D、RFC-6201、P6.1 继续为 `in-progress`。
+
 ## 6. 完成判定
 
 只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：
