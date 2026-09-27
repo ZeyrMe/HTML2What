@@ -181,6 +181,22 @@ describe('RFC-6201 P6.1 — heading normalize-stage contract', () => {
 		expect(document.getElementById('sibling')?.textContent).toBe('Root Title');
 	});
 
+	test('behavior: converted H1 matching the metadata title is removed as the first H2', () => {
+		// The h2 collection is re-read after the h1 -> h2 conversion, so a
+		// demoted heading that matches the title is a removal candidate.
+		const document = parseDocument('<main><h1>My Page Title</h1><p>body</p></main>');
+		const root = document.querySelector('main')!;
+		standardizeHeadingTitles(root, 'My Page Title', document);
+		expect(root.querySelectorAll('h1, h2').length).toBe(0);
+	});
+
+	test('behavior: an empty metadata title never removes a heading', () => {
+		const document = parseDocument('<main><h2>Title Text</h2><p>body</p></main>');
+		const root = document.querySelector('main')!;
+		standardizeHeadingTitles(root, '', document);
+		expect(root.querySelectorAll('h2').length).toBe(1);
+	});
+
 	test('behavior: permalink anchor text does not affect the title comparison', () => {
 		const document = parseDocument(
 			'<main><h2>My Page Title <a class="permalink" href="#s">¶</a></h2><p>body</p></main>'

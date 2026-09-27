@@ -3,15 +3,16 @@ import { isElement, isTextNode, logDebug, normalizeText } from "../../utils";
 import { transferContent } from "../../utils/dom";
 
 /**
- * Heading title normalization (RFC-6201 Story C boundary migration):
- * demote H1s to H2s (copying allowed attributes), then drop the first H2
- * when its text — with permalink anchor text subtracted — matches the page
- * metadata title. Migrated verbatim from src/standardize.ts; call site and
- * ordering (`standardizeHeadings` step) are unchanged.
+ * Heading title normalization: demote H1s to H2s (copying allowed
+ * attributes), then drop the first H2 when its text — with permalink
+ * anchor text subtracted — matches the page metadata title.
+ *
+ * Scope: only descendants of `element` are candidates (the root itself is
+ * never demoted or removed); traversal is a local preorder walk over
+ * childNodes in document order.
  */
 export function standardizeHeadingTitles(element: Element, title: string, doc: Document): void {
-	// Local preorder walk over childNodes (root excluded, document order),
-	// matching the legacy `getElementsByTagName` descendant semantics.
+	// Local preorder walk over childNodes (root excluded, document order).
 	const collectByTag = (root: Element, lowerTag: string): Element[] => {
 		const found: Element[] = [];
 		const childNodes = root.childNodes;
@@ -78,7 +79,7 @@ export function removePermalinkAnchors(element: Element): void {
 
 	// Explicit local recursion over childNodes: `element` itself is never a
 	// candidate, and only headings that are descendants of `element` scope
-	// their inner links (ancestors outside the root are ignored).
+	// their inner links.
 	const collect = (root: Element, inHeading: boolean): Element[] => {
 		const candidates: Element[] = [];
 		const childNodes = root.childNodes;
@@ -125,8 +126,8 @@ function isHeadingNavElement(node: Element): boolean {
 	if (tag === 'a' && isPermalinkAnchor(node)) return true;
 	if (node.classList.contains('anchor') || node.classList.contains('permalink-widget')) return true;
 	if (tag === 'span' || tag === 'div') {
-		// Legacy selector equivalent: any descendant `a` that is a permalink
-		// anchor (self excluded), in document order via local walk.
+		// Any descendant `a` that is a permalink anchor (self excluded), in
+		// document order via local walk.
 		let hasPermalinkDescendant = false;
 		walkDescendants(node, (a) => {
 			if (!hasPermalinkDescendant && a.tagName.toLowerCase() === 'a' && isPermalinkAnchor(a)) {
@@ -154,15 +155,12 @@ function walkDescendants(root: Element, visit: (el: Element) => void): void {
 }
 
 /**
- * RFC-6201 Story C — normalize-stage trailing-heading cleanup.
+ * Normalize-stage trailing-heading cleanup: remove headings that have no
+ * meaningful content after them, scanning bottom-to-top and stopping at
+ * the first heading that is followed by content.
  *
- * `removeTrailingHeadings` migrated verbatim from `src/standardize.ts`
- * (normalize-stage boundary migration); behavior, the bottom-to-top pass,
- * and the `removeTrailingHeadings` step ordering in normalizeContent
- * are unchanged. The debug flag is now an explicit parameter instead of
- * the legacy module-level `_debug`. The heading collection was replaced
- * with an explicit childNodes preorder traversal (root excluded), matching
- * the other RFC-6201 local-recursion migrations.
+ * Scope: only descendants of `element` are candidates (the root itself is
+ * never removed). The debug flag is an explicit parameter.
  */
 export function removeTrailingHeadings(element: Element, debug: boolean = false): void {
 	let removedCount = 0;
@@ -200,7 +198,7 @@ export function removeTrailingHeadings(element: Element, debug: boolean = false)
 
 	// Explicit local recursion over childNodes: collect descendant h1-h6 of
 	// `element` in document/preorder (the root itself is never a candidate),
-	// then reverse into the original bottom-to-top processing order.
+	// then reverse into the bottom-to-top processing order.
 	const collectHeadings = (root: Element): Element[] => {
 		const found: Element[] = [];
 		const childNodes = root.childNodes;
@@ -271,7 +269,7 @@ export const headingRules = [
 			const toRemove: Element[] = [];
 
 			// Local preorder walk over the clone's childNodes (clone itself
-			// excluded), matching the legacy `querySelectorAll('*')` order.
+			// excluded).
 			const toVisit: Element[] = [];
 			walkDescendants(clone, (child) => {
 				toVisit.push(child);
