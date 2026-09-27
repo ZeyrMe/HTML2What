@@ -242,6 +242,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 2026-09-27 normalize table-standardization contract closeout：`standardizeTables` 的 remove-empty/unwrap-single-column 两步顺序、candidate snapshot、nested-table isolation、direct-cell 判定和 combined debug count 已固化为 canonical contract；删除 legacy/migrated 归属说明，新增无旧 dispatch 依赖及嵌套 mutation 行为回归。主 Agent 独立验收 tables/elements/unwrap/pipeline contract Node/JSDOM 各 `53/53`，typecheck、五项静态 lint、`release:check`、release drill 和 `git diff --check` 通过；提交 `dbf925c`。该批未改变 golden 或父级状态，footnotes 仍为独立 residual，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
 
+2026-09-27 normalize footnotes contract closeout：`standardizeFootnotes` 已确认是 canonical stage-native pass，root-scoped local walk、定义/引用合并、canonical `fnref`/`fn` 重写及消费源移除由 fail-closed 与行为契约锁定；Node footnotes 相关 10 个 contract 文件/23 个测试全过，主 Agent 独立重跑 local-walk `4/4`、typecheck 与 `git diff --check`，执行 Agent 报告全量 Node `2188/2191`、release-drill `6/6` 和五项 lint 全绿。当前 contract 明确为单次 normalize 调用，重复调用幂等性仍是 residual；LWN extractor published 日期偏移另立 Story。未修改 golden 或父级状态，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
+
 ## 6. 完成判定
 
 只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：
