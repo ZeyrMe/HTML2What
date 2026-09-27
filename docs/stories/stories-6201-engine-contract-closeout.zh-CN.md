@@ -240,6 +240,8 @@
 
 2026-09-27 normalize obsolete-elements contract closeout：`removeObsoleteElements` 的 canonical stage boundary 已锁定，包含 root-scoped traversal、root exclusion、大小写不敏感 object/embed/applet 匹配及非元素节点跳过；Node/JSDOM 定向 contract 各 `14/14`，全量 Node `314/2193`、JSDOM `314/2192` + 1 skip，release-drill `6/6`，提交 `3ba362b`。本 Story 子批不关闭 Story C/D，未修改 golden。
 
+2026-09-27 normalize headings contract closeout：标题标准化、permalink anchor 清理、尾部标题清理和 heading rules 的 canonical local-walk 边界已锁定；新增 H1 降级后 title re-read 与空 metadata title 契约，Node/JSDOM headings + serialization `30/30`，release-drill `6/6`，提交 `7975fad`。本 Story 子批不关闭 Story C/D，既定 class/textContent 边界风险保留，未修改 golden。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。

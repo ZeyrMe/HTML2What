@@ -246,6 +246,8 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 2026-09-27 normalize obsolete-elements contract closeout：`removeObsoleteElements` 已确认无 runtime/dispatch/DOM-library 依赖，使用 root-scoped 显式 child recursion；新增大小写不敏感 object/embed/applet 匹配及文本/注释跳过行为 contract，保留 root exclusion 与 fallback 子树移除。主 Agent 独立验收 Node/JSDOM 各 `14/14`，全量 Node `314/2193`、JSDOM `314/2192` + 1 skip，typecheck、五项 lint、`release:check`、release-drill 与 `git diff --check` 通过；提交 `3ba362b`。未修改 golden 或父级状态，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
 
+2026-09-27 normalize headings contract closeout：`standardizeHeadingTitles`、`removePermalinkAnchors`、`removeTrailingHeadings` 与 heading rules 已确认是 canonical stage-native local-walk 实现；清除 7 处 legacy/migrated/unchanged/left-for-later 说明，新增 H1→H2 后 title re-read 与空 metadata title 行为 contract。Node/JSDOM headings + serialization 定向集合 `30/30`，typecheck、五项 lint、`release:check`、release-drill 和 `git diff --check` 全部通过；提交 `7975fad`。既有 permalink class 子串与 script/style textContent 边界保持不变，未修改 golden 或父级状态，Story C/D、RFC-6201、P6.1 继续 `in-progress`。
+
 ## 6. 完成判定
 
 只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：
