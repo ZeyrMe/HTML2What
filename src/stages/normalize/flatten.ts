@@ -11,18 +11,14 @@ import { getClassName } from '../../utils/dom';
 /**
  * RFC-6201 Story C — normalize-stage wrapper flattening.
  *
- * `flattenWrapperElements` (with its private helpers `hasDirectInlineContent`,
- * `shouldPreserveElement`, `isWrapperElement`, `processElement`,
- * `processTopLevelElements`, `processRemainingElements`, and `finalCleanup`)
- * migrated verbatim from `src/standardize.ts` as part of the normalize-stage
- * boundary move. Behavior, DOM operations, recursion/processing order, the
- * `Date.now` timing semantics, and the `do/while` fixed-point loop are
- * unchanged. The module-level `_debug` flag was replaced by an explicit
- * `debug` parameter at the move. The block-element collection in
- * `processRemainingElements` and `finalCleanup` has since been rewritten as
- * an explicit local recursion (replacing the traversal), and this pass's
- * traversal replacement is complete. Call sites keep the step names
- * `flattenWrapperElements[1]` and `flattenWrapperElements[2]`.
+ * Canonical stage-native pass: all traversal is root-scoped and implemented
+ * with explicit local recursion (`collectBlockElements`,
+ * `collectBlockElementsDeepestFirst`, `hasCalloutAncestorWithinRoot`); no
+ * selector-engine queries, no runtime/dispatch dependencies. Inputs are the
+ * flatten `root` element plus the owning `doc` used for fragment/element
+ * creation; the pass mutates `root` in place. Call sites run it as the
+ * `flattenWrapperElements[1]` and `flattenWrapperElements[2]` normalize
+ * steps.
  */
 /**
  * RFC-6201 Story C — self-inclusive, root-bounded callout ancestor check.
@@ -250,10 +246,9 @@ export function flattenWrapperElements(element: Element, doc: Document, debug: b
 		return false;
 	};
 
-	// RFC-6201 Story C — explicit local recursion instead of
-	// `querySelectorAll(BLOCK_ELEMENTS_SELECTOR)` full-tree scans.
-	// Postorder (deepest-first): descendants are collected before their
-	// ancestors, and same-level siblings keep document order.
+	// RFC-6201 Story C — root-scoped explicit local recursion (no selector
+	// engine). Postorder (deepest-first): descendants are collected before
+	// their ancestors, and same-level siblings keep document order.
 	const collectBlockElementsDeepestFirst = (parent: Element, output: Element[]): void => {
 		for (const child of Array.from(parent.children)) {
 			collectBlockElementsDeepestFirst(child, output);
@@ -263,7 +258,7 @@ export function flattenWrapperElements(element: Element, doc: Document, debug: b
 		}
 	};
 
-	// Preorder: keeps the original `querySelectorAll` document order.
+	// Preorder: document-order traversal of the flatten root.
 	const collectBlockElements = (parent: Element, output: Element[]): void => {
 		for (const child of Array.from(parent.children)) {
 			if (BLOCK_ELEMENTS_SET.has(child.tagName.toLowerCase())) {

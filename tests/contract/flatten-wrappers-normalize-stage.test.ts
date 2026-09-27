@@ -52,6 +52,23 @@ describe('RFC-6201 Story C — normalize wrapper-flatten boundary contract', () 
 		expect(standardizeSource).not.toContain('flattenWrapperElements = flattenWrapperElements');
 	});
 
+	test('fail-closed: flatten.ts uses no selector-engine queries anywhere in the module', () => {
+		const flattenSource = readFileSync(flattenPath, 'utf8');
+		expect(flattenSource).not.toMatch(/\.closest\(/);
+		expect(flattenSource).not.toMatch(/querySelector(?:All)?\(/);
+		expect(flattenSource).not.toMatch(/getElementsByTagName|getElementsByClassName/);
+		// Root-scoped traversal is explicit local recursion.
+		expect(flattenSource).toContain('collectBlockElementsDeepestFirst(');
+		expect(flattenSource).toContain('hasCalloutAncestorWithinRoot(');
+	});
+
+	test('fail-closed: flatten.ts imports only shared constants/utils (no runtime, dispatch, or selector engine)', () => {
+		const flattenSource = readFileSync(flattenPath, 'utf8');
+		const imports = Array.from(flattenSource.matchAll(/import[\s\S]*?from\s+'([^']+)'/g)).map(m => m[1]!);
+		expect(imports.every(specifier => specifier.startsWith('../../'))).toBe(true);
+		expect(imports.join(' ')).not.toMatch(/runtime|dispatch|selector|engine/);
+	});
+
 	test('fail-closed: remaining wrapper passes use explicit local collection', () => {
 		const flattenSource = readFileSync(flattenPath, 'utf8');
 		expect(flattenSource).not.toContain('element.querySelectorAll(BLOCK_ELEMENTS_SELECTOR)');
