@@ -16,6 +16,11 @@ describe('RFC-6201 Story C - raw LaTeX local fast-check contract', () => {
 		const source = readFileSync(sourcePath, 'utf8');
 		expect(source).toContain('function containsMathFastCheckElement');
 		expect(source).toContain('function collectScripts');
+		// Mixed-case MathML safety: tag checks must go through `localName`,
+		// never a raw `tagName` compare, so JSDOM (`math`) and uppercasing
+		// DOMs (`MATH`) both match.
+		expect(source).toMatch(/child\.localName \|\| child\.tagName\.toLowerCase\(\)/);
+		expect(source).not.toMatch(/child\.tagName ===/);
 		expect(source).not.toContain('querySelectorAll');
 		expect(source).not.toMatch(/element\.querySelector\(mathFastCheck\)/);
 		expect(source).not.toContain('const mathFastCheck');
@@ -107,6 +112,59 @@ describe('RFC-6201 Story C - raw LaTeX local fast-check contract', () => {
 			const root = document.querySelector('main')!;
 			expect(wrap(root, document), script).not.toContain('data-latex');
 		}
+	});
+
+	test('a MathML marker whose tagName is uppercased by the DOM still suppresses wrapping', () => {
+		const document = parseDocument(
+			'<html><head><script src="https://cdn.example/mathjax.js"></script></head>' +
+			'<body><main><p>Formula $x^2$</p></main></body></html>',
+		);
+		const root = document.querySelector('main')!;
+		// Namespace-created math element: localName is `math` in every DOM,
+		// tagName case varies (mixed case in JSDOM, uppercased in linkedom).
+		const mathEl = document.createElementNS('http://www.w3.org/1998/Math/MathML', 'math');
+		mathEl.textContent = 'x';
+		root.insertBefore(mathEl, root.firstChild);
+
+		expect(wrap(root, document)).not.toContain('data-latex="x^2"');
+	});
+
+	test('does not wrap inside protected containers: pre, code, script, style, svg, textarea, template', () => {
+		const containers: ReadonlyArray<readonly [string, string]> = [
+			['pre', 'Formula $x^2$'],
+			['code', 'Formula $x^2$'],
+			['script', 'Formula $x^2$'],
+			['style', 'Formula $x^2$'],
+			['svg', '<text>Formula $x^2$</text>'],
+			['textarea', 'Formula $x^2$'],
+		];
+		for (const [tag, inner] of containers) {
+			const document = parseDocument(
+				`<html><head><script src="https://cdn.example/mathjax.js"></script></head>` +
+				`<body><main><${tag}>${inner}</${tag}><p>Formula $x^2$</p></main></body></html>`,
+			);
+			const root = document.querySelector('main')!;
+			wrap(root, document);
+			// Inside the protected container: untouched.
+			expect(root.querySelector(tag)?.outerHTML ?? '<missing>', tag).not.toContain('data-latex');
+			// Outside it: still wrapped.
+			expect(root.querySelectorAll('math[data-latex]').length, tag).toBe(1);
+		}
+
+		// Template content lives in a separate content fragment this
+		// element-scoped walk never enters.
+		const document = parseDocument(
+			'<html><head><script src="https://cdn.example/mathjax.js"></script></head>' +
+			'<body><main><template>Formula $x^2$</template><p>Formula $x^2$</p></main></body></html>',
+		);
+		const root = document.querySelector('main')!;
+		wrap(root, document);
+		// Wrapping would drop the `$…$` delimiters from the text content, so
+		// keeping them proves the content fragment was never entered.
+		const tpl = root.querySelector('template')!;
+		const tplText = tpl.content?.textContent ?? tpl.textContent ?? '';
+		expect(tplText).toContain('$x^2$');
+		expect(root.querySelectorAll('math[data-latex]').length).toBe(1);
 	});
 
 	test('keeps the global script gate fail-closed when no MathJax or KaTeX script exists', () => {

@@ -1,7 +1,13 @@
 /**
- * RFC-6201 — raw LaTeX delimiter wrapping, migrated verbatim from the
- * retired legacy module `src/elements/math.base.ts` (no forwarding shell,
- * no compatibility alias).
+ * RFC-6201 — canonical stage-native raw LaTeX delimiter wrapping for the
+ * `recover` stage (Store C). Contract:
+ *
+ * - The MathJax/KaTeX gate scans the whole document, because a detached
+ *   working root can still be activated by a library script living anywhere
+ *   in the surrounding document.
+ * - The rendered-math fast check is a root-scoped descendant scan (the root
+ *   itself is never tested, matching `querySelector` semantics) driven by
+ *   `localName`/attribute checks, never by document-wide CSS selectors.
  *
  * Scan text nodes inside the working subtree for raw LaTeX delimiters
  * (`$...$`, `$$...$$`, `\(…\)`, `[…\]`) and wrap each match in a
@@ -22,7 +28,7 @@ function hasMathLibrary(doc: Document): boolean {
 		const children = Array.from(node.childNodes);
 		for (const child of children) {
 			if (isElement(child)) {
-				if (child.localName === 'script' || child.tagName === 'SCRIPT') {
+				if (child.localName === 'script') {
 					out.push(child as HTMLScriptElement);
 				}
 				collectScripts(child, out);
@@ -56,10 +62,9 @@ function hasMathLibrary(doc: Document): boolean {
 }
 
 /**
- * Root-scoped equivalent of the former
- * `element.querySelector('math, mjx-container, .MathJax, .katex, img.latex, [data-math], [data-latex], script[type^="math/"]')`.
- * The selector set must stay in sync with the math family's `applies`
- * selectors in `src/handlers/math/`.
+ * Detached or protected roots are respected by construction: template
+ * content lives in a separate `content` fragment that this element-scoped
+ * walk never enters, and verbatim containers are skipped by tag.
  *
  * The selector set contains only tag names, exact class-token matches,
  * attribute-presence checks, and one attribute-prefix check
@@ -67,7 +72,8 @@ function hasMathLibrary(doc: Document): boolean {
  * document-wide CSS semantics, so a local pre-order traversal is exactly
  * equivalent, including for a detached working root. Descendants only:
  * like `querySelector`, the root element itself is not tested. Short-
- * circuits on the first match in document order.
+ * circuits on the first match in document order. The marker set must stay
+ * in sync with the math family's `applies` selectors in `src/handlers/math/`.
  */
 function containsMathFastCheckElement(root: Element): boolean {
 	// Tag matching: JSDOM reports MathML `tagName` in mixed case (`math`)
@@ -107,7 +113,22 @@ function containsLatexCommand(s: string): boolean {
 	return LATEX_CMD_RE.test(s) || LATEX_STRUCT_RE.test(s);
 }
 
-const RAW_LATEX_SKIP_TAGS = new Set(['PRE', 'CODE', 'SCRIPT', 'STYLE', 'MATH', 'SVG', 'TEXTAREA']);
+// Protected/verbatim containers whose text is never raw LaTeX. Matched
+// via `localName` (lowercased): SVG/MathML foreign elements keep a
+// lowercase `tagName` in JSDOM, so an uppercase-only check would let them
+// slip through; `template` content is protected, and linkedom exposes it
+// via `childNodes`, so it must be skipped explicitly rather than relying
+// on a separate content fragment.
+const RAW_LATEX_SKIP_TAGS = new Set([
+	'pre',
+	'code',
+	'script',
+	'style',
+	'math',
+	'svg',
+	'textarea',
+	'template',
+]);
 
 type LatexPart = string | { latex: string; isBlock: boolean };
 
@@ -121,7 +142,10 @@ export function wrapRawLatexDelimiters(element: Element, doc: Document): void {
 	const textNodes: Text[] = [];
 
 	function walk(node: Node): void {
-		if (isElement(node) && RAW_LATEX_SKIP_TAGS.has(node.tagName)) return;
+		if (isElement(node)) {
+			const tag = (node.localName || node.tagName).toLowerCase();
+			if (RAW_LATEX_SKIP_TAGS.has(tag)) return;
+		}
 		if (isTextNode(node)) {
 			textNodes.push(node);
 		} else {

@@ -63,8 +63,8 @@ export interface MathRecoveryStats {
  * Run the Story C math recovery pass over `root`:
  *
  * 1. wrap raw `$...$` / `$$...$$` / `\[...\]` / `\(...\)` delimiters in
- *    `<math data-latex>` elements (unchanged legacy helper, moved here from
- *    the element-standardization dispatch (`normalizeElements`) so the handler owns the whole math family);
+ *    `<math data-latex>` elements (the raw-delimiter pass owned by this
+ *    stage, feeding the handler as its first candidates);
  * 2. walk the subtree in document order and hand every element that
  *    `applies` to the unified `math.recover` handler;
  * 3. skip elements that earlier candidate runs already detached, and skip
