@@ -238,6 +238,8 @@
 
 2026-09-27 normalize footnotes contract closeout：`standardizeFootnotes` 的 stage-native 边界已锁定，包含 root-scoped local walk、重复引用编号、跨源定义合并、canonical `fnref`/`fn` 输出和消费源移除；新增 fail-closed/行为契约，Node 相关 10 文件/23 测试全过，主 Agent 独立 local-walk `4/4`、typecheck 与 `git diff --check` 通过，release-drill `6/6`。本 Story 子批不关闭 Story C/D；重复调用幂等性仍是 residual，LWN 日期偏移另立 Story，未修改 golden。
 
+2026-09-27 normalize obsolete-elements contract closeout：`removeObsoleteElements` 的 canonical stage boundary 已锁定，包含 root-scoped traversal、root exclusion、大小写不敏感 object/embed/applet 匹配及非元素节点跳过；Node/JSDOM 定向 contract 各 `14/14`，全量 Node `314/2193`、JSDOM `314/2192` + 1 skip，release-drill `6/6`，提交 `3ba362b`。本 Story 子批不关闭 Story C/D，未修改 golden。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
