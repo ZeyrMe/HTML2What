@@ -1,6 +1,6 @@
 # P6.1 独立新引擎硬分叉与兼容债务清理
 
-状态：`in-progress`  | 前置事实：公共硬分叉边界已切换  | 契约依赖：P3.1、P3.2、P3.3、P4.1、P4.2、P4.3、P4.4、P5.2、P5.3  | 类型：产品边界重置 / 破坏性架构迁移
+状态：`implemented`（2026-09-27 最终收口）  | 前置事实：公共硬分叉边界已切换  | 契约依赖：P3.1、P3.2、P3.3、P4.1、P4.2、P4.3、P4.4、P5.2、P5.3  | 类型：产品边界重置 / 破坏性架构迁移
 
 子 RFC：[RFC-6101](../rfc/rfc-6101-hard-fork-new-engine.zh-CN.md)
 
@@ -46,9 +46,19 @@ exporter 只接受新 `ValidatedDocumentProfile`。旧 `legacy-markdown` flavor�
 
 所有输入统一为新 `SourceDocument`。selector、HTML、同步内容和异步 API 可以继续作为能力来源，但必须通过新 source adapter 生成新 contract；不得再返回旧 `contentSelector`/`contentHtml` 结果让 application 层猜测。
 
+## 最终完成证据（2026-09-27）
+
+- `contract`：四大公共契约只有一份定义，旧输入 fail closed；Public API、Profile、Source、Exporter 专属 contract 全部通过。
+- `runtime`：生产入口只连接 canonical source、五阶段和 Profile/exporter；Story C 最终模块边界 contract 随提交 `5f2c151` 通过，七个 terminal module 不回连 application session/ports/public/source/exporter/concrete DOM。
+- `retirement`：旧入口、旧输出、旧 adapter、旧版本 gate、migration/rollback 材料均不可达并有 fail-closed contract；`tests/expected` 已删除；普通 release rollback drill 保留。
+- `rebaseline`：hard-fork manifest/full-manifest（209 fixture × 5 = 1045 entry，845 success / 200 lossy，`failedFixtures=[]`）与 capability/degradation final summary 成为唯一验收基线。
+- 独立验证：Node 全量 320/320 文件、2269/2269 tests；JSDOM 320/320 文件、2268 passed + 1 skipped（JSDOM 无法构造 12,000 层深树的测试环境能力边界，非产品回归）；typecheck、五项 lint、release:check、release:drill、git diff --check 全部通过。
+- Out-of-scope residual：RFC-4201 resource channel ABI 与 LWN 日期时区属独立 residual，不阻塞本 PRD。
+
 ## 验收标准
 
-> 以下是最终完成标准。当前只满足公共入口和部分发布边界，不能据此把本 PRD 标记为 `implemented`。
+> 以下是最终完成标准（均已满足，证据见上节“最终完成证据”）。
+> 原“当前只满足公共入口和部分发布边界”的说明为历史快照（截至 2026-09-25）。
 
 1. **新入口闭集**：root/browser/node 只暴露新 API；旧 `Defuddle`、`compat`、`full` 入口和 default class 不再出现在 exports map。
 2. **新契约闭集**：旧 response/Profile/ABI 输入 fail-closed；新 schema、source、exporter contract 有独立 contract tests。
@@ -65,7 +75,7 @@ exporter 只接受新 `ValidatedDocumentProfile`。旧 `legacy-markdown` flavor�
 - `retirement`：旧入口、旧输出、旧 adapter、旧版本 gate、迁移 harness 和 rollback material 删除完成。
 - `rebaseline`：新 golden、性能基线、发布入口和文档已重新验收。
 
-当前状态（2026-09-24，2026-09-25 补充核对）：root/browser/node/hardfork 公共入口已完成硬分叉切换，类型、构建和全量回归通过；公共 `read`、CLI、ConversationExtractor 与 website worker/playground 已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse` 消费，旧 compatibility/migration/legacy-new rollback 材料、application projection 和历史测试 helper 也已退役。source 执行边界已收口：`BaseExtractor`/`_base.ts` 已删除，全部 concrete extractor 直接实现 `SourceExtractor` 结构契约，`extractor-runner.ts` 已退役改名为 `src/sources/execution.ts`（7b26364），旧 `extractor-adapter.ts` 转换层已删除（dfe2ce6）。P6.1 仍保持 `in-progress`，因为 RFC-6201 仍有未完成范围：ExtractionSession 内部拆解、五阶段 ports 内 legacy DOM 算法、normalize 算法本体与 legacy tests/fixtures 基线。RFC-6201 的四个 Story 完成后，才能把 P6.1 标记为 `implemented`。
+当前状态（历史快照，截至 2026-09-24，2026-09-25 补充核对；最终状态见顶部与“最终完成证据”节）：root/browser/node/hardfork 公共入口已完成硬分叉切换，类型、构建和全量回归通过；公共 `read`、CLI、ConversationExtractor 与 website worker/playground 已脱离 `src/defuddle.ts` facade 与 `DefuddleResponse` 消费，旧 compatibility/migration/legacy-new rollback 材料、application projection 和历史测试 helper 也已退役。source 执行边界已收口：`BaseExtractor`/`_base.ts` 已删除，全部 concrete extractor 直接实现 `SourceExtractor` 结构契约，`extractor-runner.ts` 已退役改名为 `src/sources/execution.ts`（7b26364），旧 `extractor-adapter.ts` 转换层已删除（dfe2ce6）。原文“P6.1 仍保持 `in-progress`……RFC-6201 的四个 Story 完成后，才能把 P6.1 标记为 `implemented`”为当时快照；2026-09-27 RFC-6201 Story A-D 已全部 `implemented`，P6.1 同步标记 `implemented`。
 
 ## 回滚策略
 

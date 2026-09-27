@@ -2,7 +2,9 @@
 
 父 RFC：[RFC-6201](../rfc/rfc-6201-engine-contract-closeout.zh-CN.md)  | 顺序：A -> B -> C -> D
 
-> 本 pack 是当前唯一代码执行计划。旧 Story pack 的 `implemented` 段落只保留历史证据；状态继承父 RFC，不得把局部迁移误报为 RFC 完成。
+> 截至 2026-09-27 最终收口：Story A、B、C、D 均 `implemented`，状态继承父 RFC RFC-6201 已 `implemented`。Story C 最终模块边界 contract 随提交 `5f2c151` 通过；独立验证为 Node 全量 320/320 文件、2269/2269 tests，JSDOM 320/320 文件、2268 passed + 1 skipped（测试环境构造能力边界），typecheck、五项 lint、release:check、release:drill、git diff --check 全部通过；唯一 active 行为基线为 hard-fork manifest/full-manifest（209 fixture × 5 = 1045 entry，845 success / 200 lossy）加 capability/degradation final summary。RFC-4201 resource channel ABI 与 LWN 日期时区为独立 residual，不阻塞本 pack。
+>
+> 本 pack 正文中各批次段落的“仍为 in-progress / 仍未完成 / 不得标记完成”表述均为对应批次时点的历史快照，不再构成现役门禁；旧 Story pack 的 `implemented` 段落仍只保留历史证据。
 >
 > 输入输出、可扩展区域和基础设施管线的唯一边界见 [2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)。
 
@@ -40,9 +42,16 @@
 
 ## Story C：五阶段直接使用 canonical contract
 
-状态：`in-progress`
+状态：`implemented`（2026-09-27 最终收口）
 
 目标：ports 只做阶段接线；算法归属阶段目录；阶段输出不再伪装成旧 response。
+
+### Story C 最终验收（2026-09-27）
+
+- 提交 `5f2c151`：RFC-6201 Story C 最终模块边界 contract 通过；七个 terminal module 不回连 application session/ports/public/source/exporter/concrete DOM，迁移期 ownership 命名清理完成。
+- 全量证据：Node 320/320 文件、2269/2269 tests；JSDOM 320/320 文件、2268 passed + 1 skipped（JSDOM 无法构造 12,000 层深树，属测试环境能力边界）；typecheck、lint:types、lint:behaviors、lint:boundaries、lint:module-boundaries、lint:innerhtml、release:check、release:drill、git diff --check 全部通过。
+- 行为基线：hard-fork manifest/full-manifest（209 fixture × 5 = 1045 entry，845 success / 200 lossy，`failedFixtures=[]`）与 capability/degradation final summary 为唯一 active 基线。
+- 以下批次段落为历史快照，其“仍为 in-progress / 剩余”表述只反映对应批次时点。
 
 分批交付：
 
@@ -258,12 +267,12 @@
 
 2026-09-27 normalize whitespace contract closeout：空白规范化、inline/block 边界、footnote marker、tight inline 与跨 DOM fallback 的 canonical stage contract 已锁定；Node/JSDOM whitespace + pipeline `34/34`，release-drill `6/6`，提交 `ac7f5e7`。本 Story 子批不关闭 Story C/D，LWN 时区 residual 保留，未修改 golden。
 
-## 统一完成门禁
+## 统一完成门禁（历史快照；条件已于 2026-09-27 全部满足，见顶部最终收口说明）
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
 - 不得修改旧 expected/golden 来掩盖 canonical 漂移；必须新增或更新 canonical manifest 并记录原因。
 - 每轮验收成功后采用 `英文类型(英文作用域): 中文句子` 的 Conventional Commit。
-- A-D 全部完成、四大 contract/运行时/退役/rebaseline 四项证据齐全后，才可关闭 RFC-6201 与 P6.1。
+- A-D 全部完成、四大 contract/运行时/退役/rebaseline 四项证据齐全后，才可关闭 RFC-6201 与 P6.1。（该门禁已于 2026-09-27 满足并关闭，见顶部说明。）
 2026-09-27 recover code contract closeout：代码恢复 family 的 `code > pre`、template/protected ancestor、detached-root、首个后代 code 和 marker 保留语义已由 canonical local-walk 与 fail-closed contract 锁定；Node/JSDOM 定向集合 `20/20`，typecheck、五项 lint、release checks 通过，提交 `838d092`。本 Story 子批不关闭 Story C/D；handler 层迁移叙事及其他 recover family 继续排队，未修改 golden。
 
 2026-09-27 recover footnote contract closeout：脚注恢复与外部脚注接纳已完成 canonical 边界收口，补齐 import-surface、跨文档 root、null-root fail-closed 证据并去除 RFC-440x/迁移叙事；Node/JSDOM 定向集合各 `22/22`，typecheck、五项 lint 和 `git diff --check` 通过，提交 `1d4e218`。本 Story 子批不关闭 Story C/D；重复调用幂等性在该批时仍未完成（后已于提交 `b5083a0` 收口，见下文），recover pipeline 同族 residual 和 Profile/golden rebaseline 仍未完成，未修改 golden。

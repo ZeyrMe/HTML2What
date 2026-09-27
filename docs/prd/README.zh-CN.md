@@ -1,6 +1,6 @@
 # HTML2What PRD 索引
 
-> 状态：规划索引；具体命运以契约收口审计为准。当前唯一独立执行线是 P6.1/RFC-6101/RFC-6201，P2-P5 历史条目按 `merge`、`deferred` 或 `superseded` 阅读。
+> 状态：规划索引；具体命运以契约收口审计为准。P6.1/RFC-6101/RFC-6201 主线已于 2026-09-27 完成收口（`implemented`）；后续仅处理独立 residual/out-of-scope（如 RFC-4201 resource channel ABI、LWN 日期时区）。P2-P5 历史条目仍按 `merge`、`deferred` 或 `superseded` 阅读，不因主线完成而复活。
 >
 > 目标：把 `Defuddle` 分叉逐步收敛为一个可独立发布的网页规范文档提取引擎。浏览器扩展属于后续独立项目，不在本组 PRD 的实现范围内。
 
@@ -8,7 +8,7 @@
 RFC 的最小执行单元与测试计划见 [Story 索引](../stories/README.zh-CN.md)。
 当前代码、输入输出边界与交付状态的收尾快照见 [硬分叉边界、输入输出与文档收口审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)。
 
-历史硬分叉审计见 [2026-09-23 历史快照](../planning-audit-2026-09-23-hard-fork.zh-CN.md)；当前状态以 [2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md) 为准，其中“规划命运归档”小节给出每个 PRD/RFC/Story pack 的唯一命运分类（keep / merge / deferred / superseded）：只有 keep 线（P6.1、RFC-6101、RFC-6201 及其 Story pack，RFC-5304 治理基础）继续独立执行，merge 线并入 RFC-6201 backlog，不再作为独立执行线。`superseded` 表示历史目标被新产品边界替代，不表示历史证据丢失。
+历史硬分叉审计见 [2026-09-23 历史快照](../planning-audit-2026-09-23-hard-fork.zh-CN.md)；当前状态以 [2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md) 为准，其中“规划命运归档”小节给出每个 PRD/RFC/Story pack 的唯一命运分类（keep / merge / deferred / superseded）：keep 线（P6.1、RFC-6101、RFC-6201 及其 Story pack，RFC-5304 治理基础）已于 2026-09-27 完成收口，后续仅处理独立 residual/out-of-scope；merge 线已并入 RFC-6201 并随其收口，不再作为独立执行线。`superseded` 表示历史目标被新产品边界替代，不表示历史证据丢失。
 
 所有 PRD 和 RFC 共同受 [工程硬约束](../engineering-constraints.zh-CN.md) 约束，包括禁用 `any`、严格索引检查、禁止 JavaScript 黑魔法和 DOM 实现无关性。
 
@@ -49,7 +49,7 @@ P0 基线加固
 
 | PRD | 目标 | 依赖 |
 | --- | --- | --- |
-| P6.1 | `in-progress`：[独立新引擎硬分叉与兼容债务清理](p6-1-hard-fork-new-engine.zh-CN.md) | 公共入口已切换；内部收口由 RFC-6201 承接 |
+| P6.1 | `implemented`：[独立新引擎硬分叉与兼容债务清理](p6-1-hard-fork-new-engine.zh-CN.md)（2026-09-27 最终收口） | 四大 contract/runtime/retirement/rebaseline 均已满足；独立 residual 另行跟踪 |
 
 ## P0 前置门禁（不计 PRD）
 

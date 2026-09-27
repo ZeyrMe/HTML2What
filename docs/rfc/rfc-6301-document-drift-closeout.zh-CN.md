@@ -2,6 +2,8 @@
 
 状态：`implemented`（仅基于文档证据，不重新定义任何代码契约）  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 类型：治理 / 文档  | 执行主线：[RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)  | 现役快照：[2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)  | Story pack：[stories-6301](../stories/stories-6301-document-drift-closeout.zh-CN.md)
 
+> 当前状态（2026-09-27）：P6.1、RFC-6101、RFC-6201 均已 `implemented`（RFC-6201 最终收口提交 `5f2c151`，Node/JSDOM 全量回归与 package smoke 为最终证据）。本文中“保持 in-progress”的状态约束是截至 2026-09-26 的历史快照，不再约束当前状态。
+
 ## 1. 背景与问题
 
 硬分叉公共边界切换（RFC-6101）与内部收口（RFC-6201）持续推进期间，规划文档出现了三类漂移：
@@ -26,11 +28,11 @@
   - **merge**：P2.1-P2.3、P3.1-P3.3、P4.1-P4.2、P5.2-P5.3 及对应未废弃 RFC/Story，有效契约内容并入 RFC-6201 的四大 contract 与迁移 backlog，原文档仅为历史证据，不再作为独立执行线。
   - **deferred**：P4.3、P4.4 及规则/家族扩展 RFC/Story；触发条件为 RFC-6201 完成且新 contract 验收通过。
   - **superseded（历史证据）**：P2.4、P5.1、RFC-2401、RFC-4401、RFC-4406、RFC-5102、RFC-5103、RFC-5303；只保留历史证据和替代链接，不参与执行归档。
-- 状态约束：P6.1 / RFC-6101 / RFC-6201 保持 `in-progress`；RFC-5304 保持 `implemented`；Story pack 继承父 RFC 状态，正文中的历史 "implemented" 段落只代表历史证据。
+- 状态约束（历史快照，截至 2026-09-26）：P6.1 / RFC-6101 / RFC-6201 当时保持 `in-progress`；RFC-5304 保持 `implemented`；Story pack 继承父 RFC 状态，正文中的历史 "implemented" 段落只代表历史证据。2026-09-27 起 P6.1 / RFC-6101 / RFC-6201 均已 `implemented`。
 
-### 2.3 唯一执行 RFC
+### 2.3 唯一执行 RFC（历史执行快照）
 
-RFC-6201 是唯一执行 RFC。所有剩余代码迁移工作（ExtractionSession 内部拆解收尾、五阶段 ports 内其余 legacy DOM 算法、`src/stages/normalize/stage.ts` 内算法本体、剩余 legacy tests/fixtures）都归入 RFC-6201 的迁移 backlog，不新开执行线，也不复活 merge/superseded 线的旧验收。
+截至 2026-09-26，RFC-6201 是唯一执行 RFC；当时列出的 ExtractionSession、五阶段算法、normalize 算法和 legacy tests/fixtures 均归入其迁移 backlog，不新开执行线，也不复活 merge/superseded 线的旧验收。2026-09-27 RFC-6201 已完成，后续仅保留第 0 节列明的独立 residual/out-of-scope，不再存在 RFC-6201 backlog。
 
 ### 2.4 证据数字与入口的核对纪律
 

@@ -1,6 +1,6 @@
 # HTML2What Story 索引
 
-> 状态以[2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)为准。当前执行主线是 RFC-6201（`in-progress`），RFC-6301 为已完成的治理性文档收口；历史 RFC Story pack 仅保留依赖和证据索引。
+> 状态以[2026-09-26 边界与契约审计](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)及其顶部“后续验收覆盖（2026-09-27）”为准。RFC-6201 及其 A-D Story pack 已于 2026-09-27 最终收口（`implemented`）；RFC-6301 为已完成的治理性文档收口；历史 RFC Story pack 仅保留依赖和证据索引。
 >
 > Story 继承父 RFC、PRD、[架构](../architecture.zh-CN.md)与[工程硬约束](../engineering-constraints.zh-CN.md)。Story 完成不代表 RFC 完成；RFC-6201 的 A/B/C/D 全部验收后才能进入 RFC 的实现验收，其他 RFC 按各自 Story pack 的完成条件执行。
 
@@ -12,7 +12,7 @@
 
 | RFC | Story pack | 状态 | 说明 |
 | --- | --- | --- | --- |
-| RFC-6201 | [四大契约收口与 legacy 编排迁移](stories-6201-engine-contract-closeout.zh-CN.md) | `in-progress` | A：契约与 golden；B：canonical IR/session；C：五阶段接线；D：删除 legacy runtime 和门禁 |
+| RFC-6201 | [四大契约收口与 legacy 编排迁移](stories-6201-engine-contract-closeout.zh-CN.md) | `implemented`（A/B/C/D 均已完成，2026-09-27 最终收口） | A：契约与 golden；B：canonical IR/session；C：五阶段接线；D：删除 legacy runtime 和门禁 |
 | RFC-6301 | [文档收口与漂移治理](stories-6301-document-drift-closeout.zh-CN.md) | `implemented`（仅文档证据） | 治理性 A/B/C：状态矩阵盘点、漂移修正与链接验证、交接快照；不产生代码批次 |
 
 ## Story 定义

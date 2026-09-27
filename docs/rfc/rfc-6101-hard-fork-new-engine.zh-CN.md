@@ -1,10 +1,17 @@
 # RFC-6101：独立新引擎硬分叉与兼容层删除
 
-状态：`in-progress`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 替代：P2.4 / RFC-2401 的兼容目标、P5.1 / RFC-5102 / RFC-5103 的 legacy Markdown 目标  | 内部收口：[RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)
+状态：`implemented`（2026-09-27 RFC-6201 最终收口）  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 替代：P2.4 / RFC-2401 的兼容目标、P5.1 / RFC-5102 / RFC-5103 的 legacy Markdown 目标  | 内部收口：[RFC-6201](rfc-6201-engine-contract-closeout.zh-CN.md)
 
 Story 拆分：[A-D 与测试计划](../stories/stories-6101-hard-fork-new-engine.zh-CN.md)
 
-当前进度：公共入口切换和部分旧兼容材料删除已完成。此前 Story C/D 中“legacy source/runtime 已从生产可达路径删除”的结论与当前源码不一致，相关内部迁移范围转由 RFC-6201 重新定义和验收。本 RFC 保留为硬分叉公共边界的历史决策记录，不再作为内部零 legacy 的完成证明。
+当前进度（历史快照，时点为 RFC-6201 收口之前）：公共入口切换和部分旧兼容材料删除已完成。此前 Story C/D 中“legacy source/runtime 已从生产可达路径删除”的结论与当时源码不一致，相关内部迁移范围转由 RFC-6201 重新定义和验收。本 RFC 保留为硬分叉公共边界的历史决策记录，不再作为内部零 legacy 的完成证明。
+
+## 2026-09-27 收口后的当前状态
+
+- 公共边界：`read` + `exportDocument`（`.` / `./browser` / `./node` / `./hardfork` 导出）已成为唯一公共入口；本 RFC 删除决策表中的旧入口、旧 response projection、legacy Markdown baseline 与 backward gates 均已落地。
+- runtime 收口与 retirement：RFC-6201 Story A-D 已完成（最终收口提交 `5f2c151`），Node/JSDOM 全量回归与 package smoke 构成最终证据；`in-progress` 表述自此仅对历史时点成立。
+- rebaseline：新 Profile/exporter golden 基线由 RFC-6201 重新验收，不再受 legacy Markdown 目标约束。
+- out-of-scope residual：RFC-4201（LWN 专项）不在本 RFC 或 RFC-6201 收口范围内，作为独立残余项保留。
 
 ## 决策摘要
 

@@ -1,8 +1,16 @@
 # 硬分叉边界、输入输出与文档收口审计（2026-09-26）
 
-> 本文件是当前唯一现役规划快照。它取代 2026-09-24 契约收口审计作为状态来源；2026-09-23/24 文件保留为历史记录，不再单独授权新的实现批次。
+## 后续验收覆盖（2026-09-27）
+
+> 本文正文的全部表格、结论与批次记录均为截至 2026-09-26 的历史快照（含“2026-09-27 收口补充”在内，均为当时批次时点状态）；当前状态由 [RFC-6201 第 0 节“最终收口（2026-09-27）”](../rfc/rfc-6201-engine-contract-closeout.zh-CN.md) 覆盖。
+
+- 2026-09-27 独立验证：提交 `5f2c151` 通过 Story C 最终模块边界 contract；Store A、B、C、D 均 `implemented`。Node 全量 320/320 文件、2269/2269 tests；JSDOM 320/320 文件、2268 passed + 1 skipped（JSDOM 无法构造 12,000 层深树，属测试环境能力边界，非产品回归）；typecheck、五项 lint、release:check、release:drill、git diff --check 全部通过。P6.1、RFC-6101、RFC-6201 及 Story A-D 已同步标记 `implemented`。
+- 唯一 active 行为基线：hard-fork manifest/full-manifest（209 fixture × 5 = 1045 entry，845 success / 200 lossy，`failedFixtures=[]`）加 capability/degradation final summary；旧 compatibility gate、migration/dual-run harness、legacy/new rollback 材料均不可达。
+- Out-of-scope residual（不阻塞主线）：RFC-4201 resource channel ABI 与 LWN 日期时区偏移属独立 residual/独立 Story；本文正文中相关的 pending 记述仅保留为历史快照。
+
+> 本文件是截至 2026-09-26 的现役规划快照。它取代 2026-09-24 契约收口审计作为当时的状态来源；2026-09-23/24 文件保留为历史记录，不再单独授权新的实现批次。2026-09-27 之后的状态以 RFC-6201 第 0 节为准。
 >
-> 本轮范围是文档收口和边界复核，不把局部代码迁移扩大解释为父级完成。当前执行主线仍是 P6.1 -> RFC-6101 -> RFC-6201；RFC-6301 只负责治理性文档证据。
+> 本轮范围是文档收口和边界复核，不把局部代码迁移扩大解释为父级完成。**截至 2026-09-26** 的执行主线是 P6.1 -> RFC-6101 -> RFC-6201；RFC-6301 只负责治理性文档证据。该主线已于 2026-09-27 由 RFC-6201 最终收口。
 
 ## 1. 现役结论
 

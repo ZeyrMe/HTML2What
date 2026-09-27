@@ -1,10 +1,18 @@
 # RFC-6201：新引擎四大契约收口与 legacy 编排退役
 
-状态：`in-progress`  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 唯一执行 RFC  | 当前边界审计：[2026-09-26](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)
+状态：`implemented`（2026-09-27 最终收口，见第 0 节）  | 父 PRD：[P6.1](../prd/p6-1-hard-fork-new-engine.zh-CN.md)  | 唯一执行 RFC  | 当前边界审计：[2026-09-26](../planning-audit-2026-09-26-boundary-closeout.zh-CN.md)
 
 替代范围：P2.1-P5.3 中仍有效的契约内容统一并入本 RFC；P2.4、P5.1 及其兼容 RFC 已 `superseded`。
 
 Story 拆分：[RFC-6201 Story pack](../stories/stories-6201-engine-contract-closeout.zh-CN.md)
+
+## 0. 最终收口（2026-09-27）
+
+- Story A、B、C、D 均已 `implemented`；P6.1、RFC-6101、RFC-6201 与 Story A-D 状态同步为 `implemented`。Story C 最终模块边界 contract 随提交 `5f2c151` 通过：七个 terminal module 不回连 application session/ports/public/source/exporter/concrete DOM，迁移期 ownership 命名清理完成。
+- 唯一行为基线：hard-fork `manifest.json` 与 `full-manifest.json`（209 fixture × 5 格式 = 1045 entry，845 success / 200 lossy，`failedFixtures=[]`）加上 capability/degradation final summary，构成唯一 active Profile/golden/capability 基线；`tests/expected`、旧 compatibility gate、family migration/dual-run harness、legacy/new rollback 材料均已删除并有 fail-closed contract。
+- 主 Agent 独立验证：Node 全量 320/320 文件、2269/2269 tests；JSDOM 全量 320/320 文件、2268 passed + 1 skipped（唯一 skip 为 JSDOM 无法构造 12,000 层深树的测试环境能力边界，不是产品回归）；typecheck、lint:types、lint:behaviors、lint:boundaries、lint:module-boundaries、lint:innerhtml、release:check、release:drill、git diff --check 全部通过。Store D 保留普通 release rollback drill。
+- Out-of-scope residual（不阻塞 RFC-6201）：RFC-4201 resource channel ABI 与 LWN 日期时区偏移属于独立 residual/独立 Story。
+- 本文以下各节（含 Story C 的长批次记录与第 5 节“当前事实与未完成原因”）均为历史批次快照，其“仍为 in-progress / 仍未完成”的表述只反映对应批次时点，不代表当前状态。
 
 ## 1. 决策
 
@@ -144,7 +152,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 ### Story C：让五阶段直接使用新 contract
 
-状态：`in-progress`
+状态：`implemented`（2026-09-27 最终收口：最终模块边界 contract 随提交 `5f2c151` 通过；七个 terminal module 不回连 application session/ports/public/source/exporter/concrete DOM。以下批次段落为历史快照，其“仍为 in-progress / 剩余”表述只反映对应批次时点。）
 
 逐阶段删除 ports 中的 legacy DOM 编排和 response wrapper，算法归属 `find/ recover/ filter/ normalize/ export` 阶段目录。先完成接线边界，再替换算法本体；不得用文件搬迁冒充算法替换。
 
@@ -222,9 +230,11 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 2026-09-27 Store D 最终材料边界收口：残余扫描确认旧版本兼容 gate、family migration/dual-run harness、legacy/new rollback 材料、`tests/expected/intermediate` 与旧 golden 活动 gate 均零可达且由 fail-closed contract 锁定；历史 Markdown expected 已于提交 `2b4a821` 删除；唯一残余引用（`text-policy.ts` dual-run 注释）已删除（提交 `9e7dd7c`）。canonical hard-fork manifest/full-manifest 与 capability/degradation final summary 宣布为唯一 active 行为基线。Store D 定向 6 文件 36/36、release-pipeline/release-drill 11/11、typecheck、五项 lint、`release:check`、`release:drill`、`git diff --check` 全部通过；全量基线 Node 318/2258、JSDOM 2257/2258+1 skip。普通 release candidate rollback drill 完整保留。Store D 关闭；RFC 剩余阻塞仅剩 Story C 的 residual algorithm/Profile/golden 证据。
 
-## 5. 当前事实与未完成原因
+## 5. 当前事实与未完成原因（历史快照，截至 2026-09-27 早期批次）
 
-截至最新独立基线：Node 为 **306 个测试文件 / 2126 个测试全部通过**；JSDOM 为 **306 个测试文件、2125 通过、1 个深树 fixture 跳过、无失败**。本轮 full-manifest 定向 contract 在 Node/JSDOM 各 3/3，release pipeline 5/5，release drill 6/6，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 全部通过。较早批次记录的 9 项 JSDOM 失败已由后续批次消除或转为唯一明确的深树跳过，不再作为当前失败计数。
+> 本节及下表为历史批次快照：表中“仍未闭合”的 residual 算法、normalize 算法本体与 Profile/golden 证据均已由后续批次与提交 `5f2c151` 最终收口完成；当前状态以第 0 节“最终收口（2026-09-27）”为准。
+
+截至当时独立基线：Node 为 **306 个测试文件 / 2126 个测试全部通过**；JSDOM 为 **306 个测试文件、2125 通过、1 个深树 fixture 跳过、无失败**。本轮 full-manifest 定向 contract 在 Node/JSDOM 各 3/3，release pipeline 5/5，release drill 6/6，typecheck、五项静态 lint、`release:check` 与 `git diff --check` 全部通过。较早批次记录的 9 项 JSDOM 失败已由后续批次消除或转为唯一明确的深树跳过，不再作为当前失败计数。
 
 仍未完成不是因为回归失败，而是缺少以下最终证据：
 
@@ -260,7 +270,7 @@ P6.1 的兼容退役项不是额外第五类产品 contract，而是落在四大
 
 ## 6. 完成判定
 
-只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`：
+只有同时满足以下四项，P6.1、RFC-6101、RFC-6201 才能标记 `implemented`（2026-09-27 已全部满足，证据见第 0 节“最终收口”）：
 
 1. **contract**：四大公共契约只有一份定义，旧输入 fail closed；
 2. **runtime**：生产入口只连接 canonical source、五阶段和 Profile/exporter；
