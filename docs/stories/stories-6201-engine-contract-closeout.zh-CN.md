@@ -232,6 +232,8 @@
 
 2026-09-27 source contract async-switch retirement：确认 SourceExtractor/registry provider 是 canonical Source 基础设施，将旧 `ExtractionOptions.useAsync` 三态开关替换为内部 `disableAsyncSources`，保留异步 source 能力与离线禁用行为；新增生产 `src/` legacy 标记零出现契约，并更新内部测试调用方。主 Agent 独立验收受影响 Node/JSDOM 测试各 `66/66`，source fallback/golden `14/14`，typecheck、五项静态 lint、`release:check`、release drill 和 `git diff --check` 全部通过；提交 `f0d85b6`。本批仍只推进 Story C，不关闭 Story D、RFC-6201 或 P6.1。
 
+2026-09-27 normalize layout-table unwrap contract closeout：确认 `unwrapLayoutTables` 已脱离旧 dispatch，使用 strict-descendant snapshot、structure-hint exclusion、直属 structural-cell 和单 block replacement 语义；删除历史迁移/待后续标注，新增无 selector 依赖与嵌套 mutation-snapshot 契约。主 Agent 独立验收 Node/JSDOM 两个 tables contract 各 `27/27`，typecheck、五项静态 lint、`release:check`、release drill 和 `git diff --check` 全部通过；提交 `a6d8102`。`standardizeTables` 主 family 仍未关闭，本批仍只推进 Story C。
+
 ## 统一完成门禁
 
 - Story 专属测试必须先于状态变更；主 Agent 独立验收，不接受执行 Agent 自报作为唯一证据。
