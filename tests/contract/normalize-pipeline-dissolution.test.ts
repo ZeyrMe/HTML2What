@@ -30,8 +30,12 @@ describe('RFC-6201 Story C — normalize pipeline dissolution', () => {
 	test('fail-closed: production has no normalize/pipeline path or import', () => {
 		const offenders = productionFiles(srcRoot).filter((file) => {
 			const source = readFileSync(file, 'utf8');
-			return source.includes('normalize/pipeline') || source.includes("'./pipeline'") ||
-				source.includes("stages/normalize'") || source.includes('stages/normalize"');
+			if (source.includes('normalize/pipeline')) return true;
+			if (source.includes("stages/normalize'") || source.includes('stages/normalize"')) return true;
+			// A sibling './pipeline' import is only a violation inside the
+			// normalize stage (whose pipeline module was deleted); the filter
+			// stage owns a real ./pipeline module.
+			return source.includes("'./pipeline'") && file.includes(join('stages', 'normalize'));
 		});
 		expect(offenders.map((file) => relative(repoRoot, file))).toEqual([]);
 	});

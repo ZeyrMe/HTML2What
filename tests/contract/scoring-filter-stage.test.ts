@@ -33,9 +33,11 @@ describe('RFC-6201 filter-stage content scoring ownership', () => {
 		expect(existsSync(join(srcRoot, 'removals/scoring.ts'))).toBe(false);
 		expect(existsSync(join(srcRoot, 'core/scoring/content.ts'))).toBe(false);
 		const ports = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
+		const stage = readFileSync(join(srcRoot, 'stages/filter/canonical-stage.ts'), 'utf8');
 		const pipeline = readFileSync(join(srcRoot, 'stages/filter/pipeline.ts'), 'utf8');
 		expect(ports).not.toContain("'../removals/scoring'");
-		expect(ports).toContain("from './filter/pipeline'");
+		expect(ports).not.toContain('runFilterPipeline');
+		expect(stage).toContain("from './pipeline'");
 		expect(pipeline).toContain("from './scoring'");
 		expect(pipeline).toContain("'removeLowScoring'");
 		expect(pipeline).toContain('input.options.removeLowScoring');

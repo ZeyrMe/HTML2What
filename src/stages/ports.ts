@@ -21,8 +21,9 @@
  *   narrow batch; this factory no longer wires it.
  * - recover: metadata-block removal plus footnote/callout family recovery —
  *   the steps that rescue content the removal passes would otherwise destroy.
- * - filter: the removal passes (small images, hidden elements, selectors,
- *   scoring, content patterns).
+ * - filter: owned by the canonical filter stage module
+ *   (src/stages/filter/canonical-stage.ts) since the RFC-6201 Store C
+ *   fourth narrow batch; this factory no longer wires it.
  * - normalize: owned by the canonical normalize stage module
  *   (src/stages/normalize/canonical-stage.ts) since the RFC-6201 Store C
  *   first narrow batch; this factory no longer wires it.
@@ -36,10 +37,9 @@ import type {
 } from './canonical-input';
 import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import type { ProcessingContext } from '../core/input/create-context';
-import { createFilteredContent, createRecoveredContent, type FilteredContent, type RecoveredContent } from '../core/pipeline/contracts';
+import { createRecoveredContent, type RecoveredContent } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
 import { runRecoverPipeline } from './recover/pipeline';
-import { runFilterPipeline } from './filter/pipeline';
 
 
 /**
@@ -114,11 +114,11 @@ export interface StageHost {
  * (the step's mutations do not run and the content passes through untouched)
  * so the port contract stays total.
  */
-/** The stage adapters this factory still wires (find, normalize, and export moved out). */
+/** The stage adapters this factory still wires (find, filter, normalize, and export moved out). */
 export interface StagePortsResult
 	extends Omit<
 		OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>,
-		'find' | 'normalize' | 'export'
+		'find' | 'filter' | 'normalize' | 'export'
 	> {}
 
 export function createStagePorts(
@@ -152,43 +152,11 @@ export function createStagePorts(
 			createRecoveredContent({ root: previous.payload.root, changes: [] }, previous)
 	};
 
-	const filter: StagePortsResult['filter'] = {
-		run: (previous) => {
-			const contentElement = previous.payload.root;
-			if (!contentElement) {
-				return createFilteredContent({ root: null, removedCount: 0 }, previous);
-			}
-			// RFC-6201 Story C: the complete filter-step removal sequence
-			// (small images, hidden elements, eyebrow labels, selectors,
-			// scoring, content patterns, plus the sink-delta removedCount
-			// delta) is owned by the filter-stage module
-			// src/stages/filter/pipeline.ts; this adapter only wires the
-			// canonical stage input/output.
-			const payload = runFilterPipeline(contentElement, {
-				clone: input.clone,
-				options: input.options,
-				metadata: input.metadata,
-				smallImages: input.smallImages,
-				removalSink: input.removalSink,
-				profileStep: input.profileStep,
-				host: {
-					debug: host.debug,
-					url: host.options.url || host.doc.URL || ''
-				}
-			});
-
-			return createFilteredContent(payload, previous);
-		},
-		// Skipping filter leaves the recovered content untouched.
-		skip: (previous) =>
-			createFilteredContent({ root: previous.payload.root, removedCount: 0 }, previous)
-	};
-
 	// RFC-6201 Store C: find is wired by the canonical find stage module
-	// (src/stages/find/canonical-stage.ts), normalize by the canonical
-	// normalize stage module (src/stages/normalize/canonical-stage.ts), and
+	// (src/stages/find/canonical-stage.ts), filter by the canonical filter
+	// stage module (src/stages/filter/canonical-stage.ts), normalize by the
 	// export by the canonical export stage module
 	// (src/stages/export/canonical-stage.ts) directly in the production
 	// stage-execution helper; this factory no longer owns them.
-	return { recover, filter };
+	return { recover };
 }

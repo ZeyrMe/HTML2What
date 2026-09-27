@@ -29,6 +29,7 @@ import {
 import type { NormalizeStageHost } from '../stages/normalize/stage';
 import { createCanonicalExportStage } from '../stages/export/canonical-stage';
 import { createCanonicalFindStage } from '../stages/find/canonical-stage';
+import { createCanonicalFilterStage } from '../stages/filter/canonical-stage';
 import { runOrchestrator, type OrchestratorPorts, type OrchestratorResult } from '../core/pipeline/orchestrator';
 
 const runCanonicalStages: CanonicalStageOrchestratorRunner = runOrchestrator;
@@ -36,6 +37,7 @@ const createCanonicalStagePorts: CanonicalStagePortFactory = createStagePorts;
 const createDefaultNormalizeStage: CanonicalNormalizeStageFactory = createCanonicalNormalizeStage;
 const createDefaultExportStage: CanonicalExportStageFactory = createCanonicalExportStage;
 const createDefaultFindStage: CanonicalFindStageFactory = createCanonicalFindStage;
+const createDefaultFilterStage: CanonicalFilterStageFactory = createCanonicalFilterStage;
 
 /** Orchestrator runner: same signature as the unique `runOrchestrator`. */
 export type CanonicalStageOrchestratorRunner = typeof runOrchestrator<
@@ -64,6 +66,12 @@ export type CanonicalExportStageFactory = typeof createCanonicalExportStage;
  * `createCanonicalFindStage` (src/stages/find/canonical-stage.ts).
  */
 export type CanonicalFindStageFactory = typeof createCanonicalFindStage;
+
+/**
+ * Canonical filter stage factory: same signature as the unique
+ * `createCanonicalFilterStage` (src/stages/filter/canonical-stage.ts).
+ */
+export type CanonicalFilterStageFactory = typeof createCanonicalFilterStage;
 
 /**
  * Minimal explicit dependencies the execution helper needs beyond the host:
@@ -96,15 +104,21 @@ export interface CanonicalStageExecutionDeps {
 	 * implementation; the find port is never taken from `createStagePorts`.
 	 */
 	readonly createFindStage?: CanonicalFindStageFactory;
+	/**
+	 * The unique canonical filter stage factory
+	 * (`src/stages/filter/canonical-stage.ts`). Defaults to the production
+	 * implementation; the filter port is never taken from `createStagePorts`.
+	 */
+	readonly createFilterStage?: CanonicalFilterStageFactory;
 }
 
 /**
  * Execute one orchestrated canonical attempt.
  *
  * Semantics frozen from the inline wiring:
- * - exactly one `runStages` call over the composed five ports (the
- *   recover/filter adapters from `createStagePorts` plus the canonical
- *   find, normalize, and export stages) — the fixed five-stage order (find → recover → filter →
+ * - exactly one `runStages` call over the composed five ports (the recover
+ *   adapter from `createStagePorts` plus the canonical find, filter,
+ *   normalize, and export stages) — the fixed five-stage order (find → recover → filter →
  *   normalize → export) with no skip directives and no observer;
  * - the cover-image upgrade commits exactly once, only after the orchestrator
  *   returned successfully (never on the throw path);
@@ -123,7 +137,8 @@ export function executeCanonicalStages(
 		createPorts: createCanonicalStagePorts,
 		createNormalizeStage: createDefaultNormalizeStage,
 		createExportStage: createDefaultExportStage,
-		createFindStage: createDefaultFindStage
+		createFindStage: createDefaultFindStage,
+		createFilterStage: createDefaultFilterStage
 	}
 ): CanonicalStageExport {
 	// RFC-6201 Store C first narrow batch: the normalize port is built by the
@@ -174,9 +189,26 @@ export function executeCanonicalStages(
 			extractorStage: input.extractorStage
 		}
 	);
+	// RFC-6201 Store C fourth narrow batch: the filter port is built by the
+	// canonical filter stage factory directly (same host mapping the
+	// historical adapter used — debug flag plus the effective URL resolved
+	// from the host options or the working document), never forwarded
+	// through `createStagePorts`.
+	const filterStage = (deps.createFilterStage ?? createDefaultFilterStage)(
+		{ debug: host.debug, url: host.options.url || host.doc.URL || '' },
+		{
+			clone: input.clone,
+			options: input.options,
+			metadata: input.metadata,
+			smallImages: input.smallImages,
+			removalSink: input.removalSink,
+			profileStep: input.profileStep
+		}
+	);
 	const orchestrated: OrchestratorResult<CanonicalStageExport> = deps.runStages(input, {
 		find: findStage,
 		...deps.createPorts(host, input),
+		filter: filterStage,
 		normalize,
 		export: exportStage
 	});

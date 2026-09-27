@@ -72,8 +72,8 @@ describe('RFC-6201 Store C — canonical find stage contract', () => {
 		expect(portsSource).not.toMatch(/['"`]find['"`]\s*:/);
 		expect(portsSource).not.toContain('locateMainContentElement');
 		expect(portsSource).not.toContain('createLocatedContent');
-		expect(portsSource).toContain("'find' | 'normalize' | 'export'");
-		expect(portsSource).toContain('return { recover, filter };');
+		expect(portsSource).toContain("'find' | 'filter' | 'normalize' | 'export'");
+		expect(portsSource).toContain('return { recover };');
 		// The production execution helper wires the canonical find stage.
 		const executionSource = readFileSync(executionPath, 'utf8');
 		expect(executionSource).toContain('createCanonicalFindStage');
@@ -213,7 +213,7 @@ describe('RFC-6201 Store C — canonical find stage contract', () => {
 			log: () => {}
 		} as PipelineAttemptInput;
 		void host;
-		void createStagePorts; // recover/filter only; find port removed
+		void createStagePorts; // recover only; find, filter ports removed
 		const find = createCanonicalFindStage(makeHost());
 		expect(() => find.run(input)).not.toThrow();
 	});

@@ -134,8 +134,8 @@ describe('RFC-6201 find-stage locate-content boundary', () => {
 		expect(portsSource).not.toContain('getSchemaText');
 		expect(portsSource).not.toContain('locateMainContentElement');
 		expect(portsSource).not.toContain('createLocatedContent');
-		expect(portsSource).toContain("'find' | 'normalize' | 'export'");
-		expect(portsSource).toContain('return { recover, filter };');
+		expect(portsSource).toContain("'find' | 'filter' | 'normalize' | 'export'");
+		expect(portsSource).toContain('return { recover };');
 		// The canonical find stage owns the locate wiring.
 		const stageSource = src('../../src/stages/find/canonical-stage.ts');
 		expect(stageSource).toContain('locateMainContentElement');

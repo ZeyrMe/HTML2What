@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runFilterPipeline } from '../../src/stages/filter/pipeline';
+import { createCanonicalFilterStage } from '../../src/stages/filter/canonical-stage';
 import { createStagePorts, type PipelineAttemptInput } from '../../src/stages/ports';
 import { createCanonicalFindStage } from '../../src/stages/find/canonical-stage';
 import type { RemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink';
@@ -153,8 +154,9 @@ describe('RFC-6201 filter-stage pipeline boundary', () => {
 	test('the port only wires the filter pipeline, canonical envelope, and skip', () => {
 		const portsSource = readFileSync(join(srcRoot, 'stages/ports.ts'), 'utf8');
 		const pipelineSource = readFileSync(join(srcRoot, 'stages/filter/pipeline.ts'), 'utf8');
-		expect(portsSource).toContain("from './filter/pipeline'");
-		expect(portsSource).toContain('runFilterPipeline(contentElement');
+		expect(portsSource).not.toMatch(/['"`]filter['"`]\s*:/);
+		expect(portsSource).not.toContain('runFilterPipeline');
+		expect(portsSource).not.toContain('createFilteredContent');
 		for (const legacySymbol of [
 			'removeSmallImages',
 			'removeHiddenElements',
@@ -210,15 +212,26 @@ describe('RFC-6201 filter-stage pipeline boundary', () => {
 		});
 		const located = find.skip(input);
 		const recovered = ports.recover.run(located);
+		const filter = createCanonicalFilterStage(
+			{ debug: false, url: 'https://example.com' },
+			{
+				clone: input.clone,
+				options: input.options,
+				metadata: input.metadata,
+				smallImages: input.smallImages,
+				removalSink: input.removalSink,
+				profileStep: input.profileStep
+			}
+		);
 
-		const nullRoot = ports.filter.run(recovered);
+		const nullRoot = filter.run(recovered);
 		expect(nullRoot.payload.root).toBeNull();
 		expect(nullRoot.payload.removedCount).toBe(0);
 
 		const withRoot = ports.recover.run(
 			find.run(input)
 		);
-		const skipped = ports.filter.skip(withRoot);
+		const skipped = filter.skip(withRoot);
 		expect(skipped.payload.root).toBe(withRoot.payload.root);
 		expect(skipped.payload.removedCount).toBe(0);
 	});
