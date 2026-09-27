@@ -101,7 +101,13 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 	test('ownership: PipelineAttemptInput declares the explicit log port; ports log through input.log', () => {
 		const portsSource = readFileSync(portsPath, 'utf8');
 		expect(portsSource).toContain('readonly log: (...args: unknown[]) => void;');
-		expect(portsSource).toContain('log: (...args) => input.log(...args)');
+		// RFC-6201 Store C third narrow batch: the find adapter (and its log
+		// forwarding) moved out of ports into the canonical find stage; the
+		// locate sequence log calls live in the find-stage module, still
+		// routed through the injected pipeline log port.
+		expect(portsSource).not.toContain('log: (...args) => input.log(...args)');
+		const findStageSource = readFileSync(`${repoRoot}/src/stages/find/canonical-stage.ts`, 'utf8');
+		expect(findStageSource).toContain('log: (...args) => pipeline.log(...args)');
 		// RFC-6201 Story C increment: the locate sequence (with its historical
 		// log calls) moved verbatim into the find-stage module; the log calls
 		// now live there, still routed through the injected attempt log port.

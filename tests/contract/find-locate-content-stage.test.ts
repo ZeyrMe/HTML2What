@@ -3,7 +3,8 @@ import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import { locateMainContentElement } from '../../src/stages/find/locate-content';
-import { createStagePorts, type PipelineAttemptInput } from '../../src/stages/ports';
+import { createCanonicalFindStage } from '../../src/stages/find/canonical-stage';
+import type { PipelineAttemptInput } from '../../src/stages/ports';
 
 /**
  * RFC-6201 Story C increment — find-stage locate-content boundary contract.
@@ -15,8 +16,9 @@ import { createStagePorts, type PipelineAttemptInput } from '../../src/stages/po
  * lock the fail-closed contract of the migrated boundary:
  *
  * - behavior is unchanged for each leg of the sequence;
- * - the stage adapter (ports.ts) wires the canonical `LocatedContent`
- *   contract and no longer contains the inline legacy DOM sequence;
+ * - the canonical find stage contract (src/stages/find/canonical-stage.ts)
+ *   wires the canonical `LocatedContent` envelope; the compat-style
+ *   adapter factory (`createStagePorts`) no longer provides a find port;
  * - the locate-content module depends only on sibling find-stage modules.
  */
 
@@ -108,40 +110,36 @@ describe('RFC-6201 find-stage locate-content boundary', () => {
 				logs.push(args);
 			}
 		} as PipelineAttemptInput;
-		const host: Parameters<typeof createStagePorts>[0] = {
+		const find = createCanonicalFindStage({
 			debug: false,
-			doc,
-			sourceDoc: doc,
-			context: {
-				input: { html: '<html></html>', url: URL },
-				options: {} as never,
-				source: { url: URL, urlSource: 'explicit' },
-				diagnostics: [],
-				timings: []
-			},
-			options: {}
-		};
-		const ports = createStagePorts(host, input);
-		const located = ports.find.run(input);
+			source: { id: URL, kind: 'explicit' }
+		});
+		const located = find.run(input);
 		expect(Object.isFrozen(located)).toBe(true);
 		expect(located.stage).toBe('find');
 		expect(located.source).toEqual({ id: URL, kind: 'explicit' });
 		expect(located.payload.root?.tagName.toLowerCase()).toBe('article');
 		expect(located.payload.confidence).toBe(1);
 		// Skipped find locates nothing (fail-closed fallback path).
-		const skipped = ports.find.skip(input);
+		const skipped = find.skip(input);
 		expect(skipped.payload.root).toBeNull();
 		expect(skipped.payload.confidence).toBe(0);
 		expect(skipped.payload.evidence).toEqual(['find-skipped']);
 	});
 
-	test('the inline legacy locate sequence no longer lives in ports.ts', () => {
+	test('ports.ts no longer wires the find stage at all', () => {
 		const portsSource = src('../../src/stages/ports.ts');
 		expect(portsSource).not.toContain("closest('[data-defuddle]')");
 		expect(portsSource).not.toContain('findElementBySchemaText');
 		expect(portsSource).not.toContain('getSchemaText');
-		expect(portsSource).toContain('find/locate-content');
-		expect(portsSource).toContain('createLocatedContent');
+		expect(portsSource).not.toContain('locateMainContentElement');
+		expect(portsSource).not.toContain('createLocatedContent');
+		expect(portsSource).toContain("'find' | 'normalize' | 'export'");
+		expect(portsSource).toContain('return { recover, filter };');
+		// The canonical find stage owns the locate wiring.
+		const stageSource = src('../../src/stages/find/canonical-stage.ts');
+		expect(stageSource).toContain('locateMainContentElement');
+		expect(stageSource).toContain('createLocatedContent');
 	});
 
 	test('locate-content is owned by the find stage with inward-only dependencies', () => {

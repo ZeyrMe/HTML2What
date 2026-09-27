@@ -89,8 +89,8 @@ describe('RFC-6201 Store C — canonical export stage contract', () => {
 		expect(portsSource).not.toContain('const exporter');
 		expect(portsSource).not.toContain('runExportStagePipeline');
 		expect(portsSource).not.toContain('buildCanonicalFallback');
-		expect(portsSource).toContain("'normalize' | 'export'");
-		expect(portsSource).toContain('return { find, recover, filter };');
+		expect(portsSource).toContain("'find' | 'normalize' | 'export'");
+		expect(portsSource).toContain('return { recover, filter };');
 		// The production execution helper wires the canonical export stage.
 		const executionSource = readFileSync(executionPath, 'utf8');
 		expect(executionSource).toContain('createCanonicalExportStage');

@@ -16,8 +16,9 @@
  * class).
  *
  * Stage mapping (one attempt = find → recover → filter → normalize → export):
- * - find: locate the main content element (contentSelector or scoring, then
- *   data-defuddle expansion and schema.org text refinement).
+ * - find: owned by the canonical find stage module
+ *   (src/stages/find/canonical-stage.ts) since the RFC-6201 Store C third
+ *   narrow batch; this factory no longer wires it.
  * - recover: metadata-block removal plus footnote/callout family recovery —
  *   the steps that rescue content the removal passes would otherwise destroy.
  * - filter: the removal passes (small images, hidden elements, selectors,
@@ -25,9 +26,6 @@
  * - normalize: owned by the canonical normalize stage module
  *   (src/stages/normalize/canonical-stage.ts) since the RFC-6201 Store C
  *   first narrow batch; this factory no longer wires it.
- * - export: owned by the canonical export stage module
- *   (src/stages/export/canonical-stage.ts) since the RFC-6201 Store C
- *   next narrow batch; this factory no longer wires it.
  */
 
 import type { CanonicalStageExport } from '../application/contracts/canonical-extraction';
@@ -38,9 +36,8 @@ import type {
 } from './canonical-input';
 import type { RemovalDiagnosticsSink } from '../diagnostics/removal-sink';
 import type { ProcessingContext } from '../core/input/create-context';
-import { createFilteredContent, createLocatedContent, createRecoveredContent, type FilteredContent, type LocatedContent, type RecoveredContent, type StageSourceReference } from '../core/pipeline/contracts';
+import { createFilteredContent, createRecoveredContent, type FilteredContent, type RecoveredContent } from '../core/pipeline/contracts';
 import type { OrchestratorPorts } from '../core/pipeline/orchestrator';
-import { locateMainContentElement } from './find/locate-content';
 import { runRecoverPipeline } from './recover/pipeline';
 import { runFilterPipeline } from './filter/pipeline';
 
@@ -117,65 +114,17 @@ export interface StageHost {
  * (the step's mutations do not run and the content passes through untouched)
  * so the port contract stays total.
  */
-/** The stage adapters this factory still wires (normalize and export moved out). */
+/** The stage adapters this factory still wires (find, normalize, and export moved out). */
 export interface StagePortsResult
 	extends Omit<
 		OrchestratorPorts<PipelineAttemptInput, StageContentElement, CanonicalStageExport>,
-		'normalize' | 'export'
+		'find' | 'normalize' | 'export'
 	> {}
 
 export function createStagePorts(
 	host: StageHost,
 	input: PipelineAttemptInput
 ): StagePortsResult {
-	const source: StageSourceReference = {
-		id: host.context.source.url ?? 'no-url',
-		kind: host.context.source.urlSource
-	};
-
-	const find: StagePortsResult['find'] = {
-		run: (pipeline) => {
-			// Find main content. The locate sequence (contentSelector query,
-			// scored fallback, data-defuddle expansion, schema.org text
-			// refinement) is owned by the find-stage module
-			// src/stages/find/locate-content.ts (RFC-6201 Story C increment);
-			// this adapter only wires the canonical LocatedContent contract.
-			const mainContent = pipeline.profileStep('findMainContent', (): Element | null =>
-				locateMainContentElement({
-					clone: pipeline.clone,
-					contentSelector: pipeline.options.contentSelector,
-					schemaOrgData: pipeline.schemaOrgData,
-					debug: host.debug,
-					log: (...args) => input.log(...args)
-				})
-			);
-
-			return createLocatedContent(
-				{
-					root: mainContent,
-					titleRoot: null,
-					relatedRoots: [],
-					confidence: mainContent ? 1 : 0,
-					evidence: []
-				},
-				source
-			);
-		},
-		// Skipping find locates nothing; export then emits the sanitized-body
-		// fallback result, matching the legacy no-main-content path.
-		skip: () =>
-			createLocatedContent(
-				{
-					root: null,
-					titleRoot: null,
-					relatedRoots: [],
-					confidence: 0,
-					evidence: ['find-skipped']
-				},
-				source
-			)
-	};
-
 	const recover: StagePortsResult['recover'] = {
 		run: (previous) => {
 			// RFC-6201 Story C: the full recover-step orchestration sequence
@@ -235,10 +184,11 @@ export function createStagePorts(
 			createFilteredContent({ root: previous.payload.root, removedCount: 0 }, previous)
 	};
 
-	// RFC-6201 Store C: normalize is wired by the canonical normalize stage
-	// module (src/stages/normalize/canonical-stage.ts) and export by the
-	// canonical export stage module (src/stages/export/canonical-stage.ts)
-	// directly in the production stage-execution helper; this factory no
-	// longer owns them.
-	return { find, recover, filter };
+	// RFC-6201 Store C: find is wired by the canonical find stage module
+	// (src/stages/find/canonical-stage.ts), normalize by the canonical
+	// normalize stage module (src/stages/normalize/canonical-stage.ts), and
+	// export by the canonical export stage module
+	// (src/stages/export/canonical-stage.ts) directly in the production
+	// stage-execution helper; this factory no longer owns them.
+	return { recover, filter };
 }

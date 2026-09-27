@@ -142,10 +142,14 @@ describe('RFC-6201 find-stage schema.org text family', () => {
 	});
 
 	test('wiring: ports, session, and application route through the new module', () => {
-		// RFC-6201 Story C increment: the schema calls moved verbatim into the
-		// find-stage locate-content module; ports routes through that boundary.
+		// RFC-6201 Store C third narrow batch: the schema calls moved verbatim
+		// into the find-stage locate-content module; the canonical find stage
+		// routes through that boundary (ports no longer wires find at all).
 		const ports = src('../../src/stages/ports.ts');
-		expect(ports).toContain("from './find/locate-content'");
+		const findStage = src('../../src/stages/find/canonical-stage.ts');
+		expect(findStage).toContain("from './locate-content'");
+		expect(findStage).not.toContain("from './schema'");
+		expect(ports).not.toContain("from './find/locate-content'");
 		expect(ports).not.toContain("from './find/schema'");
 		const locateContent = src('../../src/stages/find/locate-content.ts');
 		expect(locateContent).toContain("from './schema'");

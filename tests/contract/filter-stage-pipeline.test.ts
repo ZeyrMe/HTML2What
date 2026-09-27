@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runFilterPipeline } from '../../src/stages/filter/pipeline';
 import { createStagePorts, type PipelineAttemptInput } from '../../src/stages/ports';
+import { createCanonicalFindStage } from '../../src/stages/find/canonical-stage';
 import type { RemovalDiagnosticsSink } from '../../src/diagnostics/removal-sink';
 import { parseDocument } from '../helpers';
 
@@ -203,7 +204,11 @@ describe('RFC-6201 filter-stage pipeline boundary', () => {
 			options: {}
 		} as Parameters<typeof createStagePorts>[0];
 		const ports = createStagePorts(host, input);
-		const located = ports.find.skip(input);
+		const find = createCanonicalFindStage({
+			debug: false,
+			source: { id: host.context.source.url ?? 'no-url', kind: host.context.source.urlSource }
+		});
+		const located = find.skip(input);
 		const recovered = ports.recover.run(located);
 
 		const nullRoot = ports.filter.run(recovered);
@@ -211,7 +216,7 @@ describe('RFC-6201 filter-stage pipeline boundary', () => {
 		expect(nullRoot.payload.removedCount).toBe(0);
 
 		const withRoot = ports.recover.run(
-			ports.find.run(input)
+			find.run(input)
 		);
 		const skipped = ports.filter.skip(withRoot);
 		expect(skipped.payload.root).toBe(withRoot.payload.root);

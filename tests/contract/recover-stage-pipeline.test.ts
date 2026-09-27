@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runRecoverPipeline } from '../../src/stages/recover/pipeline';
 import { createStagePorts, type PipelineAttemptInput } from '../../src/stages/ports';
+import { createCanonicalFindStage } from '../../src/stages/find/canonical-stage';
 import { parseDocument } from '../helpers';
 
 const srcRoot = join(__dirname, '../../src');
@@ -125,7 +126,11 @@ describe('RFC-6201 recover-stage pipeline boundary', () => {
 			options: {}
 		} as Parameters<typeof createStagePorts>[0];
 		const ports = createStagePorts(host, input);
-		const located = ports.find.skip(input);
+		const find = createCanonicalFindStage({
+			debug: false,
+			source: { id: host.context.source.url ?? 'no-url', kind: host.context.source.urlSource }
+		});
+		const located = find.skip(input);
 		const recovered = ports.recover.run(located);
 		expect(recovered.payload.root).toBeNull();
 		expect(recovered.payload.changes).toEqual([]);
