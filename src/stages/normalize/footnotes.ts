@@ -4,15 +4,24 @@ import { isElement, isTextNode } from '../../utils';
 import { removeOrphanedDividers } from './cleanup';
 
 /**
- * RFC-6201 normalize-stage footnote pass.
+ * Canonical RFC-6201 normalize-stage footnote contract.
  *
- * The DOM standardization algorithm moved as-is from the legacy
- * `src/elements/footnotes.ts` location into the `normalize` stage boundary.
- * This module is the stage-local contract for that pass: the pipeline
- * imports `standardizeFootnotes` from here, and `FOOTNOTE_SECTION_RE` is the
- * shared heading heuristic consumed by the session's external-footnote
- * adoption. The algorithm itself is unchanged in this move; replacing it is
- * left for later RFC-6201 work.
+ * `standardizeFootnotes(element)` owns the full footnote normalization pass:
+ * it discovers footnote definitions and inline references via root-scoped
+ * local walks over the given element's subtree (no selector-engine queries
+ * against the live document), rewrites references to the canonical
+ * `<sup id="fnref:N[-K]"><a href="#fn:N"></a></sup>` form, appends the
+ * standardized footnote list container, removes consumed source nodes via the
+ * pending-removal pass, and reports whether the subtree changed.
+ *
+ * Pipeline contract: `standardizeFootnotes` is invoked exactly once per
+ * normalize run, and its output is only guaranteed correct for that single
+ * pass. It is NOT idempotent — a second run over the standardized output may
+ * re-collect or mutate nodes (e.g. re-detect the appended footnote list or
+ * rewritten backrefs). Repeated-invocation idempotency is an open residual
+ * tracked for a future audit round; callers must not rely on it.
+ * `FOOTNOTE_SECTION_RE` is the shared heading heuristic consumed by the
+ * recover stage's external-footnote adoption.
  */
 
 // Matches heading text for loose footnote section delimiters
