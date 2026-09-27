@@ -9,17 +9,12 @@ const DATA_AS_ALLOWED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 
 /**
  * RFC-6201 Story C — normalize-stage span conversion.
  *
- * `convertDataAsSpans` and `convertBlockSpans` migrated verbatim from
- * `src/standardize.ts` as part of the normalize-stage boundary move, and
- * `unwrapBareSpans` migrated verbatim in a later RFC-6201 Story C batch, and
- * `standardizeDropCaps` in a subsequent batch. Behavior and DOM operations
- * are unchanged; this module owns the passes
- * that turn semantic span markers into real elements. The module-level
- * `_debug` flag was replaced by an explicit `debug` parameter at the move.
- * RFC-6201 Story C algorithm replacement: `convertDataAsSpans` and
- * `convertBlockSpans` now collect candidates via the module-private
- * preorder `collectDescendantSpans` walk instead of `querySelectorAll`;
- * matching, transfer, counting, and debug semantics are unchanged.
+ * Owns the passes that turn semantic span markers into real elements:
+ * data-as conversion, block-styled span conversion, drop-cap merge, and
+ * bare-span unwrap. All traversal is root-scoped local recursion over
+ * descendants (the injected root itself is never matched or removed),
+ * matching is allow-list / attribute based (no selector engine), and debug
+ * output is gated by the explicit `debug` parameter.
  */
 
 /**
@@ -91,16 +86,10 @@ export function convertBlockSpans(element: Element, doc: Document, debug: boolea
 }
 
 /**
- * RFC-6201 Story C — merge drop cap elements into their surrounding text.
- *
- * Migrated verbatim from `src/standardize.ts`; only the module-level `_debug`
- * flag was replaced by an explicit `debug` parameter at the move. The unwrap path uses the
- * module-private child-transfer helper below (equivalent to standardize.ts's
- * `unwrapElement`); this module must not import back from standardize.ts.
- *
- * RFC-6201 Story C algorithm replacement: matching spans are collected via an
- * explicit local preorder walk over `element`'s descendants (document order,
- * root itself excluded) instead of a global `querySelectorAll`.
+ * Merge drop-cap spans into surrounding text: a `data-caps="initial"` span
+ * followed by a `<small>` collapses into one text node; otherwise the span
+ * is unwrapped in place. Root-scoped preorder collection over descendants;
+ * the injected root itself is never a candidate.
  */
 export function standardizeDropCaps(element: Element, debug: boolean = false): void {
 	// Preorder walk over descendants only; the root itself is never collected.
@@ -141,8 +130,8 @@ export function standardizeDropCaps(element: Element, debug: boolean = false): v
 }
 
 /**
- * Private child-transfer helper, equivalent to standardize.ts's `unwrapElement`.
- * Local copy so this module never reverse-imports standardize.ts.
+ * Move `el`'s children before it and remove it, preserving order and text
+ * nodes so a later `normalize()` merges adjacent siblings.
  */
 function unwrapInPlace(el: Element): void {
 	while (el.firstChild) {
@@ -152,13 +141,10 @@ function unwrapInPlace(el: Element): void {
 }
 
 /**
- * RFC-6201 Story C — unwrap attribute-less spans in place.
- *
- * Migrated verbatim from `src/standardize.ts`; only the module-level `_debug`
- * flag was replaced by an explicit `debug` parameter at the move. Traversal is
- * a local postorder walk (descendants only, deepest first) so nested bare
- * spans collapse in a single pass without a global `querySelectorAll`, and
- * `element.normalize()` merges the adjacent text nodes left behind.
+ * Unwrap attribute-less spans in place. Postorder (deepest-first) local
+ * walk over descendants only, so nested bare spans collapse in one pass;
+ * the injected root is never inspected or removed, and `element.normalize()`
+ * merges the adjacent text nodes left behind.
  */
 export function unwrapBareSpans(element: Element, debug: boolean = false): void {
 	let unwrappedCount = 0;

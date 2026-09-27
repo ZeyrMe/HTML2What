@@ -60,6 +60,18 @@ describe('RFC-6201 Story C — normalize span conversion boundary contract', () 
 		expect(offenders).toEqual([]);
 	});
 
+	test('fail-closed: module import surface is DOM-utility only (no runtime/dispatch/selector-engine/adapter deps)', () => {
+		const source = readFileSync(spansPath, 'utf8');
+		const imports = Array.from(source.matchAll(/from\s+'([^']+)'/g), m => m[1] as string);
+		expect(imports.length).toBeGreaterThan(0);
+		for (const specifier of imports) {
+			expect(specifier.startsWith('../../utils'), `unexpected import: ${specifier}`).toBe(true);
+		}
+		expect(source).not.toContain('querySelectorAll');
+		expect(source).not.toContain('dom-adapter');
+		expect(source).not.toContain('dispatch');
+	});
+
 	test('fail-closed: span conversions use explicit local recursion instead of root selector scans', () => {
 		const source = readFileSync(spansPath, 'utf8');
 		expect(source).not.toContain("querySelectorAll('span[data-as]')");
