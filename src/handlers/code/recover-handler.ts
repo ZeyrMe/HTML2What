@@ -1,10 +1,10 @@
 /**
- * RFC-4403 Story B — unified code recover handler.
+ * RFC-6201 — canonical code recover handler.
  *
  * One `recover`-stage handler for the whole code block family: native
  * `<pre>`/`<code>`, Prism, highlight.js, Pygments, Hugo Chroma, Rouge,
  * WordPress SyntaxHighlighter, Shiki/rehype-pretty-code, CodeMirror-based
- * editors and Verso (Lean docs) fragments. It reuses the Story A evidence
+ * editors and Verso (Lean docs) fragments. It reuses the code evidence
  * reader (`evidence-reader.ts`) for all semantic detection (language,
  * caption, highlighter attribution) and rebuilds each code candidate into a
  * single canonical `<pre data-defuddle-code="recovered"><code>…</code></pre>`
@@ -19,14 +19,15 @@
  *   verbatim (`<pre>` roots get the HTML pre-processing newline rules).
  * - Evidence preservation: language (stable id, only when unambiguous),
  *   caption text and highlighter attribution are recorded as marker
- *   attributes for the Story C canonicalizer. When language evidence is
+ *   attributes for the normalize-stage consumer. When language evidence is
  *   absent no language is attached — the handler never guesses.
  * - No fence decisions: the handler emits normalized DOM only. Markdown
  *   fences, backtick runs, trimming and merging of blank lines inside a
  *   fence belong to the exporter/Profile boundary, never here.
  * - Merging: only *clearly* consecutive merge-grouped fragments (Verso
  *   Lean command/output blocks of one merge group) are merged into one
- *   block, mirroring the legacy `mergeAdjacentVersoCodeBlocks` semantics.
+ *   block, following the established Verso fragment merge semantics
+ *   (historically `mergeAdjacentVersoCodeBlocks`).
  *   The merge is idempotent: merged-away siblings disappear from the tree
  *   and every surviving block carries the state marker, so repeated runs
  *   are no-ops.
@@ -41,8 +42,8 @@
  *   duplicates code blocks.
  * - All DOM access goes through the injected RFC-4201 `DomAdapter`; no
  *   concrete DOM classes, no host globals, no exporter dependency.
- * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`); engine-internal
- *   until Story C switches the code family.
+ * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`);
+ *   the handler is engine-internal.
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */
@@ -67,7 +68,7 @@ import {
 import type { CodeEvidence, CodeHighlighter } from './evidence-contracts';
 
 // ---------------------------------------------------------------------------
-// Engine-internal recovery marker attributes (Story C canonicalizer input)
+// Engine-internal recovery marker attributes (normalize-stage input)
 // ---------------------------------------------------------------------------
 
 /**
@@ -213,7 +214,7 @@ function isChromeElement(element: DomElement): boolean {
 	return false;
 }
 
-/** Line-number gutter spans/cells — presentation noise (RFC-4403). */
+/** Line-number gutter spans/cells — presentation noise. */
 function isLineNumberGutter(element: DomElement): boolean {
 	for (const token of classTokens(element)) {
 		if (token === 'lnt') return true; // Chroma gutter cell
@@ -520,8 +521,9 @@ function isVersoFragment(element: DomElement): boolean {
 }
 
 /**
- * Merge clearly consecutive verso fragments following the legacy
- * `mergeAdjacentVersoCodeBlocks` semantics: fragments of the merge group
+ * Merge clearly consecutive verso fragments following the established
+ * Verso fragment merge semantics (historically
+ * `mergeAdjacentVersoCodeBlocks`): fragments of the merge group
  * separated only by whitespace text join with one newline; three or more
  * consecutive newlines in the merged result collapse to one blank line;
  * leading/trailing newlines of the result are stripped. The survivor is
@@ -647,7 +649,7 @@ function containsNode(ancestor: DomElement, node: DomElement): boolean {
  * CodeMirror editors (e.g. ChatGPT runnable blocks) carry the language
  * only as visible header text, not in classes or data attributes. The
  * label is accepted only when a header div outside the editable region
- * consists of exactly one known language id (legacy fallback, ported).
+ * consists of exactly one known language id (CodeMirror header-label fallback).
  */
 function codeMirrorHeaderLanguage(node: DomElement): string | undefined {
 	const cmContent = findCodeMirrorContent(node);
@@ -662,7 +664,7 @@ function codeMirrorHeaderLanguage(node: DomElement): string | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// Sibling toolbar/header chrome cleanup (legacy port)
+// Sibling toolbar/header chrome cleanup
 // ---------------------------------------------------------------------------
 
 /** Tags whose presence marks a sibling as semantic content, never chrome. */
@@ -698,7 +700,7 @@ function hasCalloutAncestor(element: DomElement): boolean {
 /**
  * Remove code block header/toolbar siblings (filename labels, copy
  * buttons) of the recovered `pre` so they do not leak as prose when tight
- * wrappers are flattened (legacy port). Only short, non-semantic div/span
+ * wrappers are flattened. Only short, non-semantic div/span
  * siblings inside tight containers (≤5 element children, within three
  * ancestor levels, outside callouts) are removed — prose paragraphs,
  * headings, lists and images always survive.
@@ -790,7 +792,7 @@ function markRecovered(
 		adapter.setAttribute(pre, CODE_MERGE_ATTR, metadata.mergeGroup);
 	}
 	// The code child carries no highlighter classes; language semantics
-	// live on the marker attributes only (Profile fields, Story C).
+	// live on the marker attributes only (Profile fields).
 	if (attr(code, 'class') !== undefined) adapter.removeAttribute(code, 'class');
 }
 
@@ -834,7 +836,7 @@ function codeLooksBlockLevel(element: DomElement): boolean {
 
 /**
  * The unified code recover handler. Runs in the `recover` stage, before
- * class-based removals strip highlighter classes (that is when the Story A
+ * class-based removals strip highlighter classes (that is when the
  * evidence is still observable). The returned protection markers
  * (`verbatim`) keep recovered source text safe from later removal steps.
  */
@@ -967,8 +969,8 @@ export const codeRecoverHandler: HandlerDefinition = {
 			}
 
 			// Language: only unambiguous evidence. Conflict or absence
-			// attaches no language (never guessed, RFC-4403 acceptance) —
-			// except the legacy CodeMirror header-label fallback, where a
+			// attaches no language (never guessed) —
+			// except the CodeMirror header-label fallback, where a
 			// header div outside the editable region is exactly one known
 			// language id.
 			const primary =

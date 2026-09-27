@@ -17,7 +17,7 @@ function recover(name: string): { document: Document; processed: number } {
 	return { document, processed: result.processedCount };
 }
 
-describe('RFC-4403 Story C code family switch', () => {
+describe('RFC-6201 Story C code family switch', () => {
 	test('recovers highlighter fixtures into canonical blocks and is idempotent', () => {
 		const { document, processed } = recover('code-blocks--hexo-br.html');
 		expect(processed).toBeGreaterThan(0);
@@ -54,8 +54,8 @@ describe('RFC-4403 Story C code family switch', () => {
 		expect(text).toContain('Bool.true : Bool\n\n/- Evaluate -/');
 	});
 
-	// RFC-6201 batch: the legacy `code > pre` nesting fix migrated verbatim
-	// from normalize/elements.ts into this recover-stage family pass.
+	// RFC-6201 batch: the `code > pre` nesting repair is owned exclusively
+	// by this recover-stage family pass.
 	test('unwraps outer code around a pre and rebuilds one canonical block', () => {
 		const document = parseDocument(
 			'<div id="root"><p>intro</p><code><pre>let x = 1;</pre></code></div>',

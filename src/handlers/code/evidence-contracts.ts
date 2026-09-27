@@ -1,5 +1,5 @@
 /**
- * RFC-4403 Story A — code evidence contracts.
+ * RFC-6201 — canonical code evidence contracts.
  *
  * Pure types and closed vocabularies for the code evidence reader
  * (`evidence-reader.ts`). The reader turns one structural `DomElement`
@@ -15,7 +15,7 @@
  * - Every value the reader emits is plain, deep-freezable data.
  * - Language evidence is evidence-only: when no language signal is
  *   observable, the reader reports absence (`languages: []`) — it never
- *   guesses a language (RFC-4403 acceptance).
+ *   guesses a language (canonical evidence-only acceptance).
  */
 
 // ---------------------------------------------------------------------------
@@ -51,7 +51,8 @@ export type CodeHighlighter =
  * Closed set of sources a language value may come from. Ordered by trust:
  * explicit attributes beat class conventions; class conventions beat bare
  * token heuristics. `'header-label'` (a visible label near the block) is
- * reported as evidence but ranks last — Story B decides how to use it.
+ * reported as evidence but ranks last — the recover handler decides how
+ * to use it.
  */
 export type CodeLanguageSource =
 	| 'data-attribute'
@@ -66,8 +67,8 @@ export type CodeLanguageSource =
 
 /**
  * Closed set of line-number container shapes the reader recognizes.
- * Line numbers are presentation noise (RFC-4403); the container kind tells
- * Story B how to strip them without corrupting code text.
+ * Line numbers are presentation noise; the container kind tells the
+ * recover handler how to strip them without corrupting code text.
  */
 export type CodeLineNumbersKind =
 	| 'chroma-lntable'
@@ -142,7 +143,7 @@ export interface CodeCaptionEvidence {
  *   stable id. Conflicting evidence is reported, never resolved by guessing.
  * - `tokenSpanPresent` records that visual token spans (Prism `token`,
  *   `hljs-*`, Pygments/Chroma short classes) exist inside the candidate;
- *   Story B removes them without concatenating duplicates.
+ *   the recover handler removes them without concatenating duplicates.
  */
 export interface CodeEvidence {
 	readonly isCodeBlock: boolean;

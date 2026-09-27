@@ -1,5 +1,5 @@
 /**
- * RFC-4403 Story A — code evidence reader.
+ * RFC-6201 — canonical code evidence reader.
  *
  * Reads one code candidate element through the RFC-4201 structural
  * `DomElement` port and returns typed evidence (`CodeEvidence`) covering:
@@ -8,7 +8,7 @@
  * language classes and attributes (with stable alias resolution),
  * line-number containers, captions, and token-span presence.
  *
- * Story A scope guards (mirroring the math family reader):
+ * Reader scope guards (mirroring the math family reader):
  * - Read-only: never mutates the tree, never calls adapter write
  *   operations, never observes live collections. No DOM, host global, or
  *   concrete DOM implementation is touched.
@@ -23,9 +23,8 @@
  *   silently resolved.
  * - Fail-closed: non-element input and pathologically large subtrees
  *   return structured errors; user-shaped input never throws.
- * - Runtime public API: nothing here is re-exported by `src/node.ts` (the public entry) /
- *   the public entries (`src/node.ts` / `src/browser.ts`); the reader stays engine-internal until Story C
- *   flips the family.
+ * - Runtime public API: nothing here is re-exported by the public entries
+ *   (`src/node.ts` / `src/browser.ts`); the reader is engine-internal.
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */
@@ -68,8 +67,8 @@ const MAX_LANGUAGE_TOKEN_LENGTH = 32;
 /**
  * Alias → stable id. Every explicit value passes through this table;
  * unknown-but-explicit values keep their sanitized lowercased raw form.
- * Whether this table lives in the handler or the Profile is RFC-4403's
- * open question; Story A freezes it here.
+ * The alias table is part of the canonical handler contract; resolution
+ * never invents a language.
  */
 const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
 	js: 'javascript',
@@ -821,7 +820,7 @@ export function knownLanguageFromLabel(text: string): string | undefined {
 }
 
 /**
- * Cheap presence check mirroring the legacy code-block selector, but
+ * Cheap presence check mirroring the code-block selector conventions, but
  * expressed structurally. Read-only; used by callers to decide whether to
  * run the full reader on an element.
  */

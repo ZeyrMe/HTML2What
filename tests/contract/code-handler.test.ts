@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { validateDiagnosticDetails } from '../../src/diagnostics/catalog';
 import type { DomAdapter, DomElement, DomNode, DomTextualNode, HandlerResult } from '../../src/handlers/contracts';
@@ -100,7 +102,51 @@ function recovered(parent: MutableElement): MutableElement {
 	return mutable(pre);
 }
 
-describe('RFC-4403 Story B code recover handler', () => {
+describe('RFC-6201 code handler boundary', () => {
+	test('source boundary is fail-closed: no host globals, DOM libraries, or off-contract imports', () => {
+		const allowedImports = new Set(['../contracts', './evidence-reader', './evidence-contracts']);
+		const allowedRecoverImports = new Set([
+			'../../diagnostics/catalog',
+			'../../diagnostics/provenance',
+			'../contracts',
+			'./evidence-reader',
+			'./evidence-contracts',
+		]);
+		for (const name of ['evidence-contracts.ts', 'evidence-reader.ts'] as const) {
+			const source = readFileSync(join(__dirname, '../../src/handlers/code', name), 'utf8');
+			const imports = [...source.matchAll(/from '([^']+)';/g)].map(m => m[1]!);
+			for (const specifier of imports) {
+				expect(allowedImports.has(specifier)).toBe(true);
+			}
+			expect(source).not.toMatch(/from ['"][^'"]*(linkedom|jsdom|stages\/|exporter|extractor|application|session|Defuddle|compat|legacy)/);
+			const codeOnly = source
+				.replace(/\/\*[\s\S]*?\*\//g, '')
+				.replace(/^\s*\/\/.*$/gm, '');
+			expect(codeOnly).not.toMatch(/\b(querySelector|querySelectorAll|closest|getElementById|innerHTML|outerHTML|document\b|window\b|globalThis\b)\b/);
+		}
+		const recoverSource = readFileSync(join(__dirname, '../../src/handlers/code/recover-handler.ts'), 'utf8');
+		const recoverImports = [...recoverSource.matchAll(/from '([^']+)';/g)].map(m => m[1]!);
+		for (const specifier of recoverImports) {
+			expect(allowedRecoverImports.has(specifier)).toBe(true);
+		}
+		expect(recoverSource).not.toMatch(/from ['"][^'"]*(linkedom|jsdom|stages\/|exporter|extractor|application|session|Defuddle|compat|legacy)/);
+		const recoverCodeOnly = recoverSource
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/^\s*\/\/.*$/gm, '');
+		expect(recoverCodeOnly).not.toMatch(/\b(querySelector|querySelectorAll|closest|getElementById|innerHTML|outerHTML|document\b|window\b|globalThis\b)\b/);
+	});
+
+	test('public boundary is fail-closed: handler modules and marker constants stay unexported', () => {
+		for (const entry of [publicEntry, publicFullEntry]) {
+			expect(Object.hasOwn(entry, 'codeRecoverHandler')).toBe(false);
+			expect(Object.hasOwn(entry, 'readCodeEvidence')).toBe(false);
+			expect(Object.hasOwn(entry, 'looksLikeCodeElement')).toBe(false);
+			expect(Object.hasOwn(entry, 'CODE_STATE_ATTR')).toBe(false);
+		}
+	});
+});
+
+describe('RFC-6201 code recover handler', () => {
 	test('deduplicates Prism token spans, retains exact whitespace and special characters, and records evidence', () => {
 		const code = element('code', { class: 'language-js' },
 			txt('  '), element('span', { class: 'token keyword' }, txt('const')), txt(' x = '),

@@ -97,7 +97,7 @@ function readSynthetic(html: string, selector = 'pre'): ReturnType<typeof readCo
 	return readCodeEvidence(snapshot(candidate));
 }
 
-describe('RFC-4403 Story A code evidence reader', () => {
+describe('RFC-6201 code evidence reader', () => {
 	test('reads every code fixture without mutating the input DOM', () => {
 		for (const name of FIXTURES) {
 			const html = readFileSync(`${ROOT}/tests/fixtures/${name}`, 'utf8');
