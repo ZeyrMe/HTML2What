@@ -68,6 +68,30 @@ describe('RFC-6201 Story C — removeEmptyLines normalize boundary contract', ()
 		expect(source).toContain('removeEmptyLines(element, doc, debug)');
 	});
 
+	test('fail-closed: the whitespace module depends only on constants and DOM-safe utils', () => {
+		// No extraction session, stage adapter/dispatch, selector engine, or
+		// public facade may leak into the whitespace family.
+		const source = readFileSync(whitespacePath, 'utf8');
+		const imports = Array.from(source.matchAll(/from\s+'([^']+)'/g), (m) => m[1] as string);
+		expect(imports.length).toBeGreaterThan(0);
+		for (const spec of imports) {
+			expect(spec.startsWith('.') && !spec.startsWith('./')).toBe(true);
+			expect(spec).not.toMatch(/application|session|dispatch|selector|ports|pipeline|facade|public/);
+		}
+	});
+
+	test('behavior: block-adjacent children never receive an inserted inline separator', () => {
+		// div > p + p are block boundaries — no space text node may be inserted
+		// between them, while inline children in the same parent still do.
+		const out = normalize('<div><p>a</p><p>b</p></div>');
+		expect(out).toContain('<p>a</p><p>b</p>');
+	});
+
+	test('behavior: inline children inside a block parent still get a separator', () => {
+		const out = normalize('<p><span>a</span><span>b</span></p>');
+		expect(out).toMatch(/a <\/?span|<\/span> /);
+	});
+
 	test('behavior: call order — removeEmptyTextNodes runs before cleanupEmptyElements', () => {
 		const moduleText = readFileSync(whitespacePath, 'utf8');
 		const first = moduleText.indexOf('removeEmptyTextNodes(element)');
