@@ -116,6 +116,24 @@ describe('RFC-6201 Story C — obsolete-element removal normalize-stage boundary
 		expect(root.querySelectorAll('div').length).toBe(1);
 	});
 
+	test('behavior: tag matching is case-insensitive (XML/foreign-style casing)', () => {
+		const document = parseDocument(
+			'<div id="root"><OBJECT data="a.swf"></OBJECT><Embed src="b.swf"></div>'
+		);
+		const root = document.getElementById('root')!;
+		removeObsoleteElements(root);
+		expect(root.querySelectorAll('object, embed').length).toBe(0);
+	});
+
+	test('behavior: text and comment nodes are skipped without error', () => {
+		const document = parseDocument(
+			'<div id="root">text<!-- comment --><applet code="C.class"></applet></div>'
+		);
+		const root = document.getElementById('root')!;
+		expect(() => removeObsoleteElements(root)).not.toThrow();
+		expect(root.textContent!.trim()).toBe('text');
+	});
+
 	test('pipeline wiring: step name and call site stay in the !debug block between unwrapSpecialLinks and removeEmptyElements', () => {
 		const source = readFileSync(pipelinePath, 'utf8');
 		const specialIdx = source.indexOf("step('unwrapSpecialLinks'");
