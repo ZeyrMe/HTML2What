@@ -1,10 +1,10 @@
 # RFC-7201 Stories：Application runtime shell 退役
 
-父 RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`proposed`）  | Story pack 状态：`planned`
+父 RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`accepted`）  | Story pack 状态：`in-progress`
 
 > 独立 residual 批次；不复活 P2.4/P6.1 兼容目标，不重新打开 RFC-6201。全程零 golden diff。
 
-## Story A：定义 runtime record 与 preparation boundary
+## Story A：定义 runtime record 与 preparation boundary（`in-progress`）
 
 **代码落点**
 
@@ -24,7 +24,7 @@
 - 不在 runtime record 上添加方法或继承；
 - 不引入模块级可变状态。
 
-## Story B：迁移 fallback/async/policy/attempt host
+## Story B：迁移 fallback/async/policy/attempt host（`planned`）
 
 **代码落点**
 
@@ -43,7 +43,7 @@
 - 不重写 stage 算法；
 - 不新增兼容投影或 dual path。
 
-## Story C：删除 ExtractionSession、迁移测试和文档
+## Story C：删除 ExtractionSession、迁移测试和文档（`planned`）
 
 **代码落点**
 
@@ -66,3 +66,4 @@
 - 生产 src 零 `ExtractionSession`；
 - extract.ts 直接持有 runtime record，preparation/host 为显式函数；
 - 全部门禁绿色且 golden 零 diff 后，父 PRD P8.1 与 RFC-7201 方可标 `implemented`。
+- RFC 开放问题按实施顺序由 Story A/B/C 依次关闭：Story A 落定 runtime record 与 preparation boundary，Story B 落定 host 迁移与生产路径切换，Story C 完成删除、测试迁移与文档收口。

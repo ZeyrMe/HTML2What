@@ -1,6 +1,6 @@
 # P8.1 Application runtime shell 退役
 
-状态：`planned`  | 依赖：P6.1、RFC-6201、P7.1（RFC-7101）  | RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)
+状态：`in-progress`  | 依赖：P6.1、RFC-6201、P7.1（RFC-7101）  | RFC：[RFC-7201](../rfc/rfc-7201-application-runtime-shell-retirement.zh-CN.md)
 
 ## 背景
 

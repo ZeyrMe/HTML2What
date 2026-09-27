@@ -1,6 +1,6 @@
 # RFC-7201：Application runtime shell 退役
 
-状态：`proposed`  | 父 PRD：[P8.1](../prd/p8-1-application-runtime-shell-retirement.zh-CN.md)
+状态：`accepted`  | 父 PRD：[P8.1](../prd/p8-1-application-runtime-shell-retirement.zh-CN.md)
 
 > 独立 residual：不复活 P2.4/P6.1 的兼容目标，不重新打开 RFC-6201。RFC-6201 交付的 contract（`AttemptPolicy`、`SourceFallbackPolicy`、schema fallback document、五阶段 orchestrator）全部原样复用，本 RFC 只改变它们的宿主形态。
 
