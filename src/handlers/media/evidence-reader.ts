@@ -1,5 +1,5 @@
 /**
- * RFC-4404 Story A — media evidence reader.
+ * RFC-6201 — canonical media evidence reader.
  *
  * Reads one media candidate element through the RFC-4201 structural
  * `DomElement` port and returns typed media evidence (`MediaEvidence`):
@@ -9,7 +9,7 @@
  * resolved against the injected source effective URL port and screened by
  * the centralized URL security policy (RFC-3203).
  *
- * Story A scope guards (mirroring the math and code family readers):
+ * Canonical scope guards (mirroring the math and code family readers):
  * - Read-only: never mutates the tree, never calls adapter write
  *   operations, never observes live collections. No DOM, host global
  *   (including the `URL` constructor), or concrete DOM implementation is
@@ -19,7 +19,8 @@
  *   verified attribute name, document order, descriptor). The reader
  *   never invents URLs and never depends on browser layout state; the
  *   deterministic trust ranking (`MEDIA_SOURCE_PRIORITY`) picks
- *   `primaryIndex`, and choice/selection policy is Story B.
+ *   `primaryIndex`; choice/selection policy belongs to the recover
+ *   handler and the downstream resource registry, not the reader.
  * - Fail-closed: non-element input, pathologically large subtrees, or
  *   candidate counts above budget return structured errors; user-shaped
  *   input never throws.
@@ -27,9 +28,9 @@
  *   `isDangerousUrl` with the inline-image exception); `javascript:`,
  *   `vbscript:`, `blob:`, `file:`, and non-image `data:` URLs are
  *   rejected and recorded in `rejected`, never surfaced as candidates.
- * - Runtime public API: nothing here is re-exported by `src/node.ts` (the public entry) /
- *   the public entries (`src/node.ts` / `src/browser.ts`); the reader stays engine-internal until Story C
- *   flips the family.
+ * - Runtime public API: nothing here is re-exported by the public
+ *   entries (`src/node.ts` / `src/browser.ts`); the reader stays
+ *   engine-internal (fail-closed public boundary).
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */
@@ -204,9 +205,25 @@ interface UrlPolicyOutcome {
 /**
  * Apply the URL policy to one raw value. Returns `undefined` when the URL
  * is rejected (dangerous scheme / unusable); the caller records the
- * rejection. Inline `data:image/*` is accepted (legacy placeholder
- * semantics); everything else dangerous is denied.
+ * rejection. Inline `data:image/*` is accepted as an image-placeholder
+ * exception; everything else dangerous is denied.
  */
+/**
+ * Fail-closed wrapper around the injected port: a throwing adapter degrades
+ * to "unresolved" and never propagates into the reader.
+ */
+function safeResolve(
+	port: MediaUrlResolverPort,
+	rawUrl: string,
+	baseUrl: string,
+): string | undefined {
+	try {
+		return port.resolve(rawUrl, baseUrl);
+	} catch {
+		return undefined;
+	}
+}
+
 function applyUrlPolicy(
 	rawUrl: string,
 	options: ReadMediaEvidenceOptions,
@@ -226,14 +243,14 @@ function applyUrlPolicy(
 		// Scheme-relative: inherit the base scheme.
 		const base = options.baseUrl;
 		if (base !== undefined && options.resolveUrl !== undefined) {
-			const resolved = options.resolveUrl.resolve(trimmed, base);
+			const resolved = safeResolve(options.resolveUrl, trimmed, base);
 			if (resolved !== undefined) return { status: 'resolved', resolvedUrl: resolved };
 		}
 		return { status: 'relative-unresolved', resolvedUrl: undefined };
 	}
 	const base = options.baseUrl;
 	if (base !== undefined && base !== '' && !isDangerousUrl(base, false)) {
-		const resolved = options.resolveUrl !== undefined ? options.resolveUrl.resolve(trimmed, base) : undefined;
+		const resolved = options.resolveUrl !== undefined ? safeResolve(options.resolveUrl, trimmed, base) : undefined;
 		if (resolved !== undefined) return { status: 'resolved', resolvedUrl: resolved };
 	}
 	return { status: 'relative-unresolved', resolvedUrl: undefined };

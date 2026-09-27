@@ -1,5 +1,5 @@
 /**
- * RFC-4404 Story A — media evidence reader contract tests.
+ * RFC-6201 — canonical media evidence reader contract tests.
  *
  * Covers: verified src/data-* attributes, srcset descriptors,
  * picture/source, noscript fallback (parsed elements and raw text),
@@ -123,7 +123,7 @@ const BASE = { baseUrl: 'https://example.com/posts/hello', resolveUrl: urlResolv
 // Fixtures: read-only, repeatable
 // ---------------------------------------------------------------------------
 
-describe('RFC-4404 Story A media evidence reader', () => {
+describe('RFC-6201 canonical media evidence reader', () => {
 	test('reads every media fixture without mutating the input DOM', () => {
 		for (const name of FIXTURES) {
 			const { document, structural } = readFixtureCandidate(name);
@@ -173,8 +173,9 @@ describe('RFC-4404 Story A media evidence reader', () => {
 		);
 		if (!result.ok) throw new Error('expected ok');
 		// `src` (the inline SVG placeholder) tops the deterministic trust
-		// ranking; selection among candidates is Story B policy, not the
-		// reader's. Both are reported with verified provenance.
+		// ranking; selection among candidates belongs to the recover handler
+		// and resource registry, not the reader. Both are reported with
+		// verified provenance.
 		expect(result.value.candidates[0]).toMatchObject({ source: 'src', urlStatus: 'absolute' });
 		expect(result.value.candidates).toEqual(
 			expect.arrayContaining([
@@ -403,14 +404,46 @@ describe('RFC-4404 Story A media evidence reader', () => {
 	});
 
 	// ---------------------------------------------------------------------
-	// Engine-internal visibility
+	// Import/host/public boundary (fail-closed)
 	// -------------------------------------------------------------------
+
+	test('the reader and contracts stay free of host globals in source (import boundary)', () => {
+		for (const modulePath of [
+			'evidence-reader.ts',
+			'evidence-contracts.ts',
+		]) {
+			const source = readFileSync(`${ROOT}/src/handlers/media/${modulePath}`, 'utf8')
+				// Scan code only; prose comments may mention host globals.
+				.replace(/\/\*[\s\S]*?\*\//g, '')
+				.replace(/^\s*\/\/.*$/gm, '');
+			expect(source, modulePath).not.toMatch(/\bnew\s+URL\s*\(/);
+			expect(source, modulePath).not.toMatch(/\bwindow\b/);
+			expect(source, modulePath).not.toMatch(/\bdocument\s*\./);
+			expect(source, modulePath).not.toMatch(/\blocation\s*\./);
+			expect(source, modulePath).not.toMatch(/\bglobalThis\b/);
+		}
+	});
+
+	test('a malicious resolver port cannot smuggle results: failing closed means no candidates', () => {
+		const throwingResolver = {
+			resolve(): string | undefined {
+				throw new Error('host resolver failure');
+			},
+		};
+		const result = readSynthetic('<img src="pic.png">', 'img', { baseUrl: 'https://example.com/a/', resolveUrl: throwingResolver });
+		expect(result).toMatchObject({ ok: true, value: { isMedia: true } });
+		if (!result.ok) throw new Error('expected ok');
+		expect(result.value.candidates[0]).toMatchObject({ urlStatus: 'relative-unresolved' });
+		expect('resolvedUrl' in (result.value.candidates[0] ?? {})).toBe(false);
+	});
 
 	test('the reader is not re-exported by the runtime public API', () => {
 		for (const entry of [publicEntry, publicFullEntry]) {
 			for (const key of Object.keys(entry)) {
 				expect(key.toLowerCase()).not.toContain('mediaevidence');
 				expect(key.toLowerCase()).not.toContain('readmedia');
+				expect(key.toLowerCase()).not.toContain('parsesrcset');
+				expect(key.toLowerCase()).not.toContain('mediaurlresolver');
 			}
 		}
 	});

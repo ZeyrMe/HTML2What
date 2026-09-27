@@ -1,8 +1,9 @@
 /**
- * RFC-4404 Story A — media evidence contracts.
+ * RFC-6201 — canonical media evidence contracts.
  *
- * Pure types and closed vocabularies for the media evidence reader
- * (`evidence-reader.ts`). The reader turns one structural `DomElement`
+ * Pure types and closed vocabularies for the canonical media evidence
+ * reader (`evidence-reader.ts`). Under the RFC-6201 engine contract, the
+ * reader turns one structural `DomElement`
  * candidate (RFC-4201 ABI port) into typed, engine-attributed media
  * candidates — a URL recovered from `src`, verified `data-*` lazy
  * attributes, `srcset` (with descriptors), `<picture>/<source>` variants,
@@ -20,7 +21,7 @@
  *   trust ranking, and never mutates anything.
  * - Provenance is recorded per candidate as plain data; converting it to
  *   `ProvenanceInput` entries for the store is a pure mapping exported
- *   alongside (Story B's handler records it).
+ *   alongside (the recover handler records it).
  */
 
 import type { ProvenanceInput } from '../../diagnostics/provenance';
@@ -44,7 +45,8 @@ export type MediaElementKind =
 /**
  * Closed set of verified attribute sources, ordered by trust. Only
  * attributes on this list are trusted to carry a media URL; arbitrary
- * `data-*` heuristic scraping is deliberately excluded (RFC-4404).
+ * `data-*` heuristic scraping is deliberately excluded (canonical
+ * verified-attribute contract).
  *
  * - `'src'` / `'srcset'`: the element's own native attributes.
  * - `'data-src'` / `'data-srcset'` / `'data-lazy-src'` /
@@ -71,7 +73,8 @@ export type MediaCandidateSource =
 
 /**
  * Trust ranking for candidate sources; higher wins. Ties keep document
- * order. Deterministic: independent of browser layout state (RFC-4404).
+ * order. Deterministic: independent of browser layout state (canonical
+ * selection determinism).
  */
 export const MEDIA_SOURCE_PRIORITY: Readonly<Record<MediaCandidateSource, number>> = {
 	src: 100,
@@ -118,7 +121,7 @@ export interface MediaSrcsetDescriptor {
  * the mapping to store entries is {@link mediaCandidateProvenanceInput}.
  */
 export interface MediaCandidateProvenance {
-	/** Always `'dom'`: every Story A candidate is DOM-observed. */
+	/** Always `'dom'`: every candidate is DOM-observed evidence. */
 	readonly origin: 'dom';
 	readonly element: MediaElementKind;
 	readonly source: MediaCandidateSource;
@@ -162,8 +165,8 @@ export interface MediaRejectedUrl {
  *   no acceptable candidate exists.
  * - `rejected` lists dangerous/invalid URLs encountered while reading.
  * - `duplicateResolvedUrls` lists resolved URLs observed more than once
- *   (dedup belongs to Story C's resource registry; the reader only
- *   reports it).
+ *   (dedupe is owned by the downstream resource registry; the reader only
+ *   reports it, preserving the reader/registry ownership boundary).
  */
 export interface MediaEvidence {
 	readonly isMedia: boolean;
@@ -193,7 +196,8 @@ export type MediaEvidenceResult =
 // ---------------------------------------------------------------------------
 
 /**
- * Injected URL resolution port (RFC-4404): turns a relative reference into
+ * Injected URL resolution port (canonical media evidence contract):
+ * turns a relative reference into
  * an absolute URL against the source effective URL. Kept as a port so the
  * reader stays free of host globals (no `URL` constructor, no
  * `document.baseURI`); the host injects an adapter built on the runtime's
@@ -218,8 +222,8 @@ export interface ReadMediaEvidenceOptions {
 
 /**
  * Map one candidate to a store-ready {@link ProvenanceInput} entry
- * (source `dom`, stage `recover`). Pure: the caller (Story B handler)
- * owns recording into the provenance store.
+ * (source `dom`, stage `recover`). Pure: the caller (the recover
+ * handler) owns recording into the provenance store.
  */
 export function mediaCandidateProvenanceInput(
 	candidate: MediaCandidate,
