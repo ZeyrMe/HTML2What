@@ -139,7 +139,7 @@ function validate(result: HandlerResult): void {
 	}
 }
 
-describe('RFC-4402 Story B unified math recover handler', () => {
+describe('RFC-6201 canonical math recover handler', () => {
 	test('recovers exact KaTeX annotation, removes visual and assistive duplicates, and protects payload', () => {
 		const root = element('section');
 		const candidate = element('span', { class: 'katex katex-display' });

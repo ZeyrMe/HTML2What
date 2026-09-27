@@ -64,7 +64,7 @@ function readHtml(html: string, selector: string): ReturnType<typeof readMathEvi
 	return readMathEvidence(portFromHtml(html, selector));
 }
 
-describe('RFC-4402 Story A math evidence reader', () => {
+describe('RFC-6201 math evidence reader', () => {
 	test('prioritizes exact KaTeX annotation over hidden MathML and preserves hidden evidence', () => {
 		const result = readHtml(
 			'<span class="katex"><span class="katex-mathml" style="display:none"><math><semantics><mi>x</mi><annotation encoding="application/x-tex">x^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">x2</span></span>',

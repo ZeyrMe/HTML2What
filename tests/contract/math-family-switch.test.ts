@@ -55,7 +55,7 @@ async function parseWithObsidianMarkdown(name: string): Promise<string> {
 	return outcome.output;
 }
 
-describe('RFC-4402 Story C math family switch', () => {
+describe('RFC-6201 math family recover contract', () => {
 	test('recovers all manifest fixtures in place and is idempotent', () => {
 		for (const name of FIXTURES) {
 			const { document, processed } = recoverFixture(name);

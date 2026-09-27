@@ -1,5 +1,5 @@
 /**
- * RFC-4402 Story A — math evidence contracts.
+ * RFC-6201 canonical math evidence contracts.
  *
  * Pure types and closed vocabularies for the math evidence reader
  * (`evidence-reader.ts`). The reader turns one structural `DomElement`
@@ -71,7 +71,7 @@ export type MathHiddenReason = 'style-display-none' | 'aria-hidden' | 'a11y-cont
  * One recoverable representation of a formula inside a candidate element.
  *
  * - `role` distinguishes semantic payloads (TeX/MathML) from purely visual
- *   render copies; downstream dedupe (Story B) keeps at most one semantic
+ *   render copies; downstream dedupe keeps at most one semantic
  *   representation and drops visual duplicates.
  * - `hidden`/`hiddenReason` record that the payload is visually hidden
  *   (CSS `display:none`, `aria-hidden`, or an engine a11y container such as
@@ -106,8 +106,8 @@ export interface MathRepresentation {
  * recoverable representation in priority order (highest priority first);
  * `primaryIndex` points at the winner. When the candidate is math-shaped
  * but nothing semantic could be recovered, `representations` is empty and
- * `sourceKind` is `'failed'` — the failed-math-recovery record Story B
- * turns into an image fallback.
+ * `sourceKind` is `'failed'` — the failed-math-recovery record the
+ * recover handler turns into an image fallback.
  */
 export interface MathEvidence {
 	readonly representations: readonly MathRepresentation[];
@@ -119,7 +119,7 @@ export interface MathEvidence {
 	readonly sourceKind: MathSourceKind;
 	/**
 	 * Group keys that occur on more than one representation (duplicate
-	 * representations of the same formula, ready for Story B dedupe).
+	 * representations of the same formula, ready for recover-stage dedupe).
 	 */
 	readonly duplicateGroupKeys: readonly string[];
 }

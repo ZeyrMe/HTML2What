@@ -1,5 +1,5 @@
 /**
- * RFC-4402 Story A — math evidence reader.
+ * RFC-6201 canonical math evidence reader.
  *
  * Reads one math candidate element through the RFC-4201 structural
  * `DomElement` port and returns typed evidence (`MathEvidence`) covering:
@@ -8,7 +8,7 @@
  * MathML), MathJax SVG labels, `data-mathml` / `data-latex` / `data-math` /
  * `data-tex` / `data-entry` attributes, and image `alt`/`src` LaTeX.
  *
- * Story A scope guards:
+ * Reader contract guards:
  * - Read-only: the reader never mutates the tree, never calls adapter write
  *   operations, and never observes live collections (the port snapshots
  *   them). No DOM, host global, or concrete DOM implementation is touched.
@@ -24,8 +24,8 @@
  * - Fail-closed: non-element input and pathologically large subtrees
  *   return structured errors; user-shaped input never throws.
  * - Runtime public API: nothing here is re-exported by `src/node.ts` (the public entry) /
- *   the public entries (`src/node.ts` / `src/browser.ts`); the migration reader stays engine-internal until
- *   Story C flips the family.
+ *   the public entries (`src/node.ts` / `src/browser.ts`); the reader is
+ *   engine-internal by contract.
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */
@@ -138,7 +138,7 @@ function hiddenReasonFor(
 	ancestors: readonly DomElement[],
 ): MathHiddenReason | undefined {
 	// Engine a11y containers are hidden by engine CSS even without inline
-	// styles — flag them so Story B knows the semantic copy is invisible.
+	// styles — flag them so the recover stage knows the semantic copy is invisible.
 	for (const node of [element, ...ancestors]) {
 		if (
 			node.tagName === 'mjx-assistive-mml' ||
@@ -581,8 +581,8 @@ function siblingTexScript(element: DomElement): DomElement | undefined {
  * Total and read-only: never throws, never mutates. Bad input
  * (non-element) and oversized subtrees fail closed with structured errors.
  * An element that is math-shaped but unrecoverable yields an empty
- * representation list with `sourceKind: 'failed'` (Story B's image
- * fallback input), not an error.
+ * representation list with `sourceKind: 'failed'` (the recover
+ * handler's image fallback input), not an error.
  */
 export function readMathEvidence(input: unknown): MathEvidenceResult {
 	if (!isDomElementValue(input)) {
@@ -821,7 +821,7 @@ export function readMathEvidence(input: unknown): MathEvidenceResult {
 	// Materialize representations with hidden flags and group keys. When a
 	// candidate yields multiple representations (e.g. KaTeX MathML + TeX
 	// annotation of one formula) they are duplicates by construction, so every
-	// key is namespaced with `candidate:` for Story B dedupe; otherwise the
+	// key is namespaced with `candidate:` for recover-stage dedupe; otherwise the
 	// key identifies the payload itself.
 	const namespaced = pending.length > 1;
 	const representations: MathRepresentation[] = pending.map((rep) => {

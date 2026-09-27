@@ -1,8 +1,8 @@
 /**
- * RFC-4402 Story B — unified math recover handler.
+ * RFC-6201 canonical math recover handler.
  *
  * One `recover`-stage handler for the whole math family (KaTeX, MathJax 2/3,
- * native MathML, Temml, image formulas). It reuses the Story A evidence
+ * native MathML, Temml, image formulas). It reuses the evidence
  * reader (`evidence-reader.ts`) for all semantic detection and rebuilds each
  * math candidate into a single, deduplicated, engine-internal marker element
  * carrying the recovered source payload.
@@ -24,8 +24,8 @@
  * - Idempotent: recovered elements carry `data-defuddle-math` and are
  *   skipped by `applies` on re-runs, so repeated execution never duplicates
  *   formulas.
- * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`); engine-internal
- *   until Story C switches the math family.
+ * - Not exported from the public entries (`src/node.ts` / `src/browser.ts`);
+ *   engine-internal by contract.
  *
  * No `any`, no type-escape assertions, no metaprogramming.
  */
@@ -44,7 +44,7 @@ import { looksLikeMathElement, readMathEvidence } from "./evidence-reader";
 import type { MathRepresentation } from "./evidence-contracts";
 
 // ---------------------------------------------------------------------------
-// Engine-internal recovery marker attributes (Story C canonicalizer input)
+// Engine-internal recovery marker attributes (canonicalizer input)
 // ---------------------------------------------------------------------------
 
 /**
