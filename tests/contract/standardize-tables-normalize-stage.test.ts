@@ -185,6 +185,55 @@ describe('RFC-6201 incremental batch — legacy table standardization boundary c
 		expect(tablesSource).toContain("logDebug(debug, 'Converted embedded elements:', processedCount);");
 		expect(tablesSource).not.toContain('standardizeTables(element, doc, debug, subProfile)');
 	});
+	test('fail-closed: no legacy dispatch dependency — tables.ts owns its own contract', () => {
+		const source = readFileSync(tablesPath, 'utf8');
+
+		// no import of, or reference to, the element-standardization dispatch
+		expect(source).not.toContain("from './elements'");
+		expect(source).not.toContain('normalizeElements');
+
+		// no legacy-attribution residue in docstrings: the contract is stated
+		// canonically, not as a migration from a former owner
+		expect(source).not.toMatch(/migrated verbatim/i);
+		expect(source).not.toMatch(/legacy/i);
+
+		// argument contract: exactly (element, doc, debug) — no sub-profile
+		// or dispatch-context parameters survive
+		expect(source).toMatch(
+			/export function standardizeTables\(element: Element, doc: Document, debug: boolean = false\): void \{/
+		);
+	});
+
+	test('behavior: candidate snapshot — a nested empty table inside a removed empty table leaves no residue', () => {
+		const document = parseDocument(
+			'<div id="root"><table id="outer"><tr><td><table id="inner"><tr><td></td></tr></table></td></tr></table></div>'
+		);
+		const root = document.getElementById('root')!;
+		standardizeTables(root, document);
+		// outer (all cells empty, no media) is removed; the snapshotted inner
+		// empty table is also processed, so no detached table residue remains
+		expect(root.querySelectorAll('table')).toHaveLength(0);
+		expect(root.textContent).toBe('');
+	});
+
+	test('behavior: direct-cell determination — nested table rows/cells never count toward the outer table', () => {
+		const document = parseDocument(
+			'<div id="root"><table id="outer"><tr>' +
+				'<td><table id="nested"><tr><td>x</td></tr></table></td>' +
+				'<td><p>keep</p></td>' +
+				'</tr></table></div>'
+		);
+		const root = document.getElementById('root')!;
+		standardizeTables(root, document);
+		// the outer table has two direct cells in one row, so it is not
+		// single-column; the nested single-column table's cells are not
+		// direct cells of the outer table and the nested table itself is
+		// unwrapped by its own candidacy
+		expect(root.querySelector('#outer')).not.toBeNull();
+		expect(root.querySelector('#nested')).toBeNull();
+		expect(root.querySelector('#outer')!.textContent).toContain('keep');
+		expect(root.querySelector('#outer')!.textContent).toContain('x');
+	});
 
 	test('pipeline ordering: normalizeContent still removes empty tables and unwraps single-column layout tables end to end', () => {
 		const document = parseDocument(

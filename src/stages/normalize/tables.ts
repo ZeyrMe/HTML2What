@@ -3,23 +3,23 @@ import { logDebug } from '../../utils';
 import { isDirectTableChild } from '../../utils/dom';
 
 /**
- * RFC-6201 Story C batch — legacy table standardization moves to the table
- * boundary.
+ * Canonical normalize-stage contract: table standardization.
  *
- * `standardizeTables` owns the two table-specific legacy branches that used
- * to live at the tail of the element-standardization dispatch (`normalizeElements`) body (empty-table removal
- * and single-column layout-table unwrap). Behavior, DOM operations, order
- * (removal first, then unwrap), and the combined processed-count/debug
- * semantics (`Converted embedded elements:`) are unchanged from the legacy
- * body; only the module ownership moved.
+ * One pass over the strict descendants of the supplied root (the root
+ * itself is never a candidate), in two ordered steps:
  *
- * RFC-6201 Story C bounded task: the legacy root-wide
- * `querySelector`/`querySelectorAll(:scope)` scans were replaced with
- * explicit root-scoped, document-order child traversal and local
- * tag/attribute checks. The traversal semantics are preserved exactly:
- * the passed-in root itself is never matched (only descendants, as with
- * the original selectors), descendant collections are document-ordered
- * snapshots, and nested-table isolation is unchanged.
+ * 1. Remove empty tables (see `removeEmptyTables`).
+ * 2. Unwrap single-column layout tables (see `unwrapSingleColumnTables`).
+ *
+ * Candidate tables are snapshotted in document order before each step's
+ * mutations; tables detached earlier in the pass are skipped via the
+ * parentNode guard. The pass is self-contained: it depends only on its
+ * `element`/`doc`/`debug` arguments and local tag-based traversal — no
+ * selector scans, no dependency on any other normalize module.
+ *
+ * Debug semantics: a single combined line `Converted embedded elements:`
+ * reports the total processed count across both steps (removals plus
+ * unwraps); the debug flag only gates logging and never alters the DOM.
  */
 export function standardizeTables(element: Element, doc: Document, debug: boolean = false): void {
 	let processedCount = 0;
@@ -94,8 +94,19 @@ function collectDirectStructuralCells(table: Element): Element[] {
 }
 
 /**
- * Remove tables whose cells carry no meaningful text and no media in any
- * cell. Migrated verbatim from the element-standardization dispatch (`normalizeElements`) body.
+ * Canonical contract: empty-table removal.
+ *
+ * A descendant table is removed when both hold:
+ *
+ * 1. It has at least one `td`/`th` cell anywhere in its subtree (nested
+ *    tables' cells included) and every such cell's text content is empty
+ *    after trimming.
+ * 2. Its subtree contains no media element (`img`, `picture`, `video`,
+ *    `audio`, `iframe`, `svg`, `math`).
+ *
+ * Candidates are snapshotted in document order before any removal; a table
+ * already detached by an earlier removal in the same pass is skipped via
+ * the parentNode guard. Detached tables (no parent) are never touched.
  */
 function removeEmptyTables(element: Element): number {
 	let count = 0;
@@ -113,10 +124,22 @@ function removeEmptyTables(element: Element): number {
 }
 
 /**
- * Unwrap single-column layout tables (used for styling/positioning, not
- * data), detected via direct-child cells/rows so nested tables are not
- * matched. Migrated verbatim from the element-standardization dispatch (`normalizeElements`) body; tables
- * with direct header cells are data tables and are skipped.
+ * Canonical contract: single-column layout-table unwrap.
+ *
+ * A descendant table (with a parent) is replaced by the concatenated
+ * children of its direct cells when all hold:
+ *
+ * 1. Direct-cell determination: a cell is direct iff walking up its
+ *    ancestor chain reaches this table without crossing another `table`
+ *    (`isDirectTableChild`). Cells and rows of nested tables therefore
+ *    never contribute.
+ * 2. No direct cell is a `th` — a direct header cell marks a data table.
+ * 3. The table has at least one direct `tr` row.
+ * 4. Every direct row contains at most one direct cell.
+ *
+ * Replacement moves each direct cell's child nodes, in document order, into
+ * a document fragment and swaps the table for it. Candidates are
+ * snapshotted before any mutation; already-detached tables are skipped.
  */
 function unwrapSingleColumnTables(element: Element, doc: Document): number {
 	let count = 0;
