@@ -146,10 +146,11 @@ Profile、diagnostics 聚合、规则编译器和 exporters 必须 DOM-free。DO
 
 - [RFC-7101 Stories](stories-7101-canonical-entrypoint-consolidation.zh-CN.md)（`implemented`，A/B/C 均完成，2026-09-27 随 P7.1 收口）
 
-### P8（2 packs / 6 Stories）
+### P8（3 packs / 9 Stories）
 
 - [RFC-7201 Stories](stories-7201-application-runtime-shell-retirement.zh-CN.md)（`implemented`：A runtime record/preparation，B host 迁移，C 删除 `ExtractionSession` 与收口；独立 residual，不重开 RFC-6201）
 - [RFC-7301 Stories](stories-7301-orchestrator-policy-shell-retirement.zh-CN.md)（`implemented`：已删除未被生产使用的 policy wrapper，保留固定五阶段 runner）
+- [RFC-7401 Stories](stories-7401-canonical-stage-injection-shrink.zh-CN.md)（`implemented`：删除无生产调用者的五个 stage factory 注入，仅保留窄 runner seam）
 
 ## 完成门禁
 

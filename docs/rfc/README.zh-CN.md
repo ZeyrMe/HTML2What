@@ -214,3 +214,4 @@ proposed -> accepted -> in-progress -> implemented -> superseded
 | --- | --- | --- |
 | [RFC-7201](rfc-7201-application-runtime-shell-retirement.zh-CN.md)（`implemented`） | 将 `ExtractionSession` class 拆为显式 runtime record + preparation/host 函数并删除；独立 residual，不重开 RFC-6201 | P8.1、RFC-6201、RFC-7101 |
 | [RFC-7301](rfc-7301-orchestrator-policy-shell-retirement.zh-CN.md)（`implemented`） | 删除未被生产使用的 policy wrapper，保留固定五阶段 runner 与 application policy | P8.2、RFC-6201、RFC-7201 |
+| [RFC-7401](rfc-7401-canonical-stage-injection-shrink.zh-CN.md)（`implemented`） | 删除无生产调用者的五个 stage factory 注入，仅保留窄 runner seam | P8.3、RFC-6201、RFC-7301 |

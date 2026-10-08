@@ -59,6 +59,7 @@ P0 基线加固
 
 | P8.1 | `implemented`：[Application runtime shell 退役](p8-1-application-runtime-shell-retirement.zh-CN.md) | `ExtractionSession` 已删除，runtime record + preparation/host 函数成为唯一宿主 |
 | P8.2 | `implemented`：[Orchestrator policy shell 退役](p8-2-orchestrator-policy-shell-retirement.zh-CN.md) | 删除未被生产使用的 policy wrapper，保留固定五阶段 runner 与 application policy |
+| P8.3 | `implemented`：[Canonical stage injection 收缩](p8-3-canonical-stage-injection-shrink.zh-CN.md) | 删除无生产调用者的五个 stage factory 注入，仅保留窄 runner seam |
 
 ## P0 前置门禁（不计 PRD）
 
