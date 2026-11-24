@@ -54,12 +54,12 @@ describe('RFC-5304 Story C release drill', () => {
 			ok: true,
 			mode: 'drill',
 			story: 'RFC-5304/Story-C',
-			package: { name: 'defuddle', candidateVersion: '0.19.4' },
+			package: { name: 'html2what-engine', candidateVersion: '0.19.4' },
 			rollback: { status: 'pass', target: '0.19.3' },
-			tarball: { filename: 'defuddle-0.19.4.tgz' },
+			tarball: { filename: 'html2what-engine-0.19.4.tgz' },
 			consumer: {
 				status: 'pass',
-				installed: { name: 'defuddle', version: '0.19.4' },
+				installed: { name: 'html2what-engine', version: '0.19.4' },
 			},
 		});
 		expect(report.tarball?.sizeBytes).toBeGreaterThan(0);

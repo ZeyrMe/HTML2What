@@ -29,7 +29,7 @@ describe('RFC-5304 Story A release metadata gate', () => {
 		expect(report).toMatchObject({
 			ok: true,
 			story: 'RFC-5304/Story-A',
-			package: { name: 'defuddle', version: '0.19.4', license: 'MIT' },
+			package: { name: 'html2what-engine', version: '0.19.4', license: 'MIT' },
 		productionDependencyCount: 19,
 		});
 		expect(report.checks.every(check => check.status === 'pass')).toBe(true);
@@ -46,7 +46,7 @@ describe('RFC-5304 Story A release metadata gate', () => {
 			dependencies: readonly { name: string; allowed: boolean }[];
 		};
 		expect(sbom.spdxVersion).toBe('SPDX-2.3');
-		expect(sbom.packages.some(pkg => pkg.name === 'defuddle')).toBe(true);
+		expect(sbom.packages.some(pkg => pkg.name === 'html2what-engine')).toBe(true);
 		expect(sbom.packages.some(pkg => pkg.name === 'vitest')).toBe(false);
 		expect(sbom.packages.every(pkg => !pkg.downloadLocation.startsWith('/'))).toBe(true);
 		expect(dependencies.dependencyCount).toBe(19);

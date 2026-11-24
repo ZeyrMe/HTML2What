@@ -1,6 +1,6 @@
 /**
  * RFC-6101 Story B / RFC-7101 — the browser public entry
- * (`defuddle/browser`).
+ * (`html2what-engine/browser`).
  *
  * The only public surface is the canonical contract from `src/api`:
  * `read` (string input requires the injected `parseHtml` port — no Node
@@ -13,7 +13,7 @@
  *
  * The bindings below are `const` re-exports (not `export { x } from`) so
  * the CommonJS build emits plain `exports.read = ...` assignments that
- * Node's cjs-module-lexer detects for named `import('defuddle/browser')`.
+ * Node's cjs-module-lexer detects for named `import('html2what-engine/browser')`.
  */
 
 import { readDocument as browserReadImpl } from './api/read';

@@ -1,6 +1,6 @@
 /**
- * RFC-6101 Story B / RFC-7101 — the Node public entry (`defuddle` root and
- * `defuddle/node`).
+ * RFC-6101 Story B / RFC-7101 — the Node public entry (`html2what-engine` root and
+ * `html2what-engine/node`).
  *
  * The only public surface is the canonical contract from `src/api`:
  * `read` (string input parsed with linkedom unless a `parseHtml` port is
@@ -15,7 +15,7 @@
  *
  * The bindings below are `const` re-exports (not `export { x } from`) so
  * the CommonJS build emits plain `exports.read = ...` assignments that
- * Node's cjs-module-lexer detects for named `import('defuddle')` access.
+ * Node's cjs-module-lexer detects for named `import('html2what-engine')` access.
  */
 
 import { read as nodeReadImpl } from './api/node';

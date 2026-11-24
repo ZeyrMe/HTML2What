@@ -1,10 +1,10 @@
 {
-	"name": "defuddle",
+	"name": "html2what-engine",
 	"version": "0.19.4",
-	"description": "Extract article content and metadata from web pages.",
+	"description": "Convert web documents into a validated Profile and export HTML, Markdown or plain text.",
 	"main": "dist/node.js",
 	"bin": {
-		"defuddle": "dist/cli.js"
+		"html2what": "dist/cli.js"
 	},
 	"module": "dist/node.js",
 	"types": "dist/node.d.ts",
@@ -51,7 +51,6 @@
 		"lint:module-boundaries": "node scripts/check-module-boundaries.mjs",
 		"lint:innerhtml": "node scripts/check-no-innerhtml.mjs",
 		"size": "node scripts/check-bundle-size.mjs",
-		"playground": "node playground/server.js",
 		"release:metadata": "node scripts/release/check-metadata.mjs --write",
 		"release:pack": "node scripts/release/check-pack.mjs",
 		"release:check": "node scripts/release/check-metadata.mjs --write && node scripts/release/check-pack.mjs",
@@ -75,12 +74,12 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/kepano/defuddle.git"
+		"url": "git+https://github.com/ZeyrMe/HTML2What.git"
 	},
 	"bugs": {
-		"url": "https://github.com/kepano/defuddle/issues"
+		"url": "https://github.com/ZeyrMe/HTML2What/issues"
 	},
-	"homepage": "https://github.com/kepano/defuddle",
+	"homepage": "https://github.com/ZeyrMe/HTML2What",
 	"dependencies": {
 		"commander": "^12.1.0",
 		"mathml-to-latex": "^1.8.0"

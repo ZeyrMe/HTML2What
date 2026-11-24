@@ -4,7 +4,7 @@
 	"tool": "scripts/release/release-drill.mjs",
 	"story": "RFC-5304/Story-C",
 	"package": {
-		"name": "defuddle",
+		"name": "html2what-engine",
 		"candidateVersion": "0.19.4"
 	},
 	"rollback": {
@@ -13,16 +13,16 @@
 		"target": "0.19.3"
 	},
 	"tarball": {
-		"filename": "defuddle-0.19.4.tgz",
-		"sizeBytes": 958616,
-		"integritySha512": "sha512-XANkjSZrU7qjo0VkObOyrhsZKPRSxrlcJNY4ShXsw/pia+ta3oh+RSZhtBxzIw6duzwmz3lSpWypYYevrRJHBA=="
+		"filename": "html2what-engine-0.19.4.tgz",
+		"sizeBytes": 959770,
+		"integritySha512": "sha512-sX5bEQiI8vifuGjNPTnIUj9kQuRVF8K2sBRgWO+ojmKgk0UxNCgMmBi4HJwau8C9tDN7Zf49N1BaR3Dx/KAudA=="
 	},
 	"tamper": null,
 	"consumer": {
 		"status": "pass",
 		"detail": "installed from tarball offline; name/version/exports verified",
 		"installed": {
-			"name": "defuddle",
+			"name": "html2what-engine",
 			"version": "0.19.4",
 			"exports": [
 				".",
@@ -59,7 +59,7 @@
 		{
 			"id": "pack",
 			"status": "pass",
-			"detail": "packed defuddle-0.19.4.tgz offline (ignore-scripts)"
+			"detail": "packed html2what-engine-0.19.4.tgz offline (ignore-scripts)"
 		},
 		{
 			"id": "integrity",
@@ -87,14 +87,14 @@
 	"plannedOperations": [
 		{
 			"id": "deprecate",
-			"command": "npm deprecate defuddle@0.19.4 \"<reason + recommended version>\"",
+			"command": "npm deprecate html2what-engine@0.19.4 \"<reason + recommended version>\"",
 			"owner": "package owner (2FA, provenance-capable account)",
 			"executed": false,
 			"boundary": "run only from the tag workflow incident runbook; never from the drill"
 		},
 		{
 			"id": "rollback",
-			"command": "npm deprecate defuddle@0.19.4 \"broken — pin 0.19.3\"",
+			"command": "npm deprecate html2what-engine@0.19.4 \"broken — pin 0.19.3\"",
 			"owner": "release owner + package owner jointly",
 			"executed": false,
 			"boundary": "rollback target must be valid semver strictly lower than the candidate (fail-closed)"

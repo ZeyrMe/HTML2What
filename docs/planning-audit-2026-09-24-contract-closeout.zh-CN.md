@@ -1,5 +1,7 @@
 # 硬分叉契约收口与文档状态审计（2026-09-24）
 
+> 历史快照：仅记录文件日期当时的状态，不能作为当前实现或下一步工作入口。当前状态见 [现役架构](architecture.zh-CN.md)。
+
 > 最新核对日期：2026-09-25（本轮补入文档收口与漂移清理：治理性 RFC-6301 建档；核对 ExtractionSession 拆解、find/recover/filter/normalize/export 阶段边界、release-drill 隔离构建收口的最新批次事实。当前工作树已补齐 source URL fail-closed contract、trailing-heading、metadata-block、raw-latex、media recover、code recover、math recover、callout recover 与 footnote recover 局部遍历替换及其 Node/JSDOM contract；独立全量回归为 261 个测试文件 / 2048 个测试全部通过）。本次只收口文档规划命运分类与事实漂移，不改变任何历史快照事实。
 
 > 这是当前规划状态的唯一现役快照。2026-09-23 的审计和架构收尾文件保留为历史记录，不再作为当前状态来源。

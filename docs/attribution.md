@@ -1,7 +1,7 @@
 # Defuddle 来源与上游关系（Attribution）
 
 本项目（HTML2What successor engine）从 [kepano/defuddle](https://github.com/kepano/defuddle) 分叉而来，
-保留原项目 `0.19.4` 的行为基线。本文件是发布（RFC-5304 Story A）的必需输入：
+以原项目 `0.19.4` 为冻结来源；当前独立 Profile/exporter 基线见现役架构。本文件是发布（RFC-5304 Story A）的必需输入：
 `scripts/release/check-metadata.mjs` 会解析下方机器可读块并逐字段校验。
 
 ## 机器可读元数据
@@ -50,6 +50,7 @@ MIT License，见仓库根目录 [`LICENSE`](../LICENSE)。保留 Defuddle 原�
 | 冻结时 | 引入 DOM 实现边界与宿主全局边界 lint | DOM-facing 代码走注入 ports/adapters |
 | 冻结时 | 建立测试门禁与 golden fixture 流程 | 行为变更与机械抽取分离 |
 | 2026-02 | RFC-5304 Story A：发布元数据生产资产（本文件、`scripts/release/` 检查） | 不改运行时行为 |
+| 2026-11-24 | 统一读取边界、接入声明式规则、删除闲置框架；独立包名 `html2what-engine` 和 CLI `html2what` | 本地消费验收，非发布记录 |
 
 ## 移植规则
 

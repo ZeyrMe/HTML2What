@@ -1,6 +1,6 @@
 # HTML2What 工程硬约束
 
-> 状态：已确认的跨阶段约束；P0 类型、动态数据和 DOM 边界门禁已落地，Profile 相关门禁仍随对应阶段实施。
+> 状态：现役工程约束；类型、DOM/模块边界、Profile、行为覆盖和 golden 门禁已落地。当前实现见 [现役架构](architecture.zh-CN.md)。
 >
 > 适用范围：生产源码、测试、构建脚本、官方 rules/handlers/exporters 以及所有 PRD/RFC 实现。
 
@@ -30,7 +30,7 @@
 
 ### 1.2 未检查索引
 
-`noUncheckedIndexedAccess` 必须在 P2 开始前成为 CI 门禁。数组、Map/Record 和正则捕获的索引结果都要显式处理 `undefined`；禁止以非空断言批量消除错误。
+`noUncheckedIndexedAccess` 是现役类型门禁。数组、Map/Record 和正则捕获的索引结果都要显式处理 `undefined`；禁止以非空断言批量消除错误。
 
 正确的修复顺序是：
 
@@ -53,11 +53,11 @@
 - 运行时执行规则包中的 JavaScript、动态下载 handler 或基于字符串的 dynamic import。
 - 修改原生/第三方 prototype、monkey patch `window`/`document`/fetch 或写入隐式全局状态。
 - 用 `Proxy`、property descriptor、副作用 getter 或 import-time side effect 隐藏阶段控制流。
-- 把内部状态偷偷挂到调用方 DOM 节点；阶段状态应放在 `ProcessingContext` 或 sidecar `WeakMap`。
+- 把内部状态偷偷挂到调用方 DOM 节点；阶段状态应放在 请求运行态或 sidecar `WeakMap`。
 - 依赖对象属性枚举顺序、未声明的 DOM 私有字段或具体库偶然行为。
 - 以双重类型断言、非空断言链或吞掉异常代替不变量检查。
 
-确有必要使用元编程时，必须先有独立 RFC，说明无法使用普通接口的原因、安全边界、跨环境测试和删除条件；“少写几行代码”不构成理由。
+确有必要使用元编程时，必须先记录并评审具体设计，说明无法使用普通接口的原因、安全边界、跨环境测试和删除条件；“少写几行代码”不构成理由。
 
 ## 3. DOM 无关性
 
@@ -77,7 +77,7 @@
 
 - Document Profile 类型与 validator。
 - diagnostics/provenance 聚合。
-- 规则 schema、编译器和静态索引。
+- 声明式规则契约、校验和匹配。
 - exporter port 及所有 exporter。
 - NPM 公共结果和序列化契约。
 
@@ -85,7 +85,7 @@
 
 ## 4. CI 门禁
 
-P2 实施开始前，CI 至少必须包含：
+现役 CI/本地验收至少包含：
 
 1. `tsc --noEmit` 且启用 `strict`、`noImplicitAny`、`noUncheckedIndexedAccess`。
 2. lint 或等价 AST 检查，禁止显式 `any`、`@ts-ignore`、双重断言和生产代码中的非空断言逃生。
@@ -97,7 +97,7 @@ P2 实施开始前，CI 至少必须包含：
 
 ## 5. 当前门禁状态
 
-P0 类型与边界清理已完成并纳入可重复命令：
+类型与边界检查已纳入可重复命令：
 
 - 根、声明、测试和 `website` TypeScript 配置均显式启用 `strict`、`noImplicitAny`、`noUncheckedIndexedAccess`。
 - `src`、`tests`、`website/src` 无显式 `any`、双重断言或 `@ts-ignore`；生产代码无非空断言逃生。
@@ -108,6 +108,8 @@ P0 类型与边界清理已完成并纳入可重复命令：
   ```bash
   npm run typecheck
   npm run lint:types
+  npm run lint:behaviors
+  npm run lint:module-boundaries
   npm run lint:boundaries
   npm run lint:innerhtml
   npm run build
@@ -118,4 +120,4 @@ P0 类型与边界清理已完成并纳入可重复命令：
 
   需要有意更新基线时，必须显式设置 `UPDATE_HARD_FORK_FULL_MANIFEST=1`（运行 `tests/contract/hard-fork-full-manifest.test.ts`）或 `UPDATE_HARD_FORK_GOLDENS=1`（运行 `tests/contract/hard-fork-golden.test.ts`）；普通测试命令不会写入 golden。旧 fixture/intermediate 更新脚本已随 RFC-6201 Story D 退役，golden diff gate 的根目录为 `tests/golden/hard-fork`。
 
-旧过渡 HTML/Profile snapshot gate 已随 RFC-6201 Story D 退役；现行闭集基线为 `tests/golden/hard-fork/full-manifest.json` 全量 manifest。针对 `srcSet`、`noscript`、`removeImages` 的 live-DOM 不变契约仍作为 P2 输入所有权事项，不能记录为当前已实现能力。
+旧过渡 HTML/Profile snapshot gate 已随 RFC-6201 Story D 退役；现行闭集基线为 `tests/golden/hard-fork/full-manifest.json` 全量 manifest。`tests/no-mutate-live-doc.test.ts` 继续验证 `srcSet`、`noscript`、`removeImages` 与重复读取时的输入 DOM 不变；规则输入也有 Node/JSDOM 所有权回归。实际执行的门禁范围以对应脚本和测试为准，不将缺少自动检查的要求记成已验证。

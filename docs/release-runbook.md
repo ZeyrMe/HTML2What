@@ -2,7 +2,9 @@
 
 状态：`active` ｜ RFC：[RFC-5304](rfc/rfc-5304-release-governance.zh-CN.md) ｜ Story：C
 
-本 runbook 描述 `defuddle` 包的降级、回滚与紧急补丁流程，以及责任边界。**正式发布只发生在 tag workflow（`.github/workflows/release.yml`）中**；本仓库中的任何脚本（包括 `scripts/release/release-drill.mjs`）都不会执行 `npm publish` 或 `npm deprecate`。
+本 runbook 描述 `html2what-engine` 包的降级、回滚与紧急补丁流程，以及责任边界。**正式发布只发生在 tag workflow（`.github/workflows/release.yml`）中**；本仓库中的任何脚本（包括 `scripts/release/release-drill.mjs`）都不会执行 `npm publish` 或 `npm deprecate`。
+
+包名已独立，版本暂沿用上游基线；本地演练不证明 registry 已存在候选或回滚版本。首次正式发布前，owner 必须确认包名可用、发布权限及目标版本。
 
 ## 演练（drill）
 
@@ -31,10 +33,10 @@ node scripts/release/release-drill.mjs --rollback-target 0.19.3   # 显式回滚
 1. Release owner 确认需要弃用的版本与理由（行为回归、误发布、安全问题）。
 2. Package owner 执行（仅此角色可执行）：
    ```bash
-   npm deprecate defuddle@<version> "<原因 + 推荐替代版本>"
+   npm deprecate html2what-engine@<version> "<原因 + 推荐替代版本>"
    ```
 3. 在 GitHub 创建（或更新）release notes，标注弃用版本与替代版本。
-4. 注意：`npm deprecate` 不可逆为“未弃用”前需再次 `npm deprecate defuddle@<version> ""` 清除消息；被弃用的版本仍可安装，因此必须同时给出推荐版本。
+4. 注意：`npm deprecate` 不可逆为“未弃用”前需再次 `npm deprecate html2what-engine@<version> ""` 清除消息；被弃用的版本仍可安装，因此必须同时给出推荐版本。
 
 ## Rollback（回滚）
 
@@ -42,7 +44,7 @@ node scripts/release/release-drill.mjs --rollback-target 0.19.3   # 显式回滚
 
 - 合法 semver；
 - **严格低于**当前候选版本（等于、高于或非法值一律失败）；
-- 默认值为候选版本的 `patch - 1`；`patch === 0` 时无安全默认值，必须显式传入 `--rollback-target`。
+- 演练默认值为候选版本的 `patch - 1`，只校验版本次序；真实回滚必须另行确认该 fork 的目标版本确实已发布且可用；`patch === 0` 时无安全默认值，必须显式传入 `--rollback-target`。
 
 步骤：
 
@@ -54,7 +56,7 @@ node scripts/release/release-drill.mjs --rollback-target 0.19.3   # 显式回滚
 
 1. Security owner（安全问题）或 Release owner 从默认分支切出 `hotfix/<描述>` 分支。
 2. 最小化修复 + 回归 fixture；不做无关重构。
-3. 本地验证：`npm run release:pipeline`（全门禁）+ `npm run release:drill`。
+3. 本地验证：先 `npm run release:drill` 更新当前 tarball 证据，再 `npm run release:pipeline`（全门禁）。
 4. `npm version patch`、打 tag `vX.Y.Z`、push tag —— 发布由 tag workflow 自动完成（含 provenance attestation）。
 5. 对被替代的缺陷版本执行 deprecate，指向补丁版本。
 

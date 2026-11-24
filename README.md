@@ -1,54 +1,77 @@
-# Defuddle hard fork
+# HTML2What Engine
 
-This repository is an independent HTML document-extraction engine. It keeps useful extraction algorithms from Defuddle, but it does not promise compatibility with upstream Defuddle, its old package entries, its legacy response shape, or its historical Markdown byte output.
+HTML2What turns web documents into a validated document Profile, then exports CommonMark, GFM, Obsidian Markdown, HTML or plain text. It is an independent fork of [Defuddle](https://github.com/kepano/defuddle); upstream attribution and the MIT license are preserved in [docs/attribution.md](docs/attribution.md).
 
-The current public surface and migration status are tracked in:
+The engine architecture is in place: one public read boundary, application-owned extraction, built-in semantic recovery, declarative site rules, one Profile construction boundary and DOM-free exporters. The current work is complete for this scope; extraction improvements should start from a concrete failing page or consumer need. See [the current architecture and completion criteria](docs/architecture.zh-CN.md). Historical [PRDs](docs/prd/README.zh-CN.md), [RFCs](docs/rfc/README.zh-CN.md) and [Stories](docs/stories/README.zh-CN.md) record earlier decisions, not an active implementation queue.
 
-- [Current boundary and contract audit](docs/planning-audit-2026-09-26-boundary-closeout.zh-CN.md)
-- [Architecture](docs/architecture.zh-CN.md)
-- [PRD index](docs/prd/README.zh-CN.md)
-- [RFC index](docs/rfc/README.zh-CN.md)
-- [Story index](docs/stories/README.zh-CN.md)
-- [RFC-6201: contract closeout](docs/rfc/rfc-6201-engine-contract-closeout.zh-CN.md)
+## Install from this checkout
+
+Requires Node.js 20 or newer; release verification uses the major in `.nvmrc`.
+The package identity is `html2what-engine`, and its CLI is `html2what`. The retained
+`0.19.4` version identifies the inherited baseline; these instructions do not
+assume a registry release of this fork.
+
+```bash
+npm ci
+npm run build
+npm pack --ignore-scripts
+# In your consumer project, using the resulting absolute tarball path:
+npm install /path/to/html2what-engine-0.19.4.tgz
+```
+
+Node string reads use the optional `linkedom` parser. Install it explicitly if
+optional dependencies were omitted, or inject your own `parseHtml` function.
 
 ## Public API
 
-The package exports three entry paths:
-
-```text
-.
-./browser
-./node
-```
-
-The stable verbs are `read` and `exportDocument`.
+The package exports `html2what-engine`, `html2what-engine/node` (the same Node
+surface), and `html2what-engine/browser`. All expose `read` and `exportDocument`.
+Both CommonJS and ESM consumers are supported.
 
 ```ts
-import { read, exportDocument } from 'defuddle';
+import { read, exportDocument } from 'html2what-engine';
 
-const result = await read(html, {
+const result = await read('<article><h1>Example</h1><p>Hello.</p></article>', {
   url: 'https://example.com/article',
-  // Browser callers inject parseHtml; Node may use its optional parser.
-  parseHtml,
 });
 
-if (result.status === 'success') {
+if (result.status === 'failure') {
+  console.error(result.error, result.issues);
+} else {
   const output = exportDocument(result.profile, { format: 'commonmark' });
-  if (output.status === 'success' || output.status === 'lossy') {
-    console.log(output.output);
-  }
+  if (output.status !== 'failure') console.log(output.output);
 }
 ```
 
-`read` accepts an HTML string or a standard DOM `Document`. `exportDocument` accepts only a validated Profile. Supported formats are `commonmark`, `gfm`, `obsidian`, `html`, and `plain`.
+`read` accepts an HTML string or a standard DOM `Document`. Supply an absolute
+URL through `url` or the input document. It validates options before parsing and
+operates on private working trees without changing the caller's DOM. Expected
+input failures are structured results; unexpected engine errors propagate.
+`diagnostics: true` includes read diagnostics.
 
-The old `Defuddle` default class and `compat` / `full` package entries are not part of the public API.
+Browser callers pass a `Document`, or inject `parseHtml` for string input:
+
+```ts
+import { read } from 'html2what-engine/browser';
+
+const result = await read(document, { diagnostics: true });
+const fromString = await read(html, {
+  url: 'https://example.com/article',
+  parseHtml: source => new DOMParser().parseFromString(source, 'text/html'),
+});
+```
+
+`exportDocument` consumes a validated Profile and never reads the source DOM.
+Formats are `commonmark`, `gfm`, `obsidian`, `html`, and `plain`. Its result is
+`success`, `lossy` (with degradations), or `failure`. The Profile is the shared
+intermediate representation, so output format choices do not rerun extraction.
+The legacy default class, flat response, `compat`, and `full` entries are retired.
 
 ## Site rules
 
-Pass an ordered array of declarative rules through `read(input, { url, rules })`.
-Rules are plain data; the engine validates them and applies selectors to its
-working clone. The host owns loading, persistence and subscription updates.
+Pass an ordered array of plain-data rules through `read(input, { url, rules })`.
+The host owns file loading, storage and subscription updates. The engine owns
+validation, matching and application on its working clone.
 
 ```ts
 const result = await read(html, {
@@ -79,40 +102,49 @@ rules cannot supply executable code or custom handlers.
 
 ## CLI
 
-```bash
-npx defuddle parse page.html
-npx defuddle parse https://example.com/article
-cat page.html | npx defuddle parse --json
-npx defuddle parse page.html --markdown
-npx defuddle parse page.html --rules rules.json --markdown
-npx defuddle parse page.html --output result.html
-```
-
-The CLI accepts a local file, HTTP(S) URL, or stdin. It can emit HTML, CommonMark, JSON, frontmatter, or a selected property.
-
-## Runtime model
-
-The production pipeline is:
-
-```text
-SourceDocument
-  -> find
-  -> recover
-  -> filter
-  -> normalize
-  -> ValidatedDocumentProfile
-  -> exportDocument
-```
-
-The hard-fork migration is complete. The application owns request-local runtime state, source fallback and retries; stages own extraction algorithms. The read boundary builds one validated Profile, and exporters consume that Profile without reading the source DOM. Browser extension UI and storage belong to a separate consumer project.
-
-## Development
+After installing the local tarball, use its binary in your consumer project:
 
 ```bash
-npm install
+./node_modules/.bin/html2what parse page.html
+./node_modules/.bin/html2what parse https://example.com/article --markdown
+cat page.html | ./node_modules/.bin/html2what parse --json
+./node_modules/.bin/html2what parse page.html --rules rules.json --markdown
+./node_modules/.bin/html2what parse page.html --output result.html
+```
+
+The CLI accepts a local file, HTTP(S) URL, or stdin. `rules.json` contains the
+same ordered rule array shown above. Local-file/stdin reads use the sentinel
+URL `https://cli.invalid/`; use DOM conditions to match such rules.
+`--json` emits `{ profile, diagnostics }`; `--property title` reads a metadata
+claim, and `--frontmatter` prepends canonical metadata to HTML or Markdown.
+
+## Development and verification
+
+```bash
+npm ci
+npm ci --prefix website
 npm run typecheck
-npm test
 npm run build
+npm run lint:types
+npm run lint:behaviors
+npm run lint:boundaries
+npm run lint:module-boundaries
+npm run lint:innerhtml
+npm run release:drill
+npm test
+npm run test:jsdom
+npm run size
+npm run release:check
 ```
 
-The project requires Node.js 20 or newer. Engineering constraints are defined in [docs/engineering-constraints.zh-CN.md](docs/engineering-constraints.zh-CN.md).
+The release drill refreshes deterministic tarball evidence after package,
+source or README changes; run it before the full test suite. Package smoke
+checks build privately, install into an external scratch consumer, then exercise
+Node/browser imports and the installed CLI. Golden tests preserve the existing
+209-page × 5-format manifest; updates require explicit opt-in.
+
+[Engineering constraints](docs/engineering-constraints.zh-CN.md) and the
+[release runbook](docs/release-runbook.md) describe the gates. `website/` is an
+inherited HTTP integration/playground with its own dependencies, outside the
+published engine package; see [website/README.md](website/README.md). Browser
+extensions, picker UI, rule persistence and subscriptions belong to consumers.

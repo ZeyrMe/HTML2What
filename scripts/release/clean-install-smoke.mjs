@@ -4,10 +4,10 @@
 // consumer (offline, omit optional dependencies), and verifies every
 // documented package export entry — not absolute dist paths:
 //
-//   `defuddle`, `defuddle/browser`, `defuddle/node`
+//   `html2what-engine`, `html2what-engine/browser`, `html2what-engine/node`
 //     → named `read` and `exportDocument` exports must be present.
 //
-// The install deliberately runs with `--omit=optional` (linkedom/turndown
+// The install deliberately runs with `--omit=optional` (linkedom/temml
 // absent). The public entries import lazily, so the named checks above are
 // valid in that scenario; a full read→export round-trip
 // needs the optional DOM adapter and is covered by the Story C package
@@ -36,7 +36,7 @@ function fail(message) {
 	process.exit(1);
 }
 
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'defuddle-smoke-'));
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'html2what-engine-smoke-'));
 try {
 	const pack = spawnSync(
 		'npm',
@@ -80,7 +80,7 @@ try {
 		fail(`consumer npm install exited ${String(install.status)}`);
 	}
 
-	const pkgRoot = path.join(installDir, 'node_modules', 'defuddle');
+	const pkgRoot = path.join(installDir, 'node_modules', 'html2what-engine');
 	const installedPkg = JSON.parse(fs.readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'));
 
 	// The documented exports map must match exactly (no undocumented entries).
@@ -90,9 +90,9 @@ try {
 	}
 
 	// The CLI bin must be present in the installed copy.
-	const binPath = /** @type {Record<string, string>} */ (installedPkg.bin ?? {}).defuddle;
+	const binPath = /** @type {Record<string, string>} */ (installedPkg.bin ?? {}).html2what;
 	if (typeof binPath !== 'string' || !fs.existsSync(path.join(pkgRoot, binPath))) {
-		fail('installed package missing the defuddle bin (dist/cli.js)');
+		fail('installed package missing the html2what bin (dist/cli.js)');
 	}
 
 	// Verify every documented export entry from the consumer install.
@@ -100,7 +100,7 @@ try {
 	const entries = [];
 	let ok = true;
 	for (const check of EXPORT_CHECKS) {
-		const spec = check.id === '.' ? 'defuddle' : `defuddle/${check.id.slice(2)}`;
+		const spec = check.id === '.' ? 'html2what-engine' : `html2what-engine/${check.id.slice(2)}`;
 		const probe = spawnSync(
 			process.execPath,
 			[

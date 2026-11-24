@@ -3,7 +3,7 @@
 	"tool": "scripts/release/check-metadata.mjs",
 	"story": "RFC-5304/Story-A",
 	"package": {
-		"name": "defuddle",
+		"name": "html2what-engine",
 		"version": "0.19.4",
 		"license": "MIT"
 	},
@@ -33,7 +33,7 @@
 		{
 			"id": "package-lock-sync",
 			"status": "pass",
-			"detail": "package.json/lock name=defuddle version=0.19.4"
+			"detail": "package.json/lock name=html2what-engine version=0.19.4"
 		},
 		{
 			"id": "production-dependency-licenses",

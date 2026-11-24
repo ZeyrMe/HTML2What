@@ -231,7 +231,7 @@ export function createProgram(): Command {
 	const program = new Command();
 
 	program
-		.name('defuddle')
+		.name('html2what')
 		.description('Extract article content from web pages')
 		.version(version);
 

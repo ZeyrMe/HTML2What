@@ -68,5 +68,10 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - run: npm ci --prefix website
+      - run: npm run typecheck
+      - run: npm run lint:types
+      - run: npm run lint:behaviors
+      - run: npm run lint:boundaries
       - run: npm run lint:innerhtml
       - run: npm run lint:module-boundaries

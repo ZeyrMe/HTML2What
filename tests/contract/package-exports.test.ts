@@ -60,12 +60,12 @@ describe('RFC-6101 Story B package exports', () => {
 		});
 	});
 
-	test('resolves named hard-fork API from root, browser, node, and hardfork entries', () => {
+	test('resolves named hard-fork API from root, browser, and node entries', () => {
 		const result = runNode(`
 			const entries = {
-				root: await import('defuddle'),
-				browser: await import('defuddle/browser'),
-				node: await import('defuddle/node')
+				root: await import('html2what-engine'),
+				browser: await import('html2what-engine/browser'),
+				node: await import('html2what-engine/node')
 			};
 			for (const [name, mod] of Object.entries(entries)) {
 				if (typeof mod.read !== 'function' || typeof mod.exportDocument !== 'function') {
@@ -79,9 +79,9 @@ describe('RFC-6101 Story B package exports', () => {
 	test('public entries export no legacy identifiers', () => {
 		const result = runNode(`
 			const entries = {
-				root: await import('defuddle'),
-				browser: await import('defuddle/browser'),
-				node: await import('defuddle/node')
+				root: await import('html2what-engine'),
+				browser: await import('html2what-engine/browser'),
+				node: await import('html2what-engine/node')
 			};
 			for (const [name, mod] of Object.entries(entries)) {
 				// CJS interop attaches a synthetic default (the namespace itself);
@@ -97,7 +97,7 @@ describe('RFC-6101 Story B package exports', () => {
 
 	test('rejects the removed compat, full, and hardfork entries at runtime', () => {
 		const result = runNode(`
-			for (const specifier of ['defuddle/compat', 'defuddle/full', 'defuddle/hardfork']) {
+			for (const specifier of ['html2what-engine/compat', 'html2what-engine/full', 'html2what-engine/hardfork']) {
 				try { await import(specifier); process.exit(3); } catch (error) {
 					if (!String(error).includes('ERR_PACKAGE_PATH_NOT_EXPORTED')) process.exit(4);
 				}
@@ -108,7 +108,7 @@ describe('RFC-6101 Story B package exports', () => {
 
 	test('resolves the declared CommonJS conditions for every public entry', () => {
 		const result = spawnSync(process.execPath, ['-e', `
-			for (const name of ['defuddle', 'defuddle/browser', 'defuddle/node']) {
+			for (const name of ['html2what-engine', 'html2what-engine/browser', 'html2what-engine/node']) {
 				const mod = require(name);
 				if (typeof mod.read !== 'function' || typeof mod.exportDocument !== 'function') throw new Error(name + ' CJS hard-fork exports missing');
 			}
@@ -118,7 +118,7 @@ describe('RFC-6101 Story B package exports', () => {
 
 	test('rejects undocumented internal paths at runtime', () => {
 		const result = runNode(`
-			for (const specifier of ['defuddle/src/defuddle', 'defuddle/src/public', 'defuddle/src/hard-fork', 'defuddle/src/api', 'defuddle/src/index', 'defuddle/dist/defuddle.js']) {
+			for (const specifier of ['html2what-engine/src/defuddle', 'html2what-engine/src/public', 'html2what-engine/src/hard-fork', 'html2what-engine/src/api', 'html2what-engine/src/index', 'html2what-engine/dist/defuddle.js']) {
 				try { await import(specifier); process.exit(3); } catch (error) {
 					if (!String(error).includes('ERR_PACKAGE_PATH_NOT_EXPORTED')) process.exit(4);
 				}

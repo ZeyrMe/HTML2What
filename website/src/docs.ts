@@ -5,8 +5,8 @@ export function getDocsPage(): string {
 	return getDocsLayout({
 		id: 'docs',
 		title: 'Documentation',
-		description: 'Documentation for Defuddle, a library that extracts the main content from web pages and returns clean Markdown or HTML.',
-		intro: 'Defuddle extracts the main content from web page and returns clean Markdown or HTML.',
+		description: 'HTML2What Engine API, local package installation and inherited HTTP integration.',
+		intro: 'HTML2What converts web documents into a validated Profile and exports Markdown, HTML or plain text.',
 		...docs,
 	});
 }

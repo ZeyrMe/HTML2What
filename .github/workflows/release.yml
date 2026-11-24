@@ -1,4 +1,4 @@
-name: Release Defuddle
+name: Release HTML2What
 
 # RFC-5304 Story B: releases run through the shared reproducible pipeline
 # (scripts/release/pipeline.mjs) — first as a dry-run plan gate, then in
