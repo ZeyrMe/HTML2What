@@ -11,6 +11,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  audit:
+    name: dependency security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Include build/dev tooling, and use a registry with an advisory endpoint.
+      - run: npm audit --audit-level=moderate --registry=https://registry.npmjs.org
+      - run: npm audit --prefix website --audit-level=moderate --registry=https://registry.npmjs.org
+
   golden:
     name: committed golden changes
     runs-on: ubuntu-latest
