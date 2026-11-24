@@ -125,9 +125,8 @@ export default {
 			}
 
 			return await handleRequest(request, url, path, env, ctx, useCache);
-		} catch (err) {
-			const message = err instanceof Error ? err.message : 'An unexpected error occurred';
-			return errorResponse(message, 500);
+		} catch {
+			return errorResponse('An unexpected error occurred.', 500);
 		}
 	},
 } satisfies ExportedHandler<Env>;
@@ -142,11 +141,13 @@ function getClientIp(request: Request): string {
 	return request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
 }
 
-function htmlResponse(body: string): Response {
+function htmlResponse(body: string, privateResponse = false): Response {
 	return new Response(body, {
 		headers: {
 			'Content-Type': 'text/html; charset=utf-8',
-			'Cache-Control': 'public, max-age=3600',
+			'Cache-Control': privateResponse ? 'no-store' : 'public, max-age=3600',
+			'Referrer-Policy': 'no-referrer',
+			'X-Content-Type-Options': 'nosniff',
 		},
 	});
 }
@@ -157,18 +158,14 @@ function jsonResponse(data: unknown, status = 200): Response {
 		headers: {
 			'Content-Type': 'application/json; charset=utf-8',
 			'Access-Control-Allow-Origin': '*',
+			'Cache-Control': 'no-store',
+			'X-Content-Type-Options': 'nosniff',
 		},
 	});
 }
 
 function errorResponse(message: string, status: number): Response {
-	return new Response(JSON.stringify({ error: message }), {
-		status,
-		headers: {
-			'Content-Type': 'application/json; charset=utf-8',
-			'Access-Control-Allow-Origin': '*',
-		},
-	});
+	return jsonResponse({ error: message }, status);
 }
 
 // --- Rate limiting ---
@@ -421,9 +418,8 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 			}
 			const result = await parseHtml(html, getString(body, 'url') || '');
 			return jsonResponse(result);
-		} catch (err) {
-			const message = err instanceof Error ? err.message : 'An unexpected error occurred';
-			return errorResponse(message, 500);
+		} catch {
+			return errorResponse('Could not parse the document.', 500);
 		}
 	}
 
@@ -436,7 +432,7 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 	if (path === '/terms') return htmlResponse(getTermsPage());
 	if (path === '/privacy') return htmlResponse(getPrivacyPage());
 	if (path === '/pricing') return htmlResponse(getPricingPage());
-	if (path === '/success') return htmlResponse(getSuccessPage(url.searchParams.get('session') || ''));
+	if (path === '/success') return htmlResponse(getSuccessPage(url.searchParams.get('session') || ''), true);
 
 	// --- API key routes ---
 
@@ -576,10 +572,10 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 
 	// Parse target URL from path
 	let targetUrl = urlPath.replace(/^\/+/, '');
-	targetUrl = decodeURIComponent(targetUrl);
-
-	if (url.search) {
-		targetUrl += url.search;
+	try {
+		targetUrl = decodeURIComponent(targetUrl);
+	} catch {
+		return errorResponse('Invalid URL. Please provide a valid web address.', 400);
 	}
 
 	if (!targetUrl.match(/^https?:\/\//)) {
@@ -593,6 +589,14 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 	} catch {
 		return errorResponse('Invalid URL. Please provide a valid web address.', 400);
 	}
+	if (!['http:', 'https:'].includes(parsedTarget.protocol) || parsedTarget.username || parsedTarget.password) {
+		return errorResponse('Cannot convert this URL.', 400);
+	}
+	// The service credential belongs only to this request, never the source or cache key.
+	for (const [name, value] of url.searchParams) {
+		if (name !== 'key') parsedTarget.searchParams.append(name, value);
+	}
+	targetUrl = parsedTarget.href;
 
 	// Block self-referential requests
 	if (BLOCKED_HOSTS.some(host => parsedTarget.hostname.includes(host))) {
@@ -687,6 +691,11 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 			headers: {
 				'Content-Type': contentType,
 				'Access-Control-Allow-Origin': '*',
+				'X-Content-Type-Options': 'nosniff',
+				'Referrer-Policy': 'no-referrer',
+				...(htmlMode && {
+					'Content-Security-Policy': "sandbox; default-src 'none'; img-src https: http:; base-uri 'none'; form-action 'none'",
+				}),
 				...(cacheKey && shouldCache && {
 					'Cache-Control': `s-maxage=${CACHE_TTL}`,
 				}),
@@ -703,9 +712,8 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 		}
 
 		return response;
-	} catch (err) {
-		const message = err instanceof Error ? err.message : 'An unexpected error occurred';
-		return errorResponse(message, 502);
+	} catch {
+		return errorResponse('Could not convert the document.', 502);
 	}
 }
 
