@@ -1,3 +1,4 @@
+import { cancelResponse, readResponseJson, readResponseText } from '../utils/response';
 import type {
 	SourceExtractorOptions,
 	SourceExtractorOutput,
@@ -697,21 +698,22 @@ export class YoutubeExtractor {
 		try {
 			// Validate URL to prevent SSRF in server-side contexts
 			const captionUrl = new URL(track.baseUrl);
-			if (!captionUrl.hostname.endsWith('.youtube.com')) return undefined;
+			if (captionUrl.protocol !== 'https:' || captionUrl.username || captionUrl.password || !captionUrl.hostname.endsWith('.youtube.com')) return undefined;
 
 			const captionHeaders: Record<string, string> = { 'User-Agent': 'Mozilla/5.0' };
 			if (this.options.language) {
 				captionHeaders['Accept-Language'] = this.options.language;
 			}
 			const response = await this.fetch(track.baseUrl, {
+				redirect: 'error',
 				headers: captionHeaders,
 				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 			});
-			if (!response.ok) return undefined;
+			if (!response.ok) { await cancelResponse(response); return undefined; }
 
 			let xml: string;
 			try {
-				xml = await response.text();
+				xml = await readResponseText(response);
 			} catch {
 				return undefined;
 			}
@@ -856,8 +858,9 @@ export class YoutubeExtractor {
 					videoId,
 				})
 			});
+			if (!resp.ok) await cancelResponse(resp);
 			if (resp.ok) {
-				const data: unknown = await resp.json();
+				const data: unknown = await readResponseJson(resp);
 				if (this.getCaptionTracks(data).length > 0) {
 					return data;
 				}
@@ -885,8 +888,9 @@ export class YoutubeExtractor {
 					videoId,
 				})
 			});
+			if (!resp.ok) await cancelResponse(resp);
 			if (resp.ok) {
-				const data: unknown = await resp.json();
+				const data: unknown = await readResponseJson(resp);
 				if (this.getCaptionTracks(data).length > 0) {
 					return data;
 				}
@@ -912,8 +916,9 @@ export class YoutubeExtractor {
 					videoId,
 				})
 			});
+			if (!resp.ok) await cancelResponse(resp);
 			if (resp.ok) {
-				const data: unknown = await resp.json();
+				const data: unknown = await readResponseJson(resp);
 				if (this.getCaptionTracks(data).length > 0) {
 					return data;
 				}
@@ -950,8 +955,8 @@ export class YoutubeExtractor {
 					videoId,
 				})
 			});
-			if (!resp.ok) return [];
-			const data: unknown = await resp.json();
+			if (!resp.ok) { await cancelResponse(resp); return []; }
+			const data: unknown = await readResponseJson(resp);
 
 			// Try chapterRenderer from the player bar (explicit chapters)
 			const chapters = this.extractChaptersFromPlayerBar(data);

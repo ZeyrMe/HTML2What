@@ -1,3 +1,4 @@
+import { cancelResponse, readResponseJson } from '../utils/response';
 import type {
 	SourceExtractorOptions,
 	SourceExtractorOutput,
@@ -327,8 +328,8 @@ export class BilibiliExtractor {
 				credentials: 'include' as RequestCredentials,
 				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 			});
-			if (!response.ok) return undefined;
-			const json: unknown = await response.json();
+			if (!response.ok) { await cancelResponse(response); return undefined; }
+			const json: unknown = await readResponseJson(response);
 			if (getNumber(json, 'code') !== 0) return undefined;
 			return parseViewApiData(getPath(json, ['data']));
 		} catch {
@@ -371,9 +372,10 @@ export class BilibiliExtractor {
 			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 		});
 		if (!response.ok) {
+			await cancelResponse(response);
 			return { tracks: [], code: response.status, message: `http_${response.status}` };
 		}
-		const json: unknown = await response.json();
+		const json: unknown = await readResponseJson(response);
 		const code = getNumber(json, 'code');
 		const message = getString(json, 'message');
 		if (code !== 0) {
@@ -421,6 +423,7 @@ export class BilibiliExtractor {
 			}
 
 			const subtitleResponse = await this.fetch(subtitleUrl.toString(), {
+				redirect: 'error',
 				headers: {
 					'Accept': 'application/json',
 					'User-Agent': 'Mozilla/5.0 (compatible; Defuddle/1.0)',
@@ -428,9 +431,10 @@ export class BilibiliExtractor {
 				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 			});
 			if (!subtitleResponse.ok) {
+				await cancelResponse(subtitleResponse);
 				return undefined;
 			}
-			const subtitleJson: unknown = await subtitleResponse.json();
+			const subtitleJson: unknown = await readResponseJson(subtitleResponse);
 			const transcript = this.parseSubtitleJson(subtitleJson);
 			if (!transcript) {
 				return undefined;
@@ -448,7 +452,7 @@ export class BilibiliExtractor {
 			// bilibili often returns protocol-relative URLs: //i0.hdslb.com/...
 			const normalized = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
 			const parsed = new URL(normalized);
-			if (parsed.protocol !== 'https:') return null;
+			if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
 			return parsed;
 		} catch {
 			return null;

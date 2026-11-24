@@ -1,3 +1,4 @@
+import { cancelResponse, readResponseJson } from '../utils/response';
 import type {
 	SourceExtractorOptions,
 	SourceExtractorOutput,
@@ -62,7 +63,12 @@ export class C2WikiExtractor {
 		const title = this.getPageTitle();
 		if (!title) return { contentHtml: '' };
 
-		const json: unknown = await this.fetch(C2_API + title).then(res => res.json());
+		const response = await this.fetch(C2_API + title, { signal: AbortSignal.timeout(10_000) });
+		if (!response.ok) {
+			await cancelResponse(response);
+			throw new Error(`C2 Wiki request failed: ${response.status}`);
+		}
+		const json = await readResponseJson(response);
 		const text = getString(json, 'text');
 		if (!text) return { contentHtml: '' };
 		const date = getString(json, 'date');

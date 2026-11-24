@@ -395,9 +395,7 @@ describe('YouTube transcript parsing', () => {
 			</html>
 		`);
 
-		const fetchMock = vi.fn().mockResolvedValue({
-			ok: true,
-			json: async () => ({
+		const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
 				captions: {
 					playerCaptionsTracklistRenderer: {
 						captionTracks: [
@@ -409,8 +407,7 @@ describe('YouTube transcript parsing', () => {
 						],
 					},
 				},
-			}),
-		});
+		})));
 		vi.stubGlobal('fetch', fetchMock);
 		try {
 			const playerData = await extractor.fetchPlayerData('test123');

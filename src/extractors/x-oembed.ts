@@ -1,3 +1,4 @@
+import { cancelResponse, readResponseJson } from '../utils/response';
 import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, serializeHTML, escapeHtml } from '../utils/dom';
 import { buildContentHtml } from '../utils/comments';
@@ -323,13 +324,14 @@ export class XOembedExtractor {
 
 	private async extractOembed(): Promise<SourceExtractorOutput> {
 		const oembedUrl = `https://publish.twitter.com/oembed?url=${encodeURIComponent(this.url)}&omit_script=true`;
-		const response = await this.fetch(oembedUrl);
+		const response = await this.fetch(oembedUrl, { signal: AbortSignal.timeout(10_000) });
 
 		if (!response.ok) {
+			await cancelResponse(response);
 			throw new Error(`oEmbed request failed: ${response.status}`);
 		}
 
-		const data: unknown = await response.json();
+		const data: unknown = await readResponseJson(response);
 		if (!isOembedResponse(data)) throw new Error('Invalid oEmbed response');
 
 		// Parse the oEmbed HTML to extract tweet text
@@ -389,16 +391,18 @@ export class XOembedExtractor {
 	private async fetchFxTwitter(username: string, id: string): Promise<FxTwitterResponse> {
 		const apiUrl = `https://api.fxtwitter.com/${username}/status/${id}`;
 		const response = await this.fetch(apiUrl, {
+			signal: AbortSignal.timeout(10_000),
 			headers: {
 				'User-Agent': 'Mozilla/5.0 (compatible; Defuddle/1.0; +https://defuddle.md)',
 			},
 		});
 
 		if (!response.ok) {
+			await cancelResponse(response);
 			throw new Error(`FxTwitter API request failed: ${response.status}`);
 		}
 
-		const data: unknown = await response.json();
+		const data: unknown = await readResponseJson(response);
 		if (!isFxTwitterResponse(data)) throw new Error('Invalid FxTwitter response');
 		return data;
 	}

@@ -267,7 +267,7 @@ describe('RFC-6201 network-capable concrete extractor source contract (batch: yo
 		);
 		const output = await instance.extractAsync();
 
-		expect(fetch).toHaveBeenCalledWith('https://c2.com/wiki/remodel/pages/TestPage');
+		expect(fetch).toHaveBeenCalledWith('https://c2.com/wiki/remodel/pages/TestPage', expect.objectContaining({ signal: expect.any(AbortSignal) }));
 		expect(output.contentHtml).toContain('WikiPage text here.');
 		expect(output.contentHtml).toContain('Last edit 2024-01-01');
 		expect(output.variables).toMatchObject({ title: 'Test Page', site: 'C2 Wiki', published: '2024-01-01' });
@@ -275,11 +275,7 @@ describe('RFC-6201 network-capable concrete extractor source contract (batch: yo
 });
 
 function jsonResponse(payload: unknown): Response {
-	const response: unknown = {
-		ok: true,
-		json: async () => payload,
-	};
-	return response as Response;
+	return new Response(JSON.stringify(payload), { headers: { 'content-type': 'application/json' } });
 }
 
 /** Bridge a mock function to the fetch port with a single assertion. */

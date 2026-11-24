@@ -1,3 +1,4 @@
+import { cancelResponse, readResponseText } from '../utils/response';
 import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 import { parseHTML, serializeHTML } from '../utils/dom';
 import { buildCommentTree, buildContentHtml, type CommentData } from '../utils/comments';
@@ -229,13 +230,13 @@ export class RedditExtractor {
 		// it — on the anonymous path that is every request to old.reddit.com.
 		const finalUrl = response.url || url;
 		const wanted = response.ok && !isLoginWall(finalUrl);
-		if (!wanted) response.body?.cancel().catch(() => {});
+		if (!wanted) await cancelResponse(response);
 
 		return {
 			ok: response.ok,
 			status: response.status,
 			url: finalUrl,
-			text: wanted ? await response.text() : '',
+			text: wanted ? await readResponseText(response) : '',
 		};
 	}
 
