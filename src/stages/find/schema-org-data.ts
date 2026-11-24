@@ -32,8 +32,6 @@ export interface ExtractSchemaOrgDataInput {
 	 * bound to the working document).
 	 */
 	readonly decodeHtmlEntities: (text: string) => string;
-	/** When true, a parse failure additionally logs the offending JSON. */
-	readonly debug?: boolean;
 }
 
 /**
@@ -77,7 +75,6 @@ function collectSchemaOrgScripts(doc: Document, out: Element[]): void {
 
 export function extractSchemaOrgData(input: ExtractSchemaOrgDataInput): unknown[] {
 	const doc = input.doc;
-	const debug = input.debug ?? false;
 	const decodeHtmlEntities = input.decodeHtmlEntities;
 	const schemaScripts: Element[] = [];
 	collectSchemaOrgScripts(doc, schemaScripts);
@@ -101,10 +98,7 @@ export function extractSchemaOrgData(input: ExtractSchemaOrgDataInput): unknown[
 				rawSchemaItems.push(jsonData);
 			}
 		} catch (error) {
-			console.error('html2md: Error parsing schema.org data:', error);
-			if (debug) {
-				console.error('html2md: Problematic JSON content:', jsonContent);
-			}
+			console.error('html2md: Error parsing schema.org data:');
 		}
 	}
 

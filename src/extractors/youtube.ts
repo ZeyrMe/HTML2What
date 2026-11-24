@@ -428,7 +428,7 @@ export class YoutubeExtractor {
 
 			return this.buildTranscriptFromContainer(container, this.getInlineChapters());
 		} catch (error) {
-			console.error('YoutubeExtractor: failed to extract transcript from existing DOM', error);
+			console.error('YoutubeExtractor: failed to extract transcript from existing DOM');
 			return undefined;
 		}
 	}
@@ -635,7 +635,7 @@ export class YoutubeExtractor {
 							this.inlineJsonCache.set(globalName, parsed);
 							return parsed;
 						} catch (error) {
-							console.error('YoutubeExtractor: failed to parse inline JSON', error);
+							console.error('YoutubeExtractor: failed to parse inline JSON');
 							break;
 						}
 					}
@@ -678,7 +678,7 @@ export class YoutubeExtractor {
 
 			return inlineXmlPromise ? await inlineXmlPromise : undefined;
 		} catch (error) {
-			console.error('YoutubeExtractor: failed to fetch transcript', error);
+			console.error('YoutubeExtractor: failed to fetch transcript');
 			return undefined;
 		}
 	}
@@ -796,7 +796,7 @@ export class YoutubeExtractor {
 
 			return this.buildTranscriptFromContainer(container, chapters);
 		} catch (error) {
-			console.error('YoutubeExtractor: failed to extract transcript from opened DOM', error);
+			console.error('YoutubeExtractor: failed to extract transcript from opened DOM');
 			return undefined;
 		}
 	}
@@ -834,7 +834,7 @@ export class YoutubeExtractor {
 
 			return this.buildTranscriptFromContainer(container, []);
 		} catch (error) {
-			console.error('YoutubeExtractor: failed to open mobile transcript panel', error);
+			console.error('YoutubeExtractor: failed to open mobile transcript panel');
 			return undefined;
 		}
 	}

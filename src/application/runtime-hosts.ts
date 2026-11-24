@@ -57,8 +57,7 @@ export function getRuntimeSchemaOrgData(runtime: ExtractionRuntime): unknown {
 	if (!runtime.schemaOrgExtracted) {
 		runtime.schemaOrgData = extractSchemaOrgData({
 			doc: runtime.doc,
-			decodeHtmlEntities: (text: string): string => decodeHTMLEntities(runtime.doc, text),
-			debug: runtime.debug
+			decodeHtmlEntities: (text: string): string => decodeHTMLEntities(runtime.doc, text)
 		});
 		runtime.schemaOrgExtracted = true;
 	}

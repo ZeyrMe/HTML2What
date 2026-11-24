@@ -139,8 +139,8 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		}
 	});
 
-	test('logs the error with the historical prefix before any fallback work', () => {
-		const error = new Error('boom');
+	test('logs a fixed failure message without exposing the raw error before fallback work', () => {
+		const error = new Error('https://private.example/?token=secret-value');
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const serialize = vi.fn((_doc: Document, _url: string | undefined) => '<p>fallback words</p>');
 		const host = makeHost();
@@ -148,7 +148,8 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		recoverCanonicalAttemptError(host, error, serialize);
 
 		expect(consoleError).toHaveBeenCalledTimes(1);
-		expect(consoleError).toHaveBeenCalledWith('Error processing document:', error);
+		expect(JSON.stringify(consoleError.mock.calls)).not.toContain('secret-value');
+		expect(consoleError).toHaveBeenCalledWith('Error processing document:');
 		// Serialization only happens after the log call.
 		const logOrder = consoleError.mock.invocationCallOrder[0] ?? 0;
 		expect(serialize.mock.invocationCallOrder[0] ?? 0).toBeGreaterThan(logOrder);
@@ -225,7 +226,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		);
 		const result = runCanonicalAttemptOnRuntime(runtime);
 
-		expect(consoleError).toHaveBeenCalledWith('Error processing document:', expect.objectContaining({ message: 'boom' }));
+		expect(consoleError).toHaveBeenCalledWith('Error processing document:');
 		expect(result.contentHtml).toContain('fallback body');
 		expect(result.observability.wordCount).toBeGreaterThan(0);
 	});

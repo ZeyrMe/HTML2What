@@ -145,7 +145,7 @@ export class GrokExtractor extends ConversationExtractor {
 				} catch (e) {
 					// Keep domainText as the original URL if parsing fails
 					domainText = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`;
-					console.warn(`GrokExtractor: Could not parse URL for footnote: ${url}`);
+					console.warn('GrokExtractor: Could not parse footnote URL');
 				}
 
 				this.footnotes.push({

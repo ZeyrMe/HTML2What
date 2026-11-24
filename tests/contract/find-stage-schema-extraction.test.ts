@@ -89,25 +89,17 @@ describe('RFC-6201 find-stage schema.org data extraction', () => {
 		const firstCall = errorSpy.mock.calls[0];
 		expect(firstCall?.[0]).toBe('html2md: Error parsing schema.org data:');
 		// Debug off: the offending JSON content is not logged.
-		expect(firstCall?.[1]).toBeInstanceOf(Error);
+		expect(firstCall).toHaveLength(1);
 	});
 
-	test('debug=true additionally logs the problematic JSON content', () => {
+	test('keeps untrusted JSON and parser errors out of logs', () => {
 		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const doc = parseDocument(`<!doctype html><html><head>
-			<script type="application/ld+json">{ broken</script>
+			<script type="application/ld+json">{ "private-token": "secret-value" broken</script>
 		</head><body></body></html>`, SCHEMA_URL);
-		const data = extractSchemaOrgData({
-			doc,
-			decodeHtmlEntities: identityDecode,
-			debug: true
-		});
-		expect(data).toEqual([]);
-		expect(errorSpy).toHaveBeenCalledTimes(2);
-		expect(errorSpy.mock.calls[1]).toEqual([
-			'html2md: Problematic JSON content:',
-			'{ broken'
-		]);	});
+		expect(extractSchemaOrgData({ doc, decodeHtmlEntities: identityDecode })).toEqual([]);
+		expect(errorSpy.mock.calls).toEqual([['html2md: Error parsing schema.org data:']]);
+	});
 
 	test('returns an empty array when there are no ld+json scripts', () => {
 		const doc = parseDocument('<!doctype html><html><body><p>plain</p></body></html>', SCHEMA_URL);

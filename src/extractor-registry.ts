@@ -320,7 +320,7 @@ export class ExtractorRegistry {
 			return null;
 
 		} catch (error) {
-			console.error('Error finding extractor:', error);
+			console.error('Error finding extractor:');
 			return null;
 		}
 	}

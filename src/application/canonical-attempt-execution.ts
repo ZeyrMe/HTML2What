@@ -144,8 +144,7 @@ export function executeCanonicalAttempt(
 			extractSchemaOrgData({
 				doc: host.getWorkingDocument(),
 				decodeHtmlEntities: (text) =>
-					decodeHTMLEntities(host.getWorkingDocument(), text),
-				debug: host.isDebug()
+					decodeHTMLEntities(host.getWorkingDocument(), text)
 			}),
 		getCachedMetaTags: () => host.getCachedMetaTags(),
 		cacheMetaTags: (tags) => host.cacheMetaTags(tags),

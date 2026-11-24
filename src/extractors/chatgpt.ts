@@ -93,7 +93,7 @@ export class ChatGPTExtractor extends ConversationExtractor {
 						}
 					}
 				} catch (e) {
-					console.error(`Failed to parse URL: ${url}`, e);
+					console.error('Failed to parse citation URL');
 					domain = url;
 				}
 

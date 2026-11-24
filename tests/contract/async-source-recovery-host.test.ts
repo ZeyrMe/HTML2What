@@ -238,8 +238,7 @@ describe('RFC-6201 Story B — async source recovery application helper', () => 
 
 		expect(result).toBeNull();
 		expect(errorSpy).toHaveBeenCalledWith(
-			'Error in canonical async extraction:',
-			expect.any(Error)
+			'Error in canonical async extraction:'
 		);
 	});
 
