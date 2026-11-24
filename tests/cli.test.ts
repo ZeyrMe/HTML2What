@@ -3,7 +3,7 @@ import { readFileSync, rmSync, writeFileSync, mkdtempSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { Readable } from 'stream';
-import { parseSource, createProgram } from '../src/cli';
+import { parseSource, createProgram, readStdin } from '../src/cli';
 import { read } from '../src/api/node';
 import { exportDocument } from '../src/api/export';
 import * as fetchSource from '../src/fetch';
@@ -16,6 +16,22 @@ function createMockStdin(html: string, isTTY = false): NodeJS.ReadStream {
 	(stdin as NodeJS.ReadStream & { isTTY?: boolean }).isTTY = isTTY;
 	return stdin;
 }
+
+test.each(['end', 'error', 'close'])('readStdin removes its listeners after %s', async event => {
+	const input = new Readable({ read() {} }) as NodeJS.ReadStream;
+	const unrelated = () => {};
+	input.on('data', unrelated);
+	const result = readStdin(input);
+	input.emit('data', 'body');
+	if (event === 'error') input.emit(event, new Error('broken input'));
+	else input.emit(event);
+	if (event === 'end') await expect(result).resolves.toBe('body');
+	else await expect(result).rejects.toThrow(event === 'error' ? 'broken input' : 'closed');
+	expect(input.listeners('data')).toEqual([unrelated]);
+	for (const name of ['end', 'error', 'close']) expect(input.listenerCount(name)).toBe(0);
+	input.off('data', unrelated);
+	input.destroy();
+});
 
 /** Expected export computed through the same public read/exportDocument path. */
 async function getExpected(fixture: string, format: 'html' | 'commonmark'): Promise<string> {

@@ -50,12 +50,21 @@ const version = require('../package.json').version;
 export async function readStdin(input: NodeJS.ReadStream = process.stdin): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const chunks: string[] = [];
+		const cleanup = () => {
+			input.off('data', onData);
+			input.off('end', onEnd);
+			input.off('error', onError);
+			input.off('close', onClose);
+		};
+		const onData = (chunk: string) => { chunks.push(chunk); };
+		const onEnd = () => { cleanup(); resolve(chunks.join('')); };
+		const onError = (error: Error) => { cleanup(); reject(error); };
+		const onClose = () => { cleanup(); reject(new Error('Input closed before reaching end of stream')); };
 		input.setEncoding('utf8');
-		input.on('data', (chunk: string) => {
-			chunks.push(chunk);
-		});
-		input.on('end', () => resolve(chunks.join('')));
-		input.on('error', reject);
+		input.on('data', onData);
+		input.once('end', onEnd);
+		input.once('error', onError);
+		input.once('close', onClose);
 	});
 }
 
