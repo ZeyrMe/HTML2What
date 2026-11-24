@@ -11,6 +11,7 @@ import { getPageMarkdown, markdownPaths } from './page-markdown';
 import { convertToHtml, convertToMarkdown, formatResponse, parseHtml } from './convert';
 import type { ConversionResult } from './convert';
 import { getBoolean, getNumber, getPath, getRecord, getString } from '../../src/utils/unknown';
+import { readResponseBytes } from '../../src/utils/response';
 
 const PRIMARY_HOST = 'defuddle.md';
 const BLOCKED_HOSTS = [PRIMARY_HOST, 'defuddle.dev', 'localhost'];
@@ -97,6 +98,16 @@ function hasCacheableResult(result: ConversionResult): boolean {
 export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 		try {
+			// Bound actual streamed bytes before JSON, form or webhook parsing allocates more data.
+			if (request.body) {
+				try {
+					const body = await readResponseBytes(new Response(request.body, { headers: request.headers }));
+					request = new Request(request, { body });
+				} catch (error) {
+					const tooLarge = error instanceof Error && error.message === 'Response too large (max 5MB)';
+					return errorResponse(tooLarge ? 'Request body too large (max 5MB).' : 'Could not read request body.', tooLarge ? 413 : 400);
+				}
+			}
 			const url = new URL(request.url);
 			const path = url.pathname;
 			const useCache = !isLocal(url);
@@ -405,7 +416,7 @@ async function handleRequest(request: Request, url: URL, path: string, env: Env,
 				prefillHtml = formData.get('html')?.toString() || '';
 			} catch {}
 		}
-		return htmlResponse(getPlaygroundPage(prefillHtml));
+		return htmlResponse(getPlaygroundPage(prefillHtml), request.method === 'POST');
 	}
 
 	// API: parse HTML to markdown

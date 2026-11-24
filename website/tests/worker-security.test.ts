@@ -9,7 +9,7 @@ vi.mock('../src/convert', () => ({
 }));
 
 import worker from '../src/index';
-import { convertToHtml, convertToMarkdown } from '../src/convert';
+import { convertToHtml, convertToMarkdown, parseHtml } from '../src/convert';
 
 const apiKey = `df_${'a'.repeat(48)}`;
 const env = {
@@ -21,7 +21,7 @@ const env = {
 const ctx = { waitUntil: vi.fn() } as Parameters<typeof worker.fetch>[2];
 
 describe('worker credential and document isolation', () => {
-	const match = vi.fn(async () => undefined);
+	const match = vi.fn(async (_request: Request) => undefined);
 	const put = vi.fn(async () => undefined);
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -66,6 +66,39 @@ describe('worker credential and document isolation', () => {
 		const response = await worker.fetch(new Request('https://localhost/example.com'), env, ctx);
 		expect(response.status).toBe(502);
 		expect(await response.text()).not.toContain(apiKey);
+	});
+
+	it('rejects oversized requests before parsing or conversion', async () => {
+		const response = await worker.fetch(new Request('https://localhost/api/parse', {
+			method: 'POST', body: 'small', headers: { 'Content-Length': String(6 * 1024 * 1024) },
+		}), env, ctx);
+		expect(response.status).toBe(413);
+		expect(parseHtml).not.toHaveBeenCalled();
+	});
+
+	it('counts streamed bytes even when Content-Length is absent', async () => {
+		const response = await worker.fetch(new Request('https://localhost/api/parse', {
+			method: 'POST', body: 'x'.repeat(5 * 1024 * 1024 + 1),
+		}), env, ctx);
+		expect(response.status).toBe(413);
+		expect(parseHtml).not.toHaveBeenCalled();
+	});
+
+	it('preserves valid JSON bodies for parsing', async () => {
+		vi.mocked(parseHtml).mockResolvedValueOnce({ status: 'failure', error: { code: 'READ_FAILED', message: 'empty', issues: [] }, issues: [] });
+		const response = await worker.fetch(new Request('https://localhost/api/parse', {
+			method: 'POST', body: JSON.stringify({ html: '<p>Article</p>', url: 'https://example.com/' }),
+		}), env, ctx);
+		expect(response.status).toBe(200);
+		expect(parseHtml).toHaveBeenCalledWith('<p>Article</p>', 'https://example.com/');
+	});
+
+	it('does not cache submitted playground documents', async () => {
+		const response = await worker.fetch(new Request('https://localhost/playground', {
+			method: 'POST', body: new URLSearchParams({ html: '<p>Private document</p>' }),
+		}), env, ctx);
+		expect(response.status).toBe(200);
+		expect(response.headers.get('cache-control')).toBe('no-store');
 	});
 
 	it.each(['https://user:password@example.com', '%invalid'])(
