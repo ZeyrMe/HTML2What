@@ -32,8 +32,7 @@ const EXPORT_CHECKS = PUBLIC_ENTRYPOINTS.map((entry) => ({
 }));
 
 function fail(message) {
-	process.stderr.write(`clean-install-smoke FAILED: ${message}\n`);
-	process.exit(1);
+	throw new Error(`clean-install-smoke FAILED: ${message}`);
 }
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'html2what-engine-smoke-'));
@@ -150,6 +149,9 @@ try {
 		fail(`export entries not importable from clean consumer install: ${failed.join(', ')}`);
 	}
 	process.stderr.write(`clean-install-smoke passed (${tarName}: ${entries.length} export entries + bin + exports map verified)\n`);
+} catch (error) {
+	process.stderr.write(`${error instanceof Error ? error.message : 'clean-install-smoke failed'}\n`);
+	process.exitCode = 1;
 } finally {
 	fs.rmSync(scratch, { recursive: true, force: true });
 }
