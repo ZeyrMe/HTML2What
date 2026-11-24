@@ -106,7 +106,13 @@ export function exportDocument(
 				{ code: 'missing-schema-version', path: '/profile/schemaVersion', message: 'an explicit schemaVersion is required at the export boundary' },
 			]);
 		}
-		if (!isProfileSchemaVersion(record['schemaVersion'])) {
+		const schemaVersion = Object.getOwnPropertyDescriptor(record, 'schemaVersion');
+		if (!schemaVersion || !('value' in schemaVersion)) {
+			return failure('PROFILE_INVALID', 'profile schemaVersion must be a data property', [
+				{ code: 'invalid-field-type', path: '/profile/schemaVersion', message: 'schemaVersion must be a data property' },
+			]);
+		}
+		if (!isProfileSchemaVersion(schemaVersion.value)) {
 			return failure('LEGACY_INPUT_REJECTED', 'the supplied profile uses an old or unknown schema version', [
 				{ code: 'schema-version-not-in-closed-set', path: '/profile/schemaVersion', message: 'the hard-fork contract accepts exactly the frozen Profile schema version set; no coercion is attempted' },
 			]);

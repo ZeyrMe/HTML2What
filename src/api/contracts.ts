@@ -50,13 +50,14 @@ export function isProfileSchemaVersion(
 	value: unknown,
 ): value is ProfileSchemaVersion {
 	if (typeof value !== 'object' || value === null) return false;
-	const candidate = value as { major?: unknown; minor?: unknown };
+	const major: unknown = Object.getOwnPropertyDescriptor(value, 'major')?.value;
+	const minor: unknown = Object.getOwnPropertyDescriptor(value, 'minor')?.value;
 	return (
-		typeof candidate.major === 'number' &&
-		typeof candidate.minor === 'number' &&
+		typeof major === 'number' &&
+		typeof minor === 'number' &&
 		PROFILE_SCHEMA_VERSIONS.some(
 			(version) =>
-				version.major === candidate.major && version.minor === candidate.minor,
+				version.major === major && version.minor === minor,
 		)
 	);
 }

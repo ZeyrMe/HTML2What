@@ -4,6 +4,7 @@ import {
 	validateExporterRequest
 } from '../../src/api/export-validation';
 import { validateProfile } from '../../src/profile/validation/validated-profile';
+import { exportDocument } from '../../src/api/export';
 
 function validProfile(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
@@ -22,6 +23,51 @@ function issuePaths(result: { status: string; issues?: readonly { code: string; 
 }
 
 describe('RFC-5101 Story B exporter validation', () => {
+	test('rejects cycles hidden in symbols or non-enumerable properties before cloning', () => {
+		for (const hidden of ['symbol', 'non-enumerable']) {
+			const input = validProfile();
+			if (hidden === 'symbol') Object.defineProperty(input, Symbol('hidden'), { value: input });
+			else Object.defineProperty(input, 'hidden', { value: input });
+			expect(validateProfile(input).status).toBe('failure');
+			expect(exportDocument(input, { format: 'gfm' }).status).toBe('failure');
+		}
+	});
+
+	test('does not invoke data getters while validating a profile', () => {
+		let calls = 0;
+		const input = validProfile({ metadata: Object.defineProperty({}, 'claims', {
+			enumerable: true,
+			get() { calls++; throw new Error('secret getter'); },
+		}) });
+		expect(validateProfile(input).status).toBe('failure');
+		expect(calls).toBe(0);
+	});
+
+	test('public export rejects a schema getter without executing it', () => {
+		let calls = 0;
+		const input = validProfile();
+		Object.defineProperty(input, 'schemaVersion', { get() { calls++; throw new Error('secret'); } });
+		expect(exportDocument(input, { format: 'gfm' }).status).toBe('failure');
+		expect(calls).toBe(0);
+	});
+
+	test('snapshots array data without invoking inherited iterators', () => {
+		let calls = 0;
+		class Claims extends Array<unknown> {
+			[Symbol.iterator]() { calls++; return [{ key: 'title', value: 'injected' }][Symbol.iterator](); }
+		}
+		const result = validateProfile(validProfile({ metadata: { claims: new Claims() } }));
+		expect(result.status).toBe('success');
+		expect(calls).toBe(0);
+		if (result.status === 'success') expect(result.profile.metadata.claims).toEqual([]);
+	});
+
+	test('bounds sparse arrays before allocating a copy', () => {
+		const claims: unknown[] = [];
+		claims.length = 1_000_001;
+		expect(validateProfile(validProfile({ metadata: { claims } })).status).toBe('failure');
+	});
+
 	test('mints an opaque frozen profile only after the DOM-free validator succeeds', () => {
 		const input = validProfile();
 		const result = validateProfile(input);
