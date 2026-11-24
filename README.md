@@ -44,6 +44,39 @@ if (result.status === 'success') {
 
 The old `Defuddle` default class and `compat` / `full` package entries are not part of the public API.
 
+## Site rules
+
+Pass an ordered array of declarative rules through `read(input, { url, rules })`.
+Rules are plain data; the engine validates them and applies selectors to its
+working clone. The host owns loading, persistence and subscription updates.
+
+```ts
+const result = await read(html, {
+  url: 'https://example.com/posts/one',
+  rules: [{
+    id: 'example.article',
+    match: { hostnames: ['example.com'], pathPrefixes: ['/posts/'] },
+    content: ['main article', 'article'],
+    remove: ['.subscription-promo'],
+  }],
+});
+```
+
+Conditions within `match` are ANDed. Values within `hostnames` or `pathPrefixes`
+are ORed; `requiredSelectors` must all exist and `forbiddenSelectors` must all
+be absent. `*.example.com` matches subdomains, not the bare domain. Selectors
+use the supplied DOM implementation's CSS syntax.
+
+The first available content selector in rule order wins; removals from every
+matching rule are combined. Active host rules choose the DOM pipeline, so
+platform APIs and quality retries cannot override their selection. Missing
+content selectors fall back to normal extraction when no removal action remains.
+With `diagnostics: true`, `rule-applied` and `rule-content-missing` explain this
+choice. Removal selectors cannot delete the document/body or the chosen content
+root and its ancestors. Invalid rule data or selectors return `READ_INPUT_INVALID`
+before source ownership is taken. Complex recovery stays in built-in handlers;
+rules cannot supply executable code or custom handlers.
+
 ## CLI
 
 ```bash
@@ -51,6 +84,7 @@ npx defuddle parse page.html
 npx defuddle parse https://example.com/article
 cat page.html | npx defuddle parse --json
 npx defuddle parse page.html --markdown
+npx defuddle parse page.html --rules rules.json --markdown
 npx defuddle parse page.html --output result.html
 ```
 

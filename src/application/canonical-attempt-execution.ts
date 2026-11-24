@@ -120,6 +120,9 @@ export function executeCanonicalAttempt(
 		...host.getBaseOptions(),
 		...overrideOptions
 	};
+	if (options.domRules?.contentSelector) {
+		options = { ...options, contentSelector: options.domRules.contentSelector };
+	}
 	// RFC-2203 Story C: removal diagnostics are collected through an injected
 	// sink instead of a shared debug array. Disabled (debug off) it is fully
 	// inert; enabled it aggregates bounded, credential-free events and
@@ -183,7 +186,9 @@ export function executeCanonicalAttempt(
 		// merged attempt options), incumbent metadata, debug flag, session
 		// base options for the selector-stage rebuild, and the attempt start.
 		const url = options.url || host.getWorkingDocument().URL;
-		const routing = routeSyncSourceExtraction({
+		const routing = options.domRules !== undefined
+			? { kind: 'none' as const }
+			: routeSyncSourceExtraction({
 			getWorkingDocument: () => host.getWorkingDocument(),
 			getResolvedUrl: () => url,
 			getExplicitUrl: () => host.getBaseOptions().url,
@@ -333,6 +338,8 @@ export function executeCanonicalAttempt(
 			attemptInput.commitCoverImageUpgrade
 		);
 	} catch (error) {
+		// Never recover through an unfiltered document when host rules were requested.
+		if (options.domRules !== undefined) throw error;
 		// RFC-6201: the canonical error fallback moved into the pure
 		// application helper (src/application/canonical-error-recovery.ts).
 		// The host below is the minimal explicit surface: working document,

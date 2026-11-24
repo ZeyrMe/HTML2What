@@ -38,6 +38,9 @@ export interface RemovalSnapshotEntry {
 }
 
 export interface ExtractionOptions {
+	/** Resolved host rules use the DOM pipeline, preserving explicit selection. */
+	domRules?: import('./rules/contracts').ResolvedSiteRules;
+
 	/**
 	 * Enable debug logging
 	 * Defaults to false

@@ -94,7 +94,11 @@ export function isExportFormat(
 // ---------------------------------------------------------------------------
 
 /** Options for the hard-fork `read`. */
+export type { SiteRule } from '../rules/contracts';
+
 export interface ReadOptions {
+	/** Ordered declarative DOM rules supplied by the host. */
+	readonly rules?: readonly import('../rules/contracts').SiteRule[];
 	/** Effective page URL for resolution and extractor matching. Optional. */
 	readonly url?: string;
 	/** Include projected pipeline diagnostics in a successful read. */

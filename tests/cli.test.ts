@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { readFileSync, rmSync, writeFileSync, mkdtempSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
@@ -6,6 +6,7 @@ import { Readable } from 'stream';
 import { parseSource, createProgram } from '../src/cli';
 import { read } from '../src/api/node';
 import { exportDocument } from '../src/api/export';
+import * as fetchSource from '../src/fetch';
 
 const fixturePath = join(__dirname, 'fixtures', 'general--appendix-heading.html');
 const fixtureHtml = readFileSync(fixturePath, 'utf-8');
@@ -27,6 +28,24 @@ async function getExpected(fixture: string, format: 'html' | 'commonmark'): Prom
 }
 
 describe('CLI parseSource (canonical profile path)', () => {
+	test('bot retries export the rule-filtered Profile instead of raw markdown', async () => {
+		const tempDir = mkdtempSync(join(tmpdir(), 'site-rules-cli-'));
+		const rulesPath = join(tempDir, 'rules.json');
+		writeFileSync(rulesPath, JSON.stringify([{ id: 'retry.article', match: { hostnames: ['example.test'] }, content: ['article'], remove: ['.promo'] }]));
+		const fetch = vi.spyOn(fetchSource, 'fetchPage')
+			.mockResolvedValueOnce('<html><body></body></html>')
+			.mockResolvedValueOnce(`<html><body><article><p># Article\n\n**Keep this content** ${'Useful detail. '.repeat(100)}</p><p class="promo">Excluded promotion</p></article></body></html>`);
+		try {
+			const result = await parseSource('https://example.test/post', { rules: rulesPath, markdown: true });
+			expect(fetch).toHaveBeenCalledTimes(2);
+			expect(result.output).toContain('Keep this content');
+			expect(result.output).not.toContain('Excluded promotion');
+		} finally {
+			fetch.mockRestore();
+			rmSync(tempDir, { recursive: true, force: true });
+		}
+	});
+
 	test('reads HTML from stdin and exports html by default', async () => {
 		const expected = await getExpected(fixtureHtml, 'html');
 

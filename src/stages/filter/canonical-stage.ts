@@ -26,6 +26,7 @@
 
 import type { FilteredContent, RecoveredContent } from '../../core/pipeline/contracts';
 import { createFilteredContent } from '../../core/pipeline/contracts';
+import { removeRuleElements } from './rule-selectors';
 import { runFilterPipeline, type FilterPipelineHost, type FilterPipelineInput } from './pipeline';
 
 /**
@@ -75,6 +76,7 @@ export function createCanonicalFilterStage(
 		run: (previous) => {
 			const contentElement = previous.payload.root;
 			if (!contentElement) {
+				if (input.options.domRules) removeRuleElements(input.clone, null, input.options.domRules.remove, input.removalSink);
 				return createFilteredContent({ root: null, removedCount: 0 }, previous);
 			}
 

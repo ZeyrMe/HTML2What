@@ -13,7 +13,7 @@ import { resolve } from 'path';
 import { read } from './api/node';
 import { exportDocument } from './api/export';
 import type { ExportFormat } from './exporters/contracts';
-import type { ReadResult as ReadResult, ReadSuccess as ReadSuccess } from './api/contracts';
+import type { ReadOptions, ReadResult, ReadSuccess } from './api/contracts';
 import type { ValidatedDocumentProfile } from './profile/validation/exporter';
 import type { DocumentProfile, MetadataClaimKey } from './profile/document';
 import type { ProfileNode } from './profile/nodes';
@@ -21,6 +21,7 @@ import { buildFrontmatter, pickMetadataClaim } from './frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA } from './fetch';
 
 export interface ParseOptions {
+	rules?: string;
 	output?: string;
 	markdown?: boolean;
 	md?: boolean;
@@ -82,6 +83,7 @@ async function readProfile(
 	html: string,
 	url: string | undefined,
 	wantDiagnostics: boolean,
+	rules?: ReadOptions['rules'],
 ): Promise<ReadResult> {
 	// The hard-fork source contract requires an absolute source identity. CLI
 	// stdin/local-file inputs have no page URL, so use a stable host-owned
@@ -89,6 +91,7 @@ async function readProfile(
 	return read(html, {
 		url: url ?? 'https://cli.invalid/',
 		diagnostics: wantDiagnostics,
+		rules,
 	});
 }
 
@@ -145,6 +148,9 @@ export async function parseSource(source: string | undefined, options: ParseOpti
 	}
 
 	const wantDiagnostics = options.json === true || options.debug === true;
+	const ruleInput: unknown = options.rules ? JSON.parse(await readFile(resolve(options.rules), 'utf8')) : undefined;
+	// The public read boundary validates this decoded, untrusted host data.
+	const rules = ruleInput as ReadOptions['rules'];
 
 	let html: string;
 	let url: string | undefined;
@@ -168,7 +174,7 @@ export async function parseSource(source: string | undefined, options: ParseOpti
 
 	const sourceLabel = usesStdin ? 'stdin' : source;
 
-	let readResult = await readProfile(html, url, wantDiagnostics);
+	let readResult = await readProfile(html, url, wantDiagnostics, rules);
 	// Raw markdown recovered from a bot-UA retry (Obsidian Publish-style
 	// sources): preserved verbatim as the exported markdown body.
 	let rawMarkdown: string | undefined;
@@ -182,8 +188,9 @@ export async function parseSource(source: string | undefined, options: ParseOpti
 			const botHtml = await fetchPage(source, BOT_UA, options.lang);
 			// Check for raw markdown before DOM parsing destroys whitespace
 			const raw = extractRawMarkdown(botHtml);
-			if (raw) rawMarkdown = cleanMarkdownContent(raw);
-			const botRead = await readProfile(botHtml, url, wantDiagnostics);
+			// Rule-bearing reads must export their filtered Profile, including on retries.
+			if (raw && !rules?.length) rawMarkdown = cleanMarkdownContent(raw);
+			const botRead = await readProfile(botHtml, url, wantDiagnostics, rules);
 			if (isUsableRead(botRead)) {
 				readResult = botRead;
 			}
@@ -238,6 +245,7 @@ export function createProgram(): Command {
 		.option('-j, --json', 'Output the canonical profile and diagnostics as JSON')
 		.option('-f, --frontmatter', 'Prepend YAML frontmatter (canonical metadata claims) to the output')
 		.option('-p, --property <name>', 'Extract a canonical metadata claim (e.g. title, author, site) or top-level profile property')
+		.option('--rules <file>', 'Load an ordered JSON array of declarative site rules')
 		.option('--debug', 'Enable debug mode (collect pipeline diagnostics)')
 		.option('-l, --lang <code>', 'Preferred language for HTTP requests (BCP 47, e.g. en, fr, ja)')
 		.option('-u, --user-agent <string>', 'Custom User-Agent header for HTTP requests (helps with 403/FORBIDDEN responses)')

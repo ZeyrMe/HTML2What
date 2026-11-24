@@ -38,6 +38,7 @@ export type {
 	ApiErrorCode,
 	ApiError,
 	ApiIssue,
+	SiteRule,
 	ReadOptions,
 	ReadResult,
 	ReadSuccess,

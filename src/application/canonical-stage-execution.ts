@@ -106,7 +106,7 @@ export function executeCanonicalStages(
 	// (same host mapping and input view the historical adapter used).
 	const exportStage = createCanonicalExportStage(
 		{
-			doc: host.doc,
+			doc: input.options.domRules ? input.clone : host.doc,
 			debug: host.debug,
 			profile: host.options.profile,
 			effectiveUrl: host.options.url

@@ -1,3 +1,5 @@
+import { LEETCODE_RULE } from '../rules/built-in';
+import { resolveSiteRules } from '../rules/match';
 import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/contracts';
 
 /**
@@ -9,13 +11,15 @@ import type { SourceExtractorOptions, SourceExtractorOutput } from '../sources/c
  */
 export class LeetCodeExtractor {
 	private document: Document;
+	private readonly contentSelector: string | undefined;
 
 	constructor(document: Document, url: string, schemaOrgData?: unknown, options?: SourceExtractorOptions) {
 		this.document = document;
+		this.contentSelector = resolveSiteRules([LEETCODE_RULE], url, selector => document.querySelector(selector) !== null).contentSelector;
 	}
 
 	canExtract(): boolean {
-		return this.document.querySelector('[data-track-load="description_content"]') !== null;
+		return this.contentSelector !== undefined;
 	}
 
 	extract(): SourceExtractorOutput {
@@ -24,7 +28,7 @@ export class LeetCodeExtractor {
 
 		return {
 			contentHtml: '',
-			contentSelector: '[data-track-load="description_content"]',
+			contentSelector: this.contentSelector ?? '',
 			variables: {
 				title,
 				site: 'LeetCode',

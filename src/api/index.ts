@@ -29,6 +29,7 @@ export type {
 	ApiIssue,
 } from './errors';
 export type {
+	SiteRule,
 	ReadOptions,
 	ReadResult,
 	ReadSuccess,

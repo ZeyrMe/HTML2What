@@ -35,6 +35,7 @@ export interface CanonicalStageInputMetadata extends CanonicalStageMetadata {
  * structurally, but stage code can only consume these fields.
  */
 export interface CanonicalStageOptions {
+	readonly domRules?: import('../rules/contracts').ResolvedSiteRules;
 	readonly url?: string;
 	readonly contentSelector?: string;
 	readonly removeExactSelectors?: boolean;

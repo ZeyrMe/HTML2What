@@ -43,12 +43,22 @@ describe('RFC-5302 Story C package smoke', () => {
 				"if (result.status !== 'success') throw new Error(result.error.code);",
 				"const output = exportDocument(result.profile, { format: 'gfm' });",
 				"if (output.status === 'failure' || !output.output.includes('Body')) throw new Error('export failed');",
-				"if (!result.profile.metadata.claims.some((claim) => claim.key === 'title' && claim.value === 'Smoke')) throw new Error('title missing');"
+				"if (!result.profile.metadata.claims.some((claim) => claim.key === 'title' && claim.value === 'Smoke')) throw new Error('title missing');",
+				"const browser = await import('defuddle/browser');",
+				"const { parseHTML } = await import('linkedom');",
+				"const browserResult = await browser.read('<article><h1>Smoke</h1><p>Body</p></article>', { url: 'https://example.test/smoke', parseHtml: source => parseHTML(source).document });",
+				"if (browserResult.status !== 'success') throw new Error('browser adapter failed');"
 			].join('\n');
 			writeFileSync(join(consumer, 'smoke.mjs'), script);
 			expect(install.status, install.stderr).toBe(0);
 			const execute = run(process.execPath, ['smoke.mjs'], consumer);
 			expect(execute.status, execute.stderr).toBe(0);
+			writeFileSync(join(consumer, 'page.html'), `<article id="chosen"><p>${'Selected CLI article content. '.repeat(50)}</p><p class="promotion">Unwanted promotion.</p></article>`);
+			writeFileSync(join(consumer, 'rules.json'), JSON.stringify([{ id: 'smoke.article', match: { hostnames: ['cli.invalid'] }, content: ['#chosen'], remove: ['.promotion'] }]));
+			const cli = run(process.execPath, [join(consumer, 'node_modules/defuddle/dist/cli.js'), 'parse', 'page.html', '--rules', 'rules.json', '--markdown'], consumer);
+			expect(cli.status, cli.stderr).toBe(0);
+			expect(cli.stdout).toContain('Selected CLI article');
+			expect(cli.stdout).not.toContain('Unwanted promotion');
 			expect(existsSync(join(consumer, 'node_modules', 'defuddle', 'docs', 'attribution.md'))).toBe(true);
 
 			const listing = run('tar', ['-tzf', join(scratch, filename)], scratch);

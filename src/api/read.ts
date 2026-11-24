@@ -5,6 +5,9 @@
  * Expected input failures are data; unexpected engine errors propagate.
  */
 
+import { validateSiteRules, validateRuleSelectors } from '../rules/validate';
+import { resolveSiteRules } from '../rules/match';
+import type { SiteRule } from '../rules/contracts';
 import { createApplicationExtraction } from '../application/extract';
 import { buildValidatedContentProfile } from '../stages/normalize/build-content';
 import { createDomSourceDocument } from '../sources/dom-adapter';
@@ -65,6 +68,7 @@ export async function readDocument(
 ): Promise<ReadResult> {
 	// --- Options validation (closed set, fail-closed) ---------------------
 	let optionsRecord: ReadOptions | undefined;
+	let rules: readonly SiteRule[] = [];
 	if (options !== undefined) {
 		if (
 			typeof options !== 'object' ||
@@ -77,7 +81,7 @@ export async function readDocument(
 		}
 		optionsRecord = options as ReadOptions;
 		for (const key of Object.keys(optionsRecord as object)) {
-			if (key !== 'url' && key !== 'diagnostics' && key !== 'parseHtml') {
+			if (key !== 'url' && key !== 'diagnostics' && key !== 'parseHtml' && key !== 'rules') {
 				return failure('READ_INPUT_INVALID', 'read options contain an unknown property', [
 					{ code: 'options-unexpected-property', path: `/options/${key}`, message: `unexpected read option '${key}'` },
 				]);
@@ -101,6 +105,12 @@ export async function readDocument(
 				{ code: 'parse-html-not-a-function', path: '/options/parseHtml', message: 'parseHtml must be a function' },
 			]);
 		}
+	}
+
+	if (optionsRecord?.rules !== undefined) {
+		const validation = validateSiteRules(optionsRecord.rules);
+		if (!validation.ok) return failure('READ_INPUT_INVALID', 'invalid site rules', [validation.issue]);
+		rules = validation.rules;
 	}
 
 	// --- Input validation (explicit legacy rejection) ---------------------
@@ -171,6 +181,10 @@ export async function readDocument(
 			},
 		]);
 	}
+	const selectorIssue = validateRuleSelectors(rules, selector => doc.querySelector(selector));
+	if (selectorIssue) return failure('READ_INPUT_INVALID', 'invalid rule selector', [selectorIssue]);
+	const resolvedRules = resolveSiteRules(rules, effectiveUrl ?? '', selector => doc.querySelector(selector) !== null);
+
 	// Normalize linkedom's URL port: when an explicit URL won, linkedom may
 	// still expose doc.URL as null/undefined instead of a string. The source
 	// contract expects a string URL; set it via Reflect and let the contract
@@ -214,6 +228,7 @@ export async function readDocument(
 		options: {
 			url: effectiveUrl,
 			debug: optionsRecord?.diagnostics === true,
+			...(resolvedRules.ids.length === 0 ? {} : { domRules: resolvedRules }),
 		},
 	});
 	const canonical = await extraction.extractCanonicalAsync();
@@ -251,7 +266,11 @@ export async function readDocument(
 	const diagnostics =
 		optionsRecord?.diagnostics === true
 			? Object.freeze(
-					(canonical.diagnostics ?? []).map((diagnostic) =>
+					[
+						...(canonical.diagnostics ?? []),
+						...resolvedRules.ids.map(id => ({ code: 'rule-applied', path: '/options/rules', message: id })),
+						...resolvedRules.missingContent.map(id => ({ code: 'rule-content-missing', path: '/options/rules', message: id })),
+					].map((diagnostic) =>
 						Object.freeze({ ...diagnostic }),
 					),
 				)

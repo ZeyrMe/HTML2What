@@ -24,6 +24,7 @@ import type {
 	CanonicalStageOptions
 } from '../canonical-input';
 import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
+import { removeRuleElements } from './rule-selectors';
 import { removeSmallImages } from './small-images';
 import { removeHiddenElements } from './hidden';
 import { removeBySelector } from './selectors';
@@ -53,6 +54,7 @@ export interface FilterPipelineInput {
 	/** Options gates consumed by the removal passes. */
 	readonly options: Pick<
 		CanonicalStageOptions,
+		| 'domRules'
 		| 'removeSmallImages'
 		| 'removeHiddenElements'
 		| 'removeContentPatterns'
@@ -83,6 +85,11 @@ export function runFilterPipeline(
 	input: FilterPipelineInput
 ): { root: Element; removedCount: number } {
 	const removalsBefore = input.removalSink.size();
+	if (input.options.domRules) {
+		input.profileStep('removeRuleElements', () => removeRuleElements(
+			input.clone, contentElement, input.options.domRules?.remove ?? [], input.removalSink,
+		));
+	}
 
 	// Remove small images
 	input.profileStep('removeSmallImages', () => {

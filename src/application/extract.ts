@@ -105,7 +105,7 @@ function createCanonicalAsyncExtractionHost(
 ): CanonicalAsyncExtractionHost {
 	return {
 		getSourceFallbackPolicy: () => resolveSourceFallbackPolicy({
-			disableAsyncSources: runtime.options.disableAsyncSources
+			disableAsyncSources: runtime.options.domRules !== undefined || runtime.options.disableAsyncSources
 		}),
 		tryPreferredAsyncExtraction: () =>
 			tryAsyncSourceExtraction(
@@ -196,7 +196,9 @@ export function createApplicationExtraction(request: ExtractionRequest<Document>
 			stage: runCanonicalAttemptOnRuntime(runtime),
 			schemaOrgData: getRuntimeSchemaOrgData(runtime),
 		};
-		return runCanonicalAttemptPolicy(createCanonicalAttemptPolicyHost(runtime, checkAborted), initial, attempts);
+		return runtime.options.domRules !== undefined
+			? initial
+			: runCanonicalAttemptPolicy(createCanonicalAttemptPolicyHost(runtime, checkAborted), initial, attempts);
 	};
 
 	return {
