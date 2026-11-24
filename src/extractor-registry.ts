@@ -75,7 +75,7 @@ export class ExtractorRegistry {
 		this.register({
 			patterns: [
 				'twitter.com',
-				/\/x\.com\/.*/,
+				'x.com',
 			],
 			extractor: TwitterExtractor
 		});
@@ -100,7 +100,6 @@ export class ExtractorRegistry {
 				'reddit.com',
 				'old.reddit.com',
 				'new.reddit.com',
-				/^https:\/\/[^\/]+\.reddit\.com/
 			],
 			extractor: RedditExtractor
 		});
@@ -109,8 +108,6 @@ export class ExtractorRegistry {
 			patterns: [
 				'youtube.com',
 				'youtu.be',
-				/youtube\.com\/watch\?v=.*/,
-				/youtu\.be\/.*/
 			],
 			extractor: YoutubeExtractor
 		});
@@ -118,7 +115,6 @@ export class ExtractorRegistry {
 		this.register({
 			patterns: [
 				'bilibili.com',
-				/www\.bilibili\.com\/video\/BV[0-9A-Za-z]+/,
 			],
 			extractor: BilibiliExtractor
 		});
@@ -193,7 +189,6 @@ export class ExtractorRegistry {
 		this.register({
 			patterns: [
 				'medium.com',
-				/\.medium\.com/,
 			],
 			extractor: MediumExtractor
 		});
@@ -304,14 +299,14 @@ export class ExtractorRegistry {
 		options?: SourceExtractorOptions
 	): SourceExtractor | null {
 		try {
-			const domain = new URL(url).hostname;
+			const domain = new URL(url).hostname.replace(/\.$/, '');
 
 			for (const { patterns, extractor } of this.mappings) {
 				const matches = patterns.some(pattern => {
 					if (pattern instanceof RegExp) {
 						return pattern.test(url);
 					}
-					return domain.includes(pattern);
+					return domain === pattern || domain.endsWith(`.${pattern}`);
 				});
 
 				if (matches) {
