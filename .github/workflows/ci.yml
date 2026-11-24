@@ -11,6 +11,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  golden:
+    name: committed golden changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify golden changes against event base
+        env:
+          GOLDEN_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/release/pipeline.mjs --dry-run
+
   # Run the shared fixtures and regression tests under both DOM backends.
   # Node floor is 20: the toolchain (Vite 7) requires ^20.19 || >=22.12, so
   # 18 can't run the suite at all.

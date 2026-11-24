@@ -125,23 +125,22 @@ const STEPS = [
  * Unexplained-golden-diff gate. Pure local reads (git status/diff + the
  * committed explanations file); evaluated in dry-run and execute mode alike.
  */
-function evaluateGoldenGate(simulatedPath) {
-	const statusOut = gitOutput(['status', '--porcelain', '--', GOLDEN_ROOT]);
-	if (statusOut === null && simulatedPath === null) {
-		return { status: 'pass', changed: [], unexplained: [], detail: 'git unavailable; nothing to compare (source tarball build)' };
-	}
-	/** @type {string[]} */
-	const changed = [];
-	if (statusOut !== null) {
-		for (const line of statusOut.split('\n')) {
-			if (!line.trim()) continue;
-			// XY <path>: any add/modify/rename of a golden file requires an explanation.
-			const filePath = line.slice(3).trim().replace(/"$/, '').replace(/^"/, '');
-			changed.push(filePath);
-		}
-	}
-	if (simulatedPath !== null) changed.push(simulatedPath);
-	changed.sort();
+function evaluateGoldenGate(simulatedPath, baseRef) {
+	const fail = detail => ({ status: 'fail', changed: [], unexplained: [], detail });
+	if (!baseRef) return fail('golden base required: pass --golden-base <approved-commit> or GOLDEN_BASE_REF');
+	// Resolve to a commit before using it in diff; never treat input as git options.
+	const resolved = gitOutput(['rev-parse', '--verify', '--end-of-options', `${baseRef}^{commit}`]);
+	if (resolved === null) return fail('golden base is not an available commit; fetch its history before verification');
+	const base = resolved.trim();
+	// Diff against the working tree includes committed, staged and unstaged changes.
+	const diff = gitOutput(['diff', '--name-only', '--no-renames', '-z', base, '--', GOLDEN_ROOT]);
+	const untracked = gitOutput(['ls-files', '--others', '--exclude-standard', '-z', '--', GOLDEN_ROOT]);
+	if (diff === null || untracked === null) return fail('git could not inspect golden changes');
+	const changed = [...new Set([
+		...diff.split('\0').filter(Boolean),
+		...untracked.split('\0').filter(Boolean),
+		...(simulatedPath === null ? [] : [simulatedPath]),
+	])].sort();
 
 	/** @type {Record<string, unknown>} */
 	let explanations = {};
@@ -287,7 +286,12 @@ function main() {
 
 	const pinnedMajor = readPinnedNodeMajor();
 	const commit = readCommit();
-	const goldenGate = evaluateGoldenGate(simulateGoldenDiff);
+	const baseIdx = argv.indexOf('--golden-base');
+	if (baseIdx !== -1 && (!argv[baseIdx + 1] || argv[baseIdx + 1].startsWith('--'))) {
+		process.stderr.write('--golden-base requires an approved commit or ref\n');
+		process.exit(2);
+	}
+	const goldenGate = evaluateGoldenGate(simulateGoldenDiff, baseIdx === -1 ? process.env.GOLDEN_BASE_REF : argv[baseIdx + 1]);
 
 	/** @type {Array<{id: string, status: string, command: string, reason: string, detail?: string}>} */
 	const steps = [];

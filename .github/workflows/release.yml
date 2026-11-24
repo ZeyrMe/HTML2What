@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           # Release Node major is pinned via .nvmrc (mirror of the pipeline's
@@ -41,8 +43,12 @@ jobs:
       # Gate 1: plan must be valid (fixed step order, no unexplained golden
       # diffs) before anything expensive runs.
       - name: Release pipeline (dry-run gate)
+        env:
+          GOLDEN_BASE_REF: ${{ vars.GOLDEN_BASE_REF }}
         run: node scripts/release/pipeline.mjs --dry-run --json > pipeline-plan.json
       - name: Release pipeline (execute)
+        env:
+          GOLDEN_BASE_REF: ${{ vars.GOLDEN_BASE_REF }}
         run: node scripts/release/pipeline.mjs --json > pipeline-report.json
       # RFC-5304 Story C: offline release drill as a pre-publish gate. The
       # drill never publishes; it proves the tarball installs offline with a

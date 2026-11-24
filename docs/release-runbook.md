@@ -6,6 +6,8 @@
 
 包名已独立，版本暂沿用上游基线；本地演练不证明 registry 已存在候选或回滚版本。首次正式发布前，owner 必须确认包名可用、发布权限及目标版本。
 
+Golden 门禁必须指定已审阅的基准提交：本地使用 `npm run release:pipeline -- --golden-base <approved-commit>`，tag workflow 使用仓库变量 `GOLDEN_BASE_REF`。首次发布可选择本轮已验收且 golden 未变的 `25ab2a6c574b`；后续由 owner 更新到已审阅的发布提交。基准缺失、不可解析或 Git 检查失败均阻止发布。检查覆盖基准之后已经提交的差异和工作区差异；变更说明仍放在 `docs/generated/release/golden-explanations.json`。CI 使用 PR base / push before 作为比较基准。
+
 ## 演练（drill）
 
 ```bash
@@ -56,7 +58,7 @@ node scripts/release/release-drill.mjs --rollback-target 0.19.3   # 显式回滚
 
 1. Security owner（安全问题）或 Release owner 从默认分支切出 `hotfix/<描述>` 分支。
 2. 最小化修复 + 回归 fixture；不做无关重构。
-3. 本地验证：先 `npm run release:drill` 更新当前 tarball 证据，再 `npm run release:pipeline`（全门禁）。
+3. 本地验证：先 `npm run release:drill` 更新当前 tarball 证据，再 `npm run release:pipeline -- --golden-base <approved-commit>`（全门禁）。
 4. `npm version patch`、打 tag `vX.Y.Z`、push tag —— 发布由 tag workflow 自动完成（含 provenance attestation）。
 5. 对被替代的缺陷版本执行 deprecate，指向补丁版本。
 

@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 const root = resolve(__dirname, '../..');
@@ -30,7 +32,7 @@ function runNode(script: string, args: readonly string[] = []) {
 }
 
 function runPipeline(args: readonly string[] = []) {
-	return runNode(pipelineScript, args);
+	return runNode(pipelineScript, ['--golden-base', 'HEAD', ...args]);
 }
 
 function parseReport(stdout: string): PipelineReport {
@@ -53,6 +55,45 @@ const expectedStepIds = [
 ];
 
 describe('RFC-5304 Story B reproducible release pipeline', () => {
+	test('blocks committed golden changes and fails closed without a valid base', () => {
+		const scratch = mkdtempSync(join(tmpdir(), 'html2what-golden-gate-'));
+		try {
+			mkdirSync(join(scratch, 'scripts/release/lib'), { recursive: true });
+			mkdirSync(join(scratch, 'tests/golden/hard-fork'), { recursive: true });
+			mkdirSync(join(scratch, 'docs/generated/release'), { recursive: true });
+			for (const file of ['scripts/release/pipeline.mjs', 'scripts/release/lib/sbom.mjs', 'package.json', '.nvmrc']) {
+				cpSync(join(root, file), join(scratch, file));
+			}
+			const git = (...args: string[]) => {
+				const result = spawnSync('git', ['-c', 'user.name=Gate Test', '-c', 'user.email=gate@example.invalid', ...args], { cwd: scratch, encoding: 'utf8' });
+				expect(result.status, result.stderr).toBe(0);
+				return result.stdout.trim();
+			};
+			const file = 'tests/golden/hard-fork/sample.json';
+			writeFileSync(join(scratch, file), 'original');
+			git('init'); git('add', '.'); git('commit', '-m', 'baseline');
+			const base = git('rev-parse', 'HEAD');
+			const run = (args: string[]) => spawnSync(process.execPath, ['scripts/release/pipeline.mjs', '--dry-run', '--json', ...args], {
+				cwd: scratch, encoding: 'utf8', env: { ...process.env, GOLDEN_BASE_REF: '' },
+			});
+			expect(run(['--golden-base', base]).status).toBe(0);
+			writeFileSync(join(scratch, file), 'changed');
+			git('add', '.'); git('commit', '-m', 'changed golden');
+			expect(git('status', '--porcelain')).toBe('');
+			const blocked = run(['--golden-base', base]);
+			expect(blocked.status).toBe(1);
+			expect(JSON.parse(blocked.stdout).goldenDiffGate.changed).toEqual([file]);
+			writeFileSync(join(scratch, 'docs/generated/release/golden-explanations.json'), JSON.stringify({ explanations: { [file]: { reason: 'Reviewed intentional change' } } }));
+			expect(run(['--golden-base', base]).status).toBe(0);
+			expect(run([]).status).toBe(1);
+			expect(run(['--golden-base', 'missing-commit']).status).toBe(1);
+			writeFileSync(join(scratch, 'tests/golden/hard-fork/untracked.json'), 'untracked');
+			expect(run(['--golden-base', base]).status).toBe(1);
+		} finally {
+			rmSync(scratch, { recursive: true, force: true });
+		}
+	});
+
 	test('dry-run JSON is byte-identical, ordered, planned, and never publishes', () => {
 		const first = runPipeline(['--dry-run', '--json']);
 		const second = runPipeline(['--dry-run', '--json']);
