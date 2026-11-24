@@ -12,10 +12,11 @@
  * Module constraints: DOM-facing only through the caller-supplied standard
  * `Document` (any implementation) and the private tree parsed from it; the
  * caller's document is never mutated. Depends on `stages/normalize`
- * (adapter + canonicalizer) and `profile/validation/exporter` — never the
+ * (adapter + canonicalizer) and `profile/validation/validated-profile` — never the
  * reverse, never an exporter.
  */
 
+import type { ProfileValidationIssue } from '../../profile/validation/validator';
 import { parseHTML } from '../../utils/dom';
 import {
 	createStandardDomAdapter,
@@ -27,10 +28,9 @@ import type { FootnoteDefinition } from '../../profile/references';
 import { createFootnoteId } from '../../profile/references';
 import type { MetadataClaim } from '../../profile/document';
 import {
-	validateExporterProfile,
-	type ExporterValidationIssue,
+	validateProfile,
 	type ValidatedDocumentProfile
-} from '../../profile/validation/exporter';
+} from '../../profile/validation/validated-profile';
 
 /**
  * Structural aliases over the standard lib.dom surface: this module never
@@ -524,7 +524,7 @@ export type ContentProfileBuildResult =
 			readonly status: 'success';
 			readonly profile: ValidatedDocumentProfile;
 		}
-	| { readonly status: 'failure'; readonly issues: readonly ExporterValidationIssue[] };
+	| { readonly status: 'failure'; readonly issues: readonly ProfileValidationIssue[] };
 
 export function buildValidatedContentProfile(
 	doc: BridgeDocument,
@@ -556,7 +556,7 @@ export function buildValidatedContentProfile(
 		nodeIdSequence,
 		...(attachDefinitions ? { footnotes: evidence.definitions } : {})
 	});
-	const validated = validateExporterProfile(result.profile);
+	const validated = validateProfile(result.profile);
 	if (validated.status !== 'success') {
 		return { status: 'failure', issues: validated.issues };
 	}

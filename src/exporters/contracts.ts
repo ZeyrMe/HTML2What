@@ -18,7 +18,7 @@
  * the only exporter boundary:
  * - The formal input is a `ValidatedDocumentProfile` brand. The brand is
  *   fully opaque to this module: its key is declared module-privately in
- *   the RFC-5101 Story B validation boundary (`profile/validation/exporter`)
+ *   the RFC-5101 Story B validation boundary (`profile/validation/validated-profile`)
  *   and no minting function or symbol is exported from here, so no caller
  *   can forge a validated profile from an unvalidated or mutable
  *   `DocumentProfile`. Minting happens inside that boundary's own module
@@ -29,7 +29,7 @@
  *   guess-repaired by a renderer.
  * - The added imports are type-only references to the DOM-free profile data
  *   model (`profile/nodes`, `profile/behaviors/types`) and the Story B
- *   validation boundary (`profile/validation/exporter`, for the brand type
+ *   validation boundary (`profile/validation/validated-profile`, for the brand type
  *   only); the module-boundary gate rejects any runtime reference to them,
  *   so this module stays runtime-import-free and DOM-free. Closed sets that
  *   come from those modules are mirrored as literal tables here and pinned
@@ -46,7 +46,7 @@
 
 import type { ProfileNodeKind } from "../profile/nodes";
 import type { BehaviorFallbackStrategy } from "../profile/behaviors/types";
-import type { ValidatedDocumentProfile } from "../profile/validation/exporter";
+import type { ValidatedDocumentProfile } from "../profile/validation/validated-profile";
 
 // RFC-6101 Story C: the P2 legacy transition surface (`NormalizedHtml`,
 // `ExportOptions`/`ExportFlavor`, `ExporterResult`/`createExporterResult`)
@@ -66,7 +66,7 @@ import type { ValidatedDocumentProfile } from "../profile/validation/exporter";
  * A `DocumentProfile` that has passed the RFC-3103 profile validator.
  *
  * Story B: the brand now lives in the validation boundary module
- * (`profile/validation/exporter`), which declares the brand key
+ * (`profile/validation/validated-profile`), which declares the brand key
  * module-privately and mints it on the `validateDocumentProfile` success
  * path. This module re-exports the type only — no brand key, no mint — so
  * the brand stays opaque exactly as in Story A: plain `DocumentProfile`

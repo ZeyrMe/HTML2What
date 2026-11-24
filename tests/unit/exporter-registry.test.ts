@@ -7,7 +7,7 @@ import {
 	type RegisteredExporterInput
 } from '../../src/exporters/registry';
 import { createExportSuccess, type ProfileExporter } from '../../src/exporters/contracts';
-import { validateExporterProfile } from '../../src/profile/validation/exporter';
+import { validateProfile } from '../../src/profile/validation/validated-profile';
 
 function validProfile(): Record<string, unknown> {
 	return {
@@ -21,7 +21,7 @@ function validProfile(): Record<string, unknown> {
 }
 
 function validatedProfile() {
-	const result = validateExporterProfile(validProfile());
+	const result = validateProfile(validProfile());
 	if (result.status !== 'success') throw new Error('test profile must validate');
 	return result.profile;
 }

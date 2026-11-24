@@ -14,7 +14,7 @@ import { read } from './api/node';
 import { exportDocument } from './api/export';
 import type { ExportFormat } from './exporters/contracts';
 import type { ReadOptions, ReadResult, ReadSuccess } from './api/contracts';
-import type { ValidatedDocumentProfile } from './profile/validation/exporter';
+import type { ValidatedDocumentProfile } from './profile/validation/validated-profile';
 import type { DocumentProfile, MetadataClaimKey } from './profile/document';
 import type { ProfileNode } from './profile/nodes';
 import { buildFrontmatter, pickMetadataClaim } from './frontmatter';

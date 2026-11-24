@@ -110,7 +110,7 @@ export interface ReadOptions {
 /** A successful read: the frozen, validated hard-fork Document Profile. */
 export interface ReadSuccess {
 	readonly status: 'success';
-	readonly profile: import('../profile/validation/exporter').ValidatedDocumentProfile;
+	readonly profile: import('../profile/validation/validated-profile').ValidatedDocumentProfile;
 	readonly diagnostics: readonly import('./errors').ApiIssue[];
 }
 

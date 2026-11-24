@@ -7,7 +7,7 @@ import {
 	createTextNode
 } from '../../src/profile/nodes';
 import { createDocumentProfile } from '../../src/profile/document';
-import { validateExporterProfile } from '../../src/profile/validation/exporter';
+import { validateProfile } from '../../src/profile/validation/validated-profile';
 import { HtmlProfileExporter } from '../../src/exporters/html/exporter';
 import { PlainTextProfileExporter } from '../../src/exporters/plain-text/exporter';
 import {
@@ -45,7 +45,7 @@ describe('RFC-5204 Story C HTML and Plain Text exporters', () => {
 				{ key: 'site', value: 'ignored.example', source: 'test', confidence: 1 }
 			]
 		}, content);
-		const validation = validateExporterProfile(base);
+		const validation = validateProfile(base);
 		if (validation.status === 'failure') throw new Error(validation.issues.map(issue => issue.message).join('\n'));
 		const withMetadata = validation.profile;
 		const exporter = new HtmlProfileExporter();

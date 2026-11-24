@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import {
 	validateExporterOptions,
-	validateExporterProfile,
 	validateExporterRequest
-} from '../../src/profile/validation/exporter';
+} from '../../src/api/export-validation';
+import { validateProfile } from '../../src/profile/validation/validated-profile';
 
 function validProfile(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
@@ -24,7 +24,7 @@ function issuePaths(result: { status: string; issues?: readonly { code: string; 
 describe('RFC-5101 Story B exporter validation', () => {
 	test('mints an opaque frozen profile only after the DOM-free validator succeeds', () => {
 		const input = validProfile();
-		const result = validateExporterProfile(input);
+		const result = validateProfile(input);
 
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
@@ -43,7 +43,7 @@ describe('RFC-5101 Story B exporter validation', () => {
 	test('does not alias a frozen parent with mutable descendants', () => {
 		const input = validProfile();
 		Object.freeze(input);
-		const result = validateExporterProfile(input);
+		const result = validateProfile(input);
 
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
@@ -53,19 +53,19 @@ describe('RFC-5101 Story B exporter validation', () => {
 	});
 
 	test('rejects malformed and unsupported profiles before branding', () => {
-		const malformed = validateExporterProfile(validProfile({ schemaVersion: { major: 99, minor: 0 } }));
+		const malformed = validateProfile(validProfile({ schemaVersion: { major: 99, minor: 0 } }));
 		expect(malformed.status).toBe('failure');
 		expect(issuePaths(malformed)).toContain('unsupported-schema-major:/schemaVersion');
 		expect('profile' in malformed).toBe(false);
 
-		const unknown = validateExporterProfile(validProfile({ future: true }));
+		const unknown = validateProfile(validProfile({ future: true }));
 		expect(unknown.status).toBe('failure');
 		expect(issuePaths(unknown)).toContain('unexpected-property:/future');
 		expect(Object.isFrozen(unknown)).toBe(true);
 
 		const missingVersion = validProfile();
 		delete missingVersion.schemaVersion;
-		expect(issuePaths(validateExporterProfile(missingVersion))).toContain('missing-field:/schemaVersion');
+		expect(issuePaths(validateProfile(missingVersion))).toContain('missing-field:/schemaVersion');
 	});
 
 	test('rejects standalone undefined options but defaults omitted request options', () => {

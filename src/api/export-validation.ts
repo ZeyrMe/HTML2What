@@ -1,54 +1,11 @@
 /**
- * RFC-5101 Story B — the public exporter validation boundary
- * (profile validation adapter).
- *
- * This is the single boundary through which untrusted input becomes the
- * formal P5 exporter contract:
- *
- * - {@link validateExporterProfile} runs the existing DOM-free
- *   `validateDocumentProfile` (RFC-3103, including the RFC-6201 required
- *   `schemaVersion` contract at `/schemaVersion`). Only a
- *   zero-issue profile is minted as a `ValidatedDocumentProfile`: the brand
- *   key is module-private here and never exported, and minting deep-copies
- *   then deep-freezes the validated JSON-shaped tree, so the caller's input
- *   is neither mutated nor frozen and the branded output shares no mutable
- *   alias with it at any level. An invalid profile fails here — it is never
- *   passed to (or guess-repaired by) a renderer.
- * - {@link validateExporterOptions} fail-closed validates the closed
- *   `ExporterOptions` schema (unknown keys at every level, unknown format
- *   namespace entries, `baseUrl` string, `includeFrontmatter` boolean,
- *   `failurePolicy` lossy|fail). Fields
- *   whose own key is present but whose value is `undefined` are rejected —
- *   nothing is silently defaulted, dropped, or coerced. Success returns the
- *   deep-frozen canonical options produced by the Story A factory. The
- *   standalone call rejects `undefined`/non-object input; only a *combined*
- *   request may omit `options` entirely to get defaults.
- * - {@link validateExporterRequest} validates both halves of one untrusted
- *   request (`unknown` in) and returns one success/failure union, ready for
- *   a `ProfileExporter` implementation.
- *
- * Module constraints:
- * - DOM-free: no DOM imports, no host globals, no concrete linkedom/JSDOM
- *   classes. The runtime dependency closure is `./validator` (RFC-3103,
- *   itself DOM-free and bounded by its traversal gates) and
- *   `exporters/contracts` (runtime-import-free). No source, rules,
- *   handlers, or registry dependencies.
- * - Fail-closed: every result is a frozen discriminated union; every
- *   failure carries stable `code` / JSON Pointer `path` / `message` and no
- *   brand is created.
- * - No `any`, no nested type assertions, no non-null assertions.
- *
- * Scope note (pending, not claimed done): full validation of *exporter
- * diagnostics* — RFC-3301 catalog code membership and JSON Pointer syntax
- * of `ExportDiagnostic` values — stays a declared responsibility of the
- * Story B boundary that is NOT implemented here; the RFC-3301 catalog does
- * not yet carry exporter-domain codes. This boundary validates renderer
- * *inputs* (profile + options) only.
+ * Export request boundary: validate closed options and compose them with the
+ * Profile-owned validator before selecting a renderer. Issues preserve their
+ * stable codes and are rooted under /profile and /options for combined requests.
  */
+import type { ProfileValidationIssueCode } from '../profile/validation/validator';
+import { validateProfile, type ValidatedDocumentProfile } from '../profile/validation/validated-profile';
 
-import type { DocumentProfile } from "../document";
-import type { ProfileValidationIssueCode } from "./validator";
-import { validateDocumentProfile } from "./validator";
 import type {
 	CommonExportOptions,
 	ExportFailurePolicy,
@@ -57,8 +14,8 @@ import type {
 	HtmlExportMode,
 	HtmlFormatOptions,
 	PlainFormatOptions,
-} from "../../exporters/contracts";
-import { createExporterOptions } from "../../exporters/contracts";
+} from "../exporters/contracts";
+import { createExporterOptions } from "../exporters/contracts";
 
 // ---------------------------------------------------------------------------
 // Closed-set mirrors, pinned to the contracts option types by compile-time
@@ -155,29 +112,6 @@ const FAILURE_POLICIES_MATCH_CLOSED_SET: ClosedSetIdentity<
 void FAILURE_POLICIES_MATCH_CLOSED_SET;
 
 // ---------------------------------------------------------------------------
-// The validated-profile brand (Story B mint).
-// ---------------------------------------------------------------------------
-
-/**
- * The validated-profile brand key. A real runtime symbol, but module-private
- * and never exported: Story A's contracts module re-exports only the
- * {@link ValidatedDocumentProfile} type, so no caller code can name this
- * key and only the minting below can attach it.
- */
-const validatedProfileBrand = Symbol("defuddle.ValidatedDocumentProfile");
-
-/**
- * A `DocumentProfile` that passed `validateDocumentProfile` with zero
- * issues (required explicit schema version included). Opaque: plain `DocumentProfile`
- * objects, `NormalizedHtml` strings and DOM `Document` values are not
- * assignable here — a renderer can never be asked to guess-repair an
- * invalid profile, invalid input fails at the boundary instead.
- */
-export type ValidatedDocumentProfile = Readonly<DocumentProfile> & {
-	readonly [validatedProfileBrand]: true;
-};
-
-// ---------------------------------------------------------------------------
 // Issue and result types (frozen, discriminated unions).
 // ---------------------------------------------------------------------------
 
@@ -225,22 +159,6 @@ export interface ExporterValidationFailure {
 	/** Non-empty, frozen, deterministic. */
 	readonly issues: readonly ExporterValidationIssue[];
 }
-
-/** `validateExporterProfile` success: the branded profile and nothing else. */
-export interface ExporterProfileValidationSuccess {
-	readonly status: "success";
-	/**
-	 * Deep-copied, deeply frozen validated profile carrying the
-	 * module-private brand. The input object (and every nested object in
-	 * it) is never mutated or frozen, and no level of the branded output
-	 * aliases a mutable input object.
-	 */
-	readonly profile: ValidatedDocumentProfile;
-}
-
-/** Discriminated result of {@link validateExporterProfile}. */
-export type ExporterProfileValidationResult =
-	ExporterProfileValidationSuccess | ExporterValidationFailure;
 
 /** `validateExporterOptions` success: deep-frozen canonical options. */
 export interface ExporterOptionsValidationSuccess {
@@ -320,52 +238,6 @@ function isHtmlExportModeValue(value: unknown): value is HtmlExportMode {
 		if (mode === value) return true;
 	}
 	return false;
-}
-
-/**
- * Deep-copy one plain JSON-shaped value and freeze every level of the copy.
- *
- * The input is only ever read: nothing in it is mutated or frozen, and the
- * returned tree shares no object (or array) with it, so a later mutation of
- * the input can never reach the frozen copy. Only called on values already
- * proven plain and acyclic by the bounded RFC-3103 validator (its depth and
- * node-count gates bound the recursion). Non-primitive non-JSON values
- * cannot occur on a validated profile path; symbol-keyed properties (used
- * by the brand) are copied and frozen with their object.
- */
-function deepCloneFrozen(value: unknown): unknown {
-	if (Array.isArray(value)) {
-		const items: unknown[] = [];
-		for (const item of value) {
-			items.push(deepCloneFrozen(item));
-		}
-		return Object.freeze(items);
-	}
-	if (typeof value === "object" && value !== null) {
-		const source = value as Record<PropertyKey, unknown>;
-		const copy: Record<PropertyKey, unknown> = {};
-		for (const key of Object.getOwnPropertyNames(source)) {
-			copy[key] = deepCloneFrozen(source[key]);
-		}
-		for (const key of Object.getOwnPropertySymbols(source)) {
-			copy[key] = deepCloneFrozen(source[key]);
-		}
-		return Object.freeze(copy);
-	}
-	return value;
-}
-
-/**
- * Mint the opaque brand on a deep copy (deeply frozen) of an already
- * zero-issue profile. The input object is never mutated, never frozen, and
- * never aliased by the result at any nesting level.
- */
-function mintValidatedProfile(profile: unknown): ValidatedDocumentProfile {
-	const cloned = deepCloneFrozen({
-		...(profile as Readonly<DocumentProfile>),
-		[validatedProfileBrand]: true,
-	});
-	return cloned as ValidatedDocumentProfile;
 }
 
 // ---------------------------------------------------------------------------
@@ -599,51 +471,6 @@ function validateOptionsSchema(
 // ---------------------------------------------------------------------------
 
 /**
- * Validate one untrusted value as an exporter input profile.
- *
- * Runs the existing DOM-free `validateDocumentProfile`, which (per
- * RFC-6201) requires an explicit `schemaVersion` and strictly checks it
- * against the engine's current Profile schema version. Any reported issue
- * returns the frozen issues under the `failure` discriminant without
- * minting a brand; only a zero-issue profile becomes a
- * `ValidatedDocumentProfile` (deep-copied and deeply frozen; the input is
- * untouched). No renderer is called from here.
- */
-export function validateExporterProfile(
-	input: unknown,
-): ExporterProfileValidationResult {
-	const issues: ExporterValidationIssue[] = [];
-	const record = asRecord(input);
-	if (record === undefined) {
-		issues.push(
-			makeIssue(
-				"not-an-object",
-				"$",
-				"document profile must be an object",
-			),
-		);
-		return Object.freeze({
-			status: "failure",
-			issues: Object.freeze(issues),
-		});
-	}
-	const profileIssues = validateDocumentProfile(input);
-	for (const entry of profileIssues) {
-		issues.push(entry);
-	}
-	if (issues.length > 0) {
-		return Object.freeze({
-			status: "failure",
-			issues: Object.freeze(issues),
-		});
-	}
-	return Object.freeze({
-		status: "success",
-		profile: mintValidatedProfile(record),
-	});
-}
-
-/**
  * Validate one untrusted value as closed `ExporterOptions` and canonicalize
  * it. Unknown fields, unknown format-namespace entries, present-but-
  * `undefined` fields, and mistyped values all fail closed (never dropped,
@@ -674,8 +501,8 @@ export function validateExporterOptions(
  * RFC-6201 required explicit `schemaVersion`) and are re-rooted under
  * `/profile`; option issues are re-rooted under `/options` (only when an `options` own key is
  * present — a request that omits `options` entirely uses the defaults).
- * Success mints the brand and canonicalizes the options; failure creates no
- * brand.
+ * Success returns the branded Profile and canonical options; failure exposes
+ * neither.
  */
 export function validateExporterRequest(
 	input: unknown,
@@ -706,28 +533,14 @@ export function validateExporterRequest(
 		);
 	}
 
-	const profileValue = propertyOf(record, "profile");
-	const profileRecord = asRecord(profileValue);
-	if (profileRecord === undefined) {
-		issues.push(
-			Object.freeze({
-				code: "not-an-object" as const,
-				path: "/profile",
-				message: "document profile must be an object",
-			}),
-		);
-	} else {
-		for (const entry of validateDocumentProfile(profileValue)) {
-			issues.push(
-				Object.freeze({
-					code: entry.code,
-					path:
-						entry.path === "$"
-							? "/profile"
-							: `/profile${entry.path}`,
-					message: entry.message,
-				}),
-			);
+	const profileResult = validateProfile(propertyOf(record, "profile"));
+	if (profileResult.status === "failure") {
+		for (const entry of profileResult.issues) {
+			issues.push(Object.freeze({
+				code: entry.code,
+				path: entry.path === "$" ? "/profile" : `/profile${entry.path}`,
+				message: entry.message,
+			}));
 		}
 	}
 
@@ -749,7 +562,7 @@ export function validateExporterRequest(
 		}
 	}
 
-	if (issues.length > 0) {
+	if (issues.length > 0 || profileResult.status === "failure") {
 		return Object.freeze({
 			status: "failure",
 			issues: Object.freeze(issues),
@@ -758,7 +571,7 @@ export function validateExporterRequest(
 	const optionsValue = propertyOf(record, "options");
 	return Object.freeze({
 		status: "success",
-		profile: mintValidatedProfile(propertyOf(record, "profile")),
+		profile: profileResult.profile,
 		options:
 			optionsValue === undefined
 				? createExporterOptions(undefined)

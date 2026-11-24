@@ -1,12 +1,11 @@
 import type { ValidatedDocumentProfile } from '../../src/exporters/contracts';
 import {
 	validateExporterOptions,
-	validateExporterProfile,
-	type ExporterProfileValidationResult
-} from '../../src/profile/validation/exporter';
+} from '../../src/api/export-validation';
+import { validateProfile, type ProfileValidationResult } from '../../src/profile/validation/validated-profile';
 import type { DocumentProfile } from '../../src/profile/document';
 
-const result: ExporterProfileValidationResult = validateExporterProfile({});
+const result: ProfileValidationResult = validateProfile({});
 void result;
 
 const options = validateExporterOptions({});

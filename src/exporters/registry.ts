@@ -48,7 +48,7 @@ import type {
 	ProfileExporter,
 } from "./contracts";
 import type { ProfileNodeKind } from "../profile/nodes";
-import type { ValidatedDocumentProfile } from "../profile/validation/exporter";
+import type { ValidatedDocumentProfile } from "../profile/validation/validated-profile";
 import { CommonMarkProfileExporter } from "./commonmark/exporter";
 import { GfmProfileExporter } from "./gfm/exporter";
 import { ObsidianMarkdownProfileExporter } from "./obsidian/exporter";

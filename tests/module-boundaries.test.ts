@@ -7,11 +7,16 @@ import { tmpdir } from 'os';
 const root = join(__dirname, '..');
 const script = join(root, 'scripts', 'check-module-boundaries.mjs');
 
-function runFixture(source: string): { status: number; output: string } {
+function runFixture(source: string, profileSource?: string): { status: number; output: string } {
 	const fixtureRoot = mkdtempSync(join(tmpdir(), 'html2markdown-boundary-'));
 	const exporterRoot = join(fixtureRoot, 'exporters');
 	mkdirSync(exporterRoot, { recursive: true });
 	writeFileSync(join(exporterRoot, 'fixture.ts'), source, 'utf8');
+	if (profileSource !== undefined) {
+		const profileRoot = join(fixtureRoot, 'profile', 'validation');
+		mkdirSync(profileRoot, { recursive: true });
+		writeFileSync(join(profileRoot, 'fixture.ts'), profileSource, 'utf8');
+	}
 	try {
 		try {
 			const output = execFileSync(process.execPath, [script, '--root', fixtureRoot], {
@@ -56,6 +61,16 @@ describe('RFC-2301 Story C exporter module boundaries', () => {
 
 		expect(result.status).toBe(1);
 		expect(result.output).toContain('runtime reference to type-only-allowlisted module');
+	});
+
+	test.each([
+		"import { createExporterOptions } from '../../exporters/contracts';",
+		"import type { ExporterOptions } from '../../exporters/contracts';",
+		"export type Options = import('../../api/export-validation').ExporterOptionsValidationResult;",
+	])('rejects Profile dependencies on its consumers: %s', profileSource => {
+		const result = runFixture('export {};', profileSource);
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('forbidden Profile import');
 	});
 
 	test('rejects require and dynamic imports from type-only profile allowlist', () => {

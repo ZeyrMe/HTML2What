@@ -3,9 +3,9 @@ import type { DocumentProfile } from '../../src/profile/document';
 import type { FootnoteDefinition } from '../../src/profile/references';
 import type { ProfileNode } from '../../src/profile/nodes';
 import {
-	validateExporterProfile,
+	validateProfile,
 	type ValidatedDocumentProfile
-} from '../../src/profile/validation/exporter';
+} from '../../src/profile/validation/validated-profile';
 
 /** Build the branded profile required by exporter renderers in contract tests. */
 export function validatedProfile(
@@ -15,7 +15,7 @@ export function validatedProfile(
 	const base = createDocumentProfile({ claims: [] }, content);
 	const candidate: DocumentProfile =
 		footnotes === undefined ? base : { ...base, footnotes };
-	const result = validateExporterProfile(candidate);
+	const result = validateProfile(candidate);
 	if (result.status === 'failure') {
 		throw new Error(result.issues.map((issue) => `${issue.path}: ${issue.message}`).join('\n'));
 	}

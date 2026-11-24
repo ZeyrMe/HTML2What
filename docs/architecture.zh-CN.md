@@ -57,6 +57,8 @@ ValidatedDocumentProfile
 
 recover 放在 filter 前，用来保存可能被隐藏元素/属性清理删除的语义。完整规范化放在过滤后，仍保留评分与站点识别所需的原始指纹。
 
+Profile 的校验与不透明品牌归 `profile/validation/validated-profile.ts`，不依赖 exporter。导出选项和组合请求校验归 `api/export-validation.ts`，由 API 边界组合 Profile 校验与 exporter 契约。模块门禁同时检查 exporter 向外的依赖和 Profile 对消费者的反向依赖。
+
 ## 规则放在哪里
 
 宿主把 `SiteRule[]` 交给 `read`；CLI 只负责读取 JSON 文件。规则模块不认识浏览器扩展、文件系统、远程订阅或存储。

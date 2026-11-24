@@ -25,7 +25,7 @@ import {
 	BUILT_IN_EXPORTER_REGISTRY,
 	runRegisteredExporter,
 } from '../exporters/registry';
-import { validateExporterRequest } from '../profile/validation/exporter';
+import { validateExporterRequest } from './export-validation';
 import type { ExporterOptions } from '../exporters/contracts';
 import { createApiError, looksLikeLegacyInput } from './errors';
 import type { ApiIssue } from './errors';

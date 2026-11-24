@@ -7,7 +7,7 @@ import { buildFrontmatter } from '../../src/frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA, DEFAULT_UA, FETCH_TIMEOUT } from '../../src/fetch';
 import type { ReadResult, ReadSuccess } from '../../src/api/contracts';
 import type { ApiIssue as PublicApiIssue } from '../../src/api/errors';
-import type { ValidatedDocumentProfile } from '../../src/profile/validation/exporter';
+import type { ValidatedDocumentProfile } from '../../src/profile/validation/validated-profile';
 
 /**
  * RFC-6201 Story D (batch 2): the worker conversion layer speaks the

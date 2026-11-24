@@ -44,7 +44,7 @@ const runtimeAllowedModules = new Set();
 // Modules an exporter may reference type-only: the DOM-free profile data
 // model the P5 contract (RFC-5101 Story A) names — the node-kind closed
 // set and the behavior fallback strategy — plus the RFC-5101 Story B
-// validation boundary (`profile/validation/exporter`), from which the
+// validation boundary (`profile/validation/validated-profile`), from which the
 // contract re-exports only the opaque `ValidatedDocumentProfile` brand
 // type. Only `import type { ... } from` (or an all-type inline
 // `import { type A } from`) and `export type { ... } from` count as
@@ -54,7 +54,7 @@ const typeOnlyAllowedModules = new Set([
 	'profile/document',
 	'profile/nodes',
 	'profile/behaviors/types',
-	'profile/validation/exporter'
+	'profile/validation/validated-profile'
 ]);
 
 // Page-understanding module roots that must never cross the export boundary.
@@ -155,6 +155,7 @@ function isTypeOnlyImportDeclaration(node) {
  * modifier are always runtime references.
  */
 function isTypeOnlyReference(node) {
+	if (ts.isImportTypeNode(node)) return !node.isTypeOf;
 	if (ts.isImportDeclaration(node)) return isTypeOnlyImportDeclaration(node);
 	if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) {
 		return node.isTypeOnly === true;
@@ -190,6 +191,8 @@ function moduleReferenceNodes(sourceFile) {
 			if ((isDynamicImport || isRequireCall) && node.arguments.length === 1) {
 				record(node, node.arguments[0]);
 			}
+		} else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+			record(node, node.argument.literal);
 		}
 		ts.forEachChild(node, visit);
 	}
@@ -245,12 +248,29 @@ for (const fileName of exporterFiles) {
 	}
 }
 
+// Profile contracts and validation must not depend on the API or exporters,
+// even through types. Otherwise the branded input and its consumer form a cycle.
+const profileDirectory = path.join(sourceRoot, 'profile');
+const profileFiles = fs.existsSync(profileDirectory) ? typeScriptFiles(profileDirectory) : [];
+const profileAllowedRoots = new Set(['profile', 'diagnostics']);
+for (const fileName of profileFiles) {
+	const sourceFile = ts.createSourceFile(fileName, fs.readFileSync(fileName, 'utf8'), ts.ScriptTarget.Latest, true);
+	for (const { specifier } of moduleReferenceNodes(sourceFile)) {
+		const moduleName = specifier.text;
+		const resolved = path.resolve(path.dirname(fileName), moduleName);
+		const root = moduleKey(resolved, sourceRoot).split('/')[0];
+		if (!moduleName.startsWith('.') || !profileAllowedRoots.has(root)) {
+			violations.push(`${location(sourceFile, specifier)} forbidden Profile import '${moduleName}' (keep Profile independent of consumers)`);
+		}
+	}
+}
+
 if (violations.length > 0) {
-	console.error(`RFC-2301 module-boundary gate failed with ${violations.length} forbidden exporter import(s):`);
+	console.error(`RFC-2301 module-boundary gate failed with ${violations.length} forbidden module reference(s):`);
 	console.error(violations.join('\n'));
 	process.exit(1);
 }
 
 console.log(
-	`RFC-2301 module-boundary gate passed: ${exporterFiles.length} exporter file(s) stay within exporters/ plus the allowlisted dependencies (profile/* type-only).`
+	`RFC-2301 module-boundary gate passed: ${exporterFiles.length} exporter file(s) stay within exporters/ plus the allowlisted dependencies (profile/* type-only); ${profileFiles.length} Profile file(s) remain independent of consumers.`
 );
