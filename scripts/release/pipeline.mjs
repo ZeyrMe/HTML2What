@@ -79,6 +79,11 @@ const STEPS = [
 		reason: 'Unsafe innerHTML, host-global and module-boundary checks before any build.'
 	},
 	{
+		id: 'build',
+		command: 'npm run build',
+		reason: 'Build runtime and declarations before package contract tests resolve dist/.'
+	},
+	{
 		id: 'test-node',
 		command: 'npm test',
 		reason: 'Primary Node (linkedom) test environment.'
@@ -93,11 +98,6 @@ const STEPS = [
 		command: 'npm exec -- vitest run tests/contract/hard-fork-full-manifest.test.ts tests/contract/hard-fork-golden.test.ts',
 		reason: 'Hard-fork full-manifest and golden contract baseline; guarded by the unexplained-diff gate.',
 		env: { TZ: 'UTC' }
-	},
-	{
-		id: 'build',
-		command: 'npm run build',
-		reason: 'Clean reproducible build of the node target and its declaration output.'
 	},
 	{
 		id: 'bundle-size',

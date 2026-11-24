@@ -35,12 +35,12 @@ jobs:
       # and anything under website/src they import. website/ is a separate npm
       # project, so its deps (@lezer/*, codemirror) need their own install.
       - run: npm ci --prefix website
+      # Package contract tests resolve the built exports from dist/.
+      - run: npm run build
       - run: npm test
       - run: npm run test:jsdom
 
-  # Tests run on TS source via Vitest and never exercise webpack or the
-  # published bundles. Build is its own gate to catch bundle-only breakage
-  # (e.g. the export:'default' / static-property UMD pitfall).
+  # Also enforce the shipped artifact size independently of the DOM matrix.
   build:
     name: build + bundle size
     runs-on: ubuntu-latest
