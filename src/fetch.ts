@@ -1,6 +1,6 @@
 import { countWords } from './utils';
+import { MAX_RESPONSE_BYTES as MAX_SIZE, readResponseBytes } from './utils/response';
 
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 export const FETCH_TIMEOUT = 10_000; // 10s
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
@@ -72,10 +72,24 @@ function proxyGet(
 	const http = require('node:http') as typeof import('node:http');
 	// eslint-disable-next-line @typescript-eslint/no-require-imports
 	const tls = require('node:tls') as typeof import('node:tls');
+	// Parse untrusted URL/auth before allocating a timer or socket.
+	const target = new URL(targetUrl);
+	if (target.protocol !== 'https:' && target.protocol !== 'http:') throw new Error('Only HTTP(S) page URLs are supported');
+	if (proxy.protocol !== 'http:') throw new Error('Only HTTP forward/CONNECT proxies are supported');
+	for (const [name, value] of Object.entries(reqHeaders)) {
+		http.validateHeaderName(name);
+		http.validateHeaderValue(name, value);
+	}
+	const isHttps = target.protocol === 'https:';
+	const targetPort = target.port ? Number(target.port) : (isHttps ? 443 : 80);
+	const proxyPort = proxy.port ? Number(proxy.port) : 8080;
+	const proxyAuth = proxy.username
+		? `Basic ${Buffer.from(`${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`).toString('base64')}`
+		: undefined;
 
 	return new Promise((resolve, reject) => {
 		let settled = false;
-		let activeRequest: { destroy(): void } | null = null;
+		const resources = new Set<{ destroy(): void }>();
 		const done = (
 			err: Error | null,
 			result?: { status: number; resHeaders: import('node:http').IncomingHttpHeaders; buffer: Buffer },
@@ -83,24 +97,18 @@ function proxyGet(
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
+			for (const resource of resources) resource.destroy();
+			resources.clear();
 			if (err) reject(err);
 			else if (result) resolve(result);
 			else reject(new Error('Proxy request completed without a response'));
 		};
 		const timer = setTimeout(() => {
-			activeRequest?.destroy();
 			done(new Error(`Timed out fetching page after ${FETCH_TIMEOUT / 1000}s`));
 		}, FETCH_TIMEOUT);
 
-		const target = new URL(targetUrl);
-		const isHttps = target.protocol === 'https:';
-		const targetPort = target.port ? Number(target.port) : (isHttps ? 443 : 80);
-		const proxyPort = proxy.port ? Number(proxy.port) : 8080;
-		const proxyAuth = proxy.username
-			? `Basic ${Buffer.from(`${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`).toString('base64')}`
-			: undefined;
-
 		const collectResponse = (res: import('node:http').IncomingMessage) => {
+			resources.add(res);
 			const chunks: Buffer[] = [];
 			let size = 0;
 			res.on('data', (chunk: Buffer) => {
@@ -114,57 +122,65 @@ function proxyGet(
 				buffer: Buffer.concat(chunks),
 			}));
 			res.on('error', done);
+			res.on('aborted', () => done(new Error('Proxy response closed before completion')));
 		};
 
-		const outHeaders: Record<string, string> = { ...reqHeaders, 'Host': target.hostname };
+		const outHeaders: Record<string, string> = { ...reqHeaders, 'Host': target.host };
 
-		if (isHttps) {
-			const connectHeaders: Record<string, string> = { 'Host': `${target.hostname}:${targetPort}` };
-			if (proxyAuth) connectHeaders['Proxy-Authorization'] = proxyAuth;
+		try {
+			if (isHttps) {
+				const connectHeaders: Record<string, string> = { 'Host': `${target.hostname}:${targetPort}` };
+				if (proxyAuth) connectHeaders['Proxy-Authorization'] = proxyAuth;
 
-			const connectReq = http.request({
-				host: proxy.hostname,
-				port: proxyPort,
-				method: 'CONNECT',
-				path: `${target.hostname}:${targetPort}`,
-				headers: connectHeaders,
-			});
-			activeRequest = connectReq;
-			connectReq.on('connect', (connectRes, socket) => {
-				if (connectRes.statusCode !== 200) {
-					socket.destroy();
-					return done(new Error(`Proxy CONNECT failed: ${connectRes.statusCode}`));
-				}
-				const tlsSocket = tls.connect({ socket, host: target.hostname, servername: target.hostname });
-				activeRequest = tlsSocket;
-				tlsSocket.on('error', done);
-				tlsSocket.on('secureConnect', () => {
-					const req = http.request({
-						method: 'GET',
-						path: target.pathname + target.search,
-						headers: outHeaders,
-						createConnection: () => tlsSocket,
-					}, collectResponse);
-					activeRequest = req;
-					req.on('error', done);
-					req.end();
+				const connectReq = http.request({
+					host: proxy.hostname,
+					port: proxyPort,
+					method: 'CONNECT',
+					path: `${target.hostname}:${targetPort}`,
+					headers: connectHeaders,
 				});
-			});
-			connectReq.on('error', done);
-			connectReq.end();
-		} else {
-			// HTTP forward proxy: send the full target URL as the request path
-			if (proxyAuth) outHeaders['Proxy-Authorization'] = proxyAuth;
-			const req = http.request({
-				host: proxy.hostname,
-				port: proxyPort,
-				method: 'GET',
-				path: targetUrl,
-				headers: outHeaders,
-			}, collectResponse);
-			activeRequest = req;
-			req.on('error', done);
-			req.end();
+				resources.add(connectReq);
+				connectReq.on('connect', (connectRes, socket) => {
+					if (settled) { socket.destroy(); return; }
+					resources.add(socket);
+					if (connectRes.statusCode !== 200) {
+						socket.destroy();
+						return done(new Error(`Proxy CONNECT failed: ${connectRes.statusCode}`));
+					}
+					const tlsSocket = tls.connect({ socket, host: target.hostname, servername: target.hostname });
+					resources.add(tlsSocket);
+					tlsSocket.on('error', done);
+					tlsSocket.on('secureConnect', () => {
+						if (settled) return;
+						const req = http.request({
+							method: 'GET',
+							path: target.pathname + target.search,
+							headers: outHeaders,
+							createConnection: () => tlsSocket,
+						}, collectResponse);
+						resources.add(req);
+						req.on('error', done);
+						req.end();
+					});
+				});
+				connectReq.on('error', done);
+				connectReq.end();
+			} else {
+				// HTTP forward proxy: send the full target URL as the request path
+				if (proxyAuth) outHeaders['Proxy-Authorization'] = proxyAuth;
+				const req = http.request({
+					host: proxy.hostname,
+					port: proxyPort,
+					method: 'GET',
+					path: targetUrl,
+					headers: outHeaders,
+				}, collectResponse);
+				resources.add(req);
+				req.on('error', done);
+				req.end();
+			}
+		} catch (error) {
+			done(error instanceof Error ? error : new Error('Proxy request failed'));
 		}
 	});
 }
@@ -193,6 +209,10 @@ async function fetchPageViaProxy(
 }
 
 export async function fetchPage(targetUrl: string, userAgent: string, language?: string): Promise<string> {
+	const target = new URL(targetUrl);
+	if (target.protocol !== 'https:' && target.protocol !== 'http:') {
+		throw new Error('Only HTTP(S) page URLs are supported');
+	}
 	const headers: Record<string, string> = {
 		'User-Agent': userAgent,
 		'Accept': 'text/html,application/xhtml+xml',
@@ -232,7 +252,7 @@ export async function fetchPage(targetUrl: string, userAgent: string, language?:
 				throw new Error(`Page too large (${Math.round(bytes / 1024 / 1024)}MB, max 5MB)`);
 			}
 		}
-		const buffer = await response.arrayBuffer();
+		const buffer = await readResponseBytes(response);
 		return validateAndDecode(contentType, null, buffer);
 	} catch (err: unknown) {
 		// Rejected responses may still be streaming. Close them before returning

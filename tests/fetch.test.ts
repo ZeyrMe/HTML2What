@@ -4,12 +4,7 @@ import { fetchPage, DEFAULT_UA } from '../src/fetch';
 const HTML = '<html><head></head><body>hello</body></html>';
 
 function mockFetch(contentType: string) {
-	const buffer = new TextEncoder().encode(HTML).buffer;
-	vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-		ok: true,
-		headers: { get: (h: string) => h === 'content-type' ? contentType : null },
-		arrayBuffer: () => Promise.resolve(buffer),
-	}));
+	vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(HTML, { headers: { 'content-type': contentType } })));
 }
 
 beforeEach(() => {
@@ -39,6 +34,21 @@ describe('fetchPage charset handling', () => {
 	});
 });
 
+test('fetchPage aborts and cancels an oversized chunked response', async () => {
+	const cancel = vi.fn();
+	let signal: AbortSignal | null | undefined;
+	vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+		signal = init.signal;
+		return new Response(new ReadableStream<Uint8Array>({
+			pull(controller) { controller.enqueue(new Uint8Array(1024 * 1024)); },
+			cancel,
+		}), { headers: { 'content-type': 'text/html' } });
+	}));
+	await expect(fetchPage('https://example.test', DEFAULT_UA)).rejects.toThrow('too large');
+	expect(cancel).toHaveBeenCalledOnce();
+	expect(signal?.aborted).toBe(true);
+});
+
 describe('fetchPage hostile charset labels (RFC-4103 response parsing)', () => {
 	test('unsupported content-type charset label falls back to UTF-8 instead of throwing', async () => {
 		mockFetch('text/html; charset=x-bogus-charset');
@@ -47,12 +57,7 @@ describe('fetchPage hostile charset labels (RFC-4103 response parsing)', () => {
 
 	test('unsupported <meta charset> label falls back to UTF-8 instead of throwing', async () => {
 		const html = '<html><head><meta charset="xz-not-a-charset"></head><body>meta hello</body></html>';
-		const buffer = new TextEncoder().encode(html).buffer;
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-			ok: true,
-			headers: { get: (h: string) => h === 'content-type' ? 'text/html' : null },
-			arrayBuffer: () => Promise.resolve(buffer),
-		}));
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(html, { headers: { 'content-type': 'text/html' } })));
 		await expect(fetchPage('https://example.com', DEFAULT_UA)).resolves.toContain('meta hello');
 	});
 });
