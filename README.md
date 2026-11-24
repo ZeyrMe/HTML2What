@@ -58,7 +58,7 @@ The CLI accepts a local file, HTTP(S) URL, or stdin. It can emit HTML, CommonMar
 
 ## Runtime model
 
-The target pipeline is:
+The production pipeline is:
 
 ```text
 SourceDocument
@@ -70,7 +70,7 @@ SourceDocument
   -> exportDocument
 ```
 
-The public boundary already follows this model. Internal legacy extraction/session/stage-adapter behavior is still being migrated under [RFC-6201](docs/rfc/rfc-6201-engine-contract-closeout.zh-CN.md); the README does not claim that migration is complete.
+The hard-fork migration is complete. The application owns request-local runtime state, source fallback and retries; stages own extraction algorithms. The read boundary builds one validated Profile, and exporters consume that Profile without reading the source DOM. Browser extension UI and storage belong to a separate consumer project.
 
 ## Development
 

@@ -1,25 +1,8 @@
 /**
- * RFC-6101 Story A / RFC-7101 — the canonical `read` API (`src/api`).
- *
- * `read(input, options)` reads an HTML string (via the injected `parseHtml`
- * port) or a standard `Document` into the frozen hard-fork Profile. The
- * input first crosses the new source contract: it is adopted into an
- * exclusively-owned `SourceDocument` (RFC-4101) before extraction, so the
- * source boundary — not the application layer — owns the working document.
- *
- * Hard-fork contract decisions frozen here:
- * - No `DefuddleResponse` ever escapes: the extraction algorithm (still the
- *   migrated P2 pipeline until the new orchestrator replaces it in later
- *   stories) is an internal implementation detail; only the new Profile
- *   union is public.
- * - Old inputs are rejected explicitly (`LEGACY_INPUT_REJECTED`), never
- *   coerced; a `Document` handed over twice is rejected with
- *   `SOURCE_OWNERSHIP_CONFLICT` (exclusive DOM ownership is retained).
- * - No compatibility gate, no legacy mode toggle, no rollback path.
- *
- * Module constraints: DOM-facing only through the injected input `Document`
- * or the injected `parseHtml` port; no host globals; every returned value
- * is frozen; expected failures never throw.
+ * Shared read boundary for Node and browser hosts.
+ * Validates options before parsing, adopts the source once, runs extraction
+ * on working clones, and constructs the validated Profile exactly once.
+ * Expected input failures are data; unexpected engine errors propagate.
  */
 
 import { createApplicationExtraction } from '../application/extract';
@@ -78,6 +61,7 @@ function failure(
 export async function readDocument(
 	input: unknown,
 	options?: unknown,
+	loadDefaultParser?: () => Promise<NonNullable<ReadOptions['parseHtml']>>,
 ): Promise<ReadResult> {
 	// --- Options validation (closed set, fail-closed) ---------------------
 	let optionsRecord: ReadOptions | undefined;
@@ -122,13 +106,13 @@ export async function readDocument(
 	// --- Input validation (explicit legacy rejection) ---------------------
 	let doc: Document;
 	if (typeof input === 'string') {
-		const parseHtml = optionsRecord?.parseHtml;
-		if (parseHtml === undefined) {
-			return failure('READ_INPUT_INVALID', 'a parser port is required for string input', [
-				{ code: 'parse-html-required', path: '/options/parseHtml', message: 'pass a parseHtml port for string input' },
-			]);
-		}
 		try {
+			const parseHtml = optionsRecord?.parseHtml ?? await loadDefaultParser?.();
+			if (parseHtml === undefined) {
+				return failure('READ_INPUT_INVALID', 'a parser port is required for string input', [
+					{ code: 'parse-html-required', path: '/options/parseHtml', message: 'pass a parseHtml port for string input' },
+				]);
+			}
 			doc = parseHtml(input, optionsRecord?.url);
 		} catch {
 			return failure('READ_FAILED', 'the input HTML could not be parsed', [
@@ -223,17 +207,7 @@ export async function readDocument(
 	// this hard-fork host has already validated the same object as a Document.
 	const ownedDocument = source.value.document as Document;
 
-	// --- Extraction (canonical boundary; no legacy response escapes) -------
-	// Extraction and profile validation are engine contracts: unexpected
-	// invariant/dependency errors intentionally propagate to the caller.
-	// The application extraction use case is invoked directly; the legacy
-	// `Defuddle` facade is not part of the hard-fork dependency graph. The
-	// use case clones the adopted document, so SourceDocument ownership and
-	// exclusive-adoption semantics are unaffected.
-	//
-	// RFC-6201 Story B: extraction is consumed through the canonical
-	// boundary (`extractCanonicalAsync`). The legacy `DefuddleResponse` is
-	// projected once inside that method and never reaches this module.
+	// Extraction owns working clones; this boundary alone constructs the Profile.
 	const extraction = createApplicationExtraction({
 		document: ownedDocument,
 		url: effectiveUrl,

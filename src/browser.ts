@@ -19,7 +19,7 @@
 import { readDocument as browserReadImpl } from './api/read';
 import { exportDocument as exportDocumentImpl } from './api/export';
 
-export const read = browserReadImpl;
+export const read: typeof import('./api/node').read = browserReadImpl;
 export const exportDocument = exportDocumentImpl;
 
 export {

@@ -25,7 +25,7 @@ function emptyDocument(): Document {
 }
 
 function loadModule(relative: string): Promise<SourceExtractorConstructor> {
-	return import(`../../${relative}`).then((module) => {
+	return import(/* @vite-ignore */ `../../${relative}`).then((module) => {
 		const Constructor = Object.values(module)[0] as SourceExtractorConstructor;
 		expect(typeof Constructor).toBe('function');
 		return Constructor;

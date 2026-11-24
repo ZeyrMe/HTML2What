@@ -3,10 +3,10 @@
 ## Current truth
 
 - This repository is an independent hard fork of Defuddle. It does not promise upstream or historical consumer compatibility.
-- Current package exports are `.`, `./browser`, `./node`, and `./hardfork`.
+- Current package exports are `.`, `./browser`, and `./node`.
 - The active public API is `read` plus `exportDocument`. `compat`, `full`, and the legacy default `Defuddle` class are not public entry points.
-- The public surface is hard-forked, but the internal extraction path still contains legacy-compatible session, response, and stage-adapter behavior. Do not describe the whole legacy runtime as retired until RFC-6201 is implemented.
-- The current planning source of truth is [docs/planning-audit-2026-09-26-boundary-closeout.zh-CN.md](docs/planning-audit-2026-09-26-boundary-closeout.zh-CN.md). The active migration RFC is [RFC-6201](docs/rfc/rfc-6201-engine-contract-closeout.zh-CN.md).
+- The hard-fork migration and runtime-shell retirement are complete. Runtime state, source fallback and retries belong to application; the read boundary constructs the validated Profile once.
+- Current architecture and responsibilities live in [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md). PRD/RFC/Story files retain historical decisions and evidence; they do not authorize reopening completed migration work.
 
 ## Boundaries
 

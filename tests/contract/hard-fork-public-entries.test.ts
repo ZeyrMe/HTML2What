@@ -10,10 +10,11 @@
 
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { parseDocument } from '../helpers';
 import * as nodeEntry from '../../src/node';
 import * as browserEntry from '../../src/browser';
+import { readDocument } from '../../src/api/read';
 
 const root = resolve(__dirname, '../..');
 const html =
@@ -31,7 +32,7 @@ const LEGACY_IDENTIFIERS = [
 ] as const;
 
 describe('RFC-6101 Story B: new public entry surface', () => {
-	test('root/node, browser, and hardfork entries expose the hard-fork API', () => {
+	test('root/node and browser entries expose the canonical API', () => {
 		for (const entry of [nodeEntry, browserEntry]) {
 			expect(typeof entry.read).toBe('function');
 			expect(typeof entry.exportDocument).toBe('function');
@@ -78,6 +79,36 @@ describe('RFC-6101 Story B: new public entry surface', () => {
 		const parseHtml = (source: string, pageUrl?: string) => parseDocument(source, pageUrl);
 		const result = await browserEntry.read(html, { url, parseHtml });
 		expect(result.status).toBe('success');
+	});
+
+	test.each([nodeEntry, browserEntry])('validates options before invoking a supplied parser', async (entry) => {
+		const parseHtml = vi.fn(() => parseDocument(html, url));
+		const result = await entry.read(html, { url, parseHtml, unexpected: true } as never);
+		expect(result).toMatchObject({ status: 'failure', error: { code: 'READ_INPUT_INVALID' } });
+		expect(parseHtml).not.toHaveBeenCalled();
+	});
+
+	test.each([nodeEntry, browserEntry])('rejects invalid parser values as input failures', async (entry) => {
+		const result = await entry.read(html, { url, parseHtml: 'invalid' } as never);
+		expect(result).toMatchObject({
+			status: 'failure',
+			error: { code: 'READ_INPUT_INVALID' },
+			issues: [{ code: 'parse-html-not-a-function' }],
+		});
+	});
+
+	test.each([nodeEntry, browserEntry])('maps parser errors through the same read boundary', async (entry) => {
+		const result = await entry.read(html, { url, parseHtml: () => { throw new Error('parser failed'); } });
+		expect(result).toMatchObject({ status: 'failure', error: { code: 'READ_FAILED' } });
+	});
+
+	test('a supplied parser works without loading the optional default parser', async () => {
+		const loadParser = vi.fn(async () => { throw new Error('optional dependency missing'); });
+		const supplied = await readDocument(html, { url, parseHtml: () => parseDocument(html, url) }, loadParser);
+		expect(supplied.status).toBe('success');
+		expect(loadParser).not.toHaveBeenCalled();
+		const missing = await readDocument(html, { url }, loadParser);
+		expect(missing).toMatchObject({ status: 'failure', error: { code: 'READ_FAILED' } });
 	});
 
 	test('the browser entry reads a Document directly and returns the new union', async () => {
