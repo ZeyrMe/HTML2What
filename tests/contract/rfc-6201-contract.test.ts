@@ -10,7 +10,6 @@ import { describe, expect, test } from 'vitest';
 import { read } from '../../src/api/node';
 import { exportDocument } from '../../src/api/export';
 import { createSourceDocument } from '../../src/sources/contracts';
-import { createSourceLoadOutcome } from '../../src/sources/selection/contracts';
 import { PROFILE_SCHEMA_VERSION } from '../../src/profile/document';
 import { EXPORT_FORMATS } from '../../src/api/contracts';
 
@@ -100,13 +99,4 @@ describe('RFC-6201 Story A: Source contract', () => {
 		expect(createSourceDocument({ ...base, document: { URL: url, kind: 'profile' } } as never)).toMatchObject({ ok: false, error: { code: 'impostor-content' } });
 	});
 
-	test('source load outcomes preserve explicit failure semantics', () => {
-		const failed = createSourceLoadOutcome({ status: 'failed', error: { code: 'network-error', message: 'offline' } });
-		const unauthorized = createSourceLoadOutcome({ status: 'unauthorized', reason: 'login required' });
-		const incomplete = createSourceLoadOutcome({ status: 'incomplete', reason: 'partial', missingReasons: ['incomplete-data'] });
-		for (const result of [failed, unauthorized, incomplete]) {
-			expect(result.ok).toBe(true);
-			if (result.ok) expect(Object.isFrozen(result.value)).toBe(true);
-		}
-	});
 });

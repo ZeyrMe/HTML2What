@@ -10,14 +10,14 @@ const fakeDoc = { nodeType: 9, name: 'fake-document' } as const;
 const request: ExtractionRequest<typeof fakeDoc> = {
 	document: fakeDoc,
 	url: 'https://example.com/page',
-	options: { markdown: false }
+	options: { removeImages: false }
 };
 
 describe('RFC-2401 Story A ExtractionRequest contract', () => {
 	test('request carries document, url, options, and optional signal', () => {
 		expect(request.document).toBe(fakeDoc);
 		expect(request.url).toBe('https://example.com/page');
-		expect(request.options.markdown).toBe(false);
+		expect(request.options.removeImages).toBe(false);
 		const withSignal: ExtractionRequest = {
 			...request,
 			signal: new AbortController().signal

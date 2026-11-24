@@ -53,18 +53,6 @@ export interface ExtractionOptions {
 	url?: string;
 
 	/**
-	 * Convert output to Markdown
-	 * Defaults to false
-	 */
-	markdown?: boolean;
-
-	/**
-	 * Include Markdown in the response
-	 * Defaults to false
-	 */
-	separateMarkdown?: boolean;
-
-	/**
 	 * Remove elements matching exact selectors like ads, social buttons, etc
 	 * Defaults to true
 	 */

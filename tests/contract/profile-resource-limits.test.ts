@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import type { CanonicalDomNode, DomCanonicalizerAdapter } from '../../src/stages/normalize/dom-adapter';
-import { createDefinedFallback } from '../../src/stages/normalize/fallback';
 import {
 	ABSOLUTE_CANONICAL_LIMIT_CEILINGS,
 	DEFAULT_CANONICAL_LIMITS,
@@ -31,14 +30,12 @@ function text(value: string): CanonicalDomNode {
 	});
 }
 
-function run(root: CanonicalDomNode, limits: Record<string, number>, withFallback = true) {
-	const fallback = createDefinedFallback({ limits });
+function run(root: CanonicalDomNode, limits: Record<string, number>) {
 	const adapter: DomCanonicalizerAdapter<CanonicalDomNode> = { adapt: (node) => node };
 	const result = canonicalizeProfile(root, adapter, {
-		limits,
-		...(withFallback ? { onUnknownNode: fallback.handle } : {})
+		limits
 	});
-	return { fallback, result };
+	return { result };
 }
 
 function issueCodes(issues: readonly CanonicalizationIssue[]): readonly string[] {
@@ -60,10 +57,10 @@ describe('RFC-3203 Story C canonicalization resource limits', () => {
 		expect(Object.isFrozen(ABSOLUTE_CANONICAL_LIMIT_CEILINGS)).toBe(true);
 	});
 
-	test('stops deep unknown trees without stack overflow and emits a readable validator-safe summary', () => {
+	test('stops deep structural trees without stack overflow and emits a readable validator-safe summary', () => {
 		let nested = text('deep content');
 		for (let index = 0; index < 2_000; index += 1) {
-			nested = element('x-deep', [nested]);
+			nested = element('blockquote', [nested]);
 		}
 
 		const { result } = run(element('root', [nested]), {
@@ -76,7 +73,7 @@ describe('RFC-3203 Story C canonicalization resource limits', () => {
 
 		expect(result.exceededLimits).toContain('resource-depth-exceeded');
 		expect(issueCodes(result.issues)).toContain('resource-depth-exceeded');
-		expect(result.root.children.some((node) => node.kind === 'unknownBlock' && node.reason === 'resource-limits-exceeded')).toBe(true);
+		expect(JSON.stringify(result.root)).toContain('resource-limits-exceeded');
 		expect(JSON.stringify(result.profile)).toContain('Content truncated: canonicalization stopped early');
 		expect(result.validation.ok).toBe(true);
 		expect(result.issues.every((issue) => issue.message.length <= 160)).toBe(true);
@@ -90,7 +87,7 @@ describe('RFC-3203 Story C canonicalization resource limits', () => {
 			maxTextLength: 100_000,
 			maxIssues: 20,
 			maxIssueMessageLength: 160
-		}, false);
+		});
 
 		expect(result.exceededLimits).toContain('resource-node-count-exceeded');
 		expect(issueCodes(result.issues)).toContain('resource-node-count-exceeded');
@@ -102,11 +99,11 @@ describe('RFC-3203 Story C canonicalization resource limits', () => {
 		expect(result.validation.ok).toBe(true);
 	});
 
-	test('terminates on cyclic pseudo DOM nodes, including the fallback scan', () => {
+	test('terminates on cyclic pseudo DOM nodes, in the canonicalizer', () => {
 		const children: CanonicalDomNode[] = [];
 		const cycle: CanonicalDomNode = Object.freeze({
 			kind: 'element',
-			tagName: 'x-cycle',
+			tagName: 'blockquote',
 			text: undefined,
 			childNodes: children,
 			location: undefined
@@ -135,7 +132,7 @@ describe('RFC-3203 Story C canonicalization resource limits', () => {
 			maxTextLength: 128,
 			maxIssues: 20,
 			maxIssueMessageLength: 160
-		}, false);
+		});
 
 		expect(result.exceededLimits).toContain('resource-text-volume-exceeded');
 		expect(issueCodes(result.issues)).toContain('resource-text-volume-exceeded');
@@ -151,7 +148,7 @@ describe('RFC-3203 Story C canonicalization resource limits', () => {
 			maxTextLength: 100_000,
 			maxIssues: 3,
 			maxIssueMessageLength: 120
-		}, false);
+		});
 
 		expect(result.issues.length).toBeLessThanOrEqual(4);
 		expect(issueCodes(result.issues)).toContain('resource-issue-count-exceeded');

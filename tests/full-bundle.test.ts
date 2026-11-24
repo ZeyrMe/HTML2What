@@ -4,10 +4,8 @@ import { exportDocument } from '../src/api/export';
 import { parseDocument } from './helpers';
 
 /**
- * RFC-6201 Story D batch 4 — migrated off `tests/helpers/legacy-defuddle`.
- * The legacy `markdown` / `separateMarkdown` response options map onto the
- * canonical chain: `read` produces the validated profile, `exportDocument`
- * renders it as commonmark (or html for the unchanged-content case).
+ * Public read/export chain: one validated Profile supports both CommonMark
+ * and HTML output without extraction-specific format switches.
  */
 
 const URL_ = 'https://example.com/full-bundle';
@@ -26,7 +24,7 @@ const simpleHTML = `
 </html>
 `;
 
-describe('Full bundle markdown conversion', () => {
+describe('Public Profile markdown conversion', () => {
 	test('commonmark export converts content to markdown', async () => {
 		const readResult = await read(parseDocument(simpleHTML, URL_), { url: URL_ });
 		expect(readResult.status).toBe('success');

@@ -215,7 +215,7 @@ describe('RFC-6201 Story B — sync source routing application helper', () => {
 				removeLowScoring: true,
 				removeHiddenElements: true,
 				contentSelector: 'old',
-				markdown: 'keep-me'
+				removeImages: true
 			}
 		});
 		const selectorRun: ExtractorSyncRun = Object.freeze({
@@ -236,7 +236,7 @@ describe('RFC-6201 Story B — sync source routing application helper', () => {
 		expect(sel.options.contentSelector).toBe('.extractor-root');
 		expect(sel.options.removeLowScoring).toBe(false);
 		expect(sel.options.removeHiddenElements).toBe(false);
-		expect(sel.options.markdown).toBe('keep-me');
+		expect(sel.options.removeImages).toBe(true);
 	});
 
 	test('selector-adapt-error: arms the same merge and returns the original error for the owner to rethrow', () => {
