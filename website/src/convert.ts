@@ -5,6 +5,8 @@ import { read } from '../../src/api/node';
 import { exportDocument } from '../../src/api/export';
 import { buildFrontmatter } from '../../src/frontmatter';
 import { getInitialUA, fetchPage, extractRawMarkdown, cleanMarkdownContent, BOT_UA, DEFAULT_UA, FETCH_TIMEOUT } from '../../src/fetch';
+import { cancelResponse, readResponseJson } from '../../src/utils/response';
+import { escapeHtml } from '../../src/utils/dom';
 import type { ReadResult, ReadSuccess } from '../../src/api/contracts';
 import type { ApiIssue as PublicApiIssue } from '../../src/api/errors';
 import type { ValidatedDocumentProfile } from '../../src/profile/validation/validated-profile';
@@ -148,8 +150,12 @@ async function fetchRedditRead(targetUrl: string, language?: string): Promise<Re
 					signal: AbortSignal.timeout(FETCH_TIMEOUT),
 				});
 				const location = response.headers.get('location');
+				await cancelResponse(response);
 				if (location && response.status >= 300 && response.status < 400) {
-					url = new URL(location, url).href;
+					const next = new URL(location, url);
+					if (next.protocol !== 'https:' || next.username || next.password ||
+						!(next.hostname === 'reddit.com' || next.hostname.endsWith('.reddit.com'))) break;
+					url = next.href;
 				} else {
 					break;
 				}
@@ -184,10 +190,12 @@ async function fetchYouTubeRead(targetUrl: string, language?: string): Promise<R
 		const oEmbedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`;
 		const resp = await fetch(oEmbedUrl, { signal: AbortSignal.timeout(4000) });
 		if (resp.ok) {
-			const data: unknown = await resp.json();
+			const data = await readResponseJson(resp);
 			title = getStringValue(data, 'title') || '';
 			author = getStringValue(data, 'author_name') || '';
 			thumbnailUrl = getStringValue(data, 'thumbnail_url') || thumbnailUrl;
+		} else {
+			await cancelResponse(resp);
 		}
 	} catch {
 		// oEmbed failed — proceed with empty metadata; transcript may still work
@@ -200,9 +208,9 @@ async function fetchYouTubeRead(targetUrl: string, language?: string): Promise<R
 		name: title,
 		author,
 		thumbnailUrl,
-	});
+	}).replace(/</g, '\\u003c');
 	const pageTitle = title ? `${title} - YouTube` : 'YouTube';
-	const minimalHtml = `<!DOCTYPE html><html><head><title>${pageTitle}</title><script type="application/ld+json">${schemaOrg}<\/script></head><body></body></html>`;
+	const minimalHtml = `<!DOCTYPE html><html><head><title>${escapeHtml(pageTitle)}</title><script type="application/ld+json">${schemaOrg}<\/script></head><body></body></html>`;
 
 	return readHtml(minimalHtml, targetUrl, language);
 }
