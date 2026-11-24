@@ -25,6 +25,12 @@ describe('source extractor registry provider boundary', () => {
 		expect(source).not.toMatch(/\bExtractorRegistry\b/);
 	});
 
+	test('provider takes its extractor type from contracts without referring back to execution', () => {
+		const source = readFileSync(PROVIDER_PATH, 'utf8');
+		expect(source).toMatch(/import type \{[^}]*\bSourceExtractor\b[^}]*\} from '\.\/contracts'/);
+		expect(source).not.toMatch(/from\s+['"]\.\/execution['"]/);
+	});
+
 	test('the old extractor-runner file no longer exists', () => {
 		expect(existsSync(OLD_RUNNER_PATH)).toBe(false);
 	});

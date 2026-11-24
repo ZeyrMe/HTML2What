@@ -14,8 +14,7 @@
  */
 
 import { ExtractorRegistry } from '../extractor-registry';
-import type { SourceExtractorOptions } from './contracts';
-import type { ExtractorHandle } from './execution';
+import type { SourceExtractor, SourceExtractorOptions } from './contracts';
 
 /**
  * Stable lookup surface over the concrete extractor registry.
@@ -30,19 +29,19 @@ export interface SourceExtractorRegistryProvider {
 		url: string,
 		schemaOrgData?: unknown,
 		options?: SourceExtractorOptions
-	): ExtractorHandle | null;
+	): SourceExtractor | null;
 	findAsyncExtractor(
 		document: Document,
 		url: string,
 		schemaOrgData?: unknown,
 		options?: SourceExtractorOptions
-	): ExtractorHandle | null;
+	): SourceExtractor | null;
 	findPreferredAsyncExtractor(
 		document: Document,
 		url: string,
 		schemaOrgData?: unknown,
 		options?: SourceExtractorOptions
-	): ExtractorHandle | null;
+	): SourceExtractor | null;
 }
 
 /** Default provider backed by the concrete `ExtractorRegistry`. */
