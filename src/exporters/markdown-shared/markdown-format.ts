@@ -45,14 +45,3 @@ export function formatLegacyLinkDestination(href: string): string {
 	if (!/\s/.test(href)) return href.replace(/([()])/g, '\\$1');
 	return `<${href.replace(/>/g, '\\>')}>`;
 }
-
-/**
- * Format an optional link title for the legacy markdown flavor, including the
- * leading space before the closing parenthesis. Returns an empty string for
- * `null`/empty titles; runs of newlines and surrounding whitespace collapse
- * to a single newline, and `"` is backslash-escaped.
- */
-export function formatLegacyLinkTitle(title: string | null): string {
-	if (!title) return '';
-	return ` "${title.replace(/(\n+\s*)+/g, '\n').replace(/"/g, '\\"')}"`;
-}

@@ -78,17 +78,16 @@ import type {
 	ExportDiagnostic
 } from '../contracts';
 import type { DocumentProfile } from '../../profile/document';
-import { renderFencedCodeBlock, renderMarkdownListItem, listItemPrefix, preserveInlineBoundaryWhitespace } from '../commonmark/primitives';
+import { renderFencedCodeBlock, renderMarkdownListItem, listItemPrefix, preserveInlineBoundaryWhitespace, joinInlineParts, normalizeAttributeNewlines, formatLinkTitle } from '../commonmark/primitives';
 import {
-	formatLegacyLinkDestination,
-	formatLegacyLinkTitle
+	formatLegacyLinkDestination
 } from '../markdown-shared/markdown-format';
 import {
 	collapseWhitespace,
 	escapeLegacyTableCell,
 	escapeLegacyText,
 	joinBlocks,
-	normalizeInline,
+	trimInline,
 	renderCodeSpan
 } from '../markdown-shared/text-policy';
 
@@ -464,7 +463,7 @@ class ObsidianSemanticRenderer {
 	 */
 	private visitBlock(node: ProfileNode, path: string): string {
 		if (isInlineNode(node)) {
-			return normalizeInline(this.visitInline(node, path));
+			return trimInline(this.visitInline(node, path));
 		}
 		this.count(node.kind);
 		switch (node.kind) {
@@ -473,9 +472,9 @@ class ObsidianSemanticRenderer {
 					node.children.map((child, index) => this.visitBlock(child, `${path}/children/${index}`))
 				);
 			case 'paragraph':
-				return normalizeInline(this.visitInlineChildren(node.children, path));
+				return trimInline(this.visitInlineChildren(node.children, path));
 			case 'heading':
-				return `${'#'.repeat(node.level)} ${normalizeInline(
+				return `${'#'.repeat(node.level)} ${trimInline(
 					this.visitInlineChildren(node.children, path)
 				)}`;
 			case 'thematicBreak':
@@ -514,7 +513,7 @@ class ObsidianSemanticRenderer {
 				const caption =
 					node.caption === undefined
 						? ''
-						: normalizeInline(this.visitInlineChildren(node.caption, `${path}/caption`));
+						: trimInline(this.visitInlineChildren(node.caption, `${path}/caption`));
 				return joinBlocks([...blocks, caption]);
 			}
 			case 'callout': {
@@ -586,7 +585,7 @@ class ObsidianSemanticRenderer {
 	/** One table cell: inline run rendered, then flattened to the
 	 * single-line, pipe-escaped cell policy. */
 	private renderTableCell(cell: readonly ProfileInlineNode[], path: string): string {
-		return escapeLegacyTableCell(normalizeInline(this.visitInlineChildren(cell, path)));
+		return escapeLegacyTableCell(trimInline(this.visitInlineChildren(cell, path)));
 	}
 
 	// -- Inline-level visitor ------------------------------------------------
@@ -635,15 +634,14 @@ class ObsidianSemanticRenderer {
 				// Alt is an inline label slot: `]`/`[`/emphasis markers in the raw
 				// value would break the image syntax (`![a]b](src)` loses the
 				// image), so it passes through the same inline text policy as text
-				// nodes. Titles reuse the shared (already `"`-escaped) legacy title
-				// formatter — the same policy the link branch above uses.
-				const alt = escapeLegacyText(collapseWhitespace(node.alt ?? ''));
-				return `![${alt}](${formatLegacyLinkDestination(src)}${formatLegacyLinkTitle(
+				// nodes. Attribute newlines remain separate from explicit break nodes.
+				const alt = escapeLegacyText(normalizeAttributeNewlines(node.alt ?? ''));
+				return `![${alt}](${formatLegacyLinkDestination(src)}${formatLinkTitle(
 					node.title ?? null
 				)})`;
 			}
 			case 'break':
-				return '\n';
+				return '  \n';
 			case 'footnoteRef': {
 				// Stable reference output resolved against the profile's
 				// definitions index; when no definition is available the raw
@@ -672,9 +670,10 @@ class ObsidianSemanticRenderer {
 		children: readonly ProfileInlineNode[],
 		path: string
 	): string {
-		return children
-			.map((child, index) => this.visitInline(child, `${path}/children/${index}`))
-			.join('');
+		return joinInlineParts(children.map((child, index) => ({
+			value: this.visitInline(child, `${path}/children/${index}`),
+			hardBreak: child.kind === 'break'
+		})));
 	}
 
 	/** Wrap normalized inline children in a paired delimiter. */
@@ -684,15 +683,15 @@ class ObsidianSemanticRenderer {
 		path: string
 	): string {
 		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(children, path), content => {
-			const inner = normalizeInline(content);
+			const inner = trimInline(content);
 			return inner === '' ? '' : `${delimiter}${inner}${delimiter}`;
 		});
 	}
 
 	private renderLink(node: ProfileLinkNode, path: string): string {
 		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(node.children, path), content => {
-			const label = normalizeInline(content);
-			const title = formatLegacyLinkTitle(node.title ?? null);
+			const label = trimInline(content);
+			const title = formatLinkTitle(node.title ?? null);
 			// Story C: an injected wiki-link policy may replace the standard link;
 			// an empty replacement keeps the standard link and the diagnostics are
 			// surfaced either way (never dropped).
@@ -720,7 +719,7 @@ class ObsidianSemanticRenderer {
 		const blocks: string[] = [];
 		let inlineRun = '';
 		const flushInline = (): void => {
-			const inline = normalizeInline(inlineRun);
+			const inline = trimInline(inlineRun);
 			if (inline.length > 0) blocks.push(inline);
 			inlineRun = '';
 		};

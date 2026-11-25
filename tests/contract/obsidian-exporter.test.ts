@@ -74,7 +74,7 @@ describe('RFC-5203 Story C Obsidian exporter', () => {
 		// `]` must be escaped, otherwise `![a]b](src)` is unparsable and the
 		// image is silently lost; the quoted title must escape `"`.
 		expect(result.output).toContain(
-				'![a\\]b \\[nested](https://example.test/image.png "say \\"hi\\"")'
+			'![a\\]b \\[nested](https://example.test/image.png "say \\"hi\\"")'
 		);
 	});
 

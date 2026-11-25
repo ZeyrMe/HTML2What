@@ -6,6 +6,8 @@ import {
 	createDocumentNode,
 	createFootnoteRefNode,
 	createHeadingNode,
+	createImageNode,
+	createLinkNode,
 	createMathBlockNode,
 	createMathInlineNode,
 	createNodeId,
@@ -19,6 +21,7 @@ import { createFootnoteId } from '../../src/profile/references';
 import { CommonMarkProfileExporter } from '../../src/exporters/commonmark/exporter';
 import { renderProfileCommonMark } from '../../src/exporters/commonmark/renderer';
 import { validatedProfile } from '../helpers/profile-fixtures';
+import { exportDocument } from '../../src/api/export';
 
 let nextId = 1;
 function nodeId() {
@@ -34,6 +37,18 @@ function footnoteId(value: string) {
 }
 
 describe('RFC-5202 Story B CommonMark exporter', () => {
+	test.each(['commonmark', 'gfm', 'obsidian'] as const)('%s keeps multiline attributes separate from text hard breaks', format => {
+		const profile = validatedProfile(createDocumentNode(nodeId(), [createParagraphNode(nodeId(), [
+			createImageNode(nodeId(), 'image.png', 'image\n \n alternative', 'image\n title'),
+			createLinkNode(nodeId(), '/next', [createTextNode(nodeId(), 'next')], 'link\n title')
+		])]));
+		const exported = exportDocument(profile, { format });
+		if (exported.status === 'failure') throw new Error(exported.error.message);
+		expect(exported.output).toContain('![image\nalternative](image.png "image\ntitle")');
+		expect(exported.output).toContain('[next](/next "link\ntitle")');
+		expect(exported.output).not.toContain('  \n');
+	});
+
 	test('renders standard Markdown and reports every non-CommonMark fallback', () => {
 		const inline: ProfileInlineNode[] = [
 			createTextNode(nodeId(), 'literal * and [brackets]'),

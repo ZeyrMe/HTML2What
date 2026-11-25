@@ -252,12 +252,19 @@ export function formatLinkDestination(href: string): string {
 /**
  * Format an optional link title, including the leading space before the
  * closing parenthesis. Returns an empty string for `null`/empty titles;
- * runs of newlines and surrounding whitespace collapse to a single newline,
- * and `"` is backslash-escaped.
+ * attribute whitespace and delimiters are encoded before paragraph assembly,
+ * so the inline hard-break policy cannot rewrite them.
  */
 export function formatLinkTitle(title: string | null): string {
 	if (!title) return '';
-	return ` "${title.replace(/(\n+\s*)+/g, '\n').replace(/"/g, '\\"')}"`;
+	return ` "${normalizeAttributeNewlines(title).replace(/&/g, '&amp;').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+/** Normalize attribute line endings without treating them as text breaks. */
+export function normalizeAttributeNewlines(value: string): string {
+	return value
+		.replace(/\r\n?/g, '\n')
+		.replace(/(\n+\s*)+/g, '\n');
 }
 
 // -- 5. Block separator -----------------------------------------------------------
@@ -300,25 +307,31 @@ export function joinBlocks(
 }
 
 /**
- * Inline policy: normalize an assembled inline run — collapse space/tab
- * runs to a single space, drop spaces around hard-break markers, trim each
- * line's leading edge and the whole run, then materialize each hard break
- * as the policy marker (the standard two-space line break by default). The
- * `\n` markers here are only hard breaks emitted by break nodes; text-node
- * newlines were already collapsed by {@link collapseWhitespace}.
+ * Trim only the outer boundary of rendered Markdown. Text normalization
+ * belongs to text nodes; assembled newlines may belong to alt/title fields.
  */
-export function normalizeInline(
-	value: string,
-	policy: BlockSeparatorPolicy = DEFAULT_BLOCK_SEPARATOR_POLICY
-): string {
-	return value
-		.replace(/[ \t]+/g, ' ')
-		.replace(/ ?\n ?/g, '\n')
-		.split('\n')
-		.map(line => line.replace(/^ +/, ''))
-		.join('\n')
-		.trim()
-		.replace(/\n/g, policy.hardBreakMarker);
+export function trimInline(value: string): string {
+	return value.trim();
+}
+
+/** Apply break spacing to explicit break nodes, never to serialized fields. */
+export function joinInlineParts(parts: readonly { readonly value: string; readonly hardBreak: boolean }[]): string {
+	let output = '';
+	let afterBreak = false;
+	for (const part of parts) {
+		if (part.hardBreak) {
+			output = output.replace(/[ \t]+$/, '') + DEFAULT_BLOCK_SEPARATOR_POLICY.hardBreakMarker;
+		} else {
+			let value = afterBreak ? part.value.replace(/^[ \t]+/, '') : part.value;
+			if (/[ \t]$/.test(output) && /^[ \t]/.test(value)) {
+				output = output.replace(/[ \t]+$/, ' ');
+				value = value.replace(/^[ \t]+/, '');
+			}
+			output += value;
+		}
+		afterBreak = part.hardBreak;
+	}
+	return output;
 }
 
 /** Keep authored separators outside Markdown delimiters and link labels. */

@@ -5,13 +5,15 @@ import {
 	DEFAULT_FENCE_POLICY,
 	escapeHtmlTagOpenBrackets,
 	escapeMarkdownText,
+	normalizeAttributeNewlines,
 	escapeTableCellPipes,
 	formatLinkDestination,
 	formatLinkTitle,
 	indentListContinuation,
 	joinBlocks,
 	listItemPrefix,
-	normalizeInline,
+	trimInline,
+	joinInlineParts,
 	renderCodeSpan,
 	renderFencedCodeBlock
 } from '../../src/exporters/commonmark/primitives';
@@ -56,8 +58,15 @@ describe('RFC-5202 Story A Markdown primitives', () => {
 		);
 		expect(formatLinkTitle('a\n   b"')).toBe(' "a\nb\\""');
 		expect(joinBlocks(['one', '', 'two'])).toBe('one\n\ntwo');
-		expect(normalizeInline('  a  \n  b  ')).toBe('a  \nb');
+		expect(trimInline('  a  \n  b  ')).toBe('a  \n  b');
 		expect(DEFAULT_BLOCK_SEPARATOR_POLICY.blockSeparator).toBe('\n\n');
+	});
+
+	test('attribute newlines survive assembly while explicit breaks receive their own spacing', () => {
+		const attribute = normalizeAttributeNewlines('line one\n \n line two  \\&copy;"');
+		expect(attribute).toBe('line one\nline two  \\&copy;"');
+		expect(trimInline(`![${attribute}](image.png)`)).toBe(`![${attribute}](image.png)`);
+		expect(joinInlineParts([{ value: 'line one ', hardBreak: false }, { value: '\n', hardBreak: true }, { value: ' line two', hardBreak: false }])).toBe('line one  \nline two');
 	});
 
 	test('escapes < as well as > in angle-bracket link destinations (CommonMark)', () => {

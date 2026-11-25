@@ -64,12 +64,14 @@ import {
 	collapseWhitespace,
 	escapeHtmlTagOpenBrackets,
 	escapeMarkdownText,
+	normalizeAttributeNewlines,
 	formatLinkDestination,
 	formatLinkTitle,
 	renderMarkdownListItem,
 	listItemPrefix,
 	joinBlocks,
-	normalizeInline,
+	trimInline,
+	joinInlineParts,
 	preserveInlineBoundaryWhitespace,
 	renderCodeSpan,
 	renderFencedCodeBlock,
@@ -307,7 +309,7 @@ class CommonMarkProfileRenderer {
 	 */
 	private visitBlock(node: ProfileNode, path: string): string {
 		if (isInlineNode(node)) {
-			return escapeLineStarts(normalizeInline(this.visitInline(node, path)));
+			return escapeLineStarts(trimInline(this.visitInline(node, path)));
 		}
 		this.count(node.kind);
 		switch (node.kind) {
@@ -317,11 +319,11 @@ class CommonMarkProfileRenderer {
 				);
 			case 'paragraph':
 				return escapeLineStarts(
-					normalizeInline(this.visitInlineChildren(node.children, path))
+					trimInline(this.visitInlineChildren(node.children, path))
 				);
 			case 'heading':
 				return `${'#'.repeat(node.level)} ${escapeLineStarts(
-					normalizeInline(this.visitInlineChildren(node.children, path))
+					trimInline(this.visitInlineChildren(node.children, path))
 				)}`;
 			case 'thematicBreak':
 				return '---';
@@ -431,7 +433,7 @@ class CommonMarkProfileRenderer {
 			node.caption === undefined
 				? ''
 				: escapeLineStarts(
-						normalizeInline(this.visitInlineChildren(node.caption, `${path}/caption`))
+						trimInline(this.visitInlineChildren(node.caption, `${path}/caption`))
 					);
 		return joinBlocks([...blocks, caption]);
 	}
@@ -500,11 +502,11 @@ class CommonMarkProfileRenderer {
 			case 'link':
 				return this.renderLink(node, path);
 			case 'image':
-				return `![${escapeCommonMarkText(node.alt ?? '')}](${formatLinkDestination(
+				return `![${escapeCommonMarkText(normalizeAttributeNewlines(node.alt ?? ''))}](${formatLinkDestination(
 					node.src
 				)}${formatLinkTitle(node.title ?? null)})`;
 			case 'break':
-				return '\n';
+				return '  \n';
 			case 'footnoteRef':
 				// No footnote syntax in CommonMark: the reference degrades to
 				// bracketed plain text; no definitions section is ever emitted.
@@ -520,9 +522,10 @@ class CommonMarkProfileRenderer {
 
 	/** Render inline children in order. */
 	private visitInlineChildren(children: readonly ProfileInlineNode[], path: string): string {
-		return children
-			.map((child, index) => this.visitInline(child, `${path}/children/${index}`))
-			.join('');
+		return joinInlineParts(children.map((child, index) => ({
+			value: this.visitInline(child, `${path}/children/${index}`),
+			hardBreak: child.kind === 'break'
+		})));
 	}
 
 	/** Wrap normalized inline children in a paired delimiter. */
@@ -532,7 +535,7 @@ class CommonMarkProfileRenderer {
 		path: string
 	): string {
 		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(children, path), content => {
-			const inner = normalizeInline(content);
+			const inner = trimInline(content);
 			return inner === '' ? '' : `${delimiter}${inner}${delimiter}`;
 		});
 	}
@@ -541,7 +544,7 @@ class CommonMarkProfileRenderer {
 		const destination = formatLinkDestination(node.href);
 		const title = formatLinkTitle(node.title ?? null);
 		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(node.children, path), content =>
-			`[${normalizeInline(content)}](${destination}${title})`);
+			`[${trimInline(content)}](${destination}${title})`);
 	}
 
 	// -- Degradation-node loose children --------------------------------------
@@ -555,7 +558,7 @@ class CommonMarkProfileRenderer {
 		const blocks: string[] = [];
 		let inlineRun = '';
 		const flushInline = (): void => {
-			const inline = escapeLineStarts(normalizeInline(inlineRun));
+			const inline = escapeLineStarts(trimInline(inlineRun));
 			if (inline.length > 0) blocks.push(inline);
 			inlineRun = '';
 		};

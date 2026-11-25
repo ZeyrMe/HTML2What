@@ -22,7 +22,7 @@
  *   literal inside a span); the delimiter is chosen one backtick longer
  *   than any run inside the value, and a space pads a value that starts or
  *   ends with a backtick so the span cannot run together.
- * - `joinBlocks` / `normalizeInline` — the block-separation policy: two
+ * - `joinBlocks` / `trimInline` — the block-separation policy: two
  *   top-level blocks are separated by exactly one blank line, and an
  *   assembled inline run is normalized (single spaces, trimmed, no space
  *   before a hard break) before it becomes a line of markdown.
@@ -136,24 +136,12 @@ export function joinBlocks(blocks: readonly string[]): string {
 }
 
 /**
- * Inline policy: normalize an assembled inline run — collapse space/tab
- * runs to a single space, drop spaces around hard-break markers, trim each
- * line's leading edge and the run's ordinary edge whitespace, then
- * materialize each hard break as the legacy flavor's `"  \n"` (Turndown's
- * `br` option default). A trailing hard break survives the trim: a terminal
- * `break` node (e.g. `<p>First<br></p>`) still renders its `"  \n"`, while
- * plain-text runs are trimmed exactly as before. The `\n` markers here are
- * only hard breaks emitted by `break` nodes; text-node newlines were already
- * collapsed by {@link collapseWhitespace}.
+ * Trim the outer ordinary whitespace of rendered Obsidian Markdown while
+ * preserving a terminal explicit hard break. Interior newlines may belong
+ * to image/link fields and are never reinterpreted here.
  */
-export function normalizeInline(value: string): string {
+export function trimInline(value: string): string {
 	return value
-		.replace(/[ \t]+/g, ' ')
-		.replace(/ ?\n ?/g, '\n')
-		.split('\n')
-		.map(line => line.replace(/^ +/, ''))
-		.join('\n')
 		.replace(/^\s+/, '')
-		.replace(/[^\S\n]+$/, '')
-		.replace(/\n/g, '  \n');
+		.replace(/[^\S\n]+$/, '');
 }

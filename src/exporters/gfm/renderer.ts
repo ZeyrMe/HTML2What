@@ -56,13 +56,15 @@ import {
 	collapseWhitespace,
 	escapeHtmlTagOpenBrackets,
 	escapeMarkdownText,
+	normalizeAttributeNewlines,
 	escapeTableCellPipes,
 	formatLinkDestination,
 	formatLinkTitle,
 	renderMarkdownListItem,
 	listItemPrefix,
 	joinBlocks,
-	normalizeInline,
+	trimInline,
+	joinInlineParts,
 	preserveInlineBoundaryWhitespace,
 	renderCodeSpan,
 	renderFencedCodeBlock
@@ -283,7 +285,7 @@ class GfmProfileRenderer {
 
 	private visitBlock(node: ProfileNode, path: string): string {
 		if (isInlineNode(node)) {
-			return escapeLineStarts(normalizeInline(this.visitInline(node, path)));
+			return escapeLineStarts(trimInline(this.visitInline(node, path)));
 		}
 		this.count(node.kind);
 		switch (node.kind) {
@@ -293,11 +295,11 @@ class GfmProfileRenderer {
 				);
 			case 'paragraph':
 				return escapeLineStarts(
-					normalizeInline(this.visitInlineChildren(node.children, path))
+					trimInline(this.visitInlineChildren(node.children, path))
 				);
 			case 'heading':
 				return `${'#'.repeat(node.level)} ${escapeLineStarts(
-					normalizeInline(this.visitInlineChildren(node.children, path))
+					trimInline(this.visitInlineChildren(node.children, path))
 				)}`;
 			case 'thematicBreak':
 				return '---';
@@ -401,7 +403,7 @@ class GfmProfileRenderer {
 			node.caption === undefined
 				? ''
 				: escapeLineStarts(
-						normalizeInline(this.visitInlineChildren(node.caption, `${path}/caption`))
+						trimInline(this.visitInlineChildren(node.caption, `${path}/caption`))
 					);
 		return joinBlocks([...blocks, caption]);
 	}
@@ -464,11 +466,11 @@ class GfmProfileRenderer {
 			case 'link':
 				return this.renderLink(node, path);
 			case 'image':
-				return `![${escapeGfmText(node.alt ?? '')}](${formatLinkDestination(
+				return `![${escapeGfmText(normalizeAttributeNewlines(node.alt ?? ''))}](${formatLinkDestination(
 					node.src
 				)}${formatLinkTitle(node.title ?? null)})`;
 			case 'break':
-				return '\n';
+				return '  \n';
 			case 'footnoteRef':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.footnoteRefPlainText, path);
 				return `[${escapeGfmText(node.reference)}]`;
@@ -481,9 +483,10 @@ class GfmProfileRenderer {
 	}
 
 	private visitInlineChildren(children: readonly ProfileInlineNode[], path: string): string {
-		return children
-			.map((child, index) => this.visitInline(child, `${path}/children/${index}`))
-			.join('');
+		return joinInlineParts(children.map((child, index) => ({
+			value: this.visitInline(child, `${path}/children/${index}`),
+			hardBreak: child.kind === 'break'
+		})));
 	}
 
 	private wrapInline(
@@ -492,7 +495,7 @@ class GfmProfileRenderer {
 		path: string
 	): string {
 		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(children, path), content => {
-			const inner = normalizeInline(content);
+			const inner = trimInline(content);
 			return inner === '' ? '' : `${delimiter}${inner}${delimiter}`;
 		});
 	}
@@ -504,7 +507,7 @@ class GfmProfileRenderer {
 	 */
 	private renderLink(node: ProfileLinkNode, path: string): string {
 		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(node.children, path), content => {
-			const label = normalizeInline(content);
+			const label = trimInline(content);
 			const autolink = formatGfmAutolink(node.href, label);
 			if (autolink !== null) return autolink;
 			const destination = formatLinkDestination(node.href);
@@ -519,7 +522,7 @@ class GfmProfileRenderer {
 		const blocks: string[] = [];
 		let inlineRun = '';
 		const flushInline = (): void => {
-			const inline = escapeLineStarts(normalizeInline(inlineRun));
+			const inline = escapeLineStarts(trimInline(inlineRun));
 			if (inline.length > 0) blocks.push(inline);
 			inlineRun = '';
 		};
