@@ -126,6 +126,21 @@ describe('RFC-6201 Story C — normalize trailing-heading boundary contract', ()
 		expect(root.querySelector('h3')).toBeNull();
 	});
 
+	test.each([
+		'<img src="diagram.png">',
+		'<figure><picture><img src="diagram.png"></picture></figure>',
+		'<video src="lesson.mp4"></video>',
+		'<audio src="lesson.mp3"></audio>',
+		'<svg><path d="M0 0L1 1"></path></svg>',
+		'<math><mi>x</mi></math>',
+	])('behavior: non-text content preserves its section heading: %s', content => {
+		const document = parseDocument(`<div id="root"><h2>Diagram section</h2><div>${content}</div><h3>Empty tail</h3></div>`);
+		const root = document.getElementById('root')!;
+		removeTrailingHeadings(root);
+		expect(root.querySelector('h2')?.textContent).toBe('Diagram section');
+		expect(root.querySelector('h3')).toBeNull();
+	});
+
 	test('debug: removal logs the count only when debug is true and something was removed', () => {
 		const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 		const doc = parseDocument('<div id="root"><p>Body</p><h2>Tail</h2></div>');

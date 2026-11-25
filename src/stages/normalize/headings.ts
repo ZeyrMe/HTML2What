@@ -164,26 +164,18 @@ function walkDescendants(root: Element, visit: (el: Element) => void): void {
  */
 export function removeTrailingHeadings(element: Element, debug: boolean = false): void {
 	let removedCount = 0;
+	const containsContent = (node: Node): boolean => {
+		if (isTextNode(node)) return Boolean(node.textContent?.trim());
+		if (!isElement(node)) return false;
+		if (['img', 'video', 'audio', 'iframe', 'svg', 'math', 'pre', 'table'].includes(node.tagName.toLowerCase())) return true;
+		return Array.from(node.childNodes).some(containsContent);
+	};
 
 	const hasContentAfter = (el: Element): boolean => {
-		// Check if there's any meaningful content after this element
-		let nextContent = '';
 		let sibling = el.nextSibling;
-
-		// First check direct siblings
 		while (sibling) {
-			if (isTextNode(sibling)) { // TEXT_NODE
-				nextContent += sibling.textContent || '';
-			} else if (isElement(sibling)) { // ELEMENT_NODE
-				// If we find an element sibling, check its content
-				nextContent += sibling.textContent || '';
-			}
+			if (containsContent(sibling)) return true;
 			sibling = sibling.nextSibling;
-		}
-
-		// If we found meaningful content at this level, return true
-		if (nextContent.trim()) {
-			return true;
 		}
 
 		// If no content found at this level and we have a parent,
