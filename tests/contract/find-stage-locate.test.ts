@@ -23,6 +23,17 @@ import { parseDocument, canonicalContentHtml } from '../helpers';
 const ARTICLES_URL = 'https://example.com/find-stage';
 
 describe('RFC-6201 find-stage location family', () => {
+	test('focuses a unique bare-text article while ignoring navigation and hidden decoys', () => {
+		const prose = 'A complete sentence of directly wrapped article prose. '.repeat(15);
+		const doc = parseDocument(`<html><body><nav><div>${prose.repeat(3)}</div></nav><div hidden>${prose.repeat(3)}</div><div id="layout"><div><a href="/next">${'Navigation '.repeat(300)}</a></div><div id="prose"><p>Article title</p>${prose}</div></div></body></html>`);
+		expect(findMainContent(doc, { debug: false, log: () => {} })?.id).toBe('prose');
+	});
+
+	test('keeps independent bare-text sections rather than dropping one branch', () => {
+		const prose = 'A complete sentence of directly wrapped article prose. '.repeat(15);
+		const doc = parseDocument(`<html><body><div>${prose}</div><div>${prose}</div></body></html>`);
+		expect(findMainContent(doc, { debug: false, log: () => {} })?.tagName).toBe('BODY');
+	});
 	test('prefers the deeper higher-priority child over an inflated parent', () => {
 		const html = `<!doctype html><html><body>
 			<main><article><p>${'Meaningful body text. '.repeat(20)}</p></article></main>

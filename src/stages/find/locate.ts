@@ -125,6 +125,25 @@ export function findMainContent(doc: Document, options: FindStageOptions): Eleme
 	if (best !== top) {
 		return best.element;
 	}
+	if (top.element.tagName === 'BODY') {
+		// Older pages put prose directly in a layout div without paragraphs
+		// or article markers. Link-heavy navigation can inflate BODY's score.
+		const bareProse = walkElements(doc).filter(element => {
+			if (!['DIV', 'SECTION', 'ARTICLE', 'MAIN'].includes(element.tagName)) return false;
+			for (let parent: Element | null = element; parent; parent = parent.parentElement) {
+				if (['NAV', 'HEADER', 'FOOTER', 'ASIDE'].includes(parent.tagName) ||
+					parent.getAttribute('role') === 'navigation' || parent.hasAttribute('hidden') ||
+					parent.getAttribute('aria-hidden') === 'true') return false;
+			}
+			const directText = Array.from(element.childNodes)
+				.filter(node => node.nodeType === 3).map(node => node.nodeValue ?? '').join(' ');
+			return countWords(directText) > 50 && /[.!?。！？]/.test(directText);
+		});
+		const focused = findBestElement(bareProse);
+		// Independent prose branches may be a listing or a multi-part page.
+		// Do not discard them by choosing one isolated block.
+		if (focused && bareProse.every(element => element.contains(focused) || focused.contains(element))) return focused;
+	}
 
 	return top.element;
 }
