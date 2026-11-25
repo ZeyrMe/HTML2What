@@ -50,6 +50,22 @@ describe('RFC-6201 filter-stage selector removal ownership', () => {
 		expect(doc.querySelector('nav')!.textContent).toBe('menu');
 	});
 
+	test('ambiguous pagination and article-header classes preserve prose but remove controls', () => {
+		const doc = parseDocument(`<html><body><main>
+			<div class="article-body pagination-first"><p>First paragraph.</p><p>Second paragraph.</p></div>
+			<div class="article-header"><p>Third paragraph.</p><p>Fourth paragraph.</p></div>
+			<div class="pagination"><a href="?page=2">Next page</a></div>
+			<div class="article-header"><h1>Header title</h1><p>Short deck</p></div>
+			<div class="article-header advert"><p>Advertisement.</p><p>Sponsored material.</p></div>
+		</main></body></html>`);
+		removeBySelector(doc, false, true, true, doc.querySelector('main'));
+		expect(doc.querySelector('main')!.textContent).toContain('Second paragraph.');
+		expect(doc.querySelector('main')!.textContent).toContain('Fourth paragraph.');
+		expect(doc.querySelector('.pagination')).toBeNull();
+		expect(doc.querySelector('h1')).toBeNull();
+		expect(doc.querySelector('.advert')).toBeNull();
+	});
+
 	test('partial selectors remove class-based clutter but skip code subtrees', () => {
 		const doc = parseDocument(`<!doctype html><html><body><main>
 			<div class="advert">clutter</div>

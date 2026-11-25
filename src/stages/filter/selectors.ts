@@ -168,7 +168,7 @@ export function removeBySelector(doc: Document, debug: boolean, removeExact: boo
 			// For headings, only check class — IDs are auto-slugs and data-testid
 			// values (e.g. "article-header") cause false positives.
 			const isHeading = /^H[1-6]$/.test(tag);
-			const attrs = (isHeading
+			let attrs = (isHeading
 				? getClassName(el)
 				: getClassName(el) + ' ' +
 					(el.getAttribute('data-component') || '') + ' ' +
@@ -185,7 +185,15 @@ export function removeBySelector(doc: Document, debug: boolean, removeExact: boo
 			// "theroleofthings", "loopsandfeedback") — substring matching would wrongly
 			// strip it (hitting 'hero'/'feedback'), so it must equal a selector token
 			// outright. Headings skip id entirely (they carry auto-generated slugs).
-			const id = isHeading ? '' : (el.id || '').toLowerCase();
+			let id = isHeading ? '' : (el.id || '').toLowerCase();
+
+			// Some publishers put the complete article inside article-header.
+			// Ignore only that ambiguous token when the wrapper holds prose;
+			// other removal signals (advert, related, etc.) still apply.
+			if (/article(?:[-_]{0,2})header/.test(attrs + ' ' + id) && hasDescendantMatching(el, 'p + p')) {
+				attrs = attrs.replace(/article(?:[-_]{0,2})header/g, '');
+				id = id.replace(/article(?:[-_]{0,2})header/g, '');
+			}
 
 			// Skip if nothing to check
 			const hasAttrs = attrs.trim() !== '';
