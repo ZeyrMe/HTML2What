@@ -380,6 +380,8 @@ function findCodeDescendant(el: HostElementLike): HostElementLike | undefined {
 
 /** Options for {@link createStandardDomAdapter}. */
 export interface StandardDomAdapterOptions {
+	/** Fixed diagnostic codes only; source attributes/text never enter this channel. */
+	readonly onDegradation?: (code: 'math-source-fallback' | 'footnote-definition-missing' | 'list-start-unsupported') => void;
 	/**
 	 * Map from host footnote-reference marker key (the `fnref:` primary id)
 	 * to the engine-minted definition id (`fn<n>`) the wiring resolved it
@@ -435,6 +437,7 @@ function semanticsOf(
 			} else {
 				const converted = convertMathMLToLatex(latex);
 				if (converted === '') {
+					options.onDegradation?.('math-source-fallback');
 					// A failed conversion still contains MathML, not TeX. Preserve
 					// its source as code so every exporter treats it as literal text.
 					return el.getAttribute('data-defuddle-math-display') === 'block'
@@ -512,6 +515,9 @@ function semanticsOf(
 		case 'ol': {
 			const raw = el.getAttribute('start');
 			const start = raw !== null && /^\+?\d+$/.test(raw.trim()) ? Number(raw) : undefined;
+			if (raw !== null && (start === undefined || !Number.isInteger(start) || start < 0 || start > 999_999_999)) {
+				options.onDegradation?.('list-start-unsupported');
+			}
 			return { role: 'list', ordered: true,
 				...(start !== undefined && Number.isInteger(start) && start >= 0 && start <= 999_999_999 ? { start } : {}) };
 		}
@@ -553,6 +559,7 @@ function semanticsOf(
 				}
 				const mapped = (destination === undefined ? undefined : map.get(destination)) ??
 					map.get(key) ?? map.get(key.replace(/-\d+$/, ''));
+				if (mapped === undefined) options.onDegradation?.('footnote-definition-missing');
 				return mapped === undefined ? { role: 'superscript' } : { role: 'footnote-ref', reference: mapped };
 			}
 			// A non-marker `sup` is a typographic superscript, never a footnote

@@ -270,6 +270,7 @@ export async function readDocument(
 			? Object.freeze(
 					[
 						...(canonical.diagnostics ?? []),
+						...built.diagnostics,
 						...resolvedRules.ids.map(id => ({ code: 'rule-applied', path: '/options/rules', message: id })),
 						...resolvedRules.missingContent.map(id => ({ code: 'rule-content-missing', path: '/options/rules', message: id })),
 					].map((diagnostic) =>

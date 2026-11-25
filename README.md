@@ -48,6 +48,10 @@ URL through `url` or the input document. It validates options before parsing and
 operates on private working trees without changing the caller's DOM. Expected
 input failures are structured results; unexpected engine errors propagate.
 `diagnostics: true` includes read diagnostics. It does not change extracted content.
+Known losses include failed MathML conversion preserved as code, unresolved footnote
+markers preserved as superscripts, unsupported list starts and checkbox state,
+canonicalization fallbacks and resource-limit truncation. Conversion diagnostics
+are deduplicated and bounded, with fixed messages that do not quote source content.
 
 New Profiles use schema 1.1; schema 1.0 inputs remain accepted. Ordered lists retain
 `start` values from 0 through 999999999, and code blocks retain their whitespace.

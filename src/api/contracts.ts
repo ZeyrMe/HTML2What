@@ -8,8 +8,7 @@
  *
  * This module deliberately depends on:
  * - the new Profile data model (`profile/document`) for the frozen schema
- *   version — the P3 profile schema *is* the new hard-fork Profile schema;
- *   the closed set below accepts exactly one version and nothing else;
+ *   version; the closed set below accepts current 1.1 and frozen 1.0 inputs;
  * - the new exporter contract (`exporters/contracts`) type-only for the
  *   result payload shapes (degradations, diagnostics, capabilities).
  *
@@ -37,10 +36,8 @@ import type {
 
 /**
  * The closed set of Profile schema versions accepted by the hard-fork
- * contract. Exactly one frozen version: the new-engine Profile schema.
- * A Profile with a missing, older or unknown `schemaVersion` is rejected
- * at the outermost layer — no backward-compatible coercion, no field
- * mapping, no ABI tolerance.
+ * contract: current 1.1 and frozen 1.0 inputs. Missing or other unknown
+ * versions are rejected at the outermost layer without field coercion.
  */
 export const PROFILE_SCHEMA_VERSIONS: readonly Readonly<ProfileSchemaVersion>[] =
 	Object.freeze([Object.freeze({ major: 1, minor: 0 }), PROFILE_SCHEMA_VERSION]);

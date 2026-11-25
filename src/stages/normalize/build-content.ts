@@ -333,7 +333,8 @@ function collectDescendantsLocal(
 function liftFootnotes(
 	root: BridgeQueryRoot,
 	claims: readonly MetadataClaim[],
-	nodeIdSequence: NodeIdSequence
+	nodeIdSequence: NodeIdSequence,
+	report: (code: string) => void
 ): FootnoteEvidence {
 	const definitions: FootnoteDefinition[] = [];
 	const refMap = new Map<string, string>();
@@ -387,11 +388,13 @@ function liftFootnotes(
 		for (const anchor of anchors) {
 			if (anchor.getAttribute('href')?.includes('#fnref')) anchor.remove();
 		}
-		const canonicalized = canonicalizeProfile(item, createStandardDomAdapter({ footnoteRefMap: refMap }), {
+		const canonicalized = canonicalizeProfile(item, createStandardDomAdapter({ footnoteRefMap: refMap, onDegradation: report }), {
 			onUnknownNode: standardDomAdapterUnknownHandler,
 			metadata: { claims },
 			nodeIdSequence
 		});
+		for (const issue of canonicalized.issues) report(issue.code);
+		for (const code of canonicalized.exceededLimits) report(code);
 		definitions.push({ id, ...(label === undefined ? {} : { label }), content: canonicalized.root.children });
 	}
 	for (const list of lists) list.remove();
@@ -439,7 +442,7 @@ function findCalloutTitleInnerLocal(title: Element): Element | undefined {
 	return found;
 }
 
-function preClean(root: BridgeQueryRoot): void {
+function preClean(root: BridgeQueryRoot, report: (code: string) => void): void {
 	const removals: Element[] = [];
 	const calloutTitles: { callout: Element; title: Element }[] = [];
 	const walk = (node: Node): void => {
@@ -461,6 +464,7 @@ function preClean(root: BridgeQueryRoot): void {
 			if (tag === 'input') {
 				const type = element.getAttribute('type');
 				if (type !== null && type.toLowerCase() === 'checkbox') {
+					report('task-state-unsupported');
 					removals.push(element);
 					continue;
 				}
@@ -505,6 +509,7 @@ export type ContentProfileBuildResult =
 	| {
 			readonly status: 'success';
 			readonly profile: ValidatedDocumentProfile;
+			readonly diagnostics: readonly { readonly code: string; readonly path: string; readonly message: string }[];
 		}
 	| { readonly status: 'failure'; readonly issues: readonly ProfileValidationIssue[] };
 
@@ -517,8 +522,14 @@ export function buildValidatedContentProfile(
 		return { status: 'failure', issues: [{ code: 'not-an-object' as const, path: '$', message: 'no content extracted' }] };
 	}
 	const claims = metadataClaims(metadata);
+	// Deduplicate known losses and cap the channel independently of input size.
+	// Keep messages source-free: canonicalizer issue text can quote raw input.
+	const codes = new Set<string>();
+	const report = (code: string): void => {
+		if (codes.size < 64) codes.add(code);
+	};
 	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
-	preClean(fragment);
+	preClean(fragment, report);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote
 	 * subtree runs and the main content run, so every node minted for this
@@ -526,19 +537,36 @@ export function buildValidatedContentProfile(
 	 * exporter validator fails closed on duplicate node ids.
 	 */
 	const nodeIdSequence = createNodeIdSequence();
-	const evidence = liftFootnotes(fragment, claims, nodeIdSequence);
+	const evidence = liftFootnotes(fragment, claims, nodeIdSequence, report);
 
 	const result = canonicalizeProfile(fragment, createStandardDomAdapter({
-		footnoteRefMap: evidence.refMap
+		footnoteRefMap: evidence.refMap,
+		onDegradation: report,
 	}), {
 		onUnknownNode: standardDomAdapterUnknownHandler,
 		metadata: { claims },
 		nodeIdSequence,
 		...(evidence.definitions.length > 0 ? { footnotes: evidence.definitions } : {})
 	});
+	for (const issue of result.issues) report(issue.code);
+	for (const code of result.exceededLimits) report(code);
+	if (result.root.children.length === 0) report('empty-semantic-content');
 	const validated = validateProfile(result.profile);
 	if (validated.status !== 'success') {
 		return { status: 'failure', issues: validated.issues };
 	}
-	return { status: 'success', profile: validated.profile };
+	const messages: Readonly<Record<string, string>> = {
+		'math-source-fallback': 'MathML conversion failed; the source was preserved as literal code.',
+		'footnote-definition-missing': 'A footnote definition was unavailable; its marker was preserved as superscript.',
+		'list-start-unsupported': 'An ordered-list start was outside the supported integer range; default numbering was used.',
+		'task-state-unsupported': 'Checkbox state is not represented in the Profile; list text was preserved.',
+		'empty-semantic-content': 'Extraction produced no representable semantic content.',
+	};
+	return { status: 'success', profile: validated.profile,
+		diagnostics: Object.freeze(Array.from(codes, code => Object.freeze({
+			code, path: '/profile/content', message: messages[code] ??
+				(code.startsWith('resource-') ? 'Content conversion reached a resource limit; some content may be omitted.' :
+					'Content conversion used a fallback or omitted an unrepresentable structure.'),
+		}))),
+	};
 }
