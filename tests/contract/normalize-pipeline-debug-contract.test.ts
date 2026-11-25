@@ -25,13 +25,13 @@ describe('RFC-6201 Story C/D — normalize pipeline explicit-debug contract', ()
 		expect(extractorSource).toContain('export function normalizeExtractorOutput(element: Element, debug: boolean = false)');
 	});
 
-	test('behavior: debug mode preserves wrapper structure that non-debug mode flattens', () => {
+	test('behavior: diagnostics do not change normalized wrapper structure', () => {
 		// Same input shape, both modes, in that order — a stale module-level
 		// debug flag would leak the first mode into the second call.
 		const debugDoc = parseDocument('<div id="root"><div class="wrapper"><p>a</p><p>b</p></div></div>');
 		const debugRoot = debugDoc.getElementById('root')!;
 		normalizeContent(debugRoot, { title: '' }, debugDoc, true);
-		expect(debugRoot.querySelector('.wrapper')).not.toBeNull();
+		expect(debugRoot.querySelector('.wrapper')).toBeNull();
 
 		const normalDoc = parseDocument('<div id="root"><div class="wrapper"><p>a</p><p>b</p></div></div>');
 		const normalRoot = normalDoc.getElementById('root')!;
@@ -49,11 +49,11 @@ describe('RFC-6201 Story C/D — normalize pipeline explicit-debug contract', ()
 		expect(normalRoot.querySelectorAll('p')).toHaveLength(1);
 	});
 
-	test('behavior: normalizeExtractorOutput debug mode keeps empty elements, non-debug drops them', () => {
+	test('behavior: normalizeExtractorOutput removes empty elements in both modes', () => {
 		const debugDoc = parseDocument('<div id="root"><div></div><p>keep</p></div>');
 		const debugRoot = debugDoc.getElementById('root')!;
 		normalizeExtractorOutput(debugRoot, true);
-		expect(debugRoot.querySelector('div')).not.toBeNull();
+		expect(debugRoot.querySelector('div')).toBeNull();
 
 		const normalDoc = parseDocument('<div id="root"><div></div><p>keep</p></div>');
 		const normalRoot = normalDoc.getElementById('root')!;

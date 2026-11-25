@@ -1155,10 +1155,6 @@ export const ALLOWED_ATTRIBUTES = new Set([
 	'voffset',
 	'xmlns'
 ]);
-export const ALLOWED_ATTRIBUTES_DEBUG = new Set([
-	'class',
-	'id',
-]);
 
 // Tailwind default color palette
 export const TAILWIND_COLORS: Record<string, Record<string, string>> = {

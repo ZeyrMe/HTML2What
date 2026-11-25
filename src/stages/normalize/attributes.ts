@@ -1,4 +1,4 @@
-import { ALLOWED_ATTRIBUTES, ALLOWED_ATTRIBUTES_DEBUG } from '../../constants';
+import { ALLOWED_ATTRIBUTES } from '../../constants';
 import { isSVGElement, logDebug } from '../../utils';
 import { isExtractorClass } from '../../utils/comments';
 
@@ -33,7 +33,7 @@ export function stripUnwantedAttributes(element: Element, debug: boolean, extrac
 		// SVG elements: preserve all rendering attributes but strip class
 		// (CSS is no longer available, so classes serve no purpose)
 		if (isSVGElement(el)) {
-			if (!debug && el.hasAttribute('class')) {
+			if (el.hasAttribute('class')) {
 				el.removeAttribute('class');
 				attributeCount++;
 			}
@@ -68,9 +68,8 @@ export function stripUnwantedAttributes(element: Element, debug: boolean, extrac
 			}
 
 			// Extractor markup classes survive. The page-authored classes sitting
-			// next to them in the same attribute do not. Skipped in debug mode,
-			// which keeps every class so the structure stays inspectable.
-			if (extractorOutput && !debug && attrName === 'class') {
+			// next to them in the same attribute do not. Diagnostics never change the retained attributes.
+			if (extractorOutput && attrName === 'class') {
 				const kept = filterExtractorClasses(attrValue);
 				if (kept) {
 					if (kept !== attrValue) {
@@ -81,20 +80,9 @@ export function stripUnwantedAttributes(element: Element, debug: boolean, extrac
 				}
 			}
 
-			// In debug mode, allow debug attributes and data- attributes
-			if (debug) {
-				if (!ALLOWED_ATTRIBUTES.has(attrName) &&
-					!ALLOWED_ATTRIBUTES_DEBUG.has(attrName) &&
-					!attrName.startsWith('data-')) {
-					el.removeAttribute(attr.name);
-					attributeCount++;
-				}
-			} else {
-				// In normal mode, only allow standard attributes
-				if (!ALLOWED_ATTRIBUTES.has(attrName)) {
-					el.removeAttribute(attr.name);
-					attributeCount++;
-				}
+			if (!ALLOWED_ATTRIBUTES.has(attrName)) {
+				el.removeAttribute(attr.name);
+				attributeCount++;
 			}
 		});
 	};

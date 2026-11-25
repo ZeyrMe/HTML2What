@@ -64,7 +64,7 @@ describe('RFC-6201 Story C — normalize empty-element cleanup boundary contract
 		const source = readFileSync(standardizePath, 'utf8');
 		const extractorSource = readFileSync(extractorOutputPath, 'utf8');
 		// extractor-output call site
-		expect(extractorSource).toContain('if (!debug) removeEmptyElements(element, debug);');
+		expect(extractorSource).toContain('removeEmptyElements(element, debug);');
 		// standardizeContent step call site, after removeObsoleteElements and before removeTrailingHeadings
 		expect(source).toContain("step('removeEmptyElements', () => removeEmptyElements(element, debug));");
 		const emptyIdx = source.indexOf("step('removeEmptyElements'");

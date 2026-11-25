@@ -43,9 +43,7 @@ import { parseHTML, serializeHTML } from '../../utils/dom';
  */
 export function normalizeExtractorOutput(element: Element, debug: boolean = false): void {
 	stripUnwantedAttributes(element, debug, true);
-	// normalizeContent likewise skips this in debug mode, to keep the structure
-	// inspectable.
-	if (!debug) removeEmptyElements(element, debug);
+	removeEmptyElements(element, debug);
 	stripExtraBrElements(element, debug);
 }
 

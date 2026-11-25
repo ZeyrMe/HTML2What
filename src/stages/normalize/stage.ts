@@ -10,11 +10,8 @@
  * `resolveRelativeUrls`), same sourceDoc-vs-doc split, same effective URL,
  * same media resource bridge read, same cover-image commit semantics.
  *
- * RFC-6201 batch: the legacy `pipeline.ts` module that previously held
- * `normalizeContent` was dissolved; its step sequence, profiling wrapper,
- * debug/non-debug branches, and step names moved into this module verbatim
- * (same steps, same order, same debug/profile semantics, same output). No
- * compatibility alias, re-export, or second implementation remains.
+ * Diagnostics affect logging only. Every call runs the same normalization
+ * steps and attribute policy, including extractor output normalization.
  *
  * Module constraints:
  * - Depends only on normalize-stage sibling modules, canonical stage input
@@ -71,32 +68,26 @@ export function normalizeContent(element: Element, metadata: { readonly title: s
 	step('standardizeTables', () => standardizeTables(element, doc, debug));
 	step('resolveSvgColors', () => resolveSvgColors(element, doc));
 
-	if (!debug) {
-		step('replaceCustomElements', () => replaceCustomElements(element, doc, debug));
-		step('convertDataAsSpans', () => convertDataAsSpans(element, doc, debug));
-		step('convertBlockSpans', () => convertBlockSpans(element, doc, debug));
-		step('unwrapLayoutTables', () => unwrapLayoutTables(element, debug));
-		step('flattenWrapperElements[1]', () => flattenWrapperElements(element, doc, debug));
-		step('removePermalinkAnchors', () => removePermalinkAnchors(element));
-		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
-		step('unwrapBareSpans', () => unwrapBareSpans(element, debug));
+	step('replaceCustomElements', () => replaceCustomElements(element, doc, debug));
+	step('convertDataAsSpans', () => convertDataAsSpans(element, doc, debug));
+	step('convertBlockSpans', () => convertBlockSpans(element, doc, debug));
+	step('unwrapLayoutTables', () => unwrapLayoutTables(element, debug));
+	step('flattenWrapperElements[1]', () => flattenWrapperElements(element, doc, debug));
+	step('removePermalinkAnchors', () => removePermalinkAnchors(element));
+	step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
+	step('unwrapBareSpans', () => unwrapBareSpans(element, debug));
 
-		step('unwrapSpecialLinks', () => unwrapSpecialLinks(element, doc));
+	step('unwrapSpecialLinks', () => unwrapSpecialLinks(element, doc));
 
-		step('removeObsoleteElements', () => removeObsoleteElements(element));
-		step('removeEmptyElements', () => removeEmptyElements(element, debug));
-		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
-		step('removeOrphanedDividers[1]', () => removeOrphanedDividers(element));
-		step('flattenWrapperElements[2]', () => flattenWrapperElements(element, doc, debug));
-		step('removeOrphanedDividers[2]', () => removeOrphanedDividers(element));
-		step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
-		step('removeEmptyLines', () => removeEmptyLines(element, doc, debug));
-	} else {
-		step('stripUnwantedAttributes', () => stripUnwantedAttributes(element, debug));
-		step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
-		step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
-		logDebug(debug, 'Debug mode: Skipping div flattening to preserve structure');
-	}
+	step('removeObsoleteElements', () => removeObsoleteElements(element));
+	step('removeEmptyElements', () => removeEmptyElements(element, debug));
+	step('removeTrailingHeadings', () => removeTrailingHeadings(element, debug));
+	step('removeOrphanedDividers[1]', () => removeOrphanedDividers(element));
+	step('flattenWrapperElements[2]', () => flattenWrapperElements(element, doc, debug));
+	step('removeOrphanedDividers[2]', () => removeOrphanedDividers(element));
+	step('stripExtraBrElements', () => stripExtraBrElements(element, debug));
+	step('removeEmptyLines', () => removeEmptyLines(element, doc, debug));
+	logDebug(debug, 'Normalized content');
 }
 
 /**

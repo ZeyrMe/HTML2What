@@ -79,19 +79,16 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 		expect(extractorSource).toContain('stripUnwantedAttributes(element, debug, true);');
 		// non-debug branch: after removePermalinkAnchors, before unwrapBareSpans
 		const stepCalls = source.match(/step\('stripUnwantedAttributes', \(\) => stripUnwantedAttributes\(element, debug\)\);/g);
-		expect(stepCalls).toHaveLength(2);
+		expect(stepCalls).toHaveLength(1);
 		const first = source.indexOf("step('stripUnwantedAttributes'");
-		const second = source.indexOf("step('stripUnwantedAttributes'", first + 1);
+
 		// non-debug branch: after removePermalinkAnchors, before unwrapBareSpans
 		const permalinkIdx = source.indexOf("step('removePermalinkAnchors'");
 		const bareSpansIdx = source.indexOf("step('unwrapBareSpans'");
 		expect(source.indexOf("step('removePermalinkAnchors'", permalinkIdx + 1)).toBe(-1);
 		expect(first).toBeGreaterThan(permalinkIdx);
 		expect(bareSpansIdx).toBeGreaterThan(first);
-		// debug branch: before that branch's removeTrailingHeadings
-		const secondTrailingIdx = source.indexOf("step('removeTrailingHeadings'", source.indexOf("step('removeTrailingHeadings'") + 1);
-		expect(second).toBeGreaterThan(first);
-		expect(second).toBeLessThan(secondTrailingIdx);
+
 	});
 
 	test('the module exports the real function', () => {
@@ -111,21 +108,21 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 		expect(a.hasAttribute('onclick')).toBe(false);
 	});
 
-	test('behavior: debug mode keeps debug attributes and data-* attributes', () => {
+	test('behavior: diagnostics strip presentation and data attributes equally', () => {
 		const document = parseDocument(
 			'<div id="root"><a class="c" id="i" data-x="1" style="color:red" onclick="evil()">link</a></div>'
 		);
 		const root = document.getElementById('root')!;
 		stripUnwantedAttributes(root, true);
 		const a = root.querySelector('a')!;
-		expect(a.getAttribute('class')).toBe('c');
-		expect(a.getAttribute('id')).toBe('i');
-		expect(a.getAttribute('data-x')).toBe('1');
+		expect(a.hasAttribute('class')).toBe(false);
+		expect(a.hasAttribute('id')).toBe(false);
+		expect(a.hasAttribute('data-x')).toBe(false);
 		expect(a.hasAttribute('style')).toBe(false);
 		expect(a.hasAttribute('onclick')).toBe(false);
 	});
 
-	test('behavior: SVG keeps rendering attributes but loses class in normal mode; debug keeps it', () => {
+	test('behavior: SVG keeps rendering attributes and removes classes in both modes', () => {
 		const svg = '<svg class="icon" viewBox="0 0 1 1"><path class="p" fill="#000" d="M0 0"/></svg>';
 		const normal = parseDocument(`<div id="root">${svg}</div>`);
 		const normalRoot = normal.getElementById('root')!;
@@ -141,8 +138,8 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 		const loud = parseDocument(`<div id="root">${svg}</div>`);
 		const loudRoot = loud.getElementById('root')!;
 		stripUnwantedAttributes(loudRoot, true);
-		expect(loudRoot.querySelector('svg')!.getAttribute('class')).toBe('icon');
-		expect(loudRoot.querySelector('path')!.getAttribute('class')).toBe('p');
+		expect(loudRoot.querySelector('svg')!.hasAttribute('class')).toBe(false);
+		expect(loudRoot.querySelector('path')!.hasAttribute('class')).toBe(false);
 		expect(loudRoot.querySelector('path')!.getAttribute('fill')).toBe('#000');
 	});
 
@@ -192,14 +189,14 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 		expect(plainRoot.querySelector('div')!.hasAttribute('class')).toBe(false);
 	});
 
-	test('behavior: extractorOutput debug mode keeps every class intact', () => {
+	test('behavior: extractorOutput diagnostics keep only semantic classes', () => {
 		const document = parseDocument(
 			'<div id="root" class="page-shell comments"><p class="comment anything">x</p></div>'
 		);
 		const root = document.getElementById('root')!;
 		stripUnwantedAttributes(root, true, true);
-		expect(root.getAttribute('class')).toBe('page-shell comments');
-		expect(root.querySelector('p')!.getAttribute('class')).toBe('comment anything');
+		expect(root.getAttribute('class')).toBe('comments');
+		expect(root.querySelector('p')!.getAttribute('class')).toBe('comment');
 	});
 
 	test('behavior: the root element itself and all descendants are traversed', () => {
@@ -225,6 +222,6 @@ describe('RFC-6201 Story C — normalize attribute-strip boundary contract', () 
 		const [prefix, message, count] = spy.mock.calls[0]!;
 		expect(prefix).toBe('html2md:');
 		expect(message).toBe('Stripped attributes:');
-		expect(count).toBe(1);
+		expect(count).toBe(2);
 	});
 });

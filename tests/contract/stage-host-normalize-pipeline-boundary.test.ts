@@ -195,7 +195,7 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		}
 	});
 
-	test('behavior: normalizeContent normalizes markup and honors debug mode', () => {
+	test('behavior: normalizeContent normalizes markup equally with diagnostics enabled', () => {
 		const document = parseDocument(
 			'<body><div id="x"><p><!-- c -->a<object></object></p><h2>End</h2></div></body>'
 		);
@@ -209,9 +209,7 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		);
 		const debugRoot = debugDoc.getElementById('y')!;
 		normalizeContent(debugRoot, { title: 'T' }, debugDoc, true);
-		// Debug mode keeps the destructive passes (obsolete-element removal,
-		// div flattening) off so the structure stays inspectable.
-		expect(debugRoot.querySelector('object')).not.toBeNull();
+		expect(debugRoot.querySelector('object')).toBeNull();
 	});
 
 	test('behavior: normalizeContent wires subProfile into its internal step names', () => {
@@ -238,7 +236,7 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		expect(normalizeIdx).toBeLessThan(resolveIdx);
 	});
 
-	test('behavior: normalizeExtractorOutput strips extractor attributes, skips empty removal in debug', () => {
+	test('behavior: normalizeExtractorOutput strips extractor attributes and empty elements in both modes', () => {
 		const document = parseDocument(
 			'<body><div id="x"><p style="margin:0">a</p><div><br></div></div></body>'
 		);
@@ -252,7 +250,6 @@ describe('RFC-6201 Story D — normalize pipeline orchestration boundary', () =>
 		);
 		const debugRoot = debugDoc.getElementById('y')!;
 		normalizeExtractorOutput(debugRoot, true);
-		// Debug mode keeps empty spacers inspectable.
-		expect(debugRoot.querySelector('div > div')).not.toBeNull();
+		expect(debugRoot.querySelector('div > div')).toBeNull();
 	});
 });

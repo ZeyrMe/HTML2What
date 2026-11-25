@@ -80,9 +80,8 @@ describe('RFC-6201 Story C — normalize br cleanup boundary contract', () => {
 		expect(dividers2Idx).toBeGreaterThan(-1);
 		expect(stripIdx).toBeGreaterThan(dividers2Idx);
 		expect(emptyLinesIdx).toBeGreaterThan(stripIdx);
-		// debug branch: after removeTrailingHeadings
-		const debugStripIdx = source.indexOf("step('stripExtraBrElements'", stripIdx + 1);
-		expect(debugStripIdx).toBeGreaterThan(trailingIdx);
+		expect(stripIdx).toBeGreaterThan(trailingIdx);
+		expect(source.indexOf("step('stripExtraBrElements'", stripIdx + 1)).toBe(-1);
 	});
 
 	test('the cleanup module exports the real function', () => {

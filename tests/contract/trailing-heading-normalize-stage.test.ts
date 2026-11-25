@@ -64,12 +64,12 @@ describe('RFC-6201 Story C — normalize trailing-heading boundary contract', ()
 		expect(typeof removeTrailingHeadings).toBe('function');
 	});
 
-	test('behavior: standardizeContent still runs the step in both branches', () => {
+	test('behavior: normalizeContent runs one unconditional trailing-heading step', () => {
 		const standardizeSource = readFileSync(standardizePath, 'utf8');
 		const occurrences = standardizeSource.match(
 			/step\('removeTrailingHeadings', \(\) => removeTrailingHeadings\(element, debug\)\)/g
 		);
-		expect(occurrences?.length).toBe(2);
+		expect(occurrences?.length).toBe(1);
 		// Non-debug branch: after removeEmptyElements, before removeOrphanedDividers[1].
 		const empty = standardizeSource.indexOf("step('removeEmptyElements'");
 		const trailing = standardizeSource.indexOf("step('removeTrailingHeadings'");
