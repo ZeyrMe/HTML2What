@@ -846,6 +846,8 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		if (!list.parentNode) continue;
 		// Skip the standardized footnotes list
 		if (isInsideFootnotes(list, mainContent)) continue;
+		// Nested lists carry document structure, not a standalone metadata row.
+		if (hasAncestorElement(list, mainContent, isListItem) || hasDescendantElement(list, isListElement)) continue;
 		const isDl = isDescriptionListElement(list);
 		const items = Array.from(list.children).filter(el =>
 			isDl ? isDdItem(el) : isListItem(el)
@@ -879,6 +881,13 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 			if (words > 8) { isMetadata = false; break; }
 			// Prose has sentence-ending punctuation; metadata doesn't
 			if (/[.!?]$/.test(text)) { isMetadata = false; break; }
+			// Brevity alone is not evidence: ordinary outlines and instructions
+			// are also short. Require a recognizable metadata value in each item.
+			if (!isDl && !CONTENT_DATE_PATTERN.test(text) && !CONTENT_READ_TIME_PATTERN.test(text) &&
+				!STARTS_WITH_BY_PATTERN.test(text) && !/^(?:filed under|tagged)\s+\S/i.test(text)) {
+				isMetadata = false;
+				break;
+			}
 		}
 		if (!isMetadata) continue;
 

@@ -721,6 +721,15 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		expect(events[0]!.step).toBe('removeByContentPattern');
 	});
 
+	test('short outlines and nested lists are content even at document boundaries', () => {
+		const doc = parseDocument(`<div id="main"><ul><li>First step</li><li>Second step</li></ul>${longProse}<ol><li>Chapter One<ol><li>Section One</li><li>Section Two</li></ol></li><li>Chapter Two</li></ol></div>`);
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
+		expect(doc.querySelectorAll('ul, ol')).toHaveLength(3);
+		expect(doc.querySelector('#main')!.textContent).toContain('Section Two');
+		expect(sink.snapshot().map((e) => e.reason)).not.toContain('blog metadata list');
+	});
+
 	test('metadata list block collects lists through nested wrappers in document order', () => {
 		const doc = parseDocument(
 			`<div id="main"><ol><li>Filed under News</li><li>Tagged meta</li></ol>${longProse}<div><section><ul><li>6 min read</li><li>By YunFeng Tanaka</li></ul></section></div></div>`
