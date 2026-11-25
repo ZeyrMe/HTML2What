@@ -142,7 +142,9 @@ export function findMainContent(doc: Document, options: FindStageOptions): Eleme
 		const focused = findBestElement(bareProse);
 		// Independent prose branches may be a listing or a multi-part page.
 		// Do not discard them by choosing one isolated block.
-		if (focused && bareProse.every(element => element.contains(focused) || focused.contains(element))) return focused;
+		if (focused && bareProse.every(element => element.contains(focused) || focused.contains(element)) &&
+			!walkElements(doc).some(element => element.tagName === 'P' && !focused.contains(element) &&
+				countWords(element.textContent || '') > 50)) return focused;
 	}
 
 	return top.element;

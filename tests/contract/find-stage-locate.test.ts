@@ -34,6 +34,12 @@ describe('RFC-6201 find-stage location family', () => {
 		const doc = parseDocument(`<html><body><div>${prose}</div><div>${prose}</div></body></html>`);
 		expect(findMainContent(doc, { debug: false, log: () => {} })?.tagName).toBe('BODY');
 	});
+
+	test('does not replace existing paragraph prose with a long bare copyright footer', () => {
+		const prose = 'A complete sentence of directly wrapped article prose. '.repeat(15);
+		const doc = parseDocument(`<html><body><div><p>${prose}</p></div><div id="footer">Copyright. ${prose}</div></body></html>`);
+		expect(findMainContent(doc, { debug: false, log: () => {} })?.tagName).toBe('BODY');
+	});
 	test('prefers the deeper higher-priority child over an inflated parent', () => {
 		const html = `<!doctype html><html><body>
 			<main><article><p>${'Meaningful body text. '.repeat(20)}</p></article></main>
