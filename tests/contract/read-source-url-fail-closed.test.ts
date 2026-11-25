@@ -27,4 +27,10 @@ describe(`RFC-6201 Story B source URL contract (${process.env.DOM === 'jsdom' ? 
 
 		expect(result.status).toBe('success');
 	});
+
+	test.each([200, 256, 1024])('accepts a valid URL with a long path (%s characters) through provenance revalidation', async length => {
+		const url = `https://example.com/${'a'.repeat(length)}?keep=value`;
+		const result = await readDocument(parseDocument(html, url), { url });
+		expect(result.status).toBe('success');
+	});
 });

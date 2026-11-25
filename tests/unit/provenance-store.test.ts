@@ -99,7 +99,8 @@ describe('RFC-3302 Story A provenance store', () => {
 			{ ...base, stage: 'unknown' },
 			{ ...base, status: 'partial' },
 			{ ...base, evidence: Array.from({ length: 5 }, () => ({ kind: 'text', summary: 'x', truncated: false })) },
-			{ ...base, evidence: [{ kind: 'text', summary: 42, truncated: false }] }
+			{ ...base, evidence: [{ kind: 'text', summary: 42, truncated: false }] },
+			{ ...base, evidence: [{ kind: 'text', summary: 'valid', truncated: 'yes' }] }
 		];
 		for (const input of invalid) {
 			const result = store.record(input);
@@ -107,6 +108,24 @@ describe('RFC-3302 Story A provenance store', () => {
 		}
 		expect(store.size()).toBe(0);
 		expect(store.invalidCount()).toBe(invalid.length);
+	});
+
+	test.each([MAX_PROVENANCE_EVIDENCE_LENGTH - 1, MAX_PROVENANCE_EVIDENCE_LENGTH, MAX_PROVENANCE_EVIDENCE_LENGTH + 1, 2048])('canonical evidence remains stable through repeated validation (length %s)', length => {
+		const result = createCanonicalProvenanceEntry({
+			...base,
+			evidence: [{ kind: 'metadata', summary: 'x'.repeat(length), truncated: false }]
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) throw new Error('expected canonical evidence');
+		let current = result.value;
+		for (let pass = 0; pass < 3; pass++) {
+			const { id: _id, kind: _kind, ...input } = JSON.parse(serializeProvenanceEntry(current));
+			const validated = createCanonicalProvenanceEntry(input);
+			expect(validated).toEqual(result);
+			if (!validated.ok) throw new Error('expected canonical round trip');
+			current = validated.value;
+		}
+		expect(current.evidence?.[0]?.truncated).toBe(length > MAX_PROVENANCE_EVIDENCE_LENGTH);
 	});
 
 	test('keeps first-seen order and enforces the entry budget', () => {

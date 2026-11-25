@@ -14,8 +14,8 @@
 	},
 	"tarball": {
 		"filename": "html2what-engine-0.19.4.tgz",
-		"sizeBytes": 966752,
-		"integritySha512": "sha512-YLa3hZe1ZLG8CEAyRAuWQ0Xz0Lv0O+iXcLiKW+xInkuvR1usZxxoArPU0heSpCIWWkNn95LA/DdOqrwjeOp4tw=="
+		"sizeBytes": 966841,
+		"integritySha512": "sha512-IgToDIeNsaXEYXIfjvzT/0ms1y8a1sM3vT3LFZ6YwqnPokvaijPhCjMYkYAdIeh9emNoN+NtF6X9Jn9zl2HkYw=="
 	},
 	"tamper": null,
 	"consumer": {

@@ -76,6 +76,19 @@ describe.each(['linkedom', 'jsdom'])('RFC-4101 Story B DOM source adapter (%s)',
 		});
 	});
 
+	test('adopts long source URLs with stable, bounded evidence', () => {
+		const url = `https://example.test/${'path'.repeat(150)}`;
+		const result = createDomSourceDocument({
+			document: parseDocument('<html><body><p>source</p></body></html>', url),
+			effectiveUrl: url,
+			urlSource: 'explicit'
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) throw new Error('expected long URL adoption');
+		expect(result.value.source.effectiveUrl).toBe(url);
+		expect(result.value.provenance[0]?.evidence?.[0]).toMatchObject({ truncated: true });
+	});
+
 	test('rejects URL/source mismatches, malformed inputs, and Markdown payloads', () => {
 		const malformed: unknown[] = [
 			{ document: parseDocument('<html></html>'), effectiveUrl: 'https://example.test', urlSource: 'none' },

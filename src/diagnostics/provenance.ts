@@ -450,6 +450,8 @@ export function createCanonicalProvenanceEntry(
 				}
 				if (typeof summary !== "string")
 					return validationError("wrong-type", "evidence.summary");
+				if (item["truncated"] !== undefined && typeof item["truncated"] !== "boolean")
+					return validationError("wrong-type", "evidence.truncated");
 				const sanitized = sanitizeSummary(
 					summary,
 					MAX_PROVENANCE_EVIDENCE_LENGTH,
@@ -458,7 +460,8 @@ export function createCanonicalProvenanceEntry(
 					Object.freeze({
 						kind: kind as ProvenanceEvidence["kind"],
 						summary: sanitized.text,
-						truncated: sanitized.truncated,
+						// Revalidating an already bounded entry must preserve its id.
+						truncated: item["truncated"] === true || sanitized.truncated,
 					}),
 				);
 			}
