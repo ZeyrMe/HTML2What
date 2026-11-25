@@ -434,7 +434,14 @@ function semanticsOf(
 				latex = embedded;
 			} else {
 				const converted = convertMathMLToLatex(latex);
-				if (converted !== '') latex = converted;
+				if (converted === '') {
+					// A failed conversion still contains MathML, not TeX. Preserve
+					// its source as code so every exporter treats it as literal text.
+					return el.getAttribute('data-defuddle-math-display') === 'block'
+						? { role: 'code-block', value: latex }
+						: { role: 'code-inline', value: latex };
+				}
+				latex = converted;
 			}
 		}
 		latex = latex.trim();

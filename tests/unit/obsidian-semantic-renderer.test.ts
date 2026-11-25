@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
 	createCalloutNode,
+	createCodeBlockNode,
 	createDocumentNode,
 	createFootnoteRefNode,
 	createMathBlockNode,
@@ -31,6 +32,32 @@ function footnoteId(value: string) {
 }
 
 describe('RFC-5203 Story A Obsidian semantic renderer', () => {
+	test('keeps embedded fences and HTML inside a code block', () => {
+		const value = 'first\n```\n<img src=x onerror=alert(1)>\n```\nlast';
+		const profile = validatedProfile(createDocumentNode(nodeId('n1'), [
+			createCodeBlockNode(nodeId('n2'), value),
+		]));
+		expect(renderObsidianSemantic(profile).output).toBe(`\`\`\`\`\n${value}\n\`\`\`\``);
+	});
+
+	test.each(['<math href="javascript:alert(1)">x</math>', 'x$\n<img src=x onerror=alert(1)>', 'x$$y'])('preserves unsafe math delimiters and markup as literal code: %s', value => {
+		const profile = validatedProfile(createDocumentNode(nodeId('n1'), [
+			createParagraphNode(nodeId('n2'), [createMathInlineNode(nodeId('n3'), value)]),
+			createMathBlockNode(nodeId('n4'), value),
+		]));
+		const result = renderObsidianSemantic(profile);
+		expect(result.output).toContain('```');
+		expect(result.output).not.toContain(`$$\n${value}\n$$`);
+		expect(result.diagnostics.filter(diagnostic => diagnostic.code === 'obsidian-md/math-source-fallback')).toHaveLength(2);
+	});
+
+	test('keeps valid comparisons and escaped dollar signs as native math', () => {
+		const value = 'a < b + \\$';
+		const profile = validatedProfile(createDocumentNode(nodeId('n1'), [
+			createParagraphNode(nodeId('n2'), [createMathInlineNode(nodeId('n3'), value)]),
+		]));
+		expect(renderObsidianSemantic(profile)).toMatchObject({ output: `$${value}$`, diagnostics: [] });
+	});
 	test('maps the closed callout vocabulary and fails closed for unknown values', () => {
 		expect(isObsidianCalloutKind('faq')).toBe(true);
 		expect(mapObsidianCalloutKind('faq')).toEqual({ kind: 'faq', degraded: false });

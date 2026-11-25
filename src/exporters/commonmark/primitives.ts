@@ -75,8 +75,8 @@ export function computeFenceLength(
 
 /**
  * Render one fenced code block: opening fence with an optional language
- * info string, the trimmed code, and the matching closing fence. The fence
- * is sized by {@link computeFenceLength} on the trimmed code. The returned
+ * info string, the verbatim code, and the matching closing fence. The fence
+ * is sized by {@link computeFenceLength} on the code. The returned
  * block carries no leading/trailing newlines — block separation is the
  * caller's job ({@link joinBlocks}).
  */
@@ -85,9 +85,9 @@ export function renderFencedCodeBlock(
 	language: string,
 	policy: FencePolicy = DEFAULT_FENCE_POLICY
 ): string {
-	const trimmed = code.trim();
-	const fence = policy.fenceCharacter.repeat(computeFenceLength(trimmed, policy));
-	return `${fence}${language}\n${trimmed}\n${fence}`;
+	const fence = policy.fenceCharacter.repeat(computeFenceLength(code, policy));
+	const lineEnd = code.endsWith('\n') ? '' : '\n';
+	return `${fence}${language}\n${code}${lineEnd}${fence}`;
 }
 
 // -- 2. Escaping ---------------------------------------------------------------

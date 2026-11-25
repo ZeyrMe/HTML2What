@@ -78,6 +78,7 @@ import type {
 	ExportDiagnostic
 } from '../contracts';
 import type { DocumentProfile } from '../../profile/document';
+import { renderFencedCodeBlock } from '../commonmark/primitives';
 import {
 	formatLegacyLinkDestination,
 	formatLegacyLinkTitle
@@ -241,8 +242,15 @@ const DIAGNOSTIC_CODES = Object.freeze({
 	/** A `listItem` reached a block slot outside a list (validator-rejected shape). */
 	unsupportedKind: 'obsidian-md/unsupported-kind',
 	/** A video degraded to a reachable source link. */
-	mediaLinkFallback: 'obsidian-md/media-link-fallback'
+	mediaLinkFallback: 'obsidian-md/media-link-fallback',
+	/** A source that cannot safely be delimited as math is preserved as code. */
+	mathSourceFallback: 'obsidian-md/math-source-fallback'
 } as const);
+
+/** Raw HTML and unescaped dollars cannot safely occupy a math delimiter. */
+function needsLiteralMathFallback(value: string): boolean {
+	return /<\/?[a-z][^>]*>|<!|<\?/i.test(value) || /(?:^|[^\\])(?:\\\\)*\$/.test(value);
+}
 
 /** Aggregate result of one render call; consumed by the Story C exporter. */
 export interface ObsidianSemanticRenderResult {
@@ -489,10 +497,13 @@ class ObsidianSemanticRenderer {
 					node.children.map((child, index) => this.visitBlock(child, `${path}/children/${index}`))
 				);
 			case 'codeBlock': {
-				const language = node.language ?? '';
-				return `\`\`\`${language}\n${node.value}\n\`\`\``;
+				return renderFencedCodeBlock(node.value, node.language ?? '');
 			}
 			case 'mathBlock':
+				if (needsLiteralMathFallback(node.value)) {
+					this.degrade(node.kind, DIAGNOSTIC_CODES.mathSourceFallback, path);
+					return renderFencedCodeBlock(node.value, '');
+				}
 				// Obsidian display math: the TeX source between `$$` fence lines.
 				return `$$\n${node.value}\n$$`;
 			case 'table':
@@ -622,6 +633,10 @@ class ObsidianSemanticRenderer {
 			case 'codeInline':
 				return renderCodeSpan(node.value);
 			case 'mathInline':
+				if (needsLiteralMathFallback(node.value) || /[\r\n]/.test(node.value)) {
+					this.degrade(node.kind, DIAGNOSTIC_CODES.mathSourceFallback, path);
+					return renderCodeSpan(node.value);
+				}
 				// Obsidian inline math: the TeX source between `$` markers.
 				return `$${node.value}$`;
 			case 'link':

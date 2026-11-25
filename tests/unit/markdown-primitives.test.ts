@@ -17,6 +17,9 @@ import {
 } from '../../src/exporters/commonmark/primitives';
 
 describe('RFC-5202 Story A Markdown primitives', () => {
+	test('preserves leading indentation and trailing blank lines inside code fences', () => {
+		expect(renderFencedCodeBlock('    first\nsecond\n\n', '')).toBe('```\n    first\nsecond\n\n```');
+	});
 	test('grows fences past fence-like code lines and preserves language', () => {
 		const code = 'const marker = "```";\n```\n';
 		expect(computeFenceLength(code)).toBe(4);
