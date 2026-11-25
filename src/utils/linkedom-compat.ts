@@ -8,6 +8,11 @@ import { parseHTML } from 'linkedom';
 export function parseLinkedomHTML(html: string, url?: string): Document {
 	const { document } = parseHTML(html);
 	let root = document.documentElement;
+	// Keep the source boundary's rejection of empty/annotation-only input.
+	// A bare text fragment is meaningful and still needs a body below.
+	if (!root && !Array.from(document.childNodes).some(node => node.nodeType === 3 && node.textContent?.trim())) {
+		throw new Error('HTML has no document element or text content');
+	}
 	if (root?.localName !== 'html') {
 		const children = Array.from(document.childNodes);
 		root = document.createElement('html');

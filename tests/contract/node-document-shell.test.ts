@@ -15,6 +15,7 @@ describe('Node HTML document shell', () => {
 		['comment resembling markup', `<!-- <html><body> -->${body}`],
 		['multiple roots', '<p>First paragraph with useful content.</p><p>Second paragraph with further details.</p>'],
 		['text before root', 'First paragraph with useful content.<p>Second paragraph with further details.</p>'],
+		['bare text', 'First paragraph with useful content.Second paragraph with further details.'],
 	])('preserves visible content when %s', async (_name, html) => {
 		const dom = new JSDOM(html, { url: 'https://example.test/shell' });
 		try {
@@ -34,6 +35,11 @@ describe('Node HTML document shell', () => {
 		} finally {
 			dom.window.close();
 		}
+	});
+
+	test.each(['', ' \n\t', '<!-- no content -->', '<!doctype html>'])('keeps unreadable input rejected (%j)', async html => {
+		const result = await read(html, { url: 'https://example.test/shell' });
+		expect(result.status).toBe('failure');
 	});
 
 	test('preserves doctype, shell attributes, metadata and body child order', () => {
