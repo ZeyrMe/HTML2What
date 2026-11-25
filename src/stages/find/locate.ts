@@ -25,7 +25,7 @@ import {
 	ENTRY_POINT_ELEMENTS
 } from '../../constants';
 import { findBestElement, scoreElement } from './scoring';
-import { countWords, getComputedStyle } from '../../utils';
+import { countWords, getComputedStyle, normalizeText } from '../../utils';
 import { getClassName } from '../../utils/dom';
 
 // CSS-special characters that make class names invalid in selectors (Tailwind utilities like sm:pt-[131px])
@@ -46,14 +46,35 @@ export interface FindStageOptions {
  * body fallback (fail-closed, no guessed root).
  */
 export function findMainContent(doc: Document, options: FindStageOptions): Element | null {
+	const elements = walkElements(doc);
+	const pageTitle = normalizeText(elements.find(element => element.tagName === 'TITLE')?.textContent || '');
+	const titleHeadings = pageTitle ? elements.filter(element => {
+		if (element.tagName !== 'H1' && element.tagName !== 'H2') return false;
+		if (walkElements(element).some(child => child.tagName === 'A') ||
+			element.closest('a, nav, aside, [role="navigation"], [hidden], [aria-hidden="true"]')) return false;
+		const heading = normalizeText(element.textContent || '');
+		return heading !== '' && (pageTitle === heading || pageTitle.startsWith(`${heading} - `) || pageTitle.startsWith(`${heading} | `));
+	}) : [];
+	// A unique title owns its nearest article/main region. Linked card titles
+	// and ambiguous repeated headings provide no ownership evidence.
+	let titleRegion: Element | undefined;
+	const titleHeading = titleHeadings.length === 1 ? titleHeadings[0] : undefined;
+	if (titleHeading) {
+		for (let parent = titleHeading.parentElement; parent; parent = parent.parentElement) {
+			if (['ARTICLE', 'MAIN'].includes(parent.tagName) || ['article', 'main'].includes(parent.getAttribute('role') || '')) {
+				if ((parent.textContent || '').trim() !== titleHeading.textContent?.trim()) titleRegion = parent;
+				break;
+			}
+		}
+	}
 	// Find all potential content containers
-	const candidates: { element: Element; score: number; selectorIndex: number }[] = [];
+	const candidates: { element: Element; score: number; selectorIndex: number; inTitleRegion: boolean }[] = [];
 
 	ENTRY_POINT_ELEMENTS.forEach((selector, index) => {
 		// Root-scoped local walk instead of a whole-document selector-engine
 		// scan: filter the same candidate set with Element.matches so the
 		// CSS selector semantics and document order are unchanged.
-		for (const element of walkElements(doc)) {
+		for (const element of elements) {
 			if (!element.matches(selector)) continue;
 			// Base score from selector priority (earlier = higher)
 			let score = (ENTRY_POINT_ELEMENTS.length - index) * 40;
@@ -61,7 +82,7 @@ export function findMainContent(doc: Document, options: FindStageOptions): Eleme
 			// Add score based on content analysis
 			score += scoreElement(element);
 
-			candidates.push({ element, score, selectorIndex: index });
+			candidates.push({ element, score, selectorIndex: index, inTitleRegion: titleRegion?.contains(element) ?? false });
 		}
 	});
 
@@ -71,13 +92,14 @@ export function findMainContent(doc: Document, options: FindStageOptions): Eleme
 	}
 
 	// Sort by score descending
-	candidates.sort((a, b) => b.score - a.score);
+	candidates.sort((a, b) => Number(b.inTitleRegion) - Number(a.inTitleRegion) || b.score - a.score);
 
 	if (options.debug) {
 		options.log('Content candidates:', candidates.map(c => ({
 			element: c.element.tagName,
 			selector: getElementSelector(c.element, doc),
-			score: c.score
+			score: c.score,
+			inTitleRegion: c.inTitleRegion
 		})));
 	}
 
@@ -223,13 +245,14 @@ function findContentByScoring(doc: Document): Element | null {
 
 /**
  * Depth-first, document-order walk of every element under (and
- * including) the document's root element. Local childNodes/children
+ * including) the supplied root element. Local childNodes/children
  * traversal only — no selector-engine or live-collection scans.
  */
-function walkElements(doc: Document): Element[] {
+function walkElements(root: Document | Element): Element[] {
 	const out: Element[] = [];
 	const stack: Element[] = [];
-	if (doc.documentElement) stack.push(doc.documentElement);
+	const element = 'documentElement' in root ? root.documentElement : root;
+	if (element) stack.push(element);
 	while (stack.length > 0) {
 		const element = stack.pop();
 		if (!element) break;

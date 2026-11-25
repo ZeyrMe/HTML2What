@@ -23,6 +23,55 @@ import { parseDocument, canonicalContentHtml } from '../helpers';
 const ARTICLES_URL = 'https://example.com/find-stage';
 
 describe('RFC-6201 find-stage location family', () => {
+	test.each(['Exact article title', 'Exact article title - Publisher', 'Exact article title | Publisher'])(
+		'prefers the unique title-owned article over longer unrelated articles: %s', title => {
+			const doc = parseDocument(`<html><head><title>${title}</title></head><body><main>` +
+				`<article id="target"><h1>Exact article title</h1><p>${'Real article prose. '.repeat(20)}</p></article>` +
+				`<article class="post" id="recommendation"><p>${'Unrelated article prose. '.repeat(200)}</p></article>` +
+				'</main></body></html>');
+			expect(findMainContent(doc, { debug: false, log: () => {} })?.id).toBe('target');
+		}
+	);
+
+	test('keeps body refinement within the title-owned article', () => {
+		const doc = parseDocument('<html><head><title>Exact title — Publisher</title></head><body><main>' +
+			'<article><header><h1>Exact title</h1></header>' +
+			`<div class="entry-content" id="body"><p>${'Complete body prose. '.repeat(30)}</p></div></article>` +
+			`<article><p>${'Unrelated article. '.repeat(500)}</p></article></main></body></html>`);
+		expect(findMainContent(doc, { debug: false, log: () => {} })?.id).toBe('body');
+	});
+
+	test.each(['<a href="/one"><h1>Listing title</h1></a>', '<div hidden><h1>Listing title</h1></div>'])(
+		'ignores linked or hidden title evidence: %s', heading => {
+			const doc = parseDocument('<html><head><title>Listing title</title></head><body><main>' +
+				`<p>${'Index introduction. '.repeat(100)}</p><article>${heading}<p>First article.</p></article>` +
+				'<article><p>Second article.</p></article></main></body></html>');
+			expect(findMainContent(doc, { debug: false, log: () => {} })?.tagName).toBe('MAIN');
+		}
+	);
+
+	test('title ownership is unaffected by unrelated prose length or selector class', () => {
+		for (const length of [20, 100, 500]) {
+			const doc = parseDocument('<html><head><title>Exact title</title></head><body><main>' +
+				'<article id="target"><h1>Exact title</h1><p>Short but complete article.</p></article>' +
+				`<article class="post-content"><h2><a href="/other">Other article</a></h2><p>${'Other text. '.repeat(length)}</p></article>` +
+				'</main></body></html>');
+			expect(findMainContent(doc, { debug: false, log: () => {} })?.id).toBe('target');
+		}
+	});
+
+	test.each([
+		'<article><h1><a href="/one">Listing title</a></h1>',
+		'<article><h1>Listing title</h1>',
+	])('listing or repeated titles do not confer unique ownership: %s', first => {
+		const doc = parseDocument('<html><head><title>Listing title</title></head><body><main>' +
+			`<p>${'Index introduction. '.repeat(100)}</p>${first}<p>First article.</p></article>` +
+			'<article><h1>Listing title</h1><p>Second article.</p></article></main></body></html>');
+		// Both articles must remain available on this listing page.
+		if (first.includes('<a ')) doc.querySelectorAll('h1')[1]?.replaceChildren(doc.createTextNode('Other title'));
+		expect(findMainContent(doc, { debug: false, log: () => {} })?.tagName).toBe('MAIN');
+	});
+
 	test('focuses a unique bare-text article while ignoring navigation and hidden decoys', () => {
 		const prose = 'A complete sentence of directly wrapped article prose. '.repeat(15);
 		const doc = parseDocument(`<html><body><nav><div>${prose.repeat(3)}</div></nav><div hidden>${prose.repeat(3)}</div><div id="layout"><div><a href="/next">${'Navigation '.repeat(300)}</a></div><div id="prose"><p>Article title</p>${prose}</div></div></body></html>`);
