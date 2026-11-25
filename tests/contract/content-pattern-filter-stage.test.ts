@@ -88,6 +88,34 @@ describe('RFC-6201 boilerplate/trailing-non-content sub-block (Story C narrow ba
 });
 
 describe('RFC-6201 related heading / orphan intro / card grid sub-block (Story C narrow batch)', () => {
+	test('checks each independent recommendation block after a local removal', () => {
+		const grid = (id: string): string => `<div id="${id}"><div>` +
+			`<article><a href="/${id}/one"><img src="/one.png" alt="One"></a></article>` +
+			`<article><a href="/${id}/two"><img src="/two.png" alt="Two"></a></article></div></div>`;
+		const doc = parseDocument(`<div id="main"><h1>Title</h1>${longProse}` +
+			'<section id="related-one"><h2>Related posts</h2><a href="/one">First post</a></section>' +
+			'<section id="related-two"><h2>Read next</h2><a href="/two">Second post</a></section>' +
+			grid('grid-one') + grid('grid-two') + '<figure id="kept"><img src="/body.png"></figure></div>');
+		const main = doc.querySelector('#main');
+		if (!main) throw new Error('main missing');
+		const sink = createRemovalDiagnosticsSink(true);
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '', sink);
+		expect(main.querySelector('#related-one, #related-two, #grid-one, #grid-two')).toBeNull();
+		expect(main.querySelector('#kept')).not.toBeNull();
+		expect(main.textContent).toContain('Paragraph 4');
+		expect(sink.snapshot().filter(event => event.reason === 'related post cards')).toHaveLength(2);
+	});
+
+	test.each([1, 3])('keeps repeated article listings with %i prose summaries', summaries => {
+		const cards = ['first', 'second', 'third'].map((id, index) => `<article><h2><a href="/${id}">${id} article</a></h2>` +
+			`<img src="/${id}.png">${index < summaries ? '<p>A self-contained summary of this article with independently useful prose.</p>' : ''}</article>`).join('');
+		const doc = parseDocument(`<div id="main"><h1>Title</h1>${longProse}<section><div id="listing">${cards}</div></section></div>`);
+		const main = doc.querySelector('#main');
+		if (!main) throw new Error('main missing');
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '');
+		expect(main.querySelectorAll('#listing article')).toHaveLength(3);
+	});
+
 	const startMarker = '// Remove "Related posts" / "Read next" / "About the Author" sections';
 	const endMarker = '// Remove newsletter signup sections identified by their text content.';
 

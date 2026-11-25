@@ -82,18 +82,19 @@ const BYLINE_STRIP_PATTERNS = [
 	/[/|·•—–\-,]+/g,
 ];
 
+function isProseParagraph(node: Element): boolean {
+	if (node.tagName !== 'P') return false;
+	const text = (node.textContent || '').trim();
+	const linkedText = collectDescendantElements(node, isLinkWithHref)
+		.reduce((sum, link) => sum + (link.textContent || '').trim().length, 0);
+	return text.length > linkedText;
+}
+
 // Paragraph splitting and layout depth do not change whether prose follows.
 function hasFollowingProse(el: Element, mainContent: Element): boolean {
-	const isProse = (node: Element): boolean => {
-		if (node.tagName !== 'P') return false;
-		const text = (node.textContent || '').trim();
-		const linkedText = collectDescendantElements(node, isLinkWithHref)
-			.reduce((sum, link) => sum + (link.textContent || '').trim().length, 0);
-		return text.length > linkedText;
-	};
 	for (let branch: Element | null = el; branch && branch !== mainContent; branch = branch.parentElement) {
 		for (let sibling = branch.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
-			if (isProse(sibling) || hasDescendantElement(sibling, isProse)) return true;
+			if (isProseParagraph(sibling) || hasDescendantElement(sibling, isProseParagraph)) return true;
 		}
 	}
 	return false;
@@ -1134,7 +1135,7 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 
 	// Remove "Related posts" / "Read next" / "About the Author" sections identified by their heading text.
 	for (const heading of collectDescendantElements(mainContent, isTrailingLinkHeadingElement)) {
-		if (!heading.parentNode) continue;
+		if (!mainContent.contains(heading)) continue;
 		const headingText = heading.textContent?.trim() || '';
 		const isCta = CTA_HEADING_PATTERN.test(headingText);
 		if (!isCta && !RELATED_HEADING_PATTERN.test(headingText)) continue;
@@ -1160,7 +1161,6 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 
 		sink?.record(target, { step: 'removeByContentPattern', reason: 'related content section' });
 		target.remove();
-		break;
 	}
 
 	// Remove orphaned "For more on/about ..." intro paragraphs left behind
@@ -1181,15 +1181,16 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 	// Matches a container whose children are predominantly image-bearing cards (img + heading).
 	const contentWordCount = countWords(contentText);
 	for (const el of collectDescendantElements(mainContent, isRelatedCardGridCandidateElement)) {
-		if (!el.parentNode) continue;
+		if (!mainContent.contains(el)) continue;
 		if (el.children.length < 2) continue;
 		// Two cards need two images, so one subtree scan rejects nav and footer
 		// lists before paying for the per-child scans below.
 		if (collectDescendantElements(el, isImageOrPictureElement).length < 2) continue;
 		const children = Array.from(el.children);
 
-		// Each qualifying card must contain an image and either a heading or a link
-		// (headings may have been stripped by earlier selector removal steps)
+		// A repeated image/link structure alone also describes article listings.
+		// Cards carrying their own prose are content, not proven navigation.
+		if (hasDescendantElement(el, isProseParagraph)) continue;
 		const cardCount = children.filter(c =>
 			hasDescendantElement(c, isImageOrPictureElement) && (hasDescendantElement(c, isCardGridHeadingElement) || hasDescendantElement(c, isLinkWithHref))
 		).length;
@@ -1227,7 +1228,6 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 
 		sink?.record(target, { step: 'removeByContentPattern', reason: 'related post cards' });
 		target.remove();
-		break;
 	}
 
 	// Remove newsletter signup sections identified by their text content.
