@@ -1832,12 +1832,9 @@ class Canonicalizer {
 }
 
 /**
- * Figure image rule: a figure whose content (outside `<figcaption>`)
- * contains at least one `<img>` and no `<p>` element is an image figure, and
- * canonicalization emits only that image (plus the caption) — dropping any
- * link/container wrappers (e.g. Substack's `<a><div><picture>…` full-size
- * link). Returns the first such `<img>`, or `undefined` when the shape does
- * not match and the children must be canonicalized as-is.
+ * Unwrap a figure only when its non-caption content is exactly one image
+ * inside layout/lightbox wrappers. Mixed text, semantic nodes and galleries
+ * must pass through normal canonicalization without discarding siblings.
  */
 function selectFigureImageOnlyContent(contentNodes: readonly CanonicalDomNode[]): CanonicalDomNode | undefined {
 	let image: CanonicalDomNode | undefined;
@@ -1845,9 +1842,18 @@ function selectFigureImageOnlyContent(contentNodes: readonly CanonicalDomNode[])
 	while (stack.length > 0) {
 		const node = stack.pop();
 		if (node === undefined || isNonContentKind(node.kind)) continue;
-		if (node.kind !== 'element') continue;
-		if (node.tagName === 'p') return undefined;
-		if (node.tagName === 'img' && image === undefined) image = node;
+		if (isTextKind(node.kind)) {
+			if ((node.text ?? '').trim()) return undefined;
+			continue;
+		}
+		if (node.kind !== 'element') return undefined;
+		if (node.tagName === 'img') {
+			if (image !== undefined) return undefined;
+			image = node;
+			continue;
+		}
+		if (!['a', 'div', 'span', 'picture'].includes(node.tagName ?? '') ||
+			(node.semantics !== undefined && node.semantics.role !== 'link')) return undefined;
 		stack.push(...node.childNodes);
 	}
 	return image;

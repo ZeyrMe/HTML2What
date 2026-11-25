@@ -23,7 +23,7 @@ describe('RFC-6201 — deduplicateMediaImages local-walk contract', () => {
 	});
 
 	test('deduplicates nested figure images by the best candidate', () => {
-		const root = body('<main><figure><div><img alt="Hero" src="https://cdn.example/hero-small.jpg"><span><img alt="Hero" src="https://cdn.example/hero-large.jpg" srcset="https://cdn.example/hero-large.jpg 1200w"></span></div></figure></main>');
+		const root = body('<main><figure><div><img alt="Hero" src="https://cdn.example/hero-small.jpg"><span><img alt="Hero" src="https://cdn.example/hero-large.jpg" srcset="https://cdn.example/hero-small.jpg 320w, https://cdn.example/hero-large.jpg 1200w"></span></div></figure></main>');
 		const result = deduplicateMediaImages(root, [], 'https://example.com/article');
 		expect(result.removedCount).toBe(1);
 		expect(Array.from(root.querySelectorAll('figure img')).map(img => img.getAttribute('src'))).toEqual(['https://cdn.example/hero-large.jpg']);
@@ -37,7 +37,7 @@ describe('RFC-6201 — deduplicateMediaImages local-walk contract', () => {
 	});
 
 	test('collapses adjacent lazy-load duplicates through wrapper-only markup', () => {
-		const root = body('<p><img alt="Hero" src="https://cdn.example/hero-small.jpg"><span> </span><img alt="Hero" src="https://cdn.example/hero-large.jpg" srcset="https://cdn.example/hero-large.jpg 1200w"></p>');
+		const root = body('<p><img alt="Hero" src="https://cdn.example/hero-small.jpg"><span> </span><img alt="Hero" src="https://cdn.example/hero-large.jpg" srcset="https://cdn.example/hero-small.jpg 320w, https://cdn.example/hero-large.jpg 1200w"></p>');
 		const result = deduplicateMediaImages(root, [], 'https://example.com/article');
 		expect(result.removedCount).toBe(1);
 		expect(root.querySelectorAll('img')).toHaveLength(1);
@@ -49,6 +49,22 @@ describe('RFC-6201 — deduplicateMediaImages local-walk contract', () => {
 		const result = deduplicateMediaImages(root, [], 'https://example.com/article');
 		expect(result.removedCount).toBe(0);
 		expect(root.querySelectorAll('img')).toHaveLength(2);
+	});
+
+	test.each(['', 'image'])('keeps distinct gallery and adjacent resources with alt="%s"', alt => {
+		for (const wrapper of ['figure', 'p']) {
+			const root = body(`<${wrapper}><img alt="${alt}" src="https://cdn.example/photo?id=one">` +
+				`<img alt="${alt}" src="https://cdn.example/photo?id=two"></${wrapper}>`);
+			expect(deduplicateMediaImages(root, [], 'https://example.com/article').removedCount).toBe(0);
+			expect(root.querySelectorAll('img')).toHaveLength(2);
+		}
+	});
+
+	test('collapses a run of anonymous responsive duplicates while retaining its best resource', () => {
+		const root = body('<figure><img src="small.jpg"><img src="medium.jpg" srcset="small.jpg 320w, medium.jpg 640w">' +
+			'<img src="large.jpg?w=1200" srcset="medium.jpg 640w, large.jpg?w=1200 1200w"></figure>');
+		expect(deduplicateMediaImages(root, [], 'https://example.com/article').removedCount).toBe(2);
+		expect(root.querySelector('img')?.getAttribute('src')).toBe('large.jpg?w=1200');
 	});
 
 	test('removes a standalone lightbox duplicate but keeps the linked thumbnail', () => {

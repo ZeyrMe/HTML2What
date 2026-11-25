@@ -38,9 +38,9 @@ describe('media family recover pass (recover stage)', () => {
 		expect(root.innerHTML).toBe(afterFirstPass);
 	});
 
-	test('folds recovered resources into the frozen registry while preserving legacy figure dedup', () => {
+	test('folds recovered resources into the frozen registry while deduplicating proven responsive images', () => {
 		const document = parseDocument(
-			'<main><figure><img alt="Hero" src="https://cdn.example/hero-w320.jpg"><img alt="Hero" src="https://cdn.example/hero-w1200.jpg"></figure></main>',
+			'<main><figure><img alt="Hero" src="https://cdn.example/hero-w320.jpg"><img alt="Hero" src="https://cdn.example/hero-w1200.jpg" srcset="https://cdn.example/hero-w320.jpg 320w, https://cdn.example/hero-w1200.jpg 1200w"></figure></main>',
 			fixtureUrl,
 		);
 		const root = document.querySelector('main');

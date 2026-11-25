@@ -4,6 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { parseDocument } from '../helpers';
 import { imageRules } from '../../src/stages/normalize/images';
 import { isBase64Placeholder } from '../../src/utils/image-placeholders';
+import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
+import { read, exportDocument } from '../../src/node';
 
 const srcRoot = join(__dirname, '../../src');
 
@@ -273,5 +275,31 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 		expect(result.querySelector('figcaption')?.textContent).toBe('First caption paragraph.Second source.');
 		expect(result.querySelectorAll('figcaption p')).toHaveLength(2);
 		expect(result.querySelector('figcaption a')?.getAttribute('href')).toBe('/credit');
+	});
+
+	test.each([
+		'<img src="first.jpg"><img src="second.jpg">',
+		'Before <img src="first.jpg"> after',
+		'<h3>Image details</h3><img src="first.jpg"><span>More explanation.</span>',
+	])('behavior: mixed figure content survives both Profile construction and public read: %s', async content => {
+		const fragment = `<figure>${content}<figcaption>A meaningful caption.</figcaption></figure>`;
+		const document = parseDocument(`<html><body><main>${fragment}</main></body></html>`, 'https://example.com/article');
+		const built = buildValidatedContentProfile(document, fragment);
+		const result = await read(document, {
+			url: 'https://example.com/article',
+			rules: [{ id: 'article', match: { requiredSelectors: ['main'] }, content: ['main'] }]
+		});
+		for (const outcome of [built, result]) {
+			expect(outcome.status).toBe('success');
+			if (outcome.status !== 'success') throw new Error('Expected a valid Profile');
+			const exported = exportDocument(outcome.profile, { format: 'html' });
+			if (exported.status === 'failure') throw new Error(exported.error.message);
+			const actual = parseDocument(`<html><body>${exported.output}</body></html>`).body;
+			const expected = parseDocument(`<html><body>${fragment}</body></html>`).body;
+			expect(actual.querySelectorAll('img')).toHaveLength(expected.querySelectorAll('img').length);
+			for (const text of ['Before', 'after', 'Image details', 'More explanation.']) {
+				if (expected.textContent?.includes(text)) expect(actual.textContent).toContain(text);
+			}
+		}
 	});
 });

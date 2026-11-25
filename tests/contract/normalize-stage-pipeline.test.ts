@@ -164,7 +164,7 @@ describe('RFC-6201 normalize-stage pipeline boundary', () => {
 			'<html><body><main><h1>Article</h1>' +
 				'<figure>' +
 				'<img src="https://cdn.example.com/img/w:100/chart.jpg" alt="chart">' +
-				'<img src="https://cdn.example.com/img/w:800/chart.jpg" alt="chart">' +
+				'<img src="https://cdn.example.com/img/w:800/chart.jpg" alt="chart" srcset="https://cdn.example.com/img/w:100/chart.jpg 100w, https://cdn.example.com/img/w:800/chart.jpg 800w">' +
 				'</figure></main></body></html>'
 		);
 		const root = document.querySelector('main')!;

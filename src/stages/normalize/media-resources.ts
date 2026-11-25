@@ -13,15 +13,16 @@
  * frozen RFC-3102 `ResourceRegistry` here — entries are canonicalized and
  * deduplicated by canonical URL, so repeated recovered images yield one
  * registry resource. The registry is the media family's resource-layer
- * output; the DOM dedup policy below is unchanged from the frozen upstream behavior
- * (behavior freeze: same groups, same winner selection, same adjacency
- * rules), it only moved layers.
+ * output. DOM deduplication requires shared source evidence and adjacency;
+ * figure membership or matching alternative text alone does not identify
+ * a duplicate image.
  *
  * This module is engine-internal: it is not exported from `src/node.ts` (the public entry) /
  * the public entries (`src/node.ts` / `src/browser.ts`) and the registry is not part of the public API yet.
  */
 
 import { createResourceRegistry, type ResourceInput, type ResourceRegistry } from '../../profile/resources';
+import { parseSrcset } from '../../handlers/media/evidence-reader';
 
 /** Result of the media deduplication pass. */
 export interface MediaDedupResult {
@@ -102,16 +103,14 @@ function pickBestImage(a: Element, b: Element): Element {
 	return a;
 }
 
-function keepBestImage(group: Element[]): void {
-	let best = group[0];
-	if (!best) return;
-	for (let i = 1; i < group.length; i++) {
-		const candidate = group[i];
-		if (!candidate) continue;
-		const winner = pickBestImage(best, candidate);
-		(winner === best ? candidate : best).remove();
-		best = winner;
-	}
+/** Alt text describes an image; shared source candidates establish identity. */
+function sharesImageSource(a: Element, b: Element): boolean {
+	const sources = (img: Element): string[] => [
+		img.getAttribute('src') || '',
+		...parseSrcset(img.getAttribute('srcset') || '').map(entry => entry.url)
+	].filter(url => url !== '' && !url.startsWith('data:'));
+	const sourceSet = new Set(sources(a));
+	return sources(b).some(url => sourceSet.has(url));
 }
 
 /**
@@ -157,18 +156,6 @@ function hasAncestorTag(el: Element, tag: string): boolean {
 		if (node.nodeType === 1 && (node as Element).tagName === tag) return true;
 	}
 	return false;
-}
-
-/** Collect elements with the given tag among `root`'s descendants in document order (excluding `root`). */
-function collectByTag(root: Element, tag: string, out: Element[] = []): Element[] {
-	for (const child of root.childNodes) {
-		if (child.nodeType === 1) {
-			const el = child as Element;
-			if (el.tagName === tag) out.push(el);
-			collectByTag(el, tag, out);
-		}
-	}
-	return out;
 }
 
 /** True when any descendant of `root` is an `<img>` (never `root` itself). */
@@ -256,66 +243,21 @@ export function deduplicateMediaImages(
 
 	let removedCount = 0;
 
-	for (const figure of collectByTag(body, 'FIGURE')) {
-		const figImgs = collectImgs(figure).filter(
-			img => !hasAncestorTag(img, 'NOSCRIPT') && img.parentElement,
-		);
-		if (figImgs.length < 2) continue;
-
-		// Group by alt text; empty-alt images share one group
-		const groups = new Map<string | null, Element[]>();
-		for (const img of figImgs) {
-			const src = img.getAttribute('src') || '';
-			if (!src || src.startsWith('data:')) continue;
-			const key = (img.getAttribute('alt') || '').trim() || null;
-			const group = groups.get(key) || [];
-			group.push(img);
-			groups.set(key, group);
-		}
-
-		for (const [key, group] of groups) {
-			if (group.length < 2) continue;
-			const firstImage = group[0];
-			if (!firstImage) continue;
-			// Same-src images with alt text are legitimate repeats, not dupes
-			if (key !== null && group.every(img => img.getAttribute('src') === firstImage.getAttribute('src'))) continue;
-			keepBestImage(group);
-			removedCount += group.length - 1;
-		}
-	}
-
-	// Also deduplicate images outside figures that are the same image rendered
-	// twice by lazy-load hydration: a placeholder/low-res copy *alongside* the
-	// real one. Only collapse when the two <img> are genuinely adjacent in the
-	// DOM — distinct article images separated by text are real content even when
-	// they share generic or boilerplate alt text (e.g. alt="image", or a CMS
-	// that reuses the article title as alt), so they must be kept (#286).
-	const imgs = collectImgs(body);
-	for (let i = 0; i < imgs.length - 1; i++) {
-		const img = imgs[i];
-		if (!img) continue;
-		if (!img.parentElement) continue; // already removed as a loser
-		if (hasAncestorTag(img, 'NOSCRIPT') || closestFigure(img)) continue;
-
+	// The same identity/adjacency contract applies inside and outside figures.
+	// Never infer duplicate resources from a shared (or missing) description.
+	let previous: Element | undefined;
+	for (const img of collectImgs(body)) {
+		if (!img.parentElement || hasAncestorTag(img, 'NOSCRIPT')) continue;
+		const other = previous;
+		previous = img;
+		if (!other || closestFigure(other) !== closestFigure(img)) continue;
 		const alt = (img.getAttribute('alt') || '').trim();
-		if (!alt) continue;
-		const src = img.getAttribute('src') || '';
-		if (!src || src.startsWith('data:')) continue;
-
-		const other = imgs[i + 1];
-		if (!other) continue;
-		if (!other.parentElement) continue;
-		if (hasAncestorTag(other, 'NOSCRIPT') || closestFigure(other)) continue;
-
 		if ((other.getAttribute('alt') || '').trim() !== alt) continue;
-		const otherSrc = other.getAttribute('src') || '';
-		if (!otherSrc || otherSrc.startsWith('data:')) continue;
-		if (otherSrc === src) continue; // legitimate repeat (same image twice)
-
-		// Require true adjacency: only whitespace/wrapper markup between them.
-		if (!noVisibleContentBetween(img, other)) continue;
-
-		keepBestImage([img, other]);
+		if (alt && other.getAttribute('src') === img.getAttribute('src')) continue;
+		if (!sharesImageSource(other, img) || !noVisibleContentBetween(other, img)) continue;
+		const winner = pickBestImage(other, img);
+		(winner === other ? img : other).remove();
+		previous = winner;
 		removedCount += 1;
 	}
 
