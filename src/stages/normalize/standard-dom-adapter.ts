@@ -531,9 +531,23 @@ function semanticsOf(
 		case 'sup': {
 			const id = el.getAttribute('id');
 			if (id !== null && id.startsWith('fnref:')) {
-				const key = id.replace('fnref:', '').split('-')[0] ?? '';
-				const mapped = options.footnoteRefMap?.get(key);
-				return { role: 'footnote-ref', reference: mapped ?? key };
+				const key = id.slice('fnref:'.length).toLowerCase();
+				const map = options.footnoteRefMap;
+				if (map === undefined) return { role: 'footnote-ref', reference: key };
+				// The normalizer gives repeated markers an -N suffix. Prefer an
+				// explicit destination, then the complete label, then that suffix.
+				let destination: string | undefined;
+				for (let index = 0; index < el.childNodes.length; index += 1) {
+					const child = el.childNodes[index];
+					if (typeof child !== 'object' || child === null) continue;
+					const candidate = child as { nodeType?: number; nodeName?: string };
+					if (candidate.nodeType !== 1 || candidate.nodeName?.toLowerCase() !== 'a') continue;
+					const href = (child as HostElementLike).getAttribute('href');
+					if (href?.startsWith('#fn:')) destination = href.slice(4).toLowerCase();
+				}
+				const mapped = (destination === undefined ? undefined : map.get(destination)) ??
+					map.get(key) ?? map.get(key.replace(/-\d+$/, ''));
+				return mapped === undefined ? { role: 'superscript' } : { role: 'footnote-ref', reference: mapped };
 			}
 			// A non-marker `sup` is a typographic superscript, never a footnote
 			// reference: the closed inline role keeps the semantics explicit.

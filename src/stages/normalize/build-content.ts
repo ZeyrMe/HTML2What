@@ -295,8 +295,6 @@ interface FootnoteEvidence {
 	readonly definitions: readonly FootnoteDefinition[];
 	/** host marker key (fnref primary id) → definition id */
 	readonly refMap: ReadonlyMap<string, string>;
-	/** all host marker keys found on reference elements */
-	readonly refKeys: readonly string[];
 }
 
 /**
@@ -335,17 +333,7 @@ function liftFootnotes(
 ): FootnoteEvidence {
 	const definitions: FootnoteDefinition[] = [];
 	const refMap = new Map<string, string>();
-	const refKeys: string[] = [];
-	for (const ref of collectDescendantsLocal(root, (element) => {
-		if (element.nodeName.toLowerCase() !== 'sup') return false;
-		const id = element.getAttribute('id');
-		return id !== null && id.startsWith('fnref:');
-	})) {
-		const id = ref.getAttribute('id');
-		if (id === null) continue;
-		const key = id.replace('fnref:', '').split('-')[0] ?? '';
-		if (key !== '') refKeys.push(key);
-	}
+	const pending: { item: Element; id: FootnoteDefinition['id']; label?: string }[] = [];
 	// The legacy definition list: `ol` whose parent carries id "footnotes".
 	const lists = collectDescendantsLocal(root, (element) => element.nodeName.toLowerCase() === 'ol').filter(
 		(list) => {
@@ -365,7 +353,7 @@ function liftFootnotes(
 			if (element !== undefined && element.nodeName.toLowerCase() === 'li') items.push(element);
 		}
 		for (const item of items) {
-			const itemIndex = definitions.length + 1;
+			const itemIndex = pending.length + 1;
 			const minted = createFootnoteId(`fn${itemIndex}`);
 			if (!minted.ok) continue;
 			const liId = item.getAttribute('id');
@@ -376,44 +364,34 @@ function liftFootnotes(
 				const match = liId.split('/').pop()?.match(/cite_note-(.+)/);
 				label = match?.[1] ?? liId;
 			}
-			// Remove the leading sup marker and backlink anchors inside the li.
-			// Both collections are gathered in document order before any removal,
-			// mirroring the static descendant lists of the legacy selector scan.
-			const sups = collectDescendantsLocal(
-				item,
-				(element) => element.nodeName.toLowerCase() === 'sup'
-			);
-			const backlinkAnchors = collectDescendantsLocal(
-				item,
-				(element) => element.nodeName.toLowerCase() === 'a'
-			);
-			for (const sup of sups) {
-				if ((sup.textContent ?? '').trim() === (label ?? '')) sup.remove();
-			}
-			for (const anchor of backlinkAnchors) {
-				const href = anchor.getAttribute('href');
-				if (href !== null && href.includes('#fnref')) anchor.remove();
-			}
-			const canonicalized = canonicalizeProfile(item, createStandardDomAdapter(), {
-				onUnknownNode: standardDomAdapterUnknownHandler,
-				metadata: { claims },
-				nodeIdSequence
-			});
-			definitions.push({
-				id: minted.id,
-				...(label === undefined ? {} : { label: label.toLowerCase() }),
-				content: canonicalized.root.children
-			});
-			if (label !== undefined) refMap.set(label.toLowerCase(), minted.id);
-			// Legacy pages commonly mix positional references (`fnref:1`) with
-			// labelled definitions (`fn:alpha`). Keep both aliases pointed at the
-			// same minted definition so a label mismatch cannot drop the whole
-			// footnote collection at the bridge boundary.
-			refMap.set(String(itemIndex), minted.id);
+			label = label?.toLowerCase();
+			pending.push({ item, id: minted.id, ...(label === undefined ? {} : { label }) });
+			// Explicit labels take priority over positional compatibility aliases.
+			if (label !== undefined && !refMap.has(label)) refMap.set(label, minted.id);
 		}
-		list.remove();
 	}
-	return { definitions, refMap, refKeys };
+	for (const [index, entry] of pending.entries()) {
+		const position = String(index + 1);
+		if (!refMap.has(position)) refMap.set(position, entry.id);
+	}
+	for (const { item, id, label } of pending) {
+		const sups = collectDescendantsLocal(item, element => element.nodeName.toLowerCase() === 'sup');
+		const anchors = collectDescendantsLocal(item, element => element.nodeName.toLowerCase() === 'a');
+		for (const sup of sups) {
+			if (!sup.getAttribute('id')?.startsWith('fnref:') && (sup.textContent ?? '').trim() === label) sup.remove();
+		}
+		for (const anchor of anchors) {
+			if (anchor.getAttribute('href')?.includes('#fnref')) anchor.remove();
+		}
+		const canonicalized = canonicalizeProfile(item, createStandardDomAdapter({ footnoteRefMap: refMap }), {
+			onUnknownNode: standardDomAdapterUnknownHandler,
+			metadata: { claims },
+			nodeIdSequence
+		});
+		definitions.push({ id, ...(label === undefined ? {} : { label }), content: canonicalized.root.children });
+	}
+	for (const list of lists) list.remove();
+	return { definitions, refMap };
 }
 
 /**
@@ -545,16 +523,14 @@ export function buildValidatedContentProfile(
 	 */
 	const nodeIdSequence = createNodeIdSequence();
 	const evidence = liftFootnotes(fragment, claims, nodeIdSequence);
-	const attachDefinitions =
-		evidence.definitions.length > 0 &&
-		evidence.refKeys.every((key) => evidence.refMap.has(key) || key === '');
+
 	const result = canonicalizeProfile(fragment, createStandardDomAdapter({
 		footnoteRefMap: evidence.refMap
 	}), {
 		onUnknownNode: standardDomAdapterUnknownHandler,
 		metadata: { claims },
 		nodeIdSequence,
-		...(attachDefinitions ? { footnotes: evidence.definitions } : {})
+		...(evidence.definitions.length > 0 ? { footnotes: evidence.definitions } : {})
 	});
 	const validated = validateProfile(result.profile);
 	if (validated.status !== 'success') {

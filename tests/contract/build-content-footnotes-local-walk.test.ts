@@ -41,3 +41,44 @@ describe('RFC-6201 Story C — build-content footnote local walk', () => {
 		expect(text).toContain('Nested item');
 	});
 });
+
+describe('complete footnote reference resolution', () => {
+	test('resolves forward, backward and repeated references inside definitions', () => {
+		const result = buildValidatedContentProfile(parseDocument('<body></body>'),
+			'<p>Claim<sup id="fnref:alpha-2"><a href="#fn:alpha">A</a></sup></p>' +
+			'<div id="footnotes"><ol>' +
+			'<li id="fn:alpha"><p>Alpha <sup id="fnref:beta">B</sup></p></li>' +
+			'<li id="fn:beta"><p>Beta <sup id="fnref:alpha">A</sup></p></li>' +
+			'</ol></div>');
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		expect(result.profile.footnotes).toHaveLength(2);
+		expect(JSON.stringify(result.profile.footnotes?.[0])).toContain('"reference":"fn2"');
+		expect(JSON.stringify(result.profile.footnotes?.[1])).toContain('"reference":"fn1"');
+		expect(JSON.stringify(result.profile.content)).toContain('"reference":"fn1"');
+	});
+
+	test('preserves hyphenated labels and gives explicit numeric labels priority over positions', () => {
+		const result = buildValidatedContentProfile(parseDocument('<body></body>'),
+			'<p><sup id="fnref:alpha-beta">A</sup> <sup id="fnref:1">B</sup></p>' +
+			'<div id="footnotes"><ol><li id="fn:alpha-beta"><p>Named definition</p></li>' +
+			'<li id="fn:1"><p>Numeric definition</p></li></ol></div>');
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		expect(result.profile.footnotes).toHaveLength(2);
+		const content = JSON.stringify(result.profile.content);
+		expect(content).toContain('"reference":"fn1"');
+		expect(content).toContain('"reference":"fn2"');
+	});
+
+	test('keeps existing definitions and readable unresolved markers', () => {
+		const result = buildValidatedContentProfile(parseDocument('<body></body>'),
+			'<p>Known<sup id="fnref:1">1</sup> Missing<sup id="fnref:missing"><a href="#fn:missing">missing label</a></sup></p>' +
+			'<div id="footnotes"><ol><li id="fn:1"><p>Retained definition</p></li></ol></div>');
+		expect(result.status).toBe('success');
+		if (result.status !== 'success') return;
+		expect(result.profile.footnotes).toHaveLength(1);
+		expect(JSON.stringify(result.profile.content)).toContain('missing label');
+		expect(JSON.stringify(result.profile.content)).not.toContain('"reference":"missing"');
+	});
+});
