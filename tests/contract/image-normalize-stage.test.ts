@@ -115,7 +115,7 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 	test('fail-closed: caption discovery uses local descendant traversal', () => {
 		const source = readFileSync(join(srcRoot, 'stages/normalize/images.ts'), 'utf8');
 		const start = source.indexOf('function findCaption(');
-		const end = source.indexOf('function extractUniqueCaptionContent(');
+		const end = source.indexOf('function hasMeaningfulCaption(');
 		expect(start).toBeGreaterThanOrEqual(0);
 		expect(end).toBeGreaterThan(start);
 		const captionSource = stripComments(source.slice(start, end));
@@ -211,7 +211,7 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 		);
 	});
 
-	test('behavior: complex image rule prefers the first nested picture before images', () => {
+	test('behavior: complex image rules retain all images in a gallery', () => {
 		const document = parseDocument(
 			'<main><figure><div><picture><span><img src="https://example.com/hero.jpg"></span></picture>' +
 			'</div><img src="https://example.com/secondary.jpg"><figcaption>Hero image caption</figcaption></figure></main>'
@@ -221,6 +221,57 @@ describe('RFC-6201 P6.1 — image normalize-stage contract', () => {
 		const result = rule.transform(figure, document);
 		expect(result.tagName.toLowerCase()).toBe('figure');
 		expect(result.querySelector('img')?.getAttribute('src')).toBe('https://example.com/hero.jpg');
+		expect(result.querySelectorAll('img')).toHaveLength(2);
 		expect(result.querySelector('figcaption')?.textContent?.trim()).toBe('Hero image caption');
+	});
+
+	test.each([
+		'Before <img src="photo.jpg"> after',
+		'<span><img src="photo.jpg"></span><span>Nested article prose remains.</span>',
+		'<span><img src="photo.jpg"><div><p>Deep block prose remains.</p></div></span>',
+		'<img src="photo.jpg"><span class="caption">Short</span>',
+		'<img src="photo.jpg"><br><img src="other.jpg">',
+	])('behavior: image wrappers preserve unconsumed content: %s', content => {
+		const document = parseDocument(`<main><span>${content}</span></main>`);
+		const wrapper = document.querySelector('main > span')!;
+		const before = wrapper.textContent;
+		const sources = Array.from(wrapper.querySelectorAll('img'), img => img.getAttribute('src'));
+		const result = findImageRule('span:has(img)').transform(wrapper, document);
+		expect(result.textContent).toBe(before);
+		expect(Array.from(result.querySelectorAll('img'), img => img.getAttribute('src'))).toEqual(sources);
+	});
+
+	test('behavior: caption conversion retains repeated words and inline semantics', () => {
+		const document = parseDocument(
+			'<main><span><img src="photo.jpg"><span class="caption">' +
+			'<em>Very</em> <em>Very</em> old <a href="/source">photograph</a>.' +
+			'</span></span></main>'
+		);
+		const result = findImageRule('span:has(img)').transform(document.querySelector('main > span')!, document);
+		expect(result.querySelector('figcaption')?.textContent).toBe('Very Very old photograph.');
+		expect(result.querySelectorAll('figcaption em')).toHaveLength(2);
+		expect(result.querySelector('figcaption a')?.getAttribute('href')).toBe('/source');
+	});
+
+	test('behavior: figure conversion preserves prose outside the image and caption', () => {
+		const document = parseDocument(
+			'<figure><img src="photo.jpg"><figcaption>A meaningful caption.</figcaption>' +
+			'<p>Additional article content.</p></figure>'
+		);
+		const figure = document.querySelector('figure')!;
+		const result = findImageRule('figure, p:has').transform(figure, document);
+		expect(result.querySelector('p')?.textContent).toBe('Additional article content.');
+	});
+
+	test('behavior: custom image captions retain every paragraph and its links', () => {
+		const document = parseDocument(
+			'<uni-image-full-width><img src="photo.jpg"><figcaption><div class="rich-text">' +
+			'<p>First caption paragraph.</p><p>Second <a href="/credit">source</a>.</p>' +
+			'</div></figcaption></uni-image-full-width>'
+		);
+		const result = findImageRule('uni-image-full-width').transform(document.querySelector('uni-image-full-width')!, document);
+		expect(result.querySelector('figcaption')?.textContent).toBe('First caption paragraph.Second source.');
+		expect(result.querySelectorAll('figcaption p')).toHaveLength(2);
+		expect(result.querySelector('figcaption a')?.getAttribute('href')).toBe('/credit');
 	});
 });

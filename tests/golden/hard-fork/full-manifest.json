@@ -6805,7 +6805,7 @@
 			"format": "commonmark",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "bb29ff072e9c245be781a946fed0fe2a3f813ccafe5009868c071172b5e38c43",
+			"sha256": "7810f5c16dcb75a3f45c96513a5522d042c32ad7c0de18a60750e64d02f445c9",
 			"degradations": [
 				"figure:plain-text"
 			]
@@ -6815,7 +6815,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "bb29ff072e9c245be781a946fed0fe2a3f813ccafe5009868c071172b5e38c43",
+			"sha256": "7810f5c16dcb75a3f45c96513a5522d042c32ad7c0de18a60750e64d02f445c9",
 			"degradations": [
 				"figure:plain-text"
 			]
@@ -6825,7 +6825,7 @@
 			"format": "obsidian",
 			"status": "success",
 			"mediaType": "text/markdown",
-			"sha256": "bb29ff072e9c245be781a946fed0fe2a3f813ccafe5009868c071172b5e38c43",
+			"sha256": "7810f5c16dcb75a3f45c96513a5522d042c32ad7c0de18a60750e64d02f445c9",
 			"degradations": []
 		},
 		{
@@ -6833,7 +6833,7 @@
 			"format": "html",
 			"status": "success",
 			"mediaType": "text/html",
-			"sha256": "1bd64cad67fabe121aea1e21ade1f44e2e32bdb3e5a5133131b42c8f20b6a714",
+			"sha256": "7619abe5da84648288988a8eca7203d03090f2a7c263ec28cbbb17d707cb25fa",
 			"degradations": []
 		},
 		{

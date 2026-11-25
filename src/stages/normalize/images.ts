@@ -10,7 +10,6 @@
  */
 
 import { isElement, isTextNode } from '../../utils';
-import { transferContent, parseHTML, serializeHTML } from '../../utils/dom';
 import { BLOCK_LEVEL_ELEMENTS } from '../../constants';
 import { getString } from '../../utils/unknown';
 import { isBase64Placeholder } from '../../utils/image-placeholders';
@@ -170,32 +169,7 @@ export const imageRules = [
 				// Extract text content, potentially from nested elements like <p>
 				const captionText = figcaptionEl.textContent?.trim();
 				if (captionText && captionText.length > 5) { // Basic check for meaningful caption
-					const figcaption = doc.createElement('figcaption');
-					// Try to get cleaner text from specific inner element if possible
-					// Local descendant traversal equivalent to `.rich-text p`:
-					// first descendant `p` (document order) whose ancestor chain up to
-					// (and including) the figcaption scope element carries the
-					// `rich-text` class token.
-					let richTextP: Element | null = null;
-					for (const desc of collectDescendants(figcaptionEl)) {
-						if (desc.tagName.toLowerCase() !== 'p') continue;
-						let ancestor: Element | null = desc.parentElement;
-						while (ancestor) {
-							if (ancestor.classList.contains('rich-text')) {
-								richTextP = desc;
-								break;
-							}
-							if (ancestor === figcaptionEl) break;
-							ancestor = ancestor.parentElement;
-						}
-						if (richTextP) break;
-					}
-					if (richTextP) {
-						transferContent(richTextP, figcaption);
-					} else {
-						figcaption.textContent = captionText;
-					}
-					figure.appendChild(figcaption);
+					return createFigureWithCaption(img, figcaptionEl, doc);
 				}
 			}
 
@@ -276,26 +250,19 @@ export const imageRules = [
 					return el;
 				}
 
-				// Skip spans that are content containers rather than image wrappers.
-				// A span with block-level children (p, h1-h6, div, etc.) is a content
-				// container that happens to contain images, not an image wrapper.
-				for (const child of el.children) {
-					if (BLOCK_LEVEL_ELEMENTS.has(child.tagName.toLowerCase())) {
-						return el;
-					}
-				}
-
 				const imgElement = findMainImage(el);
 				if (!imgElement) {
 					return el;
 				}
 
-				const caption = findCaption(el);
+				const candidate = findCaption(el);
+				const caption = candidate && hasMeaningfulCaption(candidate) ? candidate : null;
+				if (!isImageCaptionWrapper(el, imgElement, caption)) return el;
 
 				// Process the image element (might return the img itself or handle picture/source)
 				const processedImg = processImageElement(imgElement, doc);
 
-				if (caption && hasMeaningfulCaption(caption)) {
+				if (caption) {
 					const figure = createFigureWithCaption(processedImg, caption, doc);
 
 					// Remove the original caption element from its parent
@@ -337,6 +304,7 @@ export const imageRules = [
 				const caption = findCaption(el);
 				
 				if (caption && hasMeaningfulCaption(caption)) {
+					if (!isImageCaptionWrapper(el, imgElement, caption)) return el;
 					// Find the *current* image element inside 'el' again.
 					// It might have been modified (e.g., picture rule -> img)
 					const currentImg = findMainImage(el); 
@@ -369,6 +337,22 @@ export const imageRules = [
 ];
 
 /**
+ * Replacing a wrapper may consume only its image and selected caption.
+ * Preserve other text, media and block structure at any nesting depth.
+ */
+function isImageCaptionWrapper(root: Element, image: Element, caption: Element | null): boolean {
+	if (caption?.contains(image)) return false;
+	const consumed = (node: Node): boolean => {
+		if (node === image || node === caption) return true;
+		if (isTextNode(node)) return !(node.textContent || '').trim();
+		if (!isElement(node)) return true;
+		if (BLOCK_LEVEL_ELEMENTS.has(node.tagName.toLowerCase()) && !node.contains(image)) return false;
+		return node.childNodes.length > 0 && Array.from(node.childNodes).every(consumed);
+	};
+	return Array.from(root.childNodes).every(consumed);
+}
+
+/**
  * Creates a standard <figure> element containing an image and a caption.
  */
 function createFigureWithCaption(imageElement: Element, captionElement: Element, doc: Document): Element {
@@ -379,8 +363,9 @@ function createFigureWithCaption(imageElement: Element, captionElement: Element,
 	
 	// Add caption
 	const figcaption = doc.createElement('figcaption');
-	const uniqueCaptionContent = extractUniqueCaptionContent(captionElement);
-	figcaption.appendChild(parseHTML(doc, uniqueCaptionContent));
+	for (const child of Array.from(captionElement.childNodes)) {
+		figcaption.appendChild(child.cloneNode(true));
+	}
 	figure.appendChild(figcaption);
 
 	return figure;
@@ -742,50 +727,6 @@ function findCaption(element: Element): Element | null {
 	}
 	
 	return null;
-}
-
-/**
- * Extract unique caption content to avoid duplication
- */
-function extractUniqueCaptionContent(caption: Element): string {
-	// Get all text nodes and elements with text content
-	const textNodes: string[] = [];
-	const processedTexts = new Set<string>();
-	
-	// Helper function to process a node
-	const processNode = (node: Node) => {
-		if (isTextNode(node)) {
-			const text = node.textContent?.trim() || '';
-			if (text && !processedTexts.has(text)) {
-				textNodes.push(text);
-				processedTexts.add(text);
-			}
-		} else if (isElement(node)) {
-			// Process child nodes
-			const childNodes = node.childNodes;
-			for (let i = 0; i < childNodes.length; i++) {
-				const child = childNodes[i];
-				if (child) processNode(child);
-			}
-		}
-	};
-	
-	// Process all child nodes
-	const childNodes = caption.childNodes;
-	for (let i = 0; i < childNodes.length; i++) {
-		const child = childNodes[i];
-		if (child) processNode(child);
-	}
-	
-	// If we found unique text nodes, use them
-	if (textNodes.length > 0) {
-		return textNodes.join(' ');
-	}
-	
-	// Otherwise, just use the inner HTML but try to clean it up
-	const html = serializeHTML(caption);
-	
-	return html;
 }
 
 /**

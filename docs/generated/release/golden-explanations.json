@@ -3,7 +3,7 @@
 	"description": "Intentional hard-fork golden changes must be explained here before the release pipeline can pass. Key: path relative to repo root under tests/golden/hard-fork/. Value: { reason: string }.",
 	"explanations": {
 		"tests/golden/hard-fork/full-manifest.json": {
-			"reason": "保留代码块的前导缩进与尾部空行，补齐有序列表起始编号，并按父列表标记宽度保留多段及嵌套结构。与 7295107 对照复核本批 20 个 fixture 的 Profile，除版本/来源记录、代码空白和 start 外无内容变化；相应 57 个格式输出基线有意更新。"
+			"reason": "保留代码块的前导缩进与尾部空行，补齐有序列表起始编号，并按父列表标记宽度保留多段及嵌套结构。与 7295107 对照复核本批 20 个 fixture 的 Profile，除版本/来源记录、代码空白和 start 外无内容变化；相应 57 个格式输出基线有意更新。 本轮图片转换保留未消费的正文、其他图片与图注节点；核对全量输出，仅 issues--227-noscript-lazy-images 的 HTML 及三种 Markdown 改为保留图注来源链接，共 4 个格式基线有意更新。"
 		}
 	}
 }
