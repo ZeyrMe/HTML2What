@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { isRecord } from '../../src/utils/unknown';
 import {
 	createCanonicalProvenanceEntry,
 	createProvenanceStore,
@@ -119,7 +120,9 @@ describe('RFC-3302 Story A provenance store', () => {
 		if (!result.ok) throw new Error('expected canonical evidence');
 		let current = result.value;
 		for (let pass = 0; pass < 3; pass++) {
-			const { id: _id, kind: _kind, ...input } = JSON.parse(serializeProvenanceEntry(current));
+			const decoded: unknown = JSON.parse(serializeProvenanceEntry(current));
+			if (!isRecord(decoded)) throw new Error('expected serialized provenance object');
+			const { id: _id, kind: _kind, ...input } = decoded;
 			const validated = createCanonicalProvenanceEntry(input);
 			expect(validated).toEqual(result);
 			if (!validated.ok) throw new Error('expected canonical round trip');
