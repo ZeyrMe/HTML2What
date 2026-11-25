@@ -70,6 +70,7 @@ import {
 	listItemPrefix,
 	joinBlocks,
 	normalizeInline,
+	preserveInlineBoundaryWhitespace,
 	renderCodeSpan,
 	renderFencedCodeBlock,
 	type EscapeRule
@@ -530,15 +531,17 @@ class CommonMarkProfileRenderer {
 		delimiter: string,
 		path: string
 	): string {
-		const inner = normalizeInline(this.visitInlineChildren(children, path));
-		return inner.length > 0 ? `${delimiter}${inner}${delimiter}` : '';
+		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(children, path), content => {
+			const inner = normalizeInline(content);
+			return inner === '' ? '' : `${delimiter}${inner}${delimiter}`;
+		});
 	}
 
 	private renderLink(node: ProfileLinkNode, path: string): string {
-		const label = normalizeInline(this.visitInlineChildren(node.children, path));
 		const destination = formatLinkDestination(node.href);
 		const title = formatLinkTitle(node.title ?? null);
-		return `[${label}](${destination}${title})`;
+		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(node.children, path), content =>
+			`[${normalizeInline(content)}](${destination}${title})`);
 	}
 
 	// -- Degradation-node loose children --------------------------------------

@@ -320,3 +320,11 @@ export function normalizeInline(
 		.trim()
 		.replace(/\n/g, policy.hardBreakMarker);
 }
+
+/** Keep authored separators outside Markdown delimiters and link labels. */
+export function preserveInlineBoundaryWhitespace(value: string, render: (content: string) => string): string {
+	const content = value.trim();
+	if (content === '') return value + render('');
+	const start = value.indexOf(content);
+	return value.slice(0, start) + render(content) + value.slice(start + content.length);
+}

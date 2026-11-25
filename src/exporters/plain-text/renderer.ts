@@ -261,7 +261,7 @@ class PlainTextRenderer {
 			case 'delete':
 			case 'subscript':
 			case 'superscript':
-				return this.renderInlineChildren(node.children, path);
+				return this.renderInlineChildren(node.children, path, false);
 			case 'codeInline':
 				return node.value;
 			case 'mathInline':
@@ -301,6 +301,7 @@ class PlainTextRenderer {
 	private renderInlineChildren(
 		children: readonly ProfileInlineNode[],
 		parentPath: string,
+		trimEdges = true,
 	): string {
 		let out = '';
 		for (let index = 0; index < children.length; index += 1) {
@@ -309,7 +310,8 @@ class PlainTextRenderer {
 				out += this.renderNode(child, `${parentPath}/children/${index}`);
 			}
 		}
-		return out.replace(/[ \t]+/g, ' ').trim();
+		const normalized = out.replace(/[ \t]+/g, ' ');
+		return trimEdges ? normalized.trim() : normalized;
 	}
 
 	/** Render unknown degradations: children as readable text plus a diagnostic. */
@@ -453,7 +455,7 @@ class PlainTextRenderer {
 		node: Extract<ProfileInlineNode, { kind: 'link' }>,
 		path: string,
 	): string {
-		const text = this.renderInlineChildren(node.children, path);
+		const text = this.renderInlineChildren(node.children, path, false);
 		if (!this.options.includeLinkUrls) {
 			return text;
 		}

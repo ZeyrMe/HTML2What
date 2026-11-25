@@ -21,6 +21,7 @@ import { exportDocument } from '../../src/api/export';
 import { validateDocumentProfile } from '../../src/profile/validation/validator';
 import type { ProfileInlineNode } from '../../src/profile/nodes';
 import { parseDocument } from '../helpers';
+import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
 
 const URL_ = 'https://example.com/inline-typography-contract';
 
@@ -56,6 +57,47 @@ function flattenInlines(node: unknown): ProfileInlineNode[] {
 }
 
 describe('RFC-6201 Story D: subscript/superscript evidence contract', () => {
+	test('Markdown boundary handling retains the destination of an empty link', () => {
+		const built = buildValidatedContentProfile(parseDocument('<html><body></body></html>'), '<a href="/next"></a>');
+		if (built.status !== 'success') throw new Error('Expected a link Profile');
+		for (const format of ['commonmark', 'gfm', 'obsidian'] as const) {
+			const exported = exportDocument(built.profile, { format });
+			if (exported.status === 'failure') throw new Error(exported.error.message);
+			expect(exported.output).toContain('[](/next)');
+		}
+	});
+	test.each([
+		['<p>Foo<span> </span>Bar</p>', 'Foo Bar'],
+		['Foo <span>Bar</span>', 'Foo Bar'],
+		['<p>Foo<span>Bar</span>Baz</p>', 'FooBarBaz'],
+		['<p>Text.<em> Emphasis </em><strong>strong </strong>end</p>', 'Text. Emphasis strong end'],
+		['<p>Text <strong><a href="/next">link </a></strong>more</p>', 'Text link more'],
+		['<p><i>foo&nbsp;</i>bar</p>', 'foo bar'],
+		['<p>foo<i>&nbsp;bar</i></p>', 'foo bar'],
+		['<p>H<sub>2</sub>O and foo<code>x</code>bar</p>', 'H2O and fooxbar'],
+		['<span> </span><p>Real content.</p><span> </span>', 'Real content.'],
+	])('inline boundaries preserve authored separators without adding new ones: %s', async (html, text) => {
+		const document = parseDocument(`<html><body><main>${html}</main></body></html>`, URL_);
+		const built = buildValidatedContentProfile(document, html);
+		const readResult = await read(document, {
+			url: URL_,
+			rules: [{ id: 'inline', match: { requiredSelectors: ['main'] }, content: ['main'] }]
+		});
+		for (const result of [built, readResult]) {
+			if (result.status !== 'success') throw new Error('Expected successful Profile construction');
+			const output = exportDocument(result.profile, { format: 'plain' });
+			if (output.status === 'failure') throw new Error(output.error.message);
+			expect(output.output.trim().replace(/\u00a0/g, ' ')).toBe(text);
+			if (html.includes('href=')) {
+				for (const format of ['commonmark', 'gfm', 'obsidian'] as const) {
+					const markdown = exportDocument(result.profile, { format });
+					if (markdown.status === 'failure') throw new Error(markdown.error.message);
+					expect(markdown.output).toMatch(/\*\*\[link\]\([^)]*\/next\)\*\* more/);
+				}
+			}
+		}
+	});
+
 	test('read canonicalizes sub/sup elements as subscript/superscript profile nodes', async () => {
 		const profile = await readProfile();
 		const inlines = flattenInlines(profile.content ?? profile);

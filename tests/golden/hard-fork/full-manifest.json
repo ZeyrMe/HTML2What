@@ -4296,7 +4296,7 @@
 			"format": "html",
 			"status": "success",
 			"mediaType": "text/html",
-			"sha256": "1d405bf05e68e121af7bed91b78aa1fc3833b2a0a13a8c80f01ccf90c74571c4",
+			"sha256": "fd189b1d8696ecc944b13d5e7756c10803e1585b4ed9f4fb05af83057aead5ab",
 			"degradations": []
 		},
 		{
@@ -4508,7 +4508,7 @@
 			"format": "html",
 			"status": "success",
 			"mediaType": "text/html",
-			"sha256": "8460c69aa2d4dc6bbb97691265a8e8f67113b9ec5d65a5d583a8dbe0b4c6930e",
+			"sha256": "919e9a1b62c16ddd924c39adf186c169513115f6a174abfeb30ac2907045d0dc",
 			"degradations": []
 		},
 		{
@@ -4723,7 +4723,7 @@
 			"format": "html",
 			"status": "lossy",
 			"mediaType": "text/html",
-			"sha256": "ea1e515a9672c31a0730409d6fc815831398fb177e2cace29b2b29f53158edf0",
+			"sha256": "2c520ab984d49ac28ee47d8d23b908f9cbef7780e581efc8336b11eafb5c4eaa",
 			"degradations": [
 				"listItem:plain-text"
 			]
@@ -5221,7 +5221,7 @@
 			"format": "html",
 			"status": "success",
 			"mediaType": "text/html",
-			"sha256": "fc39b5680934c7650612bc6c1ed13705031571695cd27ad70531c049395ed3ee",
+			"sha256": "c20a78edfc1fd66a490a7a86ef7c9f4a85222342989fc69754e4e171f63a0f12",
 			"degradations": []
 		},
 		{
@@ -5261,7 +5261,7 @@
 			"format": "html",
 			"status": "success",
 			"mediaType": "text/html",
-			"sha256": "afd96e143358df2ada32aa4e53bafbcce4fa5168ff328d86bf62f7ffcbaee00e",
+			"sha256": "77ebe8be04e3b26c103e9dfe1a0aa825814956f2d0829b9316ae4ae5ae9d50af",
 			"degradations": []
 		},
 		{

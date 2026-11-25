@@ -113,6 +113,7 @@ import {
 	type CanonicalResourceLimits,
 	type ResolvedCanonicalLimits
 } from './canonical-limits';
+import { INLINE_ELEMENTS } from '../../constants';
 
 /** Content slot the visitor is currently writing into. */
 export type ProfileSlot = 'block' | 'inline';
@@ -433,17 +434,11 @@ const INLINE_SEMANTIC_ROLES: ReadonlySet<string> = new Set([
 	'superscript'
 ]);
 
-/** Inline style tags can appear directly in a block flow. */
-const INLINE_STYLE_TAGS: ReadonlySet<string> = new Set([
-	'em',
-	'i',
-	'strong',
-	'b',
-	'del',
+/** Inline HTML joins its neighboring text rather than opening a paragraph. */
+const INLINE_FLOW_TAGS: ReadonlySet<string> = new Set([
+	...INLINE_ELEMENTS,
 	's',
-	'strike',
-	'br',
-	'font'
+	'strike'
 ]);
 
 /** Structural descendants that keep a list item in block context. */
@@ -889,7 +884,8 @@ class Canonicalizer {
 	private descendInline(
 		nodes: readonly CanonicalDomNode[],
 		preserveWhitespace = false,
-		preserveBlockBoundaries = false
+		preserveBlockBoundaries = false,
+		trimEdges = true
 	): ProfileInlineNode[] {
 		if (this.budget.exhausted) return [];
 		if (this.currentDepth + 1 > this.resourceLimits.maxDepth) {
@@ -901,7 +897,7 @@ class Canonicalizer {
 		}
 		this.currentDepth += 1;
 		try {
-			return this.canonicalizeInline(nodes, preserveWhitespace, preserveBlockBoundaries);
+			return this.canonicalizeInline(nodes, preserveWhitespace, preserveBlockBoundaries, trimEdges);
 		} finally {
 			this.currentDepth -= 1;
 		}
@@ -1125,7 +1121,7 @@ class Canonicalizer {
 			// Real-world pages commonly use a root-level <em>/<strong> around a
 			// loose paragraph. Treat these style nodes as part of the surrounding
 			// inline run so their emphasis is retained and joins adjacent text.
-			if (INLINE_STYLE_TAGS.has(child.tagName) && !hasBlockProducingDescendant([child])) {
+			if (INLINE_FLOW_TAGS.has(child.tagName) && !hasBlockProducingDescendant([child])) {
 				pendingInline.push(child);
 				continue;
 			}
@@ -1596,8 +1592,8 @@ class Canonicalizer {
 	// -- Inline context -----------------------------------------------------
 
 	/**
-	 * Canonicalize a node list in inline context. Text collapses, merges and
-	 * trims at the boundaries; links and images come from restricted adapter
+	 * Canonicalize a node list in inline context. Text collapses and merges; only a complete
+	 * paragraph flow trims its edges, while nested inline wrappers preserve them; links and images come from restricted adapter
 	 * semantics (href/src written verbatim — no URL resolution here);
 	 * block-producing elements are illegal here and route through the handler
 	 * or a typed issue; anything else routes to the unknown-node handler.
@@ -1605,7 +1601,8 @@ class Canonicalizer {
 	canonicalizeInline(
 		nodes: readonly CanonicalDomNode[],
 		preserveWhitespace = false,
-		preserveBlockBoundaries = false
+		preserveBlockBoundaries = false,
+		trimEdges = true
 	): ProfileInlineNode[] {
 		const parts: ProfileInlineNode[] = [];
 		let textRun: string[] = [];
@@ -1626,8 +1623,8 @@ class Canonicalizer {
 			const leading = parts.length === 0;
 			const trailing = atBoundaryEnd;
 			let value = collapsed;
-			if (leading) value = value.replace(/^ /, '');
-			if (trailing) value = value.replace(/ $/, '');
+			if (trimEdges && leading) value = value.replace(/^ /, '');
+			if (trimEdges && trailing) value = value.replace(/ $/, '');
 			if (value === '' ) return;
 			parts.push(createTextNode(this.mintNodeId(), value));
 		};
@@ -1682,7 +1679,7 @@ class Canonicalizer {
 			// Restricted semantic roles: safe href/src/title/alt only.
 			if (semantics?.role === 'link') {
 				const linkId = this.mintNodeId();
-				const children = this.descendInline(child.childNodes);
+				const children = this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false);
 				parts.push(Canonicalizer.attach(createLinkNode(linkId, semantics.href, children, semantics.title, child.location), this.domRef(child, 'link')));
 				continue;
 			}
@@ -1704,11 +1701,11 @@ class Canonicalizer {
 				continue;
 			}
 			if (semantics?.role === 'subscript') {
-				parts.push(Canonicalizer.attach(createSubscriptNode(this.mintNodeId(), this.descendInline(child.childNodes), child.location), this.domRef(child, 'subscript')));
+				parts.push(Canonicalizer.attach(createSubscriptNode(this.mintNodeId(), this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false), child.location), this.domRef(child, 'subscript')));
 				continue;
 			}
 			if (semantics?.role === 'superscript') {
-				parts.push(Canonicalizer.attach(createSuperscriptNode(this.mintNodeId(), this.descendInline(child.childNodes), child.location), this.domRef(child, 'superscript')));
+				parts.push(Canonicalizer.attach(createSuperscriptNode(this.mintNodeId(), this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false), child.location), this.domRef(child, 'superscript')));
 				continue;
 			}
 			// Tag fallback: a bare `<code>` element is an inline code span with
@@ -1736,7 +1733,14 @@ class Canonicalizer {
 		}
 		flushTextRun(true);
 
-		return mergeAdjacentText(parts);
+		const merged = mergeAdjacentText(parts);
+		return merged.flatMap<ProfileInlineNode>((part, index) => {
+			if (part.kind !== 'text') return [part];
+			let value = preserveWhitespace ? part.value : collapseWhitespace(part.value);
+			if (trimEdges && index === 0) value = value.replace(/^ +/, '');
+			if (trimEdges && index === merged.length - 1) value = value.replace(/ +$/, '');
+			return value === '' ? [] : [value === part.value ? part : Object.freeze({ ...part, value })];
+		});
 	}
 
 	// -- Unknown nodes ------------------------------------------------------
@@ -1774,7 +1778,7 @@ class Canonicalizer {
 			slot,
 			mintNodeId: (): NodeId => this.mintNodeId(),
 			canonicalizeInline: (childNodes: readonly CanonicalDomNode[]): readonly ProfileInlineNode[] =>
-				this.descendInline(childNodes),
+				this.descendInline(childNodes, false, false, slot !== 'inline'),
 			canonicalizeBlock: (childNodes: readonly CanonicalDomNode[]): readonly ProfileBlockNode[] =>
 				this.descendBlock(childNodes)
 		});

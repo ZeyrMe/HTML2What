@@ -78,7 +78,7 @@ import type {
 	ExportDiagnostic
 } from '../contracts';
 import type { DocumentProfile } from '../../profile/document';
-import { renderFencedCodeBlock, renderMarkdownListItem, listItemPrefix } from '../commonmark/primitives';
+import { renderFencedCodeBlock, renderMarkdownListItem, listItemPrefix, preserveInlineBoundaryWhitespace } from '../commonmark/primitives';
 import {
 	formatLegacyLinkDestination,
 	formatLegacyLinkTitle
@@ -683,25 +683,29 @@ class ObsidianSemanticRenderer {
 		delimiter: string,
 		path: string
 	): string {
-		const inner = normalizeInline(this.visitInlineChildren(children, path));
-		return inner.length > 0 ? `${delimiter}${inner}${delimiter}` : '';
+		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(children, path), content => {
+			const inner = normalizeInline(content);
+			return inner === '' ? '' : `${delimiter}${inner}${delimiter}`;
+		});
 	}
 
 	private renderLink(node: ProfileLinkNode, path: string): string {
-		const label = normalizeInline(this.visitInlineChildren(node.children, path));
-		const title = formatLegacyLinkTitle(node.title ?? null);
-		// Story C: an injected wiki-link policy may replace the standard link;
-		// an empty replacement keeps the standard link and the diagnostics are
-		// surfaced either way (never dropped).
-		const conversion = this.hooks?.convertLink?.(node.href, label, title);
-		if (conversion !== undefined) {
-			for (const diagnostic of conversion.diagnostics ?? []) {
-				this.diagnostics.push({ ...diagnostic });
+		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(node.children, path), content => {
+			const label = normalizeInline(content);
+			const title = formatLegacyLinkTitle(node.title ?? null);
+			// Story C: an injected wiki-link policy may replace the standard link;
+			// an empty replacement keeps the standard link and the diagnostics are
+			// surfaced either way (never dropped).
+			const conversion = this.hooks?.convertLink?.(node.href, label, title);
+			if (conversion !== undefined) {
+				for (const diagnostic of conversion.diagnostics ?? []) {
+					this.diagnostics.push({ ...diagnostic });
+				}
+				if (conversion.markdown.length > 0) return conversion.markdown;
 			}
-			if (conversion.markdown.length > 0) return conversion.markdown;
-		}
-		const destination = formatLegacyLinkDestination(node.href);
-		return `[${label}](${destination}${title})`;
+			const destination = formatLegacyLinkDestination(node.href);
+			return `[${label}](${destination}${title})`;
+		});
 	}
 
 	// -- Degradation-node loose children --------------------------------------

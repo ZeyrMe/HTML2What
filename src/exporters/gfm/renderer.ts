@@ -63,6 +63,7 @@ import {
 	listItemPrefix,
 	joinBlocks,
 	normalizeInline,
+	preserveInlineBoundaryWhitespace,
 	renderCodeSpan,
 	renderFencedCodeBlock
 } from '../commonmark/primitives';
@@ -490,8 +491,10 @@ class GfmProfileRenderer {
 		delimiter: string,
 		path: string
 	): string {
-		const inner = normalizeInline(this.visitInlineChildren(children, path));
-		return inner.length > 0 ? `${delimiter}${inner}${delimiter}` : '';
+		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(children, path), content => {
+			const inner = normalizeInline(content);
+			return inner === '' ? '' : `${delimiter}${inner}${delimiter}`;
+		});
 	}
 
 	/**
@@ -500,12 +503,14 @@ class GfmProfileRenderer {
 	 * `[label](dest)` form.
 	 */
 	private renderLink(node: ProfileLinkNode, path: string): string {
-		const label = normalizeInline(this.visitInlineChildren(node.children, path));
-		const autolink = formatGfmAutolink(node.href, label);
-		if (autolink !== null) return autolink;
-		const destination = formatLinkDestination(node.href);
-		const title = formatLinkTitle(node.title ?? null);
-		return `[${label}](${destination}${title})`;
+		return preserveInlineBoundaryWhitespace(this.visitInlineChildren(node.children, path), content => {
+			const label = normalizeInline(content);
+			const autolink = formatGfmAutolink(node.href, label);
+			if (autolink !== null) return autolink;
+			const destination = formatLinkDestination(node.href);
+			const title = formatLinkTitle(node.title ?? null);
+			return `[${label}](${destination}${title})`;
+		});
 	}
 
 	// -- Degradation-node loose children --------------------------------------
