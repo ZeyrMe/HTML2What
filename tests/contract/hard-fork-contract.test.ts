@@ -31,7 +31,7 @@ describe('RFC-6201 Story A: hard-fork read contract', () => {
 		const result = await read(html, { url });
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
-		expect(result.profile.schemaVersion).toEqual({ major: 1, minor: 0 });
+		expect(result.profile.schemaVersion).toEqual(PROFILE_SCHEMA_VERSION);
 		expect(Object.isFrozen(result.profile)).toBe(true);
 		expect(result.diagnostics).toEqual([]);
 	});
@@ -166,8 +166,8 @@ describe('RFC-6201 Story A: hard-fork exportDocument contract', () => {
 });
 
 describe('RFC-6201 Story A: closed sets', () => {
-	test('Profile schema version set is frozen to exactly the current schema', () => {
-		expect(PROFILE_SCHEMA_VERSIONS).toEqual([PROFILE_SCHEMA_VERSION]);
+	test('Profile schema version set includes 1.0 inputs and the current schema', () => {
+		expect(PROFILE_SCHEMA_VERSIONS).toEqual([{ major: 1, minor: 0 }, PROFILE_SCHEMA_VERSION]);
 		expect(Object.isFrozen(PROFILE_SCHEMA_VERSIONS)).toBe(true);
 		expect(isProfileSchemaVersion({ major: 1, minor: 0 })).toBe(true);
 		expect(isProfileSchemaVersion({ major: 0, minor: 9 })).toBe(false);

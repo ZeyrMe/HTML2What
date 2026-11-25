@@ -44,6 +44,7 @@ describe('RFC-5202 Story A Markdown primitives', () => {
 		expect(listItemPrefix({ ordered: false, ordinal: 1, depth: 2 })).toBe('\t\t- ');
 		expect(listItemPrefix({ ordered: true, ordinal: 3, depth: 0 })).toBe('3. ');
 		expect(indentListContinuation('first\nsecond\n\n')).toBe('first\n\tsecond');
+		expect(indentListContinuation('first\n\nsecond')).toBe('first\n\n\tsecond');
 	});
 
 	test('keeps link destinations atomic and separates blocks deterministically', () => {

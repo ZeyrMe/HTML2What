@@ -708,7 +708,8 @@ class Canonicalizer {
 				valid = Number.isInteger(semantics.level) && semantics.level >= 1 && semantics.level <= 6;
 				break;
 			case 'list':
-				valid = typeof semantics.ordered === 'boolean';
+				valid = typeof semantics.ordered === 'boolean' && (semantics.start === undefined ||
+					(semantics.ordered && Number.isInteger(semantics.start) && semantics.start >= 0 && semantics.start <= 999_999_999));
 				break;
 			case 'link':
 				valid = typeof semantics.href === 'string' &&
@@ -1160,7 +1161,7 @@ class Canonicalizer {
 			return [Canonicalizer.attach(this.canonicalizeHeading(element, semantics.level as ProfileHeadingLevel), this.domRef(element, 'heading'))];
 		}
 		if (semantics?.role === 'list') {
-			return [Canonicalizer.attach(this.canonicalizeList(element, semantics.ordered), this.domRef(element, 'list'))];
+			return [Canonicalizer.attach(this.canonicalizeList(element, semantics.ordered, semantics.start), this.domRef(element, 'list'))];
 		}
 		// Inline semantic roles (link/image/code/math/footnote) appearing
 		// directly in a block slot are wrapped into one paragraph — the defined
@@ -1282,7 +1283,7 @@ class Canonicalizer {
 	 * opt-in, never a silent lift). Bare text inside a list has no slot and
 	 * is reported as `invalid-list-child`.
 	 */
-	private canonicalizeList(element: CanonicalDomNode, ordered: boolean): ProfileBlockNode {
+	private canonicalizeList(element: CanonicalDomNode, ordered: boolean, start?: number): ProfileBlockNode {
 		const listId = this.mintNodeId();
 		const items: ProfileListItemNode[] = [];
 		for (const child of element.childNodes) {
@@ -1330,7 +1331,7 @@ class Canonicalizer {
 				items.push(createListItemNode(itemId, [block], child.location));
 			}
 		}
-		return createListNode(listId, ordered, items, element.location);
+		return createListNode(listId, ordered, items, element.location, start);
 	}
 
 	/** Wrap a pure-inline list item into one paragraph, preserving inline order. */

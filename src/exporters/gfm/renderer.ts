@@ -59,9 +59,9 @@ import {
 	escapeTableCellPipes,
 	formatLinkDestination,
 	formatLinkTitle,
-	indentListContinuation,
-	joinBlocks,
+	renderMarkdownListItem,
 	listItemPrefix,
+	joinBlocks,
 	normalizeInline,
 	renderCodeSpan,
 	renderFencedCodeBlock
@@ -346,35 +346,24 @@ class GfmProfileRenderer {
 	 * upstream) is re-emitted as a native task item, marker stripped from
 	 * the content and re-attached after the list marker.
 	 */
-	private listDepth = 0;
 
 	private visitList(node: ProfileListNode, path: string): string {
-		const previousDepth = this.listDepth;
-		const depth = previousDepth + 1;
-		this.listDepth = depth;
-		try {
-			const items = node.items.map((item, index) => {
-				this.count(item.kind);
-				const task = splitTaskMarker(item.children);
-				const children = task === null ? item.children : task.children;
-				const itemBlocks = children.map((child, childIndex) =>
-					this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`)
-				);
-				const body = indentListContinuation(joinBlocks(itemBlocks));
-				const marker = listItemPrefix({ ordered: node.ordered, ordinal: index + 1, depth: depth - 1 });
-				if (body.length === 0) {
-					return task === null
-						? marker
-						: `${marker}${renderTaskMarker(task.checked)}`;
-				}
-				return task === null
-					? `${marker}${body}`
-					: `${marker}${renderTaskMarker(task.checked)}${body}`;
-			});
-			return items.filter(item => item.trim().length > 0).join('\n');
-		} finally {
-			this.listDepth = previousDepth;
-		}
+		return node.items.map((item, index) => {
+			this.count(item.kind);
+			const task = splitTaskMarker(item.children);
+			const children = task === null ? item.children : task.children;
+			const blocks = children.map((child, childIndex) => ({
+				text: this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`),
+				isList: child.kind === 'list'
+			}));
+			const marker = listItemPrefix({ ordered: node.ordered, ordinal: (node.start ?? 1) + index, depth: 0 });
+			if (task !== null) {
+				const first = blocks[0];
+				if (first === undefined) blocks.push({ text: renderTaskMarker(task.checked).trimEnd(), isList: false });
+				else first.text = renderTaskMarker(task.checked) + first.text;
+			}
+			return renderMarkdownListItem(marker, blocks);
+		}).join('\n');
 	}
 
 	/**

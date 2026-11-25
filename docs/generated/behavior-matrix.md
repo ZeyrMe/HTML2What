@@ -17,7 +17,7 @@ Generated from the registered behavior descriptors. Stable column order, sorted 
 | behavior.heading.default | heading | element:h1-h6, ariaRoleHeading | children, level | h1, h2, h3, h4, h5, h6 | blockContainer | plain-text | tests/fixtures/headings--fragment-url-not-permalink.html |
 | behavior.image.default | image | element:img | alt, src, title | img | inlineLeaf | plain-text | tests/fixtures/elements--lazy-image.html |
 | behavior.link.default | link | element:a | children, href, title | a | inlineContainer | plain-text | tests/fixtures/elements--javascript-links.html |
-| behavior.list.default | list | element:ol, element:ul | items, ordered | ol, ul | blockContainer, list | plain-text | tests/fixtures/content-patterns--heading-introduced-list.html |
+| behavior.list.default | list | element:ol, element:ul | items, ordered, start | ol, ul | blockContainer, list | plain-text | tests/fixtures/content-patterns--heading-introduced-list.html |
 | behavior.listItem.default | listItem | childOfList | children | li | blockContainer, listItem | plain-text | tests/fixtures/footnotes--aside-ol-start.html |
 | behavior.mathBlock.default | mathBlock | displayMath, element:math | value | math | blockLeaf | plain-text | tests/fixtures/math--katex.html |
 | behavior.mathInline.default | mathInline | element:math, inlineMath | value | math | inlineLeaf | plain-text | tests/fixtures/math--katex-data-math.html |

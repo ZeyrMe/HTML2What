@@ -330,7 +330,7 @@ class ProfileHtmlSerializer {
 					`${path}/children`
 				);
 			case 'list':
-				return this.renderList(node.ordered, node.items, path);
+				return this.renderList(node.ordered, node.items, path, node.start);
 			case 'listItem':
 				this.report(DIAGNOSTIC_CODES.unsupportedKind, path);
 				this.degrade('listItem');
@@ -445,7 +445,8 @@ class ProfileHtmlSerializer {
 	private renderList(
 		ordered: boolean,
 		items: readonly ProfileNode[],
-		path: string
+		path: string,
+		start?: number
 	): string {
 		const element = ordered
 			? LIST_ELEMENTS.ordered
@@ -453,7 +454,7 @@ class ProfileHtmlSerializer {
 		const rendered = items
 			.map((item, index) => this.renderNode(item, `${path}/items/${index}`))
 			.join('');
-		return this.renderElement(element, [], rendered);
+		return this.renderElement(element, ordered && start !== undefined ? [this.attribute('ol', 'start', String(start))] : [], rendered);
 	}
 
 	private renderCodeBlock(

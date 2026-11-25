@@ -128,7 +128,7 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 			'--dry-run',
 			'--json',
 			'--simulate-golden-diff',
-			'tests/golden/hard-fork/full-manifest.json',
+			'tests/golden/hard-fork/unexplained-test-change.json',
 		]);
 		expect(result.status).toBe(1);
 
@@ -141,6 +141,7 @@ describe('RFC-5304 Story B reproducible release pipeline', () => {
 			status: 'fail',
 		});
 		expect(fixtureStep.detail).toContain('unexplained golden diff');
+		expect(fixtureStep.detail).toContain('unexplained-test-change.json');
 		expect(report.steps.slice(fixtureIndex + 1).every(step => step.status === 'skipped')).toBe(true);
 	});
 

@@ -66,9 +66,9 @@ import {
 	escapeMarkdownText,
 	formatLinkDestination,
 	formatLinkTitle,
-	indentListContinuation,
-	joinBlocks,
+	renderMarkdownListItem,
 	listItemPrefix,
+	joinBlocks,
 	normalizeInline,
 	renderCodeSpan,
 	renderFencedCodeBlock,
@@ -372,28 +372,18 @@ class CommonMarkProfileRenderer {
 	 * `N. ` numbers, continuation lines joined with one indentation unit,
 	 * nesting depth carried per enclosing list.
 	 */
-	private listDepth = 0;
 
 	private visitList(node: ProfileListNode, path: string): string {
-		const previousDepth = this.listDepth;
-		const depth = previousDepth + 1;
-		this.listDepth = depth;
-		try {
-			const items = node.items.map((item, index) => {
-				this.count(item.kind);
-				const itemBlocks = item.children.map((child, childIndex) =>
-					this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`)
-				);
-				const body = indentListContinuation(joinBlocks(itemBlocks));
-				if (body.length === 0) {
-					return listItemPrefix({ ordered: node.ordered, ordinal: index + 1, depth: depth - 1 });
-				}
-				return `${listItemPrefix({ ordered: node.ordered, ordinal: index + 1, depth: depth - 1 })}${body}`;
-			});
-			return items.filter(item => item.trim().length > 0).join('\n');
-		} finally {
-			this.listDepth = previousDepth;
-		}
+		return node.items.map((item, index) => {
+			this.count(item.kind);
+			const children = item.children;
+			const blocks = children.map((child, childIndex) => ({
+				text: this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`),
+				isList: child.kind === 'list'
+			}));
+			const marker = listItemPrefix({ ordered: node.ordered, ordinal: (node.start ?? 1) + index, depth: 0 });
+			return renderMarkdownListItem(marker, blocks);
+		}).join('\n');
 	}
 
 	/**

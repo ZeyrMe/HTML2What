@@ -78,7 +78,7 @@ import type {
 	ExportDiagnostic
 } from '../contracts';
 import type { DocumentProfile } from '../../profile/document';
-import { renderFencedCodeBlock } from '../commonmark/primitives';
+import { renderFencedCodeBlock, renderMarkdownListItem, listItemPrefix } from '../commonmark/primitives';
 import {
 	formatLegacyLinkDestination,
 	formatLegacyLinkTitle
@@ -360,7 +360,6 @@ class ObsidianSemanticRenderer {
 		content: ProfileNode,
 		footnotes: readonly ProfileFootnoteDefinition[] | undefined
 	): string {
-		this.listDepth = 0;
 		this.footnoteIndex.clear();
 		if (footnotes !== undefined) {
 			for (const definition of footnotes) {
@@ -550,39 +549,19 @@ class ObsidianSemanticRenderer {
 		}
 	}
 
-	/**
-	 * Render a list: `- ` bullets / `N. ` numbers, one line per item (blank
-	 * lines inside an item are dropped), every continuation line indented by
-	 * one tab, and nested-list markers prefixed with one tab per nesting
-	 * level — the shared structural policy of the markdown flavors.
-	 * `listDepth` is per-render-call state (reset every render).
-	 */
-	private listDepth = 0;
+	/** Parents indent relative nested lists by their own marker width. */
 
 	private visitList(node: ProfileListNode, path: string): string {
-		const previousDepth = this.listDepth;
-		const depth = previousDepth + 1;
-		this.listDepth = depth;
-		try {
-			const items = node.items.map((item, index) => {
-				this.count(item.kind);
-				const itemLines: string[] = [];
-				for (const [childIndex, child] of item.children.entries()) {
-					const block = this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`);
-					for (const line of block.split('\n')) {
-						if (line.length > 0) itemLines.push(line);
-					}
-				}
-				const body = itemLines.join('\n\t');
-				const marker = `${'\t'.repeat(Math.max(0, depth - 1))}${
-					node.ordered ? `${index + 1}. ` : '- '
-				}`;
-				return `${marker}${body}`;
-			});
-			return items.filter(item => item.length > 0).join('\n');
-		} finally {
-			this.listDepth = previousDepth;
-		}
+		return node.items.map((item, index) => {
+			this.count(item.kind);
+			const children = item.children;
+			const blocks = children.map((child, childIndex) => ({
+				text: this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`),
+				isList: child.kind === 'list'
+			}));
+			const marker = listItemPrefix({ ordered: node.ordered, ordinal: (node.start ?? 1) + index, depth: 0 });
+			return renderMarkdownListItem(marker, blocks);
+		}).join('\n');
 	}
 
 	private visitTable(node: ProfileTableNode, path: string): string {

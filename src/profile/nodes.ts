@@ -350,6 +350,8 @@ export interface ProfileBlockquoteNode extends ProfileNodeBase {
 export interface ProfileListNode extends ProfileNodeBase {
 	readonly kind: "list";
 	readonly ordered: boolean;
+	/** Nonnegative ordered-list start, at most nine digits (Markdown compatible). */
+	readonly start?: number;
 	readonly items: readonly ProfileListItemNode[];
 }
 
@@ -890,12 +892,14 @@ export function createListNode(
 	ordered: boolean,
 	items: readonly ProfileListItemNode[],
 	location?: ProfileSourceLocation,
+	start?: number,
 ): ProfileListNode {
 	const node: ProfileListNode = {
 		kind: "list",
 		id,
 		ordered,
 		items: frozenChildren(items),
+		...(start === undefined ? {} : { start }),
 	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }

@@ -100,7 +100,7 @@ export const INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS: readonly BehaviorDescripto
 		id: 'behavior.list.default',
 		profileKind: 'list',
 		inputEvidence: { evidence: ['element:ol', 'element:ul'] },
-		allowedFields: ['items', 'ordered'],
+		allowedFields: ['items', 'ordered', 'start'],
 		htmlProjection: {
 			elements: ['ol', 'ul'],
 			summary: 'Ordered and unordered list elements containing list items.',

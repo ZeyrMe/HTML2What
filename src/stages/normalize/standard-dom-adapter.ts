@@ -383,7 +383,7 @@ export interface StandardDomAdapterOptions {
 	/**
 	 * Map from host footnote-reference marker key (the `fnref:` primary id)
 	 * to the engine-minted definition id (`fn<n>`) the wiring resolved it
-	 * to. References not present in the map keep their raw marker key.
+	 * to. References absent from a supplied map remain readable superscripts.
 	 */
 	readonly footnoteRefMap?: ReadonlyMap<string, string>;
 }
@@ -509,6 +509,12 @@ function semanticsOf(
 				...(poster === null || poster === '' ? {} : { poster })
 			};
 		}
+		case 'ol': {
+			const raw = el.getAttribute('start');
+			const start = raw !== null && /^\+?\d+$/.test(raw.trim()) ? Number(raw) : undefined;
+			return { role: 'list', ordered: true,
+				...(start !== undefined && Number.isInteger(start) && start >= 0 && start <= 999_999_999 ? { start } : {}) };
+		}
 		case 'pre': {
 			const code = findCodeDescendant(el);
 			if (code === undefined) return undefined;
@@ -516,7 +522,7 @@ function semanticsOf(
 			const language = codeLanguage(el, code);
 			return {
 				role: 'code-block',
-				value: value.trim(),
+				value,
 				...(language === undefined ? {} : { language })
 			};
 		}

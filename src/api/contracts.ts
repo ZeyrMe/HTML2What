@@ -43,7 +43,7 @@ import type {
  * mapping, no ABI tolerance.
  */
 export const PROFILE_SCHEMA_VERSIONS: readonly Readonly<ProfileSchemaVersion>[] =
-	Object.freeze([PROFILE_SCHEMA_VERSION]);
+	Object.freeze([Object.freeze({ major: 1, minor: 0 }), PROFILE_SCHEMA_VERSION]);
 
 /** Structural check for a value matching the frozen schema version set. */
 export function isProfileSchemaVersion(

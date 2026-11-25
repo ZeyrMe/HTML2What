@@ -719,7 +719,7 @@ const KIND_PROPERTIES: Readonly<Record<ProfileNodeKind, readonly string[]>> = {
 	heading: ["kind", "id", "location", "level", "children", "provenanceRefs"],
 	paragraph: ["kind", "id", "location", "children", "provenanceRefs"],
 	blockquote: ["kind", "id", "location", "children", "provenanceRefs"],
-	list: ["kind", "id", "location", "ordered", "items", "provenanceRefs"],
+	list: ["kind", "id", "location", "ordered", "start", "items", "provenanceRefs"],
 	listItem: ["kind", "id", "location", "children", "provenanceRefs"],
 	codeBlock: [
 		"kind",
@@ -966,6 +966,10 @@ function validateNodeByKind(
 						"field 'ordered' must be a boolean",
 					),
 				);
+			}
+			const start = propertyOf(record, "start");
+			if (start !== undefined && (ordered !== true || typeof start !== "number" || !Number.isInteger(start) || start < 0 || start > 999_999_999)) {
+				issues.push(issue("invalid-field-type", `${path}/start`, "ordered-list start must be an integer between 0 and 999999999"));
 			}
 			const items = propertyOf(record, "items");
 			if (items === undefined) {

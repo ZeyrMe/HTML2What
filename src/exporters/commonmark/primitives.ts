@@ -200,14 +200,15 @@ export function listItemPrefix(
 ): string {
 	const indent = policy.indentUnit.repeat(Math.max(0, item.depth));
 	if (item.ordered) {
-		return `${indent}${item.ordinal}${policy.orderedSeparator} `;
+		const ordinal = item.ordinal > 999_999_999 ? 1 : item.ordinal;
+		return `${indent}${ordinal}${policy.orderedSeparator} `;
 	}
 	return `${indent}${policy.bulletMarker} `;
 }
 
 /**
- * Indent a list item's continuation lines: drop trailing newlines, drop
- * empty lines, then join the remaining lines with a newline plus the
+ * Indent a list item's continuation lines: drop trailing newlines, preserve
+ * empty lines, then join the lines with a newline plus the
  * indentation unit. The first line is left unindented — the marker carries
  * it ({@link listItemPrefix}).
  */
@@ -215,11 +216,21 @@ export function indentListContinuation(
 	content: string,
 	policy: ListIndentationPolicy = TAB_LIST_INDENTATION
 ): string {
-	return content
-		.replace(/\n+$/, '')
-		.split('\n')
-		.filter(line => line.length > 0)
-		.join(`\n${policy.indentUnit}`);
+	return content.replace(/\n+$/, '').split('\n')
+		.map((line, index) => index === 0 || line === '' ? line : `${policy.indentUnit}${line}`).join('\n');
+}
+
+/** Relative item layout shared by Markdown flavors; blank paragraphs survive. */
+export function renderMarkdownListItem(
+	marker: string,
+	blocks: readonly { readonly text: string; readonly isList: boolean }[]
+): string {
+	let body = '';
+	for (const block of blocks) {
+		if (block.text === '') continue;
+		body += (body === '' ? '' : block.isList ? '\n' : '\n\n') + block.text;
+	}
+	return marker + indentListContinuation(body, { ...TAB_LIST_INDENTATION, indentUnit: ' '.repeat(marker.length) });
 }
 
 // -- 4. Link destination ---------------------------------------------------------

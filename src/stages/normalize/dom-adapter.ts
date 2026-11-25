@@ -64,7 +64,7 @@ export type CanonicalDomNodeKind =
  */
 export type CanonicalElementSemantics =
 	| { readonly role: 'heading'; readonly level: number }
-	| { readonly role: 'list'; readonly ordered: boolean }
+	| { readonly role: 'list'; readonly ordered: boolean; readonly start?: number }
 	| { readonly role: 'link'; readonly href: string; readonly title?: string }
 	| {
 			readonly role: 'image';
