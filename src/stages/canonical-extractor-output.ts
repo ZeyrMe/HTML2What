@@ -25,6 +25,7 @@ export interface CanonicalExtractorIncumbentMetadata {
 	published: string;
 	site: string;
 	language: string;
+	image?: string;
 }
 
 /** Structural input for building a canonical source-extractor export. */
@@ -79,6 +80,7 @@ export function buildCanonicalExtractorOutput(
 			published: variables?.published || metadata.published,
 			site: variables?.site || metadata.site,
 			language: variables?.language || metadata.language,
+			image: variables?.image || metadata.image,
 		},
 		extractorType: input.extractorId,
 		...(customVariables ? { variables: customVariables } : {}),

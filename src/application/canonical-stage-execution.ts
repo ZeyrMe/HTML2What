@@ -113,6 +113,7 @@ export function executeCanonicalStages(
 		},
 		{
 			metadata: input.metadata,
+			coverImage: input.coverImage,
 			startTime: input.startTime,
 			removalSink: input.removalSink,
 			profile: host.options.profile ? input.profile : undefined,

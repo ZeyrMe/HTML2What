@@ -57,6 +57,8 @@ export interface CanonicalExtractionMetadata {
 	readonly author: string;
 	readonly published: string;
 	readonly site: string;
+	readonly language?: string;
+	readonly image?: string;
 }
 
 /** One projected pipeline diagnostic (already credential-free). */
@@ -107,17 +109,15 @@ export interface CanonicalStageExport {
 	readonly observability: CanonicalStageObservability;
 }
 
-/** Stage-only metadata needed to preserve extractor language overrides. */
-export interface CanonicalStageMetadata extends CanonicalExtractionMetadata {
-	readonly language?: string;
-}
+/** Stage and public extraction retain the same metadata fields. */
+export type CanonicalStageMetadata = CanonicalExtractionMetadata;
 
 /** A successful canonical extraction. */
 export interface CanonicalExtractionSuccess {
 	readonly status: 'success';
 	/** The extracted content as an HTML fragment. */
 	readonly contentHtml: string;
-	/** Canonical metadata; all five keys are always present. */
+	/** Canonical metadata; the five basic keys are always present. */
 	readonly metadata: CanonicalExtractionMetadata;
 	/** Which extractor produced the content, when known. */
 	readonly extractorType?: string;
@@ -159,6 +159,8 @@ const CANONICAL_METADATA_FIELDS = new Set([
 	'author',
 	'published',
 	'site',
+	'language',
+	'image',
 ]);
 
 const CANONICAL_STAGE_FIELDS = new Set([
@@ -209,6 +211,9 @@ export function isCanonicalExtractionResult(
 	for (const key of ['title', 'description', 'author', 'published', 'site']) {
 		if (typeof metadata[key] !== 'string') return false;
 	}
+	for (const key of ['language', 'image']) {
+		if (metadata[key] !== undefined && typeof metadata[key] !== 'string') return false;
+	}
 	return true;
 }
 
@@ -224,15 +229,8 @@ export function isCanonicalStageExport(value: unknown): value is CanonicalStageE
 	if (!isCanonicalExtractionResult({
 		status: 'success',
 		contentHtml: candidate.contentHtml,
-		metadata: {
-			title: (metadata as Record<string, unknown>).title,
-			description: (metadata as Record<string, unknown>).description,
-			author: (metadata as Record<string, unknown>).author,
-			published: (metadata as Record<string, unknown>).published,
-			site: (metadata as Record<string, unknown>).site,
-		},
+		metadata,
 	})) return false;
-	if ((metadata as Record<string, unknown>).language !== undefined && typeof (metadata as Record<string, unknown>).language !== 'string') return false;
 	const observability = candidate.observability;
 	if (typeof observability !== 'object' || observability === null || Array.isArray(observability)) return false;
 	const observation = observability as Record<string, unknown>;

@@ -102,6 +102,7 @@ export function createCanonicalExportStage(
 					format: 'canonical-stage',
 					value: runExportStagePipeline(mainContent as HTMLElement, {
 						metadata: input.metadata,
+						coverImage: input.coverImage,
 						startTime: input.startTime,
 						removalSink: input.removalSink,
 						profile: input.profile,

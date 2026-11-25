@@ -161,6 +161,8 @@ export function assembleCanonicalExtractionResult(
 			author: stage.metadata.author,
 			published: stage.metadata.published,
 			site: stage.metadata.site,
+			language: stage.metadata.language,
+			image: stage.metadata.image,
 		}),
 		...(stage.extractorType ? { extractorType: stage.extractorType } : {}),
 		...(stage.variables ? { variables: Object.freeze({ ...stage.variables }) } : {}),

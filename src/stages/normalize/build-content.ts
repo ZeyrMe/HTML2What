@@ -267,6 +267,8 @@ export interface ProfileMetadataInput {
 	author?: string;
 	published?: string;
 	site?: string;
+	language?: string;
+	image?: string;
 }
 
 function claim(key: MetadataClaim['key'], value: string | undefined): MetadataClaim | undefined {
@@ -283,7 +285,9 @@ function metadataClaims(metadata: ProfileMetadataInput | undefined): MetadataCla
 		claim('description', metadata.description),
 		claim('author', metadata.author),
 		claim('published', metadata.published),
-		claim('site', metadata.site)
+		claim('site', metadata.site),
+		claim('language', metadata.language),
+		claim('image', metadata.image)
 	]) {
 		if (entry !== undefined) claims.push(entry);
 	}

@@ -5,7 +5,7 @@
  * attempt body (`runAttemptCanonical` on the application session): log the
  * processing error, serialize the fallback body over the working document and
  * the session base explicit URL, build the error `CanonicalStageExport` from
- * the incumbent metadata (no image) and the fallback word count, and merge an
+ * the incumbent metadata and the fallback word count, and merge an
  * armed extractor stage (e.g. from a selector-adapt error) exactly like the
  * historical recursive-call wrapper did.
  *
@@ -31,7 +31,7 @@ export interface CanonicalErrorRecoveryHost {
 	getWorkingDocument(): Document;
 	/** Session base explicit URL used for relative resolution in the fallback body. */
 	getExplicitUrl(): string | undefined;
-	/** Cached incumbent metadata (image excluded by the canonical error contract). */
+	/** Cached incumbent metadata (including optional image metadata). */
 	getMetadata(): {
 		title: string;
 		description: string;
@@ -39,6 +39,7 @@ export interface CanonicalErrorRecoveryHost {
 		published: string;
 		site: string;
 		language: string;
+		image?: string;
 	};
 	/** Extractor stage merge armed before the error reached this branch, if any. */
 	getExtractorStage(): ExtractorStageMerge | undefined;
@@ -61,7 +62,7 @@ export type FallbackWordCounter = typeof countHtmlWords;
  *   closeout) before any fallback work; raw errors and page data are never logged;
  * - the fallback body is serialized from the working document and the
  *   session base explicit URL (attempt overrides do not affect resolution);
- * - the error export carries the incumbent metadata (no image), the fallback
+ * - the error export carries the incumbent metadata, the fallback
  *   word count, and the elapsed attempt time rounded to whole ms;
  * - an armed extractor stage merges into the error result exactly like the
  *   historical recursive-call wrapper did.
@@ -82,7 +83,8 @@ export function recoverCanonicalAttemptError(
 			author: host.getMetadata().author,
 			published: host.getMetadata().published,
 			site: host.getMetadata().site,
-			language: host.getMetadata().language
+			language: host.getMetadata().language,
+			image: host.getMetadata().image
 		},
 		countWords(errorContent),
 		Math.round(Date.now() - host.getStartTime())

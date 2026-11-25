@@ -162,7 +162,7 @@ describe('RFC-6201 Store C — canonical export stage contract', () => {
 		expect(value.contentHtml).toContain('hello world');
 		expect(value.contentHtml).not.toContain('script');
 		expect(value.metadata).toEqual({
-			title: 'T', description: 'D', author: 'A', published: 'P', site: 'S'
+			title: 'T', description: 'D', author: 'A', published: 'P', site: 'S', language: 'en'
 		});
 		const observability = value.observability;
 		expect(Object.keys(observability)).toEqual(['wordCount', 'parseMs']);

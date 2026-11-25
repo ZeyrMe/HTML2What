@@ -18,6 +18,7 @@ export interface CanonicalFallbackMetadata {
 	readonly published: string;
 	readonly site: string;
 	readonly language: string;
+	readonly image?: string;
 }
 
 /**
@@ -65,6 +66,7 @@ export function buildErrorCanonicalExport(
 			published: metadata.published,
 			site: metadata.site,
 			language: metadata.language,
+			image: metadata.image,
 		},
 		observability: {
 			wordCount,

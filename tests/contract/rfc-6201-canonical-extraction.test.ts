@@ -82,6 +82,8 @@ describe('RFC-6201 Story B: canonical extraction contract', () => {
 		expect(Object.keys(result.metadata).sort()).toEqual([
 			'author',
 			'description',
+			'image',
+			'language',
 			'published',
 			'site',
 			'title',

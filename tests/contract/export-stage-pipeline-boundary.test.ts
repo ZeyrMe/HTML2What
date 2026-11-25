@@ -89,7 +89,7 @@ describe('RFC-6201 Story C — export-stage canonical payload boundary', () => {
 			title: 'T', description: 'D', author: 'A', published: 'P', site: 'S'
 		});
 		expect(Object.keys(result)).toEqual(['contentHtml', 'metadata', 'observability']);
-		expect(Object.keys(result.metadata)).toEqual(['title', 'description', 'author', 'published', 'site']);
+		expect(Object.keys(result.metadata)).toEqual(['title', 'description', 'author', 'published', 'site', 'language', 'image']);
 		expect(Object.keys(result.observability)).toEqual(['wordCount', 'parseMs']);
 		expect(result.observability.wordCount).toBe(2);
 		expect(result.observability.parseMs).toBeGreaterThanOrEqual(5);

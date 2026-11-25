@@ -23,8 +23,8 @@
  *   envelope.
  */
 
-import type { CanonicalStageExport } from '../../application/contracts/canonical-extraction';
-import type { CanonicalStageInputMetadata } from '../canonical-input';
+import type { CanonicalStageExport, CanonicalStageMetadata } from '../../application/contracts/canonical-extraction';
+import type { CoverImageUpgradeBridge } from '../canonical-input';
 import type { RemovalDiagnosticsSink } from '../../diagnostics/removal-sink';
 import { getElementSelector } from '../find/locate';
 import {
@@ -57,10 +57,9 @@ export interface ExportStageHost {
  */
 export interface ExportStageInput {
 	/** Canonical stage metadata view projected onto the export metadata. */
-	readonly metadata: Pick<
-		CanonicalStageInputMetadata,
-		'title' | 'description' | 'author' | 'published' | 'site'
-	>;
+	readonly metadata: CanonicalStageMetadata;
+	/** Latest cover URL, including the normalize-stage resolution upgrade. */
+	readonly coverImage?: CoverImageUpgradeBridge;
 	/** Attempt start time, used for `parseMs`. */
 	readonly startTime: number;
 	/** Removal diagnostics sink projected onto the canonical removal snapshot. */
@@ -101,6 +100,8 @@ export function runExportStagePipeline(
 			author: input.metadata.author,
 			published: input.metadata.published,
 			site: input.metadata.site,
+			language: input.metadata.language,
+			image: input.coverImage?.current ?? input.metadata.image,
 		},
 		observability: {
 			wordCount: countHtmlWords(content),

@@ -47,9 +47,9 @@ describe('application boundary: canonical stage projection (fail-closed)', () =>
 			author: 'Author',
 			published: '2026-01-01',
 			site: 'example.com',
+			language: 'en',
 		});
-		// The stage-only `language` field never leaks into the result metadata.
-		expect(Object.keys(result.metadata)).not.toContain('language');
+		expect(result.metadata.language).toBe('en');
 		expect(result.timing).toEqual({ parseMs: 5 });
 	});
 

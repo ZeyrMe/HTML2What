@@ -75,6 +75,7 @@ export function mergeExtractorStageCanonical(
 			published: stage.variables?.published || result.metadata.published,
 			site: stage.variables?.site || result.metadata.site,
 			language: stage.variables?.language || result.metadata.language,
+			image: stage.variables?.image || result.metadata.image,
 		},
 		extractorType: stage.extractorType,
 		...(variables ? { variables } : {}),

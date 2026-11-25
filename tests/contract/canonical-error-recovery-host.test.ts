@@ -62,7 +62,7 @@ class BrokenExtractor implements SourceExtractor {
  *   fallback work;
  * - the fallback body is serialized from the working document and the
  *   session base explicit URL (verbatim pass-through);
- * - the error export carries incumbent metadata (no image), the fallback
+ * - the error export carries incumbent metadata including the cover, the fallback
  *   word count, and the rounded elapsed attempt time;
  * - an armed extractor stage merges into the error result exactly like the
  *   historical wrapper did; without one the export is returned unmerged;
@@ -92,7 +92,8 @@ const HOST_METADATA = {
 	author: 'host',
 	published: '2024-01-01',
 	site: 'example.test',
-	language: 'en'
+	language: 'en',
+	image: 'https://example.test/cover.jpg'
 };
 
 function makeHost(overrides: Partial<CanonicalErrorRecoveryHost> = {}): CanonicalErrorRecoveryHost {
@@ -170,7 +171,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 		expect(urlArg).toBe('https://base.test/explicit');
 	});
 
-	test('error export carries incumbent metadata (no image), word count, and elapsed time', () => {
+	test('error export carries incumbent metadata including the cover, word count, and elapsed time', () => {
 		const serialize = vi.fn((_doc: Document, _url: string | undefined) => '<p>one two three</p>');
 		const countWords = vi.fn(() => 42);
 		const start = Date.now() - 7;
@@ -180,7 +181,7 @@ describe('RFC-6201 — canonical error fallback application helper', () => {
 
 		expect(result.contentHtml).toBe('<p>one two three</p>');
 		expect(result.metadata).toEqual(HOST_METADATA);
-		expect('image' in result.metadata).toBe(false);
+		expect(result.metadata.image).toBe(HOST_METADATA.image);
 		expect(result.observability.wordCount).toBe(42);
 		expect(countWords).toHaveBeenCalledWith('<p>one two three</p>');
 		expect(result.observability.parseMs).toBeGreaterThanOrEqual(5);

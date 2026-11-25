@@ -46,6 +46,7 @@ describe('RFC-6201 — buildCanonicalFallback contract', () => {
 			published: '2026-01-01',
 			site: 'example.com',
 			language: 'en',
+			image: 'https://example.com/cover.png',
 		});
 	});
 

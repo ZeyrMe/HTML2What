@@ -44,6 +44,7 @@ export function buildCanonicalFallback(input: CanonicalFallbackInput): Canonical
 			published: input.metadata.published,
 			site: input.metadata.site,
 			language: input.metadata.language,
+			image: input.metadata.image,
 		},
 		observability: {
 			wordCount: countHtmlWords(fallbackContent),

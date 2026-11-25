@@ -16,6 +16,7 @@ const METADATA = {
 	published: '2024-01-01',
 	site: 'Incumbent site',
 	language: 'en',
+	image: 'https://example.test/cover.jpg',
 };
 
 function buildInput(overrides: Partial<CanonicalExtractorOutputInput> = {}): CanonicalExtractorOutputInput {
@@ -48,11 +49,13 @@ describe('RFC-6201 — buildCanonicalExtractorOutput shared extractor stage cont
 				title: 'Extractor Title',
 				description: '',
 				author: 'Extractor Author',
+				image: 'https://example.test/extractor-cover.jpg',
 			},
 		}));
 		expect(out.metadata.title).toBe('Extractor Title');
 		expect(out.metadata.description).toBe(METADATA.description);
 		expect(out.metadata.author).toBe('Extractor Author');
+		expect(out.metadata.image).toBe('https://example.test/extractor-cover.jpg');
 		expect(out.metadata.published).toBe(METADATA.published);
 		expect(out.metadata.site).toBe(METADATA.site);
 		expect(out.metadata.language).toBe(METADATA.language);
@@ -103,7 +106,7 @@ describe('RFC-6201 — buildCanonicalExtractorOutput shared extractor stage cont
 			['contentHtml', 'extractorType', 'metadata', 'observability', 'variables'].sort()
 		);
 		expect(Object.keys(out.metadata).sort()).toEqual(
-			['author', 'description', 'language', 'published', 'site', 'title'].sort()
+			['author', 'description', 'image', 'language', 'published', 'site', 'title'].sort()
 		);
 		expect(Object.keys(out.observability).sort()).toEqual(['parseMs', 'wordCount'].sort());
 	});

@@ -254,6 +254,8 @@ export async function readDocument(
 		author: canonical.metadata.author,
 		published: canonical.metadata.published,
 		site: canonical.metadata.site,
+			language: canonical.metadata.language,
+			image: canonical.metadata.image,
 	});
 	if (built.status === 'failure') {
 		return failure(
