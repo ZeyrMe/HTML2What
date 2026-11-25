@@ -81,6 +81,8 @@ export interface CanonicalExtractionTiming {
  */
 export interface CanonicalStageObservability {
 	readonly wordCount: number;
+	/** Fraction of non-whitespace source text inside links, measured by the stage. */
+	readonly linkDensity?: number;
 	readonly parseMs: number;
 	readonly contentSelector?: string;
 	readonly removals?: readonly CanonicalStageRemoval[];
@@ -237,8 +239,10 @@ export function isCanonicalStageExport(value: unknown): value is CanonicalStageE
 	if (typeof observation.wordCount !== 'number' || !Number.isFinite(observation.wordCount)) return false;
 	if (typeof observation.parseMs !== 'number' || !Number.isFinite(observation.parseMs)) return false;
 	if (Object.keys(observation).some((key) => !new Set([
-		'wordCount', 'parseMs', 'contentSelector', 'removals', 'diagnostics', 'profile',
+		'wordCount', 'linkDensity', 'parseMs', 'contentSelector', 'removals', 'diagnostics', 'profile',
 	]).has(key))) return false;
+	if (observation.linkDensity !== undefined && (typeof observation.linkDensity !== 'number' ||
+		!Number.isFinite(observation.linkDensity) || observation.linkDensity < 0 || observation.linkDensity > 1)) return false;
 	if (observation.contentSelector !== undefined && typeof observation.contentSelector !== 'string') return false;
 	if (observation.removals !== undefined && (!Array.isArray(observation.removals) || observation.removals.some((removal) => {
 		if (typeof removal !== 'object' || removal === null || Array.isArray(removal)) return true;

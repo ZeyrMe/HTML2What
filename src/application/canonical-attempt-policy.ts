@@ -11,7 +11,7 @@
  * port: one canonical attempt execution, working-document access for the
  * hidden-selector resolution, the schema.org fallback application, the debug
  * log, and the cooperative-abort boundary. The trigger/acceptance fact matrix
- * itself stays frozen in the DOM-free core policy
+ * and link-density acceptance guard live in the DOM-free core policy
  * (src/core/pipeline/attempt-policy.ts); this helper only executes it.
  *
  * No compatibility aliases, no legacy response construction, no session or
@@ -53,8 +53,12 @@ export function attemptFactsOf(attempt: CanonicalAttempt): CanonicalAttemptFacts
 	};
 }
 
-function outcomeOf(facts: CanonicalAttemptFacts): { wordCount: number; contentLength: number } {
-	return { wordCount: facts.wordCount, contentLength: facts.contentHtml.length };
+function outcomeOf(attempt: CanonicalAttempt) {
+	return {
+		wordCount: attempt.stage.observability.wordCount,
+		contentLength: attempt.stage.contentHtml.length,
+		linkDensity: attempt.stage.observability.linkDensity,
+	};
 }
 
 /**
@@ -84,9 +88,8 @@ export interface CanonicalAttemptPolicyHost {
 }
 
 /**
- * Evaluate the frozen AttemptPolicy rules against the incumbent result and
- * execute the triggered attempts. Rule-by-rule semantics are the ones frozen
- * in docs/stories/2401-story-a-retry-fact-matrix.zh-CN.md; the one structural
+ * Evaluate the AttemptPolicy rules against the incumbent result and
+ * execute the triggered attempts. Trigger/multiplier semantics retain the historical fact matrix; the one structural
  * nuance preserved from the legacy chain is that the hidden-selector retry
  * gates on the same sub-50-word condition that armed the hidden retry (the
  * historical code evaluated it once for the pair), while its acceptance is
@@ -111,6 +114,7 @@ export function runCanonicalAttemptPolicy(
 			const facts = attemptFactsOf(result);
 			return {
 			wordCount: facts.wordCount,
+			linkDensity: result.stage.observability.linkDensity,
 			contentLength: facts.contentHtml.length,
 			schemaWordCount: null,
 			hiddenSelector: null
@@ -173,7 +177,7 @@ export function runCanonicalAttemptPolicy(
 				stage: host.runCanonicalAttempt(override),
 				schemaOrgData: result.schemaOrgData,
 			};
-			const accepted = acceptAttempt(rule, outcomeOf(attemptFactsOf(attempt)), incumbentFacts());
+			const accepted = acceptAttempt(rule, outcomeOf(attempt), incumbentFacts());
 			attempts.push({
 				rule: rule.id,
 				override: override as Readonly<Record<string, unknown>>,
@@ -202,7 +206,7 @@ export function runCanonicalAttemptPolicy(
 			schemaOrgData: result.schemaOrgData,
 		};
 		const acceptedFacts = incumbentFacts();
-		const accepted = acceptAttempt(rule, outcomeOf(attemptFactsOf(attempt)), acceptedFacts);
+		const accepted = acceptAttempt(rule, outcomeOf(attempt), acceptedFacts);
 		attempts.push({
 			rule: rule.id,
 			override: rule.override as Readonly<Record<string, unknown>>,

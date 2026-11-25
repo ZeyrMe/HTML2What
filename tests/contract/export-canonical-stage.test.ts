@@ -165,7 +165,7 @@ describe('RFC-6201 Store C — canonical export stage contract', () => {
 			title: 'T', description: 'D', author: 'A', published: 'P', site: 'S', language: 'en'
 		});
 		const observability = value.observability;
-		expect(Object.keys(observability)).toEqual(['wordCount', 'parseMs']);
+		expect(Object.keys(observability)).toEqual(['wordCount', 'linkDensity', 'parseMs']);
 		expect(observability.wordCount).toBe(2);
 	});
 
@@ -215,7 +215,7 @@ describe('RFC-6201 Store C — canonical export stage contract', () => {
 		const root = document.getElementById('z')!;
 		const result = stage.run(normalizedEnvelope(document, root));
 		const keys = Object.keys(result.payload.value.observability);
-		expect(keys).toEqual(['wordCount', 'parseMs']);
+		expect(keys).toEqual(['wordCount', 'linkDensity', 'parseMs']);
 	});
 
 	test('errors: stage failures propagate unchanged (no catching, no fallback)', () => {

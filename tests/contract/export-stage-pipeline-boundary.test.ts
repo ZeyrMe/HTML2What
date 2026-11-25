@@ -4,12 +4,27 @@ import { describe, expect, test } from 'vitest';
 import { runExportStagePipeline } from '../../src/stages/export/stage';
 import { mergeExtractorStageCanonical } from '../../src/stages/canonical-extractor-merge';
 import { parseDocument } from '../helpers';
+import { isCanonicalStageExport } from '../../src/application/contracts/canonical-extraction';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const portsPath = `${repoRoot}/src/stages/ports.ts`;
 const stagePath = `${repoRoot}/src/stages/export/stage.ts`;
 
 describe('RFC-6201 Story C — export-stage canonical payload boundary', () => {
+	test('link density measures sanitized text and its closed boundary rejects invalid ratios', () => {
+		const document = parseDocument('<body><main>ab <a href="/next">cd <strong>ef</strong></a><script>ignored</script></main></body>');
+		const result = runExportStagePipeline(document.querySelector('main')! as HTMLElement, {
+			metadata: { title: '', description: '', author: '', published: '', site: '' },
+			startTime: Date.now(), removalSink: { snapshot: () => [] } as never,
+			profile: undefined, extractorStage: undefined,
+			host: { doc: document, debug: false, profile: false },
+		});
+		expect(result.observability.linkDensity).toBeCloseTo(4 / 6);
+		expect(isCanonicalStageExport(result)).toBe(true);
+		for (const linkDensity of [-1, 2, NaN, Infinity, '0.5']) {
+			expect(isCanonicalStageExport({ ...result, observability: { ...result.observability, linkDensity } })).toBe(false);
+		}
+	});
 	test('ownership: export/stage exports the canonical payload assembly helper', () => {
 		expect(typeof runExportStagePipeline).toBe('function');
 		const source = readFileSync(stagePath, 'utf8');
@@ -90,7 +105,8 @@ describe('RFC-6201 Story C — export-stage canonical payload boundary', () => {
 		});
 		expect(Object.keys(result)).toEqual(['contentHtml', 'metadata', 'observability']);
 		expect(Object.keys(result.metadata)).toEqual(['title', 'description', 'author', 'published', 'site', 'language', 'image']);
-		expect(Object.keys(result.observability)).toEqual(['wordCount', 'parseMs']);
+		expect(Object.keys(result.observability)).toEqual(['wordCount', 'linkDensity', 'parseMs']);
+		expect(result.observability.linkDensity).toBe(0);
 		expect(result.observability.wordCount).toBe(2);
 		expect(result.observability.parseMs).toBeGreaterThanOrEqual(5);
 	});
@@ -108,7 +124,7 @@ describe('RFC-6201 Story C — export-stage canonical payload boundary', () => {
 		});
 
 		const keys = Object.keys(result.observability);
-		expect(keys).toEqual(['wordCount', 'parseMs', 'contentSelector', 'removals', 'diagnostics', 'profile']);
+		expect(keys).toEqual(['wordCount', 'linkDensity', 'parseMs', 'contentSelector', 'removals', 'diagnostics', 'profile']);
 		expect(result.observability.contentSelector).toContain('#y');
 		expect(result.observability.removals).toEqual([]);
 		const observability = result.observability as typeof result.observability & { profile?: unknown };

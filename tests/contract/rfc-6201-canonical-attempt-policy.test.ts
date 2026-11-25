@@ -84,6 +84,18 @@ function makeRecorder(): Recorder {
 	return { attemptOverrides: [], schemaFallbacks: [], logs: [], abortBoundaries: [] };
 }
 
+test('executor carries stage link evidence into retry acceptance', () => {
+	const recorder = makeRecorder();
+	const initial = makeStage(100);
+	const candidate = makeStage(350);
+	const incumbent = { ...initial, observability: { ...initial.observability, linkDensity: 0.1 } };
+	const noisy = { ...candidate, observability: { ...candidate.observability, linkDensity: 0.8 } };
+	const attempts: AttemptSummary[] = [];
+	const result = runCanonicalAttemptPolicy(bindHost(recorder, () => noisy), { stage: incumbent, schemaOrgData: null }, attempts);
+	expect(result.stage).toBe(incumbent);
+	expect(attempts).toMatchObject([{ rule: 'partial-selector', accepted: false }]);
+});
+
 /** Host whose runCanonicalAttempt pops queued stages in order (small safe default). */
 function queuedHost(recorder: Recorder, stages: CanonicalStageExport[]): CanonicalAttemptPolicyHost {
 	return bindHost(recorder, () => stages.shift() ?? makeStage(11));

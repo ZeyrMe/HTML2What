@@ -7,7 +7,7 @@
  * and the acceptance condition for replacing the incumbent result. This
  * module is DOM-free and has no knowledge of how an attempt is executed.
  *
- * Fact-matrix source of truth: docs/stories/2401-story-a-retry-fact-matrix.zh-CN.md
+ * Historical trigger/multiplier baseline: docs/stories/2401-story-a-retry-fact-matrix.zh-CN.md
  * Runtime status: consumed by the application extraction use case for every
  * quality attempt; the historical inline chain has been retired.
  */
@@ -39,6 +39,7 @@ export type AttemptSelectorSource = 'largest-hidden-content' | 'schema-text-matc
  * before that focused retry can trigger.
  */
 export interface AttemptFacts {
+	readonly linkDensity?: number;
 	/** Incumbent result word count. */
 	readonly wordCount: number;
 	/** Incumbent result content HTML length. */
@@ -51,6 +52,7 @@ export interface AttemptFacts {
 
 /** Word-count/content-length snapshot of a completed attempt. */
 export interface AttemptOutcome {
+	readonly linkDensity?: number;
 	readonly wordCount: number;
 	readonly contentLength: number;
 }
@@ -75,8 +77,8 @@ export interface AttemptRule {
 }
 
 /**
- * Fact matrix, verified line-by-line against the retry chain in
- * `Defuddle.parse()`. Frozen: any change here requires an RFC-2401 review.
+ * Ordered retry rules. Link-density evidence additionally guards relaxed
+ * removal acceptance; the index rule intentionally supports link collections.
  */
 export const ATTEMPT_POLICY_RULES: readonly AttemptRule[] = Object.freeze([
 	Object.freeze({
@@ -169,10 +171,17 @@ export function shouldAttempt(rule: AttemptRule, facts: AttemptFacts): boolean {
 
 /**
  * Should an attempt's outcome replace the incumbent? Mirrors the acceptance
- * condition of each legacy retry block (see the fact-matrix doc for sources).
+ * conditions of the historical retry blocks, with a link-density quality guard.
  */
 export function acceptAttempt(rule: AttemptRule, outcome: AttemptOutcome, incumbent: AttemptFacts): boolean {
 	if (rule.id === 'schema-org') return true;
+	// Relaxed removal may recover navigation and recommendation links. A
+	// larger, more link-dominated result is not evidence of recovered prose.
+	// The index retry deliberately supports link collections; an empty
+	// incumbent also has no prose to protect.
+	if (rule.id !== 'index' && incumbent.wordCount > 0 &&
+		outcome.linkDensity !== undefined && incumbent.linkDensity !== undefined &&
+		outcome.linkDensity > 0.5 && outcome.linkDensity > incumbent.linkDensity) return false;
 
 	if (rule.acceptFocusedAlternative) {
 		// hidden-selector: strictly more words, OR comparable words (>70%,

@@ -91,6 +91,19 @@ export function runExportStagePipeline(
 	// src/stages/export/sanitize-content.ts; this helper only wires the
 	// canonical export contract.
 	const content = sanitizeStageContent(mainContent);
+	let textLength = 0;
+	let linkedLength = 0;
+	const measureLinks = (node: Node, inLink: boolean): void => {
+		if (node.nodeType === 3) {
+			const length = (node.nodeValue ?? '').replace(/\s/g, '').length;
+			textLength += length;
+			if (inLink) linkedLength += length;
+			return;
+		}
+		const linked = inLink || (node.nodeType === 1 && (node as Element).tagName === 'A');
+		for (const child of Array.from(node.childNodes)) measureLinks(child, linked);
+	};
+	measureLinks(mainContent, false);
 	const endTime = Date.now();
 	const canonical: CanonicalStageExport = {
 		contentHtml: content,
@@ -105,6 +118,7 @@ export function runExportStagePipeline(
 		},
 		observability: {
 			wordCount: countHtmlWords(content),
+			linkDensity: textLength === 0 ? 0 : linkedLength / textLength,
 			parseMs: Math.round(endTime - input.startTime),
 			...(input.host.debug ? {
 				contentSelector: debugSelector,

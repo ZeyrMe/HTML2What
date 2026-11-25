@@ -60,6 +60,16 @@ describe('RFC-2401 Story A AttemptPolicy', () => {
 	});
 
 	describe('acceptance', () => {
+		test('relaxed removals cannot replace prose with a more link-dominated result', () => {
+			const incumbent = { ...facts(100), linkDensity: 0.2 };
+			const linked = { wordCount: 300, contentLength: 3000, linkDensity: 0.8 };
+			for (const id of ['partial-selector', 'hidden', 'hidden-selector'] as const) {
+				expect(acceptAttempt(getAttemptRule(id), linked, incumbent)).toBe(false);
+				expect(acceptAttempt(getAttemptRule(id), { ...linked, linkDensity: 0.1 }, incumbent)).toBe(true);
+			}
+			expect(acceptAttempt(getAttemptRule('partial-selector'), linked, { ...facts(0), linkDensity: 0 })).toBe(true);
+			expect(acceptAttempt(getAttemptRule('index'), linked, incumbent)).toBe(true);
+		});
 		test('partial-selector requires > 2x words', () => {
 			const rule = getAttemptRule('partial-selector');
 			expect(acceptAttempt(rule, { wordCount: 401, contentLength: 0 }, facts(200))).toBe(true);
