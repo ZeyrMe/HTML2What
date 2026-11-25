@@ -225,15 +225,15 @@
 		"formatCount": 5,
 		"entryCount": 1045,
 		"statusCounts": {
-			"success": 845,
-			"lossy": 200
+			"success": 843,
+			"lossy": 202
 		},
 		"degradationCounts": {
 			"callout:plain-text": 8,
 			"delete:plain-text": 1,
 			"figure:plain-text": 38,
 			"footnoteRef:plain-text": 80,
-			"listItem:plain-text": 30,
+			"listItem:plain-text": 32,
 			"mathBlock:html-passthrough": 26,
 			"mathInline:html-passthrough": 26,
 			"subscript:html-passthrough": 4,
@@ -4090,7 +4090,7 @@
 			"format": "commonmark",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "b01da6be89fd57cab1b75312db3325b366524a3edee1aac75afcffa8ebce6b0b",
+			"sha256": "46a8be435da1fda4d77bbf9e535f2c7e1c270eb8683104f85ac405cbfee7875f",
 			"degradations": [
 				"footnoteRef:plain-text"
 			]
@@ -4100,7 +4100,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "b01da6be89fd57cab1b75312db3325b366524a3edee1aac75afcffa8ebce6b0b",
+			"sha256": "46a8be435da1fda4d77bbf9e535f2c7e1c270eb8683104f85ac405cbfee7875f",
 			"degradations": [
 				"footnoteRef:plain-text"
 			]
@@ -4110,23 +4110,25 @@
 			"format": "obsidian",
 			"status": "success",
 			"mediaType": "text/markdown",
-			"sha256": "7bf37f8d0d126b3368cb17b1d2ec516eff76c1501c6185832e2b7c4fd39dd393",
+			"sha256": "579279e80916697a7d0ef5047609af66b62c74b88bf8ba6bc7eff06ec81ab40b",
 			"degradations": []
 		},
 		{
 			"fixture": "footnotes--wikipedia-references",
 			"format": "html",
-			"status": "success",
+			"status": "lossy",
 			"mediaType": "text/html",
-			"sha256": "ebeb4b00d39dd164d9f31e66512ad733c5774d5bc655161d124acbbfe6f2da29",
-			"degradations": []
+			"sha256": "06855923af944b44d99de1daa9c70b6964ea461a99231be12acd070d61aa3bf5",
+			"degradations": [
+				"listItem:plain-text"
+			]
 		},
 		{
 			"fixture": "footnotes--wikipedia-references",
 			"format": "plain",
 			"status": "success",
 			"mediaType": "text/plain",
-			"sha256": "fc2fc10d023df75b91a4f3942debba4d61f091ecf871531d3a415ad3f31476be",
+			"sha256": "161755e8a472008d2416100742ac390377a37464bd29c5324b012ea84a37101a",
 			"degradations": []
 		},
 		{
@@ -9007,7 +9009,7 @@
 			"format": "commonmark",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "4672fd840d7fa990570c1e66d14eff477e4354aa1efdcce04d1db77188e9b6f6",
+			"sha256": "bd2b93ac9d6681508227e84bb8f42597e3206fac0566dac2aeb39dcf860dfb7c",
 			"degradations": [
 				"footnoteRef:plain-text"
 			]
@@ -9017,7 +9019,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "4672fd840d7fa990570c1e66d14eff477e4354aa1efdcce04d1db77188e9b6f6",
+			"sha256": "bd2b93ac9d6681508227e84bb8f42597e3206fac0566dac2aeb39dcf860dfb7c",
 			"degradations": [
 				"footnoteRef:plain-text"
 			]
@@ -9027,23 +9029,25 @@
 			"format": "obsidian",
 			"status": "success",
 			"mediaType": "text/markdown",
-			"sha256": "2c6be7e9bd447af8e1e5057028131d318efe98506fd6d5d76aedfef757db6f60",
+			"sha256": "4660cf5482cc2b00448758b12e6526e3708211cd1f45e6d989bce2f48b34e941",
 			"degradations": []
 		},
 		{
 			"fixture": "thin-section-before-see-also",
 			"format": "html",
-			"status": "success",
+			"status": "lossy",
 			"mediaType": "text/html",
-			"sha256": "dbd392fe662ea22f29019926f5f8051a69c68712b60b026b2635317927fb73da",
-			"degradations": []
+			"sha256": "94ecf383a1965ac124ce468d15f88d429a47d4f10b6890eae9aee24f0f991a82",
+			"degradations": [
+				"listItem:plain-text"
+			]
 		},
 		{
 			"fixture": "thin-section-before-see-also",
 			"format": "plain",
 			"status": "success",
 			"mediaType": "text/plain",
-			"sha256": "45a17d5bae2a7d048626bf50dbffabaccb20ad54551f2970c63a2ccd80371316",
+			"sha256": "70aa0432e32d6381fe104f68c7761424838070d724f76bd6b3f9b77ecd0cd4e7",
 			"degradations": []
 		}
 	]

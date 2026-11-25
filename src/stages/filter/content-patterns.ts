@@ -82,16 +82,19 @@ const BYLINE_STRIP_PATTERNS = [
 	/[/|·•—–\-,]+/g,
 ];
 
-// True when a following sibling of `el` contains a paragraph of article prose,
-// meaning `el` is embedded mid-article rather than trailing it.
-function hasFollowingProse(el: Element, minWords = 25): boolean {
-	let sibling = el.nextElementSibling;
-	while (sibling) {
-		if (sibling.tagName === 'P' && countWords(sibling.textContent || '') >= minWords) return true;
-		// RFC-6201 Story C: descendant p scan via childNodes DFS predicate
-		// instead of `querySelectorAll('p')` (root excluded, document order).
-		if (hasDescendantElement(sibling, (el) => el.tagName === 'P' && countWords(el.textContent || '') >= minWords)) return true;
-		sibling = sibling.nextElementSibling;
+// Paragraph splitting and layout depth do not change whether prose follows.
+function hasFollowingProse(el: Element, mainContent: Element): boolean {
+	const isProse = (node: Element): boolean => {
+		if (node.tagName !== 'P') return false;
+		const text = (node.textContent || '').trim();
+		const linkedText = collectDescendantElements(node, isLinkWithHref)
+			.reduce((sum, link) => sum + (link.textContent || '').trim().length, 0);
+		return text.length > linkedText;
+	};
+	for (let branch: Element | null = el; branch && branch !== mainContent; branch = branch.parentElement) {
+		for (let sibling = branch.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+			if (isProse(sibling) || hasDescendantElement(sibling, isProse)) return true;
+		}
 	}
 	return false;
 }
@@ -190,25 +193,6 @@ function walkUpIsolated(el: Element, mainContent: Element): Element {
 		target = target.parentElement;
 	}
 	return target;
-}
-
-// If the element immediately preceding `target` is a thin section (< 50 words, no content
-// elements), remove it. These are typically CTA or promo blocks before related-posts sections.
-function removeThinPrecedingSection(target: Element, sink?: RemovalDiagnosticsSink) {
-	const prevSib = target.previousElementSibling;
-	if (!prevSib) return;
-	if (countWords(prevSib.textContent || '') >= 50) return;
-	if (hasDescendantElement(prevSib, isContentElement)) return;
-
-	// If prevSib is preceded by a heading (or a wrapper containing one), it's
-	// the body of a named section, not a CTA block — leave it alone.
-	const beforePrev = prevSib.previousElementSibling;
-	if (beforePrev && isOrContainsHeading(beforePrev)) {
-		return;
-	}
-
-	sink?.record(prevSib, { step: 'removeByContentPattern', reason: 'thin CTA section' });
-	prevSib.remove();
 }
 
 // RFC-6201 Story C: module-private root-excluding childNodes DFS helpers
@@ -1159,30 +1143,23 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		if (contentText.indexOf(headingText) < 500) continue;
 
 		const target = walkUpIsolated(heading, mainContent);
+		if (target === heading) {
+			if (!isCta) continue;
+			sink?.record(heading, { step: 'removeByContentPattern', reason: 'boilerplate text' });
+			heading.remove();
+			continue;
+		}
 
-		// Mid-article injection (e.g. a "Related Stories" card block dropped
-		// between paragraphs). Remove just that block — truncating from here
-		// would discard the rest of the article. The headingless card-grid rule
-		// below reads the same signal but declines to remove anything, because a
-		// matched heading is far stronger evidence of clutter than structure alone.
-		if (hasFollowingProse(target)) {
-			if (target === heading) continue;
+		// A related heading establishes the scope of its own container, never
+		// permission to truncate neighboring branches or short paragraphs.
+		if (hasFollowingProse(target, mainContent)) {
 			sink?.record(target, { step: 'removeByContentPattern', reason: 'inline related content section' });
 			target.remove();
 			continue;
 		}
 
-		if (target === heading) {
-			// Heading is a direct child — only remove CTA headings (never real content)
-			if (!isCta) continue;
-			removeTrailingSiblings(heading, true, sink);
-		} else {
-			removeThinPrecedingSection(target, sink);
-
-			sink?.record(target, { step: 'removeByContentPattern', reason: 'related content section' });
-
-			removeTrailingWithCascade(target, mainContent, sink);
-		}
+		sink?.record(target, { step: 'removeByContentPattern', reason: 'related content section' });
+		target.remove();
 		break;
 	}
 
@@ -1242,15 +1219,14 @@ export function removeByContentPattern(mainContent: Element, url: string, title:
 		const targetWords = countWords(target.textContent || '');
 		if (targetWords > gridWords * 2 + 15) continue;
 
-		// Related cards trail the article. If prose follows the grid, it is an
-		// illustrative image row mid-article and removing its trailing siblings
-		// would drop real content.
-		if (hasFollowingProse(target)) continue;
-
-		removeThinPrecedingSection(target, sink);
+		// A headingless image-link row may be an illustrative gallery. Mid-article
+		// removal additionally needs card headings or article containers; even
+		// then, delete only the matched block.
+		if (hasFollowingProse(target, mainContent) && !children.every(child =>
+			child.tagName === 'ARTICLE' || hasDescendantElement(child, isCardGridHeadingElement))) continue;
 
 		sink?.record(target, { step: 'removeByContentPattern', reason: 'related post cards' });
-		removeTrailingSiblings(target, true, sink);
+		target.remove();
 		break;
 	}
 

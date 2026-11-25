@@ -112,12 +112,12 @@ describe('RFC-6201 related heading / orphan intro / card grid sub-block (Story C
 		expect(body).toContain('hasDescendantElement(c, isCardGridHeadingElement)');
 		expect(body).toContain('hasDescendantElement(c, isLinkWithHref)');
 		expect(body).toContain('collectDescendantElements(el, isImageOrPictureElement)');
-		expect(body).toContain('hasFollowingProse(target)');
+		expect(body).toContain('hasFollowingProse(target, mainContent)');
 		expect(body).toContain('precedingProseWords(el, mainContent)');
 		expect(body).toContain('walkUpIsolated');
 	});
 
-	test('removes a trailing heading-introduced related section and its following siblings', () => {
+	test('removes a heading-introduced related section without granting deletion of following siblings', () => {
 		const doc = parseDocument(
 			`<div id="main"><h1>Title</h1>${longProse}<section><h2>Related posts</h2><div><article><a href="/one"><img src="/one.png" alt="One"></a><h3>First post</h3></article><article><a href="/two"><img src="/two.png" alt="Two"></a><h3>Second post</h3></article></div></section><p>Share this article</p></div>`
 		);
@@ -126,9 +126,9 @@ describe('RFC-6201 related heading / orphan intro / card grid sub-block (Story C
 		const main = doc.querySelector('#main')!;
 		expect(main.textContent).not.toContain('Related posts');
 		expect(main.textContent).not.toContain('First post');
-		expect(main.textContent).not.toContain('Share this article');
+		expect(main.textContent).toContain('Share this article');
 		expect(main.textContent).toContain('Paragraph 3');
-		expect(sink.snapshot().map((e) => e.reason)).toContain('related content section');
+		expect(sink.snapshot().map((e) => e.reason)).toContain('inline related content section');
 	});
 
 	test('removes a mid-article injected related-stories block but keeps following prose', () => {
@@ -208,6 +208,33 @@ describe('RFC-6201 related heading / orphan intro / card grid sub-block (Story C
 		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
 		expect(doc.querySelector('#row')).not.toBeNull();
 		expect(sink.snapshot().map((e) => e.reason)).not.toContain('related post cards');
+	});
+
+	test.each([
+		'<p>Short article continuation.</p><p>Another brief paragraph.</p>',
+		'<section><p>Short article continuation.</p><p>Another brief paragraph.</p></section>',
+		'<p>Short article continuation. Another brief paragraph.</p>',
+	])('removes an injected card grid locally regardless of paragraph splitting: %s', tail => {
+		const doc = parseDocument(`<div id="main"><h1>Title</h1>${longProse}` +
+			'<p id="before">Brief context before the injection.</p><div id="injection"><div class="grid">' +
+			'<article><a href="/one"><img src="/one.png"></a><h3>One</h3></article>' +
+			'<article><a href="/two"><img src="/two.png"></a><h3>Two</h3></article>' +
+			`</div></div>${tail}<figure><img src="/diagram.png"><figcaption>Body illustration.</figcaption></figure></div>`);
+		const main = doc.querySelector('#main')!;
+		removeByContentPattern(main, 'https://example.com/post', 'Title', '');
+		expect(doc.querySelector('#injection')).toBeNull();
+		expect(doc.querySelector('#before')?.textContent).toBe('Brief context before the injection.');
+		expect(main.textContent).toContain('Short article continuation.');
+		expect(main.textContent).toContain('Another brief paragraph.');
+		expect(main.querySelector('img')?.getAttribute('src')).toBe('/diagram.png');
+	});
+
+	test('related section removal does not cascade beyond its ancestor branch', () => {
+		const doc = parseDocument(`<div id="main"><h1>Title</h1>${longProse}` +
+			'<div><section><h2>Related stories</h2><a href="/one">Other story</a></section></div>' +
+			'<p id="tail">Brief independent continuation.</p></div>');
+		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '');
+		expect(doc.querySelector('#tail')?.textContent).toBe('Brief independent continuation.');
 	});
 });
 
@@ -997,7 +1024,7 @@ describe('RFC-6201 filter-stage content-pattern removal ownership', () => {
 		removeByContentPattern(doc.querySelector('#main')!, 'https://example.com/post', 'Title', '', sink);
 		expect(doc.querySelector('#footnotes')).not.toBeNull();
 		expect(doc.querySelector('section')).toBeNull();
-		expect(doc.querySelector('hr')).toBeNull();
+		expect(doc.querySelector('hr')).not.toBeNull();
 	});
 
 	test('trailing thin-section block keeps tails with content elements or two prose paragraphs', () => {
