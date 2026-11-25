@@ -115,8 +115,9 @@ export function removeBySelector(doc: Document, debug: boolean, removeExact: boo
 					const controls = collectDescendantMatches(el, 'input:not([type="hidden"]),select,textarea');
 					const paragraphs = collectDescendantMatches(el, 'p:not(:has(input,select,textarea,label))')
 						.filter(p => p.textContent?.trim());
-					if (hasDescendantMatching(el, 'article,blockquote,pre,table:not(:has(input,select,textarea))') ||
-						paragraphs.length > 1 && paragraphs.length > controls.length) return;
+					const contentBlocks = collectDescendantMatches(el, 'article,blockquote,pre,table:not(:has(input,select,textarea))');
+					if (contentBlocks.some(block => block.textContent?.trim()) ||
+						paragraphs.length > 1 && controls.length === 0) return;
 				}
 				if (skipHiddenExactSelectors) {
 					const role = (el.getAttribute('role') || '').toLowerCase();
