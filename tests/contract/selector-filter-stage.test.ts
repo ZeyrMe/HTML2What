@@ -78,6 +78,31 @@ describe('RFC-6201 filter-stage selector removal ownership', () => {
 		expect(doc.querySelector('code span')!.textContent).toBe('code-clutter');
 	});
 
+	test.each(['form', 'fieldset'])('%s preserves independent content while controls and other clutter are removed', tag => {
+		const doc = parseDocument(`<html><body><main>
+			<${tag} id="prose"><div><p>First paragraph.</p><p>Second paragraph.</p></div><input name="moderate"><button>Submit</button></${tag}>
+			<${tag} id="thread"><article><blockquote>Post text without paragraph tags.</blockquote></article><input type="hidden" name="token"></${tag}>
+			<${tag} id="code"><pre><code>const answer = 42;</code></pre></${tag}>
+			<${tag} id="data"><table><tr><td>Useful data</td></tr></table></${tag}>
+			<${tag} id="login"><p><label>User <input name="user"></label></p><p><label>Password <input name="password"></label></p></${tag}>
+			<${tag} id="search"><label>Search <input name="q"></label><button>Go</button></${tag}>
+			<${tag} id="lead"><p>Get a personal demo.</p><p>Fill out your details.</p><input name="first"><input name="last"><input name="email"></${tag}>
+			<${tag} id="table-fields"><table><tr><td><input name="email"></td></tr></table></${tag}>
+			<${tag} class="advert"><p>Advertisement.</p><p>Sponsored material.</p></${tag}>
+		</main></body></html>`);
+		removeBySelector(doc, false, true, true, doc.querySelector('main'));
+		expect(doc.querySelector('#prose')?.textContent).toBe('First paragraph.Second paragraph.');
+		expect(doc.querySelector('#thread')?.textContent).toBe('Post text without paragraph tags.');
+		expect(doc.querySelector('#code code')?.textContent).toBe('const answer = 42;');
+		expect(doc.querySelector('#data td')?.textContent).toBe('Useful data');
+		expect(doc.querySelector('#login')).toBeNull();
+		expect(doc.querySelector('#search')).toBeNull();
+		expect(doc.querySelector('#lead')).toBeNull();
+		expect(doc.querySelector('#table-fields')).toBeNull();
+		expect(doc.querySelector('.advert')).toBeNull();
+		expect(doc.querySelectorAll('input,button')).toHaveLength(0);
+	});
+
 	test('delimiter-less content-anchor ids are not partial-matched, delimited ids are', () => {
 		const doc = parseDocument(`<!doctype html><html><body><main>
 			<p id="advertnotes">anchor</p>

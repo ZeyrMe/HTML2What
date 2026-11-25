@@ -105,9 +105,19 @@ export function removeBySelector(doc: Document, debug: boolean, removeExact: boo
 	};
 
 	if (removeExact) {
-		const exactElements = collectLocalMatches(doc, EXACT_SELECTORS_JOINED);
+		const exactElements = collectLocalMatches(doc, `${EXACT_SELECTORS_JOINED},form,fieldset`);
 		exactElements.forEach(el => {
 			if (el?.parentNode) {
+				// Forms may own an article or a whole forum thread. Keep independent
+				// content, but do not mistake field labels/help text for an article.
+				// Other exact signals (hidden, advert, etc.) still take precedence.
+				if (el.matches('form,fieldset') && !el.matches(EXACT_SELECTORS_JOINED)) {
+					const controls = collectDescendantMatches(el, 'input:not([type="hidden"]),select,textarea');
+					const paragraphs = collectDescendantMatches(el, 'p:not(:has(input,select,textarea,label))')
+						.filter(p => p.textContent?.trim());
+					if (hasDescendantMatching(el, 'article,blockquote,pre,table:not(:has(input,select,textarea))') ||
+						paragraphs.length > 1 && paragraphs.length > controls.length) return;
+				}
 				if (skipHiddenExactSelectors) {
 					const role = (el.getAttribute('role') || '').toLowerCase();
 					if (

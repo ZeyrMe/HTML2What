@@ -222,8 +222,8 @@ export const EXACT_SELECTORS = [
 	'canvas',
 	'date',
 	'dialog',
-	'fieldset',
-	'form',
+	// form/fieldset containers are handled structurally by removeBySelector;
+	// their controls remain exact-match clutter.
 	'input:not([type="checkbox"])',
 	// UI toggle checkboxes (sidebar/menu/nav/drawer/hamburger patterns).
 	// Markdown task list checkboxes use class="task-list-item-checkbox", so
