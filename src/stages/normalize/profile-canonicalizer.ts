@@ -573,7 +573,7 @@ class Canonicalizer {
 		};
 		mapNode(root, node => { ids.add(node.id); return node; });
 		const mapped = mapNode(root, node => {
-			if (node.kind !== 'link' || !node.href.startsWith('#') || node.href.length < 2) return node;
+			if (node.kind !== 'link' || !node.href.startsWith('#')) return node;
 			let fragment = node.href.slice(1);
 			try { fragment = decodeURIComponent(fragment); } catch { /* Preserve malformed percent escapes literally. */ }
 			const targetId = this.anchorTargets.get(fragment);

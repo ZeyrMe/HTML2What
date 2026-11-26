@@ -131,12 +131,14 @@ describe('document content fidelity', () => {
 		mutate(forged);
 		expect(exportDocument(forged, { format: 'html' }).status).toBe('failure');
 	});
-	test('missing internal targets preserve readable text without emitting a broken link', async () => {
-		const { profile } = await readContent('<p>Follow <a href="#missing">the missing section</a> carefully.</p><p data-h2w-target="missing">An unrelated paragraph.</p>');
+	test.each(['#missing', '#', '#%'])('missing internal target %s preserves readable text without emitting a broken link', async href => {
+		const { profile } = await readContent(`<p>Follow <a href="${href}">the missing section</a> carefully.</p><p data-h2w-target="missing">An unrelated paragraph.</p><table><tr><td>Nested <a href="${href}">table action text</a></td><td>Value</td></tr></table>`);
 		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain'] as const) {
 			const result = output(profile, format);
 			expect(result.output).toContain('the missing section');
-			expect(result.output).not.toContain('#missing');
+			expect(result.output).toContain('table action text');
+			expect(result.output).not.toContain(`href="${href}"`);
+			expect(result.output).not.toContain(`](${href})`);
 		}
 	});
 	test.each(['-', '+'] as const)('callout title and fold %s survive supported outputs', async fold => {
