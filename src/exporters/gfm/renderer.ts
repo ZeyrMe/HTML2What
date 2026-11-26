@@ -219,19 +219,30 @@ function splitTaskMarker(
  */
 export function renderProfileGfm(profile: ValidatedDocumentProfile): GfmRenderResult {
 	const renderer = new GfmProfileRenderer();
-	const output = renderer.renderRoot(profile.content);
+	const output = renderer.renderRoot(profile);
 	return renderer.finish(output);
 }
 
 /** Per-call renderer state: output assembly plus queryable bookkeeping. */
 class GfmProfileRenderer {
+	private readonly footnoteLabels = new Map<string, string>();
 	private readonly diagnostics: ExportDiagnostic[] = [];
 	private readonly kindCounts = new Map<ProfileNodeKind, number>();
 	private readonly degradationCounts = new Map<ProfileNodeKind, number>();
 
 	/** Render the root `content` node (`document` kind expected). */
-	renderRoot(content: ProfileNode): string {
-		return this.visitBlock(content, '/content');
+	renderRoot(profile: ValidatedDocumentProfile): string {
+		for (const definition of profile.footnotes ?? []) {
+			this.footnoteLabels.set(definition.id, definition.label ?? definition.id);
+		}
+		const body = this.visitBlock(profile.content, '/content');
+		const definitions = (profile.footnotes ?? []).map((definition, index) => {
+			const label = escapeGfmText(definition.label ?? definition.id);
+			const content = joinBlocks(definition.content.map((node, childIndex) =>
+				this.visitBlock(node, `/footnotes/${index}/content/${childIndex}`)));
+			return joinBlocks([`[${label}]`, content]);
+		});
+		return joinBlocks([body, ...definitions]);
 	}
 
 	/** Freeze the per-call accumulators into the aggregate result. */
@@ -473,7 +484,7 @@ class GfmProfileRenderer {
 				return '  \n';
 			case 'footnoteRef':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.footnoteRefPlainText, path);
-				return `[${escapeGfmText(node.reference)}]`;
+				return `[${escapeGfmText(this.footnoteLabels.get(node.reference) ?? node.reference)}]`;
 			case 'unknownInline':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.unknownInline, path);
 				return this.visitLooseInlineChildren(node, path);

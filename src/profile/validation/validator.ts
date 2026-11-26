@@ -1610,7 +1610,7 @@ export function validateDocumentProfile(
 
 	// Story B: global duplicate-id / dangling-reference / depth checks run
 	// after the structural pass so structural issues always come first.
-	collectProfileGlobalInvariants(profile, undefined, issues, budget, false);
+	collectProfileGlobalInvariants(profile, { footnoteDefinitionIds: [] }, issues, budget, false);
 
 	return Object.freeze(issues);
 }

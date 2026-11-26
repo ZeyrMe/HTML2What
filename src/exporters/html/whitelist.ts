@@ -16,7 +16,7 @@
  *   sets below — `a`/`href`+`title`, `img`/`src`+`alt`+`title`,
  *   `code`/`data-language`, `math`/`display`, `aside`/`data-callout` —
  *   where every data attribute expresses a public Profile semantic field
- *   (`language`, `calloutKind`) and nothing else. Raw `class`, `id`,
+ *   (`language`, `calloutKind`) and nothing else. Raw `class`,
  *   `style`, `srcdoc`, `on*` event handlers and arbitrary `data-*` have no
  *   entry in any table and therefore cannot reach the output;
  * - every element the serializer can ever emit is a member of
@@ -202,12 +202,12 @@ export const LIST_ELEMENTS: Readonly<{ ordered: string; unordered: string }> =
  * Closed per-element attribute whitelist. Only elements with a non-empty
  * list may carry attributes at all; the serializer's attribute emission
  * choke point rejects any name not present for the current element, so
- * `class`, `id`, `style`, `srcdoc`, `on*` and unlisted `data-*` can never
+ * `class`, `style`, `srcdoc`, `on*` and unlisted `data-*` can never
  * reach the output even if a Profile value is shaped to look like one.
  */
 const ELEMENT_ATTRIBUTES: Readonly<Record<string, readonly string[]>> =
 	Object.freeze({
-		a: Object.freeze(['href', 'title']),
+		a: Object.freeze(['href', 'title', 'id']),
 		ol: Object.freeze(['start']),
 		img: Object.freeze(['alt', 'src', 'title']),
 		aside: Object.freeze(['data-callout']),

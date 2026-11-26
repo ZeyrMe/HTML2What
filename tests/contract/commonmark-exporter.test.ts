@@ -85,7 +85,8 @@ describe('RFC-5202 Story B CommonMark exporter', () => {
 		expect(result.output).toContain('&amp;');
 		expect(result.output).toContain('> **Warning**');
 		expect(result.output).toContain('```ts');
-		expect(result.output).toContain('[fn1]');
+		expect(result.output).toContain('[1]');
+		expect(result.output).toContain('[1]\n\nsource');
 		expect(result.output).not.toMatch(/\|\s*---/);
 		expect(result.output).not.toContain('~~deleted~~');
 		expect(result.output).not.toContain('[^1]');

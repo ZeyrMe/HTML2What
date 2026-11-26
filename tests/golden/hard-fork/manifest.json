@@ -140,7 +140,7 @@
 			"status": "lossy",
 			"mediaType": "text/markdown",
 			"outputFile": "expected/inline-typography.commonmark.md",
-			"sha256": "a7124568216861eea568ec750429d3733bb6e46efff58f2941aa469c2e79cef8"
+			"sha256": "d7b4849ff40763a42690b805a9f18e751464b4539f6c15d6f6b0b04242aa688b"
 		},
 		{
 			"fixture": "inline-typography",
@@ -148,7 +148,7 @@
 			"status": "lossy",
 			"mediaType": "text/markdown",
 			"outputFile": "expected/inline-typography.gfm.md",
-			"sha256": "a7124568216861eea568ec750429d3733bb6e46efff58f2941aa469c2e79cef8"
+			"sha256": "d7b4849ff40763a42690b805a9f18e751464b4539f6c15d6f6b0b04242aa688b"
 		},
 		{
 			"fixture": "inline-typography",
@@ -164,7 +164,7 @@
 			"status": "success",
 			"mediaType": "text/html",
 			"outputFile": "expected/inline-typography.html.html",
-			"sha256": "3c9a0efe12f79d066fff1c301dc946e04e6eb9ffcc313bfd2571cac81bf7f3e5"
+			"sha256": "29f2173188e9e7f51ffeb78bba318ff9da7b431b4d96b46de1b7dccbb6819fb4"
 		},
 		{
 			"fixture": "inline-typography",
@@ -172,7 +172,7 @@
 			"status": "success",
 			"mediaType": "text/plain",
 			"outputFile": "expected/inline-typography.plain.txt",
-			"sha256": "97768a3436160a04ca89372e96aeed62cc5b6aca1d5d1fdea74f0479087a3e92"
+			"sha256": "7217510eba7535882aa6b48b6ef3c58bd4614ac6eb509db0a22a689e788f0af8"
 		}
 	]
 }

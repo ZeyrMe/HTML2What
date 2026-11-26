@@ -14,8 +14,7 @@
  * - `delete` → plain text (no strikethrough in CommonMark), strategy
  *   `plain-text`, capability `unsupported`;
  * - `footnoteRef` → bracketed plain text, strategy `plain-text`,
- *   capability `unsupported` (no definition section is appended — that
- *   would leak footnote syntax into CommonMark output);
+ *   capability `unsupported`; definitions follow as readable numbered paragraphs;
  * - `figure` → children then caption paragraph, strategy `plain-text`;
  * - `callout` → blockquote with the kind as a bold title, strategy
  *   `plain-text`;
@@ -237,19 +236,30 @@ function calloutTitle(kind: string): string {
  */
 export function renderProfileCommonMark(profile: ValidatedDocumentProfile): CommonMarkRenderResult {
 	const renderer = new CommonMarkProfileRenderer();
-	const output = renderer.renderRoot(profile.content);
+	const output = renderer.renderRoot(profile);
 	return renderer.finish(output);
 }
 
 /** Per-call renderer state: output assembly plus queryable bookkeeping. */
 class CommonMarkProfileRenderer {
+	private readonly footnoteLabels = new Map<string, string>();
 	private readonly diagnostics: ExportDiagnostic[] = [];
 	private readonly kindCounts = new Map<ProfileNodeKind, number>();
 	private readonly degradationCounts = new Map<ProfileNodeKind, number>();
 
 	/** Render the root `content` node (`document` kind expected). */
-	renderRoot(content: ProfileNode): string {
-		return this.visitBlock(content, '/content');
+	renderRoot(profile: ValidatedDocumentProfile): string {
+		for (const definition of profile.footnotes ?? []) {
+			this.footnoteLabels.set(definition.id, definition.label ?? definition.id);
+		}
+		const body = this.visitBlock(profile.content, '/content');
+		const definitions = (profile.footnotes ?? []).map((definition, index) => {
+			const label = escapeCommonMarkText(definition.label ?? definition.id);
+			const content = joinBlocks(definition.content.map((node, childIndex) =>
+				this.visitBlock(node, `/footnotes/${index}/content/${childIndex}`)));
+			return joinBlocks([`[${label}]`, content]);
+		});
+		return joinBlocks([body, ...definitions]);
 	}
 
 	/** Freeze the per-call accumulators into the aggregate result. */
@@ -509,9 +519,9 @@ class CommonMarkProfileRenderer {
 				return '  \n';
 			case 'footnoteRef':
 				// No footnote syntax in CommonMark: the reference degrades to
-				// bracketed plain text; no definitions section is ever emitted.
+				// bracketed text paired with the appended readable definitions.
 				this.degrade(node.kind, DIAGNOSTIC_CODES.footnoteRefPlainText, path);
-				return `[${escapeCommonMarkText(node.reference)}]`;
+				return `[${escapeCommonMarkText(this.footnoteLabels.get(node.reference) ?? node.reference)}]`;
 			case 'unknownInline':
 				this.degrade(node.kind, DIAGNOSTIC_CODES.unknownInline, path);
 				return this.visitLooseInlineChildren(node, path);

@@ -1,6 +1,6 @@
 The water molecule is H2O, and sulfate is SO42- in common notation.
 
-Einstein wrote that E = mc2, long before this pattern[fn1] was widely taught.
+Einstein wrote that E = mc2, long before this pattern[1] was widely taught.
 
 Footnotes
 [1] The mass-energy equivalence was published in 1905.

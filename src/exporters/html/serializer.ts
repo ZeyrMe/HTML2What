@@ -7,9 +7,9 @@
  * tag choke point that re-checks {@link isWhitelistedElement} and a single
  * attribute choke point that re-checks {@link whitelistedAttributesFor}, so
  * a table drift in `./whitelist` fails closed instead of leaking an
- * unreviewed tag or attribute. Raw `class`, `id`, `style`, `srcdoc`, `on*`
+ * unreviewed tag or attribute. Raw `class`, `style`, `srcdoc`, `on*`
  * handlers and arbitrary `data-*` have no whitelist entry and therefore
- * cannot reach the output. Every text and attribute value crosses
+ * cannot reach the output. Anchor ids are generated from validated footnote ids only. Every text and attribute value crosses
  * `./escaping` exactly once at the point of emission.
  *
  * URL re-validation: `link.href` / `image.src` are re-checked at emission
@@ -176,7 +176,7 @@ export function serializeHtmlFragment(
 	profile: ValidatedDocumentProfile
 ): HtmlFragmentOutput {
 	const serializer = new ProfileHtmlSerializer();
-	const output = serializer.renderContent(profile.content);
+	const output = serializer.renderProfile(profile);
 	return Object.freeze({
 		output,
 		diagnostics: Object.freeze(serializer.diagnostics),
@@ -190,6 +190,20 @@ export function serializeHtmlFragment(
  * call; never stored in module state, so concurrent calls are isolated.
  */
 class ProfileHtmlSerializer {
+	private readonly footnoteLabels = new Map<string, string>();
+
+	renderProfile(profile: ValidatedDocumentProfile): string {
+		for (const definition of profile.footnotes ?? []) {
+			this.footnoteLabels.set(definition.id, definition.label ?? definition.id);
+		}
+		const body = this.renderContent(profile.content);
+		const definitions = (profile.footnotes ?? []).map((definition, index) => {
+			const anchor = this.renderElement('a', [this.attribute('a', 'id', `h2w-fn-${definition.id}`)], '');
+			const label = this.renderElement('p', [], `${anchor}[${escapeHtmlText(definition.label ?? definition.id)}]`);
+			return this.renderElement('div', [], label + this.renderChildrenTransparent(definition.content, `/footnotes/${index}/content`));
+		}).join('');
+		return body + definitions;
+	}
 	/** Diagnostics collected during this call, in emission order. */
 	readonly diagnostics: ExportDiagnostic[] = [];
 
@@ -274,6 +288,9 @@ class ProfileHtmlSerializer {
 		value: string
 	): string {
 		const allowed = whitelistedAttributesFor(element);
+		if (name === 'id' && !/^h2w-fn-fn[1-9][0-9]*$/.test(value)) {
+			throw new RangeError('html serializer: only generated footnote anchors are admitted');
+		}
 		if (!allowed.includes(name)) {
 			throw new RangeError(
 				`html serializer: attribute '${name}' is not whitelisted on element '${element}'`
@@ -385,7 +402,8 @@ class ProfileHtmlSerializer {
 				return this.renderElement(
 					'sup',
 					[],
-					escapeHtmlText(node.reference)
+					this.renderElement('a', [this.attribute('a', 'href', `#h2w-fn-${node.reference}`)],
+						escapeHtmlText(this.footnoteLabels.get(node.reference) ?? node.reference))
 				);
 			default:
 				return assertNeverHtml(node);

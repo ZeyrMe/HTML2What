@@ -23,6 +23,25 @@ export function output(profile: unknown, format: ExportFormat) {
 }
 
 describe('document content fidelity', () => {
+	test('all exporters retain footnote definitions and HTML binds references to definitions', async () => {
+		const { profile } = await readContent('<p>A statement<sup id="fnref:1"><a href="#fn:1">1</a></sup>.</p><section id="footnotes"><ol><li id="fn:1"><p>Footnote definition with <strong>meaningful detail</strong>.</p></li></ol></section>');
+		expect(profile.footnotes).toHaveLength(1);
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain'] as const) {
+			const result = output(profile, format);
+			expect(result.output).toContain('Footnote definition');
+			expect(result.output).toContain('meaningful detail');
+		}
+		const html = output(profile, 'html').output;
+		expect(html).toContain('href="#h2w-fn-fn1"');
+		expect(html).toContain('id="h2w-fn-fn1"');
+		const { footnotes: omitted, ...missingDefinitions } = profile;
+		void omitted;
+		for (const footnotes of [undefined, []]) {
+			const result = exportDocument(footnotes === undefined ? missingDefinitions : { ...missingDefinitions, footnotes }, { format: 'html' });
+			expect(result.status).toBe('failure');
+			if (result.status === 'failure') expect(result.issues.some(issue => issue.code === 'dangling-footnote-reference')).toBe(true);
+		}
+	});
 	test.each([
 		'<table><tr><td>Alpha</td><td>Beta</td></tr><tr><td>Gamma</td><td>Delta</td></tr></table>',
 		'<table><thead><tr><th>Heading</th></tr></thead><tbody><tr><td>Alpha</td><td>Beta</td></tr><tr><td>Gamma</td><td>Delta</td></tr></tbody></table>',

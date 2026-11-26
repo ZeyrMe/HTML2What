@@ -114,7 +114,9 @@ export function renderPlainText(
 	profile: ValidatedDocumentProfile,
 	options?: PlainTextRenderOptions,
 ): PlainTextOutput {
-	const renderer = new PlainTextRenderer(resolveOptions(options));
+	const renderer = new PlainTextRenderer(resolveOptions(options), new Map(
+		(profile.footnotes ?? []).map(definition => [definition.id, definition.label ?? definition.id])
+	));
 	const body = renderer.renderContent(profile.content);
 	const footnotes = renderer.renderFootnotes(profile);
 	const parts = footnotes === '' ? [body] : [body, '', footnotes];
@@ -173,7 +175,7 @@ class PlainTextRenderer {
 	/** Diagnostics collected during this call, in emission order. */
 	readonly diagnostics: ExportDiagnostic[] = [];
 
-	constructor(private readonly options: ResolvedOptions) {}
+	constructor(private readonly options: ResolvedOptions, private readonly footnoteLabels: ReadonlyMap<string, string>) {}
 
 	/** Record one diagnostic for the node at `path`. */
 	private report(code: string, path: string): void {
@@ -273,7 +275,7 @@ class PlainTextRenderer {
 			case 'break':
 				return '\n';
 			case 'footnoteRef':
-				return `[${node.reference}]`;
+				return `[${this.footnoteLabels.get(node.reference) ?? node.reference}]`;
 			default:
 				return assertNeverPlainText(node);
 		}
