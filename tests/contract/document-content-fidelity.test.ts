@@ -23,6 +23,17 @@ export function output(profile: unknown, format: ExportFormat) {
 }
 
 describe('document content fidelity', () => {
+	test.each(['-', '+'] as const)('callout title and fold %s survive supported outputs', async fold => {
+		const { profile } = await readContent(`<div class="callout" data-callout="warning" data-callout-fold="${fold}"><div class="callout-title"><span class="callout-title-inner">Custom title</span></div><div class="callout-content"><p>A warning body with important information to preserve.</p></div></div>`);
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain'] as const) {
+			const result = output(profile, format);
+			expect(result.output).toContain('Custom title');
+			expect(result.output).toContain('important information');
+			if (format === 'commonmark' || format === 'gfm') expect(result.status).toBe('lossy');
+		}
+		expect(output(profile, 'obsidian').output).toContain(`[!warning]${fold} Custom title`);
+		expect(output(profile, 'html').output).toContain(fold === '+' ? '<details open="">' : '<details>');
+	});
 	test('all exporters retain footnote definitions and HTML binds references to definitions', async () => {
 		const { profile } = await readContent('<p>A statement<sup id="fnref:1"><a href="#fn:1">1</a></sup>.</p><section id="footnotes"><ol><li id="fn:1"><p>Footnote definition with <strong>meaningful detail</strong>.</p></li></ol></section>');
 		expect(profile.footnotes).toHaveLength(1);

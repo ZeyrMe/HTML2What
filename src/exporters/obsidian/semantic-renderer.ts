@@ -15,11 +15,9 @@
  *   nested callouts) are rendered inside the blockquote; each line, including
  *   blank separator lines, carries the `>` prefix so nesting composes.
  *   The Profile callout node's optional `title`/`fold` fields
- *   (RFC-5102 Story C) are not yet rendered by this v1 renderer — the
- *   header is the type line alone — so a custom title or fold state
- *   still degrades here; the type mapping itself is the pure closed-set
- *   function `mapObsidianCalloutKind` and stays the single mapping point
- *   when this renderer adopts those fields.
+ *   are emitted in Obsidian's `[!type]fold title` header form; the type
+ *   mapping itself is the pure closed-set function `mapObsidianCalloutKind`
+ *   and stays the single mapping point.
  * - **Math** — `mathBlock` renders as Obsidian display math
  *   (`$$` fence on its own lines), `mathInline` as `$…$`; both carry the
  *   serialized TeX source verbatim. The RFC-5201 matrix separately declares
@@ -527,7 +525,8 @@ class ObsidianSemanticRenderer {
 				if (mapping.degraded) {
 					this.degrade(node.kind, DIAGNOSTIC_CODES.unknownCalloutKind, path);
 				}
-				const header = `[!${mapping.kind}]`;
+				const title = node.title === undefined ? '' : escapeLegacyText(node.title.replace(/\s+/g, ' '));
+				const header = `[!${mapping.kind}]${node.fold ?? ''}${title === '' ? '' : ` ${title}`}`;
 				const body = joinBlocks(
 					node.children.map((child, index) =>
 						this.visitBlock(child, `${path}/children/${index}`)

@@ -106,7 +106,7 @@ export const BUILTIN_CAPABILITY_CLAIMS: Readonly<Record<CapabilityFormat, KindCl
 		mathBlock: degraded('unsupported', 'html-passthrough', 'CommonMark defines no math syntax, so block math is emitted as a raw HTML block that keeps the rendered output.', ['No native math representation exists; the claim depends on the consumer rendering the raw HTML.']),
 		table: degraded('unsupported', 'html-passthrough', 'Tables are not part of the CommonMark spec, so they are emitted as raw HTML blocks.', ['No native table representation exists; pipe tables would be CommonMark-incompatible output.']),
 		figure: degraded('approximate', 'plain-text', 'Figures degrade to the media followed by the caption as plain text.', ['Figure grouping and the caption/media association are lost.']),
-		callout: degraded('approximate', 'plain-text', 'Callouts degrade to a blockquote with the title as bold text.', ['Callout type, folding state and custom titles are lost; only title and body text survive.']),
+		callout: degraded('approximate', 'plain-text', 'Callouts degrade to a blockquote with the title as bold text.', ['Callout type and folding state are lost; the Profile title and body text survive.']),
 		thematicBreak: exact('plain-text', 'Thematic breaks degrade to a plain separator line of dashes.'),
 		emphasis: exact('plain-text', 'Emphasis degrades to the plain text without the emphasis marker.'),
 		strong: exact('plain-text', 'Strong emphasis degrades to the plain text without the strength marker.'),

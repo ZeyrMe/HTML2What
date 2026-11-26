@@ -40,6 +40,7 @@
 
 import type {
 	ProfileBlockNode,
+	ProfileCalloutNode,
 	ProfileImageNode,
 	ProfileInlineNode,
 	ProfileLinkNode,
@@ -363,11 +364,7 @@ class ProfileHtmlSerializer {
 			case 'figure':
 				return this.renderFigure(node.children, node.caption, path);
 			case 'callout':
-				return this.renderCallout(
-					node.calloutKind,
-					node.children,
-					path
-				);
+				return this.renderCallout(node, path);
 			case 'thematicBreak':
 				return this.openTag('hr', []);
 			case 'emphasis':
@@ -567,11 +564,8 @@ class ProfileHtmlSerializer {
 		return this.renderElement('figure', [], `${body}${captionHtml}`);
 	}
 
-	private renderCallout(
-		calloutKind: string,
-		children: readonly ProfileBlockNode[],
-		path: string
-	): string {
+	private renderCallout(node: ProfileCalloutNode, path: string): string {
+		const { calloutKind, children } = node;
 		const attributes: string[] = [];
 		if (isCalloutKind(calloutKind)) {
 			attributes.push(this.attribute('aside', 'data-callout', calloutKind));
@@ -584,7 +578,13 @@ class ProfileHtmlSerializer {
 				this.renderNode(child, `${path}/children/${index}`)
 			)
 			.join('');
-		return this.renderElement('aside', attributes, inner);
+		if (node.fold !== undefined) {
+			const summary = this.renderElement('summary', [], escapeHtmlText(node.title ?? calloutKind));
+			const open = node.fold === '+' ? [this.attribute('details', 'open', '')] : [];
+			return this.renderElement('aside', attributes, this.renderElement('details', open, summary + inner));
+		}
+		const title = node.title === undefined ? '' : this.renderElement('p', [], this.renderElement('strong', [], escapeHtmlText(node.title)));
+		return this.renderElement('aside', attributes, title + inner);
 	}
 
 	// --- inline URL carriers ---------------------------------------------------

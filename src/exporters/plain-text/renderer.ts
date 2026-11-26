@@ -447,8 +447,10 @@ class PlainTextRenderer {
 		path: string,
 	): string {
 		const label = node.calloutKind.toUpperCase();
+		if (node.fold !== undefined) this.report('plain-text/callout-expanded', path);
+		const title = node.title === undefined ? '' : ` ${node.title.replace(/\s+/g, ' ')}`;
 		const body = this.renderBlocks(node.children, path, '/children');
-		return `[${label}]\n${indentBlock(body)}`;
+		return `[${label}]${title}\n${indentBlock(body)}`;
 	}
 
 	// --- inline kinds ------------------------------------------------------------

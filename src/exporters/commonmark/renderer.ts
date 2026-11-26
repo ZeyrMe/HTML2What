@@ -469,9 +469,8 @@ class CommonMarkProfileRenderer {
 		const body = joinBlocks(
 			node.children.map((child, index) => this.visitBlock(child, `${path}/children/${index}`))
 		);
-		return this.prefixQuoteLines(
-			body.length > 0 ? `**${calloutTitle(node.calloutKind)}**\n\n${body}` : `**${calloutTitle(node.calloutKind)}**`
-		);
+		const title = escapeCommonMarkText(collapseWhitespace(node.title ?? calloutTitle(node.calloutKind)));
+		return this.prefixQuoteLines(body.length > 0 ? `**${title}**\n\n${body}` : `**${title}**`);
 	}
 
 	// -- Inline-level visitor ------------------------------------------------

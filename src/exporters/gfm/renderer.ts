@@ -19,7 +19,7 @@
  *   exact (the marker round-trips; see `./strategy`);
  * - `link` whose label equals its href → native autolink form, exact;
  * - `callout` → native GFM alert `> [!KIND]`; `approximate` because folding
- *   state and custom titles have no Profile representation, diagnostic
+ *   state is expanded; custom titles remain readable, diagnostic
  *   `gfm/callout-alert-approximation`;
  * - `mathBlock` / `mathInline` → raw HTML (GFM has no math syntax),
  *   `unsupported`, strategy `html-passthrough`;
@@ -121,7 +121,7 @@ const DIAGNOSTIC_CODES = Object.freeze({
 	superscriptHtmlFallback: 'gfm/superscript-html-fallback',
 	/** A figure degraded to children plus a caption paragraph. */
 	figurePlainText: 'gfm/figure-plain-text',
-	/** A callout became a GFM alert; folding state and titles are lost. */
+	/** A callout became a GFM alert; folding state is expanded while the title remains readable. */
 	calloutAlertApproximation: 'gfm/callout-alert-approximation',
 	/** A video degraded to a link to its first admissible source URL. */
 	mediaLinkFallback: 'gfm/media-link-fallback'
@@ -440,7 +440,11 @@ class GfmProfileRenderer {
 		const body = joinBlocks(
 			node.children.map((child, index) => this.visitBlock(child, `${path}/children/${index}`))
 		);
-		const tag = renderGfmAlertTag(node.calloutKind);
+		const native = ['note', 'tip', 'important', 'warning', 'caution'].includes(node.calloutKind);
+		const title = node.title === undefined ? '' : escapeGfmText(collapseWhitespace(node.title));
+		const tag = native
+			? renderGfmAlertTag(node.calloutKind) + (title === '' ? '' : `\n\n**${title}**`)
+			: `**${title || escapeGfmText(node.calloutKind)}**`;
 		return this.prefixQuoteLines(body.length > 0 ? `${tag}\n\n${body}` : tag);
 	}
 
