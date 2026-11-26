@@ -318,7 +318,7 @@ class ProfileHtmlSerializer {
 		if (this.linkTargets.delete(node.id)) {
 			if (node.kind === 'listItem') {
 				this.count(node.kind);
-				return this.renderElement('li', [this.attribute('li', 'id', `h2w-node-${node.id}`)], this.renderChildrenTransparent(node.children, `${path}/children`));
+				return this.renderElement('li', [this.attribute('li', 'id', `h2w-node-${node.id}`)], (node.checked === undefined ? '' : node.checked ? '[x] ' : '[ ] ') + this.renderChildrenTransparent(node.children, `${path}/children`));
 			}
 			return this.renderElement('span', [this.attribute('span', 'id', `h2w-node-${node.id}`)], '') + this.renderNode(node, path);
 		}
@@ -360,9 +360,7 @@ class ProfileHtmlSerializer {
 			case 'list':
 				return this.renderList(node.ordered, node.items, path, node.start);
 			case 'listItem':
-				this.report(DIAGNOSTIC_CODES.unsupportedKind, path);
-				this.degrade('listItem');
-				return this.wrapChildren('li', node.children, `${path}/children`);
+				return this.renderElement('li', [], (node.checked === undefined ? '' : node.checked ? '[x] ' : '[ ] ') + this.renderChildrenTransparent(node.children, `${path}/children`));
 			case 'codeBlock':
 				return this.renderCodeBlock(node.value, node.language, path);
 			case 'mathBlock':

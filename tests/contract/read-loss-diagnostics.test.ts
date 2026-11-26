@@ -13,7 +13,7 @@ describe('bounded content-loss diagnostics', () => {
 		expect(result.status).toBe('success');
 		if (result.status !== 'success') return;
 		expect(result.diagnostics.map(d => d.code)).toEqual(expect.arrayContaining([
-			'footnote-definition-missing', 'math-source-fallback', 'task-state-unsupported', 'list-start-unsupported',
+			'footnote-definition-missing', 'math-source-fallback', 'list-start-unsupported',
 		]));
 		expect(JSON.stringify(result.diagnostics)).not.toContain(secret);
 		expect(JSON.stringify(result.diagnostics)).not.toContain('javascript:');
@@ -30,7 +30,7 @@ describe('bounded content-loss diagnostics', () => {
 		if (empty.status === 'success') expect(empty.diagnostics.map(d => d.code)).toContain('empty-semantic-content');
 	});
 
-	test('public diagnostics expose task loss once and leave content identical with the switch off', async () => {
+	test('public diagnostics retain task state and leave content identical with the switch off', async () => {
 		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 		try {
 			const html = `<html><body><article><p>${'Article content, with meaningful sentences. '.repeat(30)}</p><ul>` +
@@ -43,7 +43,8 @@ describe('bounded content-loss diagnostics', () => {
 			if (normal.status !== 'success' || observed.status !== 'success') return;
 			expect(normal.diagnostics).toEqual([]);
 			expect(observed.profile).toEqual(normal.profile);
-			expect(observed.diagnostics.filter(d => d.code === 'task-state-unsupported')).toHaveLength(1);
+			expect(observed.diagnostics.filter(d => d.code === 'task-state-unsupported')).toHaveLength(0);
+			expect(JSON.stringify(observed.profile)).toContain('"checked":true');
 		} finally {
 			log.mockRestore();
 		}

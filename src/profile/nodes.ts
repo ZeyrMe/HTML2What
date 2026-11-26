@@ -364,6 +364,8 @@ export interface ProfileListNode extends ProfileNodeBase {
  */
 export interface ProfileListItemNode extends ProfileNodeBase {
 	readonly kind: "listItem";
+	/** Omitted for ordinary items; false/true for incomplete/completed tasks. */
+	readonly checked?: boolean;
 	readonly children: readonly ProfileBlockNode[];
 }
 
@@ -911,11 +913,13 @@ export function createListItemNode(
 	id: NodeId,
 	children: readonly ProfileBlockNode[],
 	location?: ProfileSourceLocation,
+	checked?: boolean,
 ): ProfileListItemNode {
 	const node: ProfileListItemNode = {
 		kind: "listItem",
 		id,
 		children: frozenChildren(children),
+		...(checked === undefined ? {} : { checked }),
 	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }

@@ -81,7 +81,7 @@
 		{
 			"fixture": "lists-and-quotes",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"outputFile": "expected/lists-and-quotes.html.html",
 			"sha256": "13ce426cfece4a0c88d1f839c26aa29e1825d8d8d5229dfd6d0d162d4b9534d9"

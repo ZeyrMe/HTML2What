@@ -225,15 +225,14 @@
 		"formatCount": 5,
 		"entryCount": 1045,
 		"statusCounts": {
-			"success": 838,
-			"lossy": 207
+			"success": 871,
+			"lossy": 174
 		},
 		"degradationCounts": {
 			"callout:plain-text": 8,
 			"delete:plain-text": 1,
 			"figure:plain-text": 38,
 			"footnoteRef:plain-text": 80,
-			"listItem:plain-text": 34,
 			"mathBlock:html-passthrough": 26,
 			"mathInline:html-passthrough": 26,
 			"subscript:html-passthrough": 4,
@@ -716,12 +715,10 @@
 		{
 			"fixture": "codeblocks--mintlify",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "49bed72bd6229e6c14b0688a38bebdbf7f763ab5fcb034af60155501f5667efd",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "codeblocks--mintlify",
@@ -1012,12 +1009,10 @@
 		{
 			"fixture": "codeblocks--stripe",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "b23b7f1e7b072e1cec9229f43debabba0d61670ef3000c26c69d9010da4f6632",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "codeblocks--stripe",
@@ -1254,12 +1249,10 @@
 		{
 			"fixture": "content-patterns--content-list-with-internal-links",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "2ff8d1c6410ad798585fbf32300c0678bee230eb9f2a2faff37ceb3dfccc6f4a",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "content-patterns--content-list-with-internal-links",
@@ -1296,12 +1289,10 @@
 		{
 			"fixture": "content-patterns--heading-introduced-list",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "01e4d2ac8a7c77c2aa875dbfed794cf2789051a9b9373db6b1641b3fc8d3c238",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "content-patterns--heading-introduced-list",
@@ -1658,12 +1649,10 @@
 		{
 			"fixture": "content-patterns--table-of-contents",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "a16364150bbc3517dafa4fa3f779f7d2312d82d69b06bfc61a9ce0b2c426428e",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "content-patterns--table-of-contents",
@@ -1832,12 +1821,10 @@
 		{
 			"fixture": "elementor--archive-page",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "adcc78f8ffc5625aa7a3eae0fca4e04ee4768083621de7ac7539604a9b6eab89",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "elementor--archive-page",
@@ -2430,12 +2417,10 @@
 		{
 			"fixture": "elements--lazy-image",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "72bcd58bba2a23643fa968d7b50093e5f774fc4d12a6af07adf862f09fb8cca1",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "elements--lazy-image",
@@ -2762,12 +2747,10 @@
 		{
 			"fixture": "extractor--chatgpt-citations",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "3d8320d350d3261c506e0bcc32f20d137235754897d317a94472f573268f4443",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "extractor--chatgpt-citations",
@@ -3008,12 +2991,10 @@
 		{
 			"fixture": "footnotes--aside-ol-start",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "8d94655dd7c0d66af23dca749a572e4cbddfaa9657ce7a84ab94b885a89849d6",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "footnotes--aside-ol-start",
@@ -3230,12 +3211,10 @@
 		{
 			"fixture": "footnotes--external-labeled-section",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "f1cae61f1865c4433389b2a88c013106354b48003267e2cbffa1473f5a7c3657",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "footnotes--external-labeled-section",
@@ -3452,12 +3431,10 @@
 		{
 			"fixture": "footnotes--hr-continuation",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "837832f0c17e0a6e618ab5f39a88d5c1027d3db97efba95d5094586f345ea8a7",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "footnotes--hr-continuation",
@@ -3498,12 +3475,10 @@
 		{
 			"fixture": "footnotes--hr-strong-numbered",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "5c356e8f630de7731b5477fc6f31e4ece9193ca1f88cd0d057665680d4e220d8",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "footnotes--hr-strong-numbered",
@@ -3632,12 +3607,10 @@
 		{
 			"fixture": "footnotes--labeled-section-ol",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "52c01d6751e903eb2ba52eff20c834a72cb7bb1029a849caf8e4d9a764f71746",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "footnotes--labeled-section-ol",
@@ -3682,12 +3655,10 @@
 		{
 			"fixture": "footnotes--maggieappleton.com-xanadu-patterns",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "b29bbe232f41ea86c5930feb0e3e5dfbfa9ea3727f426310b6c025217fea8797",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "footnotes--maggieappleton.com-xanadu-patterns",
@@ -3822,7 +3793,6 @@
 			"mediaType": "text/html",
 			"sha256": "4bbcb42a88a82fc7db96b531570cfd22083a29c6193df466d9bcd9f0798d5578",
 			"degradations": [
-				"listItem:plain-text",
 				"unknownInline:html-passthrough"
 			]
 		},
@@ -4129,12 +4099,10 @@
 		{
 			"fixture": "footnotes--wikipedia-references",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "b0b490091b31fdccf0fb0c47008657fb57f8996bec6f0c8859e2f205e9b06cf6",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "footnotes--wikipedia-references",
@@ -4259,12 +4227,10 @@
 		{
 			"fixture": "gated-content--cookie-consent",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "d0dbf69a2c8e603e5950acaeab2e51e8f97e02bb9f91d06b8a152aa64d685292",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "gated-content--cookie-consent",
@@ -4473,12 +4439,10 @@
 		{
 			"fixture": "general--cp4space-jordan-algebra",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "0f74f09831eb8cb759da336f70dbea98c2f137eef60c282e544b20853ce1a651",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--cp4space-jordan-algebra",
@@ -4561,12 +4525,10 @@
 		{
 			"fixture": "general--developer.mozilla.org-en-US-docs-Web-JavaScript-Reference-Global_Objects-Array",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "03b0145e6a27de865d692621241e5e6308a1e168f691a7fc04c5f83966b2f916",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--developer.mozilla.org-en-US-docs-Web-JavaScript-Reference-Global_Objects-Array",
@@ -4643,12 +4605,10 @@
 		{
 			"fixture": "general--github.com-test-owner-test-repo-pull-42",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "d0e1560625f10670af507cfa25c28d6a836c7020e572d160c25a7d08c411f162",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--github.com-test-owner-test-repo-pull-42",
@@ -4685,12 +4645,10 @@
 		{
 			"fixture": "general--inline-comments-and-link-lists",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "7a4e4e0892f24223ba701952b8b092d03a5ddf0bef4607d21703749e93bcad4d",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--inline-comments-and-link-lists",
@@ -4736,12 +4694,10 @@
 		{
 			"fixture": "general--lesswrong.com-s-N7nDePaNabJdnbXeE-p-vJFdjigzmcXMhNTsx",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "3d186e57352780d901cc14f45dd74badede7f710fc29842860ffaedab14cc40b",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--lesswrong.com-s-N7nDePaNabJdnbXeE-p-vJFdjigzmcXMhNTsx",
@@ -4898,12 +4854,10 @@
 		{
 			"fixture": "general--obsidian.md-blog-verify-obsidian-sync-encryption",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "e43de7d16631494a5688c9dbd20cf79af4fc2454e835987a064d639e3f0603c8",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--obsidian.md-blog-verify-obsidian-sync-encryption",
@@ -5030,12 +4984,10 @@
 		{
 			"fixture": "general--stephango.com-buy-wisely",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "90eca06736134692452f6bfa43e6278cab17df90b32f305bad60c9cba2b546a6",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--stephango.com-buy-wisely",
@@ -5072,12 +5024,10 @@
 		{
 			"fixture": "general--substack-app",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "8f31a057960c55ee762423484fe96d51bb96570eb7b52dfa075effe52ccbfb6b",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--substack-app",
@@ -5398,12 +5348,10 @@
 		{
 			"fixture": "general--wikipedia",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "2bbb5f3d6c4a5c407833ad179335635ce99678725d74296fafcfebf309342767",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--wikipedia",
@@ -5484,12 +5432,10 @@
 		{
 			"fixture": "general--www.figma.com-blog-introducing-codex-to-figma",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "10dd094a274f4c0d0c129d27a359d48da4870d638795d6c50ca8ce04c8a203fa",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--www.figma.com-blog-introducing-codex-to-figma",
@@ -5566,12 +5512,10 @@
 		{
 			"fixture": "general--x.com-article-2026-02-13",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "bdb779933595424d822deaf60305a74b5d9ab0c5a07aec2b5a2f8a938455f398",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "general--x.com-article-2026-02-13",
@@ -6966,12 +6910,10 @@
 		{
 			"fixture": "issues--263-buttons-in-paragraphs",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "546305c46f74e863e5346eb2e07af00a736c58e39cb8b725bd1975207ec633eb",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "issues--263-buttons-in-paragraphs",
@@ -7508,12 +7450,10 @@
 		{
 			"fixture": "listing--news.ycombinator.com-news",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "a8ea0f19d6cbc2c331803e5681319fbd5c28702887c033eea76569c22be92993",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "listing--news.ycombinator.com-news",
@@ -8626,12 +8566,10 @@
 		{
 			"fixture": "scoring--related-posts-byline",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "b914bfb06064554790bf260cb998cb02ca364a41fa4bec1dc35c71911ab9cbd3",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "scoring--related-posts-byline",
@@ -8960,12 +8898,10 @@
 		{
 			"fixture": "table-layout--peripheral-tables",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "1d69ca3459bd0b6467390a24a4b2c2d2ffbc1eda74e70b662bf2cefa644841d4",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "table-layout--peripheral-tables",
@@ -9002,12 +8938,10 @@
 		{
 			"fixture": "table-layout--single-column",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "34eb80e5620b92e7872cf7b1e6b6c2fac88ad0145ac386188285370b0e07f1c1",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "table-layout--single-column",
@@ -9048,12 +8982,10 @@
 		{
 			"fixture": "thin-section-before-see-also",
 			"format": "html",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/html",
 			"sha256": "8f33800b549fad9b4091d3aa33f2399ae052a89e92df10140a0599cac48f60b5",
-			"degradations": [
-				"listItem:plain-text"
-			]
+			"degradations": []
 		},
 		{
 			"fixture": "thin-section-before-see-also",

@@ -12,8 +12,7 @@
  * (RFC-3101): the closed set carries no checkbox state and no
  * "bare autolink" distinction. Both GFM constructs are therefore
  * re-materialized, never invented:
- * - a task item is a list item whose first text run begins with a literal
- *   `[ ] ` / `[x] ` marker (exactly how a GFM task list degrades into the
+ * - a task item is a list item with explicit checked state (preserved in the
  *   Profile's text semantics upstream), and re-emitting the marker is a
  *   round-trip-preserving transformation;
  * - an autolink is a link whose visible label equals its `href`, emitted as
@@ -70,23 +69,6 @@ export function renderPipeTable(header: PipeTableRow, rows: readonly PipeTableRo
 }
 
 // -- Task lists ----------------------------------------------------------------
-
-/** The task state recovered from a literal leading task marker. */
-export interface TaskMarker {
-	readonly checked: boolean;
-}
-
-const TASK_MARKER_PATTERN = /^\[( |x|X)\] /;
-
-/**
- * Test one raw (pre-escaping) text value for a leading GFM task marker.
- * Returns the marker's state, or `null` when the text carries none.
- */
-export function matchTaskMarker(value: string): TaskMarker | null {
-	const match = TASK_MARKER_PATTERN.exec(value);
-	if (match === null) return null;
-	return { checked: match[1] !== ' ' };
-}
 
 /** The canonical marker emitted for one task item (lowercase `x`). */
 export function renderTaskMarker(checked: boolean): string {

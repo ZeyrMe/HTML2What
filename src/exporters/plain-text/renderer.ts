@@ -352,7 +352,7 @@ class PlainTextRenderer {
 			}
 			const itemPath = `${path}/items/${index}`;
 			const marker = node.ordered ? `${(node.start ?? 1) + index}. ` : '- ';
-			const body = this.renderBlocks(item.children, itemPath, '/children');
+			const body = (item.checked === undefined ? '' : item.checked ? '[x] ' : '[ ] ') + this.renderBlocks(item.children, itemPath, '/children');
 			const bodyLines = body.split('\n');
 			for (let lineIndex = 0; lineIndex < bodyLines.length; lineIndex += 1) {
 				const line = bodyLines[lineIndex];

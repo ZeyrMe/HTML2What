@@ -24,6 +24,24 @@ export function output(profile: unknown, format: ExportFormat) {
 }
 
 describe('document content fidelity', () => {
+	test('task states survive reading and all exporters without guessing literal markers', async () => {
+		const { profile } = await readContent('<ul><li><input type="checkbox" checked>Completed task</li><li><input type="checkbox">Pending task<ul><li><input type="checkbox" checked>Nested task</li></ul></li><li>[x] Literal marker</li><li>Ordinary item</li></ul><p><input type="checkbox" checked>Unrelated control text</p>');
+		const list = profile.content.kind === 'document' ? profile.content.children.find(node => node.kind === 'list') : undefined;
+		expect(list?.kind).toBe('list');
+		if (list?.kind !== 'list') return;
+		expect(list.items.map(item => item.checked)).toEqual([true, false, undefined, undefined]);
+		const nested = list.items[1]?.children.find(node => node.kind === 'list');
+		expect(nested?.kind === 'list' ? nested.items[0]?.checked : undefined).toBe(true);
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain'] as const) {
+			const result = output(profile, format);
+			expect(result.output).toContain('Completed task');
+			expect(result.output).toContain('Pending task');
+			const readable = format === 'html' ? parseDocument(`<html><body>${result.output}</body></html>`).body.textContent : result.output;
+			expect(readable).toContain(format === 'commonmark' ? '\\[x\\] Completed task' : '[x] Completed task');
+			expect(readable).toContain(format === 'commonmark' ? '\\[ \\] Pending task' : '[ ] Pending task');
+		}
+		expect(output(profile, 'gfm').output).toContain('\\[x\\] Literal marker');
+	});
 	test.each([
 		'<p>Follow <a href="#destination">the section</a> carefully.</p><h2 id="destination">Different heading text</h2>',
 		'<h2 id="destination">Different heading text</h2><p>Follow <a href="#destination">the section</a> carefully.</p>',

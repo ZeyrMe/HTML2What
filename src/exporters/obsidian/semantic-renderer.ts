@@ -568,6 +568,11 @@ class ObsidianSemanticRenderer {
 				text: this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`),
 				isList: child.kind === 'list'
 			}));
+			if (item.checked !== undefined) {
+				const state = '[' + (item.checked ? 'x' : ' ') + '] ';
+				if (blocks[0] === undefined) blocks.push({ text: state.trimEnd(), isList: false });
+				else blocks[0].text = state + blocks[0].text;
+			}
 			const marker = listItemPrefix({ ordered: node.ordered, ordinal: (node.start ?? 1) + index, depth: 0 });
 			return renderMarkdownListItem(marker, blocks);
 		}).join('\n');

@@ -53,6 +53,8 @@ markers preserved as superscripts, unsupported list starts and checkbox state,
 canonicalization fallbacks and resource-limit truncation. Conversion diagnostics
 are deduplicated and bounded, with fixed messages that do not quote source content.
 
+Task items carry optional `checked` state; literal `[x]` text remains ordinary text.
+
 New Profiles use schema 1.2; schema 1.0 and 1.1 inputs remain accepted.
 Internal links resolve to Profile node ids; unsupported targets retain readable
 content with a diagnostic. Markdown anchors require consumers that allow HTML. Ordered lists retain

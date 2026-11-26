@@ -616,6 +616,7 @@ export function createStandardDomAdapter(
 				return freezeCanonicalDomNode({
 					kind: 'element',
 					tagName,
+					...(tagName === 'li' && hostNode.getAttribute('data-h2w-checked') !== null ? { checked: hostNode.getAttribute('data-h2w-checked') === 'true' } : {}),
 					...(hostNode.getAttribute('data-h2w-target') === null ? {} : { anchor: hostNode.getAttribute('data-h2w-target') ?? '' }),
 					text: undefined,
 					...(semantics === undefined ? {} : { semantics }),

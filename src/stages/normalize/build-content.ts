@@ -404,8 +404,7 @@ function liftFootnotes(
 /**
  * Pre-clean the private tree exactly where the legacy renderer applied DOM
  * removals before rendering: `wbr`, `style`/`script`, footnote backlink
- * anchors and task-list checkboxes (the checkbox marker has no Profile
- * representation). Traversal is strictly local (childNodes / parentElement /
+ * anchors and task-list checkboxes (after extracting their semantic state). Traversal is strictly local (childNodes / parentElement /
  * classList / attributes) — no root-wide selector scans and no `closest`;
  * the query root itself stays excluded, matching `querySelectorAll` on the
  * root, and everything is collected in document order before removal.
@@ -442,7 +441,31 @@ function findCalloutTitleInnerLocal(title: Element): Element | undefined {
 	return found;
 }
 
-function preClean(root: BridgeQueryRoot, report: (code: string) => void): void {
+/** Only a leading checkbox owned by this list item carries task semantics. */
+function taskState(item: Element): boolean | undefined {
+	let first: Element | undefined;
+	let blocked = false;
+	const walk = (node: Node): void => {
+		for (const child of toStaticList(node.childNodes)) {
+			if (first !== undefined || blocked) return;
+			if (child.nodeType === 3 && child.textContent?.trim()) { blocked = true; return; }
+			const element = asBridgeElement(child);
+			if (element === undefined) continue;
+			const tag = element.tagName.toLowerCase();
+			if (tag === 'ul' || tag === 'ol' || tag === 'form') { blocked = true; return; }
+			if (tag === 'input') {
+				if (element.getAttribute('type')?.toLowerCase() === 'checkbox') first = element;
+				else blocked = true;
+				return;
+			}
+			walk(element);
+		}
+	};
+	walk(item);
+	return first === undefined ? undefined : first.hasAttribute('checked');
+}
+
+function preClean(root: BridgeQueryRoot): void {
 	const removals: Element[] = [];
 	const calloutTitles: { callout: Element; title: Element }[] = [];
 	const walk = (node: Node): void => {
@@ -450,6 +473,11 @@ function preClean(root: BridgeQueryRoot, report: (code: string) => void): void {
 			const element = asBridgeElement(child);
 			if (element === undefined) continue;
 			const tag = element.tagName.toLowerCase();
+			element.removeAttribute('data-h2w-checked');
+			if (tag === 'li') {
+				const checked = taskState(element);
+				if (checked !== undefined) element.setAttribute('data-h2w-checked', String(checked));
+			}
 			if (tag === 'wbr' || tag === 'style' || tag === 'script') {
 				removals.push(element);
 				continue;
@@ -464,7 +492,6 @@ function preClean(root: BridgeQueryRoot, report: (code: string) => void): void {
 			if (tag === 'input') {
 				const type = element.getAttribute('type');
 				if (type !== null && type.toLowerCase() === 'checkbox') {
-					report('task-state-unsupported');
 					removals.push(element);
 					continue;
 				}
@@ -529,7 +556,7 @@ export function buildValidatedContentProfile(
 		if (codes.size < 64) codes.add(code);
 	};
 	const fragment = parseHTML(doc, contentHtml) as DocumentFragment;
-	preClean(fragment, report);
+	preClean(fragment);
 	/**
 	 * RFC-5102 Story C: one shared node-id sequence spans the footnote
 	 * subtree runs and the main content run, so every node minted for this
@@ -559,7 +586,6 @@ export function buildValidatedContentProfile(
 		'math-source-fallback': 'MathML conversion failed; the source was preserved as literal code.',
 		'footnote-definition-missing': 'A footnote definition was unavailable; its marker was preserved as superscript.',
 		'list-start-unsupported': 'An ordered-list start was outside the supported integer range; default numbering was used.',
-		'task-state-unsupported': 'Checkbox state is not represented in the Profile; list text was preserved.',
 		'empty-semantic-content': 'Extraction produced no representable semantic content.',
 	};
 	return { status: 'success', profile: validated.profile,

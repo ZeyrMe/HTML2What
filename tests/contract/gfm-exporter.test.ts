@@ -33,8 +33,8 @@ describe('RFC-5202 Story C GFM exporter', () => {
 		];
 		const task = createListNode(nodeId(), false, [
 			createListItemNode(nodeId(), [
-				createParagraphNode(nodeId(), [createTextNode(nodeId(), '[x] done')])
-			])
+				createParagraphNode(nodeId(), [createTextNode(nodeId(), 'done')])
+			], undefined, true)
 		]);
 		const table = createTableNode(
 			nodeId(),

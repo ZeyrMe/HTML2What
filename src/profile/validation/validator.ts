@@ -277,6 +277,7 @@ interface TraversalBudget {
 	readonly maxNodes: number;
 	visited: number;
 	countReported: boolean;
+	readonly versionedFields: string[];
 	readonly internalLinks: { target: unknown; href: unknown; path: string }[];
 }
 
@@ -297,6 +298,7 @@ function createBudget(
 		visited: 0,
 		countReported: false,
 		internalLinks: [],
+		versionedFields: [],
 	};
 }
 
@@ -722,7 +724,7 @@ const KIND_PROPERTIES: Readonly<Record<ProfileNodeKind, readonly string[]>> = {
 	paragraph: ["kind", "id", "location", "children", "provenanceRefs"],
 	blockquote: ["kind", "id", "location", "children", "provenanceRefs"],
 	list: ["kind", "id", "location", "ordered", "start", "items", "provenanceRefs"],
-	listItem: ["kind", "id", "location", "children", "provenanceRefs"],
+	listItem: ["kind", "id", "location", "children", "checked", "provenanceRefs"],
 	codeBlock: [
 		"kind",
 		"id",
@@ -923,6 +925,10 @@ function validateNodeByKind(
 		case "blockquote":
 		case "listItem":
 		case "callout": {
+			if (kind === 'listItem') {
+				const checked = propertyOf(record, 'checked');
+				if (checked !== undefined && typeof checked !== 'boolean') issues.push(issue('invalid-field-type', `${path}/checked`, 'checked must be boolean'));
+			}
 			if (kind === "callout") {
 				const calloutKind = propertyOf(record, "calloutKind");
 				if (
@@ -2231,6 +2237,7 @@ function collectProfileGlobalInvariants(
 
 	const version = asRecord(propertyOf(profile, 'schemaVersion'));
 	const minor = version === undefined ? undefined : propertyOf(version, 'minor');
+	if (typeof minor === 'number' && minor < 2) for (const path of budget.versionedFields) issues.push(issue('invalid-field-type', path, 'task state requires schema 1.2 or later'));
 	for (const { target, href, path } of budget.internalLinks) {
 		if (typeof target === 'string') {
 			if (!nodeIds.has(target)) issues.push(issue('dangling-node-reference', `${path}/targetId`, 'internal link target does not exist'));
@@ -2467,6 +2474,7 @@ function collectContentInvariants(
 	}
 
 	const kind = propertyOf(record, "kind");
+	if (kind === 'listItem' && propertyOf(record, 'checked') !== undefined) budget.versionedFields.push(`${path}/checked`);
 	if (kind === 'link') budget.internalLinks.push({ target: propertyOf(record, 'targetId'), href: propertyOf(record, 'href'), path });
 
 	if (kind === "footnoteRef") {

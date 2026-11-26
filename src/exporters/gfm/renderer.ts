@@ -16,7 +16,7 @@ import { collectLinkTargets, takeMarkdownAnchor } from '../anchors';
  *   single inline run (block cell content flattens) and the Profile carries
  *   no column alignment or spans, diagnostic `gfm/table-pipe-approximation`;
  * - `delete` → native `~~…~~`, exact, no degradation;
- * - `listItem` with a leading literal task marker → native GFM task item,
+ * - `listItem` with explicit checked state → native GFM task item,
  *   exact (the marker round-trips; see `./strategy`);
  * - `link` whose label equals its href → native autolink form, exact;
  * - `callout` → native GFM alert `> [!KIND]`; `approximate` because folding
@@ -42,7 +42,6 @@ import type {
 	ProfileListNode,
 	ProfileNode,
 	ProfileNodeKind,
-	ProfileParagraphNode,
 	ProfileTableNode,
 	ProfileUnknownInlineNode
 } from '../../profile/nodes';
@@ -73,7 +72,6 @@ import {
 import {
 	GFM_TEXT_ESCAPE_RULES,
 	formatGfmAutolink,
-	matchTaskMarker,
 	renderGfmAlertTag,
 	renderPipeTable,
 	renderTaskMarker
@@ -184,34 +182,6 @@ function assertNeverRenderer(value: never): never {
 /** Sanitize a code-block language into a safe info string (semantic token). */
 function sanitizeLanguage(language: string): string {
 	return language.replace(/[^A-Za-z0-9_+.#-]/g, '');
-}
-
-/**
- * Split a leading literal task marker off a list item's children, returning
- * the marker state plus an equivalent frozen children array with the marker
- * removed from the first paragraph's first text run. Read-only: the input
- * nodes and arrays are never touched; only fresh frozen wrappers are built.
- * Returns `null` when the item carries no task marker.
- */
-function splitTaskMarker(
-	children: readonly ProfileNode[]
-): { readonly checked: boolean; readonly children: readonly ProfileNode[] } | null {
-	const first = children[0];
-	if (first === undefined || first.kind !== 'paragraph') return null;
-	const paragraph: ProfileParagraphNode = first;
-	const firstInline = paragraph.children[0];
-	if (firstInline === undefined || firstInline.kind !== 'text') return null;
-	const firstText = firstInline;
-	const match = matchTaskMarker(firstText.value);
-	if (match === null) return null;
-	const rest = firstText.value.slice(4);
-	const restChildren: ProfileInlineNode[] = rest.length > 0
-		? [Object.freeze({ ...firstText, value: rest }), ...paragraph.children.slice(1)]
-		: paragraph.children.slice(1);
-	const restBlocks: ProfileNode[] = restChildren.length > 0
-		? [Object.freeze({ ...paragraph, children: Object.freeze(restChildren) }), ...children.slice(1)]
-		: children.slice(1);
-	return { checked: match.checked, children: Object.freeze(restBlocks) };
 }
 
 /**
@@ -361,28 +331,21 @@ class GfmProfileRenderer {
 		}
 	}
 
-	/**
-	 * Render a list through the shared list primitives. GFM task items: an
-	 * item whose first text run begins with a literal `[ ] `/`[x] ` marker
-	 * (the Profile has no checkbox state — the marker survives as text
-	 * upstream) is re-emitted as a native task item, marker stripped from
-	 * the content and re-attached after the list marker.
-	 */
+	/** Render explicit task state without reinterpreting ordinary text. */
 
 	private visitList(node: ProfileListNode, path: string): string {
 		return node.items.map((item, index) => {
 			this.count(item.kind);
-			const task = splitTaskMarker(item.children);
-			const children = task === null ? item.children : task.children;
+			const children = item.children;
 			const blocks = children.map((child, childIndex) => ({
 				text: this.visitBlock(child, `${path}/items/${index}/children/${childIndex}`),
 				isList: child.kind === 'list'
 			}));
 			const marker = listItemPrefix({ ordered: node.ordered, ordinal: (node.start ?? 1) + index, depth: 0 });
-			if (task !== null) {
+			if (item.checked !== undefined) {
 				const first = blocks[0];
-				if (first === undefined) blocks.push({ text: renderTaskMarker(task.checked).trimEnd(), isList: false });
-				else first.text = renderTaskMarker(task.checked) + first.text;
+				if (first === undefined) blocks.push({ text: renderTaskMarker(item.checked).trimEnd(), isList: false });
+				else first.text = renderTaskMarker(item.checked) + first.text;
 			}
 			return renderMarkdownListItem(marker, blocks);
 		}).join('\n');

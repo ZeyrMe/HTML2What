@@ -3,7 +3,7 @@
 	"description": "Intentional hard-fork golden changes must be explained here before the release pipeline can pass. Key: path relative to repo root under tests/golden/hard-fork/. Value: { reason: string }.",
 	"explanations": {
 		"tests/golden/hard-fork/full-manifest.json": {
-			"reason": "内部链接仅绑定正文中存活的目标节点；缺失目标保留可读文字并报告降级，Markdown 显式锚点依赖 HTML。"
+			"reason": "列表项显式保留 checked 状态并贯通五种导出，GFM 不再从字面 [x] 猜测任务；修正 HTML 合法列表项的错误降级报告。"
 		},
 		"tests/golden/hard-fork/expected/inline-typography.commonmark.md": {
 			"reason": "脚注定义正文贯通所有导出：CommonMark/GFM 追加可读定义并使用显示编号，HTML 生成脚注引用与定义锚点，纯文本统一引用及定义编号；未改动正文提取。"
@@ -18,7 +18,7 @@
 			"reason": "脚注定义正文贯通所有导出：CommonMark/GFM 追加可读定义并使用显示编号，HTML 生成脚注引用与定义锚点，纯文本统一引用及定义编号；未改动正文提取。"
 		},
 		"tests/golden/hard-fork/manifest.json": {
-			"reason": "脚注定义正文贯通所有导出：CommonMark/GFM 追加可读定义并使用显示编号，HTML 生成脚注引用与定义锚点，纯文本统一引用及定义编号；未改动正文提取。"
+			"reason": "列表项显式保留 checked 状态并贯通五种导出，GFM 不再从字面 [x] 猜测任务；修正 HTML 合法列表项的错误降级报告。"
 		}
 	}
 }

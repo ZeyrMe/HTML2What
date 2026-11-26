@@ -1377,7 +1377,7 @@ class Canonicalizer {
 				const children = hasListItemBlockDescendant(child.childNodes)
 					? this.descendBlock(child.childNodes)
 					: this.canonicalizeListItemInlineChildren(child.childNodes);
-				const item = createListItemNode(itemId, children, child.location);
+				const item = createListItemNode(itemId, children, child.location, child.checked);
 				this.rememberAnchor(child, children);
 				items.push(item);
 				continue;
