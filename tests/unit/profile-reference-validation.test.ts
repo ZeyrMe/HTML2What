@@ -246,7 +246,7 @@ describe('RFC-3103 Story B profile reference validation', () => {
 			content: { kind: 'document', id: 'n1', provenanceRefs: [validProvenanceId], children: [] },
 			resources: [], diagnostics: []
 		};
-		expect(validateDocumentProfile(withoutRegistry).map((entry) => `${entry.code}:${entry.path}`)).toContain('missing-field:/provenance');
+		expect(validateDocumentProfile(withoutRegistry).map((entry) => `${entry.code}:${entry.path}`)).toContain('dangling-provenance-reference:/content/provenanceRefs/0');
 		expect(paths(withoutRegistry)).toContain('dangling-provenance-reference:/content/provenanceRefs/0');
 	});
 

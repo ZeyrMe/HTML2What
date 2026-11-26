@@ -190,9 +190,6 @@ describe('RFC-3103 Story A profile validator', () => {
 			'missing-field:/schemaVersion',
 			'missing-field:/metadata',
 			'invalid-field-type:/content',
-			'missing-field:/resources',
-			'missing-field:/diagnostics',
-			'missing-field:/provenance'
 		]);
 	});
 

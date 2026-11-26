@@ -3,8 +3,7 @@
  *
  * A `DocumentProfile` is the frozen, deterministic result of the extraction
  * pipeline: metadata claims about the document, the normalized content tree,
- * and reserved (currently empty) collections for resources, diagnostics, and
- * provenance. This module must stay free of any DOM dependency — it operates
+ * optional source URL, footnotes and bounded provenance references. This module must stay free of any DOM dependency — it operates
  * on plain data only.
  */
 
@@ -73,27 +72,22 @@ export interface DocumentMetadata {
 }
 
 /**
- * Complete profile for one extracted document.
- *
- * `resources` and `diagnostics` are intentionally empty placeholder
- * collections; later Stories will flesh them out. `provenance` is the
- * RFC-3302 Story B registry: the stable read-only projection of the
- * provenance store snapshot (bounded, sanitized summaries only — never DOM
- * objects or full evidence), which node and claim `provenanceRefs` resolve
- * against.
+ * Finite document content model. Empty legacy resource/diagnostic placeholders
+ * may be omitted; runtime diagnostics belong to read/export results. Optional
+ * provenance exists only to resolve explicit node/claim provenance references.
  */
 export interface DocumentProfile {
 	/** Data-contract schema version (RFC-3103 Story C); independent of the NPM version. */
 	readonly schemaVersion: Readonly<ProfileSchemaVersion>;
 	metadata: DocumentMetadata;
+	/** Known HTTP(S) input location, independent of metadata claims. */
+	readonly sourceUrl?: string;
 	content: import("./nodes").ProfileNode;
-	resources: readonly [];
-	diagnostics: readonly [];
-	provenance: readonly ProvenanceEntry[];
+	resources?: readonly [];
+	diagnostics?: readonly [];
+	provenance?: readonly ProvenanceEntry[];
 	/**
-	 * Optional footnote definitions (RFC-3102 shape). Omitted by the legacy
-	 * engine path (which carries footnote definitions only inside the DOM
-	 * pipeline); the RFC-3103 validator fail-closed validates this collection
+	 * Optional footnote definitions. The validator checks this collection
 	 * whenever it is present — closed property set, canonical `fn<n>` ids,
 	 * injection-free labels and fully validated content nodes, plus duplicate
 	 * ids and dangling references in the global invariants — and the
@@ -104,7 +98,11 @@ export interface DocumentProfile {
 }
 
 /** Read-only view returned by the profile factory. */
-export type FrozenDocumentProfile = Readonly<DocumentProfile>;
+export type FrozenDocumentProfile = Readonly<DocumentProfile> & {
+	readonly resources: readonly [];
+	readonly diagnostics: readonly [];
+	readonly provenance: readonly ProvenanceEntry[];
+};
 
 /** Code-unit string ordering (locale-independent, deterministic). */
 function compareStrings(a: string | null, b: string | null): number {
@@ -238,7 +236,7 @@ export function createDocumentProfile(
 		footnotes === undefined
 			? undefined
 			: copyAndFreeze(footnotes);
-	const frozenProfile: DocumentProfile = Object.freeze({
+	const frozenProfile: FrozenDocumentProfile = Object.freeze({
 		schemaVersion: PROFILE_SCHEMA_VERSION,
 		metadata: frozenMetadata,
 		content: copyAndFreeze(content),
@@ -281,11 +279,12 @@ export function serializeDocumentProfile(
 						: {}),
 				})),
 		},
+		...(profile.sourceUrl === undefined ? {} : { sourceUrl: profile.sourceUrl }),
 		content: profile.content,
 		...(profile.footnotes === undefined ? {} : { footnotes: profile.footnotes }),
-		resources: [],
-		diagnostics: [],
-		provenance: profile.provenance.map(provenanceProjection),
+		...(profile.resources === undefined ? {} : { resources: [] }),
+		...(profile.diagnostics === undefined ? {} : { diagnostics: [] }),
+		...(profile.provenance === undefined ? {} : { provenance: profile.provenance.map(provenanceProjection) }),
 	};
 	return JSON.stringify(canonical);
 }

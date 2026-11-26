@@ -1355,6 +1355,7 @@ export function validateProfileNode(
 const PROFILE_FIELDS: readonly string[] = [
 	"schemaVersion",
 	"metadata",
+	"sourceUrl",
 	"content",
 	"resources",
 	"diagnostics",
@@ -1523,6 +1524,12 @@ export function validateDocumentProfile(
 		}
 	}
 
+	const sourceUrl = propertyOf(profile, 'sourceUrl');
+	if (sourceUrl !== undefined) {
+		checkUrlField(profile, 'sourceUrl', '', issues);
+		if (typeof sourceUrl === 'string' && !/^https?:\/\/[^/\s?#]+(?:[/?#][^\s]*)?$/i.test(sourceUrl)) issues.push(issue('invalid-field-type', '/sourceUrl', 'sourceUrl must be an absolute HTTP(S) URL'));
+	}
+
 	// content must be a valid document-root node
 	const content = propertyOf(profile, "content");
 	const contentRecord = asRecord(content);
@@ -1552,15 +1559,8 @@ export function validateDocumentProfile(
 	// reserved collections must at least be arrays
 	for (const field of ["resources", "diagnostics", "provenance"]) {
 		const value = propertyOf(profile, field);
-		if (value === undefined) {
-			issues.push(
-				issue(
-					"missing-field",
-					`/${field}`,
-					`missing required field '${field}'`,
-				),
-			);
-		} else if (!Array.isArray(value)) {
+		if (value === undefined) continue;
+		if (!Array.isArray(value)) {
 			issues.push(
 				issue(
 					"invalid-field-type",
@@ -1569,6 +1569,10 @@ export function validateDocumentProfile(
 				),
 			);
 		}
+	}
+	for (const field of ['resources', 'diagnostics']) {
+		const value = propertyOf(profile, field);
+		if (Array.isArray(value) && value.length > 0) issues.push(issue('invalid-field-type', `/${field}`, 'reserved placeholders must be empty'));
 	}
 	const provenance = propertyOf(profile, "provenance");
 	if (Array.isArray(provenance)) {

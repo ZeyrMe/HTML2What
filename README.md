@@ -57,6 +57,11 @@ Task items carry optional `checked` state; literal `[x]` text remains ordinary t
 
 New Profiles use schema 2.0. Persisted 1.0–1.2 inputs remain accepted: the
 validation boundary upgrades their simple tables to the current representation.
+The optional `sourceUrl` records the known input HTTP(S) location. Metadata
+claims stay optional; no missing value is guessed. Empty `resources` and
+`diagnostics` placeholders and the `provenance` registry may be omitted. Runtime
+diagnostics stay in read/export results; explicit provenance references must
+still resolve when supplied.
 Tables retain captions, row sections, cell header flags, spans and block content.
 Complex tables use safe HTML in Markdown; simple tables use pipe syntax.
 Internal links resolve to Profile node ids; unsupported targets retain readable

@@ -188,6 +188,7 @@ function normalizeGmailCommentContent(root: BridgeQueryRoot): void {
 
 /** Metadata claims lifted from the canonical extraction session's metadata fields. */
 export interface ProfileMetadataInput {
+	sourceUrl?: string;
 	title?: string;
 	description?: string;
 	author?: string;
@@ -504,7 +505,7 @@ export function buildValidatedContentProfile(
 	for (const issue of result.issues) report(issue.code);
 	for (const code of result.exceededLimits) report(code);
 	if (result.root.children.length === 0) report('empty-semantic-content');
-	const validated = validateProfile(result.profile);
+	const validated = validateProfile({ ...result.profile, ...(metadata?.sourceUrl === undefined ? {} : { sourceUrl: metadata.sourceUrl }) });
 	if (validated.status !== 'success') {
 		return { status: 'failure', issues: validated.issues };
 	}

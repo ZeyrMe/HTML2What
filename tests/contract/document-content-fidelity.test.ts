@@ -24,6 +24,20 @@ export function output(profile: unknown, format: ExportFormat) {
 }
 
 describe('document content fidelity', () => {
+	test('minimal document envelope preserves known source and needs no empty registries', async () => {
+		const { profile } = await readContent('<p>A complete ordinary body.</p>');
+		expect(profile.sourceUrl).toBe('https://example.com/content-fidelity');
+		const { resources, diagnostics, provenance, ...minimal } = profile;
+		void resources; void diagnostics; void provenance;
+		const persisted = JSON.parse(serializeDocumentProfile(minimal));
+		expect(persisted.sourceUrl).toBe(profile.sourceUrl);
+		expect(persisted).not.toHaveProperty('resources');
+		expect(persisted).not.toHaveProperty('diagnostics');
+		expect(persisted).not.toHaveProperty('provenance');
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain'] as const) expect(output(persisted, format).output).toContain('A complete ordinary body.');
+		for (const sourceUrl of ['javascript:alert(1)', '/relative', '', 'https://example.com/\nunsafe']) expect(exportDocument({ ...minimal, sourceUrl }, { format: 'html' }).status).toBe('failure');
+		expect(exportDocument({ ...minimal, diagnostics: ['not document content'] }, { format: 'html' }).status).toBe('failure');
+	});
 	test('complex tables retain caption, sections, spans and block contents across formats', async () => {
 		const { profile } = await readContent('<table><caption>Measured results</caption><thead><tr><th colspan="2">Shared heading</th></tr><tr><th>Label</th><th>Value</th></tr></thead><tbody><tr><th rowspan="2">Group label</th><td><p>First cell paragraph.</p><p>Second cell paragraph.</p><ul><li>Cell list item</li></ul><pre><code>const cell = 1;</code></pre></td></tr><tr><td>Last value</td></tr></tbody><tfoot><tr><td colspan="2">Table total</td></tr></tfoot></table>');
 		const table = profile.content.kind === 'document' ? profile.content.children.find(node => node.kind === 'table') : undefined;
