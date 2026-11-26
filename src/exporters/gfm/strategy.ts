@@ -48,11 +48,12 @@ export type PipeTableRow = readonly string[];
 /**
  * Render one GFM pipe table from already-rendered, already-escaped cell
  * content. The Profile node algebra carries no column alignment, so the
- * delimiter row uses plain `---` cells; body rows are padded to the header
- * width so the table stays well-formed even for defensively shaped input.
+ * delimiter row uses plain `---` cells. All rows determine the width: an
+ * absent or shorter header must never truncate body cells.
  */
 export function renderPipeTable(header: PipeTableRow, rows: readonly PipeTableRow[]): string {
-	const width = header.length;
+	const width = rows.reduce((maximum, row) => Math.max(maximum, row.length), header.length);
+	if (width === 0) return '';
 	const line = (cells: PipeTableRow): string => {
 		const padded: string[] = [];
 		for (let index = 0; index < width; index += 1) {

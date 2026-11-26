@@ -1814,7 +1814,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "1642d2253886147eb6a83dfc600070b96310cde38f16ac892ba5f5876eacb4d6",
+			"sha256": "2b29ccdadd23b9285b144327eb9b01a97704c342518c84e9c5c06c3eefdcd303",
 			"degradations": [
 				"table:plain-text"
 			]
@@ -2036,7 +2036,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "f3d65bf09c3cdc2d1b2bc8380e200961273bbefbe48b711d881d34b6cd9a9501",
+			"sha256": "8849f0863955fbf0bf2907352d5987c48a25569bbf49dadd6335b0fc0a8c455a",
 			"degradations": [
 				"table:plain-text"
 			]
@@ -4705,7 +4705,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "381befe79d1f9546f13fac4ac186e341e02dd164df4093ff85b8ec053e5b99f1",
+			"sha256": "4156c246b7ef3b2e151bdc3abf936d64c1f9352fcb4ce21a7a46ae4097ed7825",
 			"degradations": [
 				"figure:plain-text",
 				"footnoteRef:plain-text",
@@ -4956,7 +4956,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "3eeccd52b32af494953e18c1c93cc6bb25ed46266b424811eb8844fcdd306397",
+			"sha256": "5be5f5582210ac0bf2eccad1168507178bdfef45c1026a101fb906b8dd0459c7",
 			"degradations": [
 				"footnoteRef:plain-text",
 				"table:plain-text"
@@ -7067,7 +7067,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "92a071782e42387e6105e7edc33cd734ce0d5d16055be4f04bcae377904526b8",
+			"sha256": "31ca101dbd38201956522bab07930c928248e7ed71ddc6e13229be693082ebbe",
 			"degradations": [
 				"table:plain-text"
 			]
@@ -7235,7 +7235,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "906f10efbf58087975fc8652e77bc3315edea7dd98412999cb11dad22bccae5f",
+			"sha256": "303411c6ffdec2eb55f37d7d1c1994ff770bd25da8e42d9ba78ca24ecd72c5a0",
 			"degradations": [
 				"table:plain-text"
 			]
@@ -8071,7 +8071,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "22102d468a4c86d47d9a1e97a343640c77bb795f4ceac098c29c202a63fdda1f",
+			"sha256": "a19b82cc2492145a5c0bfb636ff4ce94050a6e7fb1d4ccd193a1bc642dfb0883",
 			"degradations": [
 				"mathBlock:html-passthrough",
 				"mathInline:html-passthrough",
@@ -8931,7 +8931,7 @@
 			"format": "gfm",
 			"status": "lossy",
 			"mediaType": "text/markdown",
-			"sha256": "d3601da97c2aa370af4cbb17312a191d7d5b897333a2dcf168f24808202cf1db",
+			"sha256": "e5871dde9db4d62500ab15a0777839a45a055639e3498301763a78c12dd905d8",
 			"degradations": [
 				"table:plain-text"
 			]
