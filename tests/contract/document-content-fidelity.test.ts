@@ -4,6 +4,7 @@ import { exportDocument } from '../../src/api/export';
 import type { ExportFormat } from '../../src/api/contracts';
 import { serializeDocumentProfile } from '../../src/profile/document';
 import { parseDocument } from '../helpers';
+import { buildValidatedContentProfile } from '../../src/stages/normalize/build-content';
 
 export async function readContent(fragment: string) {
 	const url = 'https://example.com/content-fidelity';
@@ -24,6 +25,18 @@ export function output(profile: unknown, format: ExportFormat) {
 }
 
 describe('document content fidelity', () => {
+	test.each(['strong', 'em', 'del'])('style wrapper %s around block content retains every paragraph in table cells', tag => {
+		const built = buildValidatedContentProfile(parseDocument('<body></body>'), `<table><tr><td><${tag}><div>First wrapped paragraph.</div><p>Second wrapped paragraph.</p></${tag}><p>Following cell paragraph.</p></td><td>Other column.</td></tr></table>`);
+		expect(built.status).toBe('success');
+		if (built.status !== 'success') return;
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain'] as const) {
+			const result = output(built.profile, format);
+			if (format === 'plain') expect(result.diagnostics.some(diagnostic => diagnostic.code === 'plain-text/unknown-block-fallback')).toBe(true);
+			else expect(result.status).toBe('lossy');
+			for (const text of ['First wrapped paragraph.', 'Second wrapped paragraph.', 'Following cell paragraph.', 'Other column.']) expect(result.output).toContain(text);
+			if (format === 'html') expect(parseDocument(result.output).querySelectorAll('td p').length).toBeGreaterThanOrEqual(3);
+		}
+	});
 	test('minimal document envelope preserves known source and needs no empty registries', async () => {
 		const { profile } = await readContent('<p>A complete ordinary body.</p>');
 		expect(profile.sourceUrl).toBe('https://example.com/content-fidelity');

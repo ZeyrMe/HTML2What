@@ -48,6 +48,7 @@ import {
 	createParagraphNode,
 	createStrongNode,
 	createThematicBreakNode,
+	createUnknownBlockNode,
 	type ProfileCalloutFold,
 	type ProfileCalloutKind,
 	type ProfileMediaSource
@@ -756,6 +757,12 @@ export function standardDomUnknownHandler(context: UnknownNodeContext): ReturnTy
 	}
 	const inlineStyle = INLINE_STYLE_TAGS.get(tagName);
 	if (inlineStyle !== undefined) {
+		// Invalid HTML may put paragraphs inside an inline style. The block
+		// slot cannot accept a bare emphasis node: retain its safe blocks and
+		// report the unsupported wrapper instead of dropping all its text.
+		if (context.slot === 'block') {
+			return createUnknownBlockNode(context.mintNodeId(), 'inline-style-around-block', context.canonicalizeBlock(node.childNodes));
+		}
 		const children = context.canonicalizeInline(node.childNodes);
 		if (inlineStyle === 'emphasis') return createEmphasisNode(context.mintNodeId(), children);
 		if (inlineStyle === 'strong') return createStrongNode(context.mintNodeId(), children);
