@@ -58,8 +58,7 @@ describe('RFC-5204 Story B plain text renderer', () => {
 			createMathBlockNode(nodeId(), 'x + y'),
 			createTableNode(
 				nodeId(),
-				[[createTextNode(nodeId(), 'A')], [createTextNode(nodeId(), 'B')]],
-				[[[createTextNode(nodeId(), '1')], [createTextNode(nodeId(), '2')]]],
+				[{ section: 'head', cells: ['A', 'B'].map(value => ({ header: true, children: [createParagraphNode(nodeId(), [createTextNode(nodeId(), value)])] })) }, { section: 'body', cells: ['1', '2'].map(value => ({ header: false, children: [createParagraphNode(nodeId(), [createTextNode(nodeId(), value)])] })) }],
 			),
 			createFigureNode(
 				nodeId(),

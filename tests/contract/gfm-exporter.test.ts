@@ -38,8 +38,7 @@ describe('RFC-5202 Story C GFM exporter', () => {
 		]);
 		const table = createTableNode(
 			nodeId(),
-			[[createTextNode(nodeId(), 'Name')]],
-			[[[createTextNode(nodeId(), 'Ada')]]]
+			[{ section: 'head', cells: [{ header: true, children: [createParagraphNode(nodeId(), [createTextNode(nodeId(), 'Name')])] }] }, { section: 'body', cells: [{ header: false, children: [createParagraphNode(nodeId(), [createTextNode(nodeId(), 'Ada')])] }] }]
 		);
 		const content = createDocumentNode(nodeId(), [
 			createParagraphNode(nodeId(), inline),
@@ -59,7 +58,6 @@ describe('RFC-5202 Story C GFM exporter', () => {
 		expect(result.output).toContain('| Name |');
 		expect(result.output).toContain('> [!WARNING]');
 		expect(result.degradations).toEqual(expect.arrayContaining([
-			{ kind: 'table', strategy: 'plain-text', count: 1 },
 			{ kind: 'callout', strategy: 'plain-text', count: 1 }
 		]));
 	});

@@ -72,7 +72,7 @@ export type CanonicalElementSemantics =
 			readonly alt?: string;
 			readonly title?: string;
 		}
-	| { readonly role: 'table-cell'; readonly header: boolean }
+	| { readonly role: 'table-cell'; readonly header: boolean; readonly rowSpan?: number; readonly colSpan?: number }
 	| {
 			/** Verbatim code text: whitespace is preserved exactly, never collapsed. */
 			readonly role: 'code-block';

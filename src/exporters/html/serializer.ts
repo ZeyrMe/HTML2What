@@ -175,10 +175,12 @@ function strategyForKind(kind: ProfileNodeKind): 'plain-text' | 'html-passthroug
  * mutates the profile or any module state.
  */
 export function serializeHtmlFragment(
-	profile: ValidatedDocumentProfile
+	profile: ValidatedDocumentProfile,
+	content?: ProfileNode,
+	path = '/content',
 ): HtmlFragmentOutput {
 	const serializer = new ProfileHtmlSerializer();
-	const output = serializer.renderProfile(profile);
+	const output = serializer.renderProfile(profile, content, path);
 	return Object.freeze({
 		output,
 		diagnostics: Object.freeze(serializer.diagnostics),
@@ -192,15 +194,19 @@ export function serializeHtmlFragment(
  * call; never stored in module state, so concurrent calls are isolated.
  */
 class ProfileHtmlSerializer {
+	private fragmentOnly = false;
 	private readonly linkTargets = new Set<string>();
 	private readonly footnoteLabels = new Map<string, string>();
 
-	renderProfile(profile: ValidatedDocumentProfile): string {
+	renderProfile(profile: ValidatedDocumentProfile, content?: ProfileNode, path = '/content'): string {
+		this.fragmentOnly = content !== undefined;
 		for (const id of collectLinkTargets(profile)) this.linkTargets.add(id);
+		if (content !== undefined) this.linkTargets.delete(content.id);
 		for (const definition of profile.footnotes ?? []) {
 			this.footnoteLabels.set(definition.id, definition.label ?? definition.id);
 		}
-		const body = this.renderContent(profile.content);
+		const body = content === undefined ? this.renderContent(profile.content) : this.renderNode(content, path);
+		if (content !== undefined) return body;
 		const definitions = (profile.footnotes ?? []).map((definition, index) => {
 			const anchor = this.renderElement('a', [this.attribute('a', 'id', `h2w-fn-${definition.id}`)], '');
 			const label = this.renderElement('p', [], `${anchor}[${escapeHtmlText(definition.label ?? definition.id)}]`);
@@ -404,6 +410,11 @@ class ProfileHtmlSerializer {
 			case 'break':
 				return this.openTag('br', []);
 			case 'footnoteRef':
+				if (this.fragmentOnly) {
+					this.report('html/footnote-reference-expanded', path);
+					this.degrade('footnoteRef');
+					return this.renderElement('sup', [], escapeHtmlText(this.footnoteLabels.get(node.reference) ?? node.reference));
+				}
 				return this.renderElement(
 					'sup',
 					[],
@@ -509,46 +520,27 @@ class ProfileHtmlSerializer {
 	}
 
 	private renderTable(node: ProfileTableNode, path: string): string {
-		const headerCells = node.header
-			.map((cell, cellIndex) =>
-				this.renderTableCell(
-					'th',
-					cell,
-					`${path}/header/${cellIndex}`
-				)
-			)
-			.join('');
-		const headerRow = `<tr>${headerCells}</tr>`;
-		const bodyRows = node.rows
-			.map((row, rowIndex) => {
-				const cells = row
-					.map((cell, cellIndex) =>
-						this.renderTableCell(
-							'td',
-							cell,
-							`${path}/rows/${rowIndex}/${cellIndex}`
-						)
-					)
-					.join('');
-				return `<tr>${cells}</tr>`;
-			})
-			.join('');
-		const sections =
-			bodyRows.length > 0
-				? `<thead>${headerRow}</thead><tbody>${bodyRows}</tbody>`
-				: `<thead>${headerRow}</thead>`;
-		return this.renderElement('table', [], sections);
-	}
-
-	private renderTableCell(
-		element: 'th' | 'td',
-		cell: readonly ProfileInlineNode[],
-		path: string
-	): string {
-		const inner = cell
-			.map((child, index) => this.renderNode(child, `${path}/${index}`))
-			.join('');
-		return this.renderElement(element, [], inner);
+		let inner = node.caption === undefined ? '' : this.renderElement('caption', [], this.renderChildrenTransparent(node.caption, `${path}/caption`));
+		let sectionTag = '';
+		let sectionRows = '';
+		const flush = (): void => {
+			if (sectionTag !== '') inner += this.renderElement(sectionTag, [], sectionRows);
+			sectionRows = '';
+		};
+		for (const [index, row] of node.rows.entries()) {
+			const tag = row.section === 'head' ? 'thead' : row.section === 'foot' ? 'tfoot' : 'tbody';
+			if (tag !== sectionTag) { flush(); sectionTag = tag; }
+			const cells = row.cells.map((cell, cellIndex) => {
+				const tag = cell.header ? 'th' : 'td';
+				const attributes = [];
+				if (cell.rowSpan !== undefined) attributes.push(this.attribute(tag, 'rowspan', String(cell.rowSpan)));
+				if (cell.colSpan !== undefined) attributes.push(this.attribute(tag, 'colspan', String(cell.colSpan)));
+				return this.renderElement(tag, attributes, this.renderChildrenTransparent(cell.children, `${path}/rows/${index}/cells/${cellIndex}/children`));
+			}).join('');
+			sectionRows += this.renderElement('tr', [], cells);
+		}
+		flush();
+		return this.renderElement('table', [], inner);
 	}
 
 	private renderFigure(

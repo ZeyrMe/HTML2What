@@ -32,9 +32,9 @@ describe('RFC-3101 Story B profile block nodes', () => {
 		const paragraph = createParagraphNode(nodeId('n2'), inline);
 		const listItem = createListItemNode(nodeId('n3'), [paragraph]);
 		const blockChildren: ProfileBlockNode[] = [paragraph];
-		const tableRow: ProfileTableRow = [inline];
+		const tableRow: ProfileTableRow = { cells: [{ header: false, children: [paragraph] }] };
 		const heading = createHeadingNode(nodeId('n4'), 2, inline);
-		const table = createTableNode(nodeId('n9'), tableRow, [tableRow]);
+		const table = createTableNode(nodeId('n9'), [tableRow]);
 		const unknown = createUnknownBlockNode(nodeId('n13'), 'unsupported-element', blockChildren);
 		const nodes: ProfileBlockNode[] = [
 			heading,
@@ -65,7 +65,7 @@ describe('RFC-3101 Story B profile block nodes', () => {
 		]);
 		for (const node of nodes) expect(Object.isFrozen(node)).toBe(true);
 		expect(Object.isFrozen(heading.children)).toBe(true);
-		expect(Object.isFrozen(table.header)).toBe(true);
+		expect(Object.isFrozen(table.rows[0]?.cells)).toBe(true);
 		expect(Object.isFrozen(table.rows[0])).toBe(true);
 	});
 

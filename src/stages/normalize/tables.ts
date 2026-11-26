@@ -115,7 +115,8 @@ function removeEmptyTables(element: Element): number {
 		const cells = collectDescendants(table, CELL_TAGS);
 		if (cells.length > 0
 			&& cells.every(cell => !(cell.textContent || '').trim())
-			&& !subtreeHasTag(table, MEDIA_TAGS)) {
+			&& !subtreeHasTag(table, MEDIA_TAGS)
+			&& !collectDescendants(table, new Set(['caption'])).some(caption => caption.textContent?.trim())) {
 			table.remove();
 			count++;
 		}
@@ -151,7 +152,7 @@ function unwrapSingleColumnTables(element: Element, doc: Document): number {
 			.filter(cell => isDirectTableChild(cell, table));
 
 		// Skip data tables that have direct header cells
-		if (directCells.some(cell => cell.tagName === 'TH')) return;
+		if (subtreeHasTag(table, STRUCTURE_HINT_TAGS) || directCells.some(cell => cell.hasAttribute('rowspan') || cell.hasAttribute('colspan'))) return;
 
 		const directRows = collectDescendants(table, ROW_TAGS)
 			.filter(row => isDirectTableChild(row, table));
@@ -208,7 +209,7 @@ export function unwrapLayoutTables(element: Element, debug: boolean = false): vo
 
 		// Data tables with any structure hint (thead/tfoot/th/caption)
 		// anywhere in the subtree are skipped (local tag check, no selectors)
-		if (subtreeHasTag(table, STRUCTURE_HINT_TAGS)) continue;
+		if (subtreeHasTag(table, STRUCTURE_HINT_TAGS) || collectDescendants(table, CELL_TAGS).some(cell => cell.hasAttribute('rowspan') || cell.hasAttribute('colspan'))) continue;
 
         // Only direct structural cells count, so nested tables are never matched
 		const cells = collectDirectStructuralCells(table);
@@ -230,4 +231,14 @@ export function unwrapLayoutTables(element: Element, debug: boolean = false): vo
 	}
 
 	logDebug(debug, 'Unwrapped layout tables:', count);
+}
+
+/** Builder inputs may bypass DOM normalization; apply the same finite layout policy. */
+export function standardizeTablesForProfile(root: Element): void {
+	const holder = root.ownerDocument.createElement('div');
+	root.replaceWith(holder);
+	holder.appendChild(root);
+	standardizeTables(holder, root.ownerDocument);
+	unwrapLayoutTables(holder);
+	holder.replaceWith(...Array.from(holder.childNodes));
 }

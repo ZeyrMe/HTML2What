@@ -1,3 +1,5 @@
+import { isSimpleTable } from '../tables';
+import { serializeHtmlFragment } from '../html/serializer';
 import { collectLinkTargets, takeMarkdownAnchor } from '../anchors';
 /**
  * RFC-5202 Story C — the Profile-based GFM renderer.
@@ -148,7 +150,7 @@ const DEGRADED_KIND_STRATEGY: Readonly<
 > = Object.freeze({
 	unknownBlock: 'plain-text',
 	unknownInline: 'plain-text',
-	table: 'plain-text',
+	table: 'html-passthrough',
 	mathBlock: 'html-passthrough',
 	mathInline: 'html-passthrough',
 	subscript: 'html-passthrough',
@@ -196,6 +198,7 @@ export function renderProfileGfm(profile: ValidatedDocumentProfile): GfmRenderRe
 
 /** Per-call renderer state: output assembly plus queryable bookkeeping. */
 class GfmProfileRenderer {
+	private profile: ValidatedDocumentProfile | undefined;
 	private readonly linkTargets = new Set<string>();
 	private readonly footnoteLabels = new Map<string, string>();
 	private readonly diagnostics: ExportDiagnostic[] = [];
@@ -204,6 +207,7 @@ class GfmProfileRenderer {
 
 	/** Render the root `content` node (`document` kind expected). */
 	renderRoot(profile: ValidatedDocumentProfile): string {
+		this.profile = profile;
 		for (const id of collectLinkTargets(profile)) this.linkTargets.add(id);
 		for (const definition of profile.footnotes ?? []) {
 			this.footnoteLabels.set(definition.id, definition.label ?? definition.id);
@@ -358,12 +362,23 @@ class GfmProfileRenderer {
 	 * destinations cannot break the row.
 	 */
 	private visitTable(node: ProfileTableNode, path: string): string {
-		this.degrade(node.kind, DIAGNOSTIC_CODES.tablePipeApproximation, path);
-		const header = node.header.map((cell, index) => this.pipeCell(cell, `${path}/header/${index}`));
-		const rows = node.rows.map((row, rowIndex) =>
-			row.map((cell, cellIndex) => this.pipeCell(cell, `${path}/rows/${rowIndex}/${cellIndex}`))
-		);
-		return renderPipeTable(header, rows);
+		if (!isSimpleTable(node, this.linkTargets)) { this.degrade(node.kind, 'gfm/table-html-fallback', path); return this.tableHtml(node, path); }
+		const rendered = node.rows.map((row, index) => row.cells.map((cell, cellIndex) => {
+			const block = cell.children[0];
+			return this.pipeCell(block?.kind === 'paragraph' ? block.children : [], `${path}/rows/${index}/cells/${cellIndex}`);
+		}));
+		const first = node.rows[0];
+		const hasHeader = first !== undefined && first.cells.length > 0 && first.cells.every(cell => cell.header);
+		return renderPipeTable(hasHeader ? rendered[0] ?? [] : [], hasHeader ? rendered.slice(1) : rendered);
+	}
+
+	private tableHtml(node: ProfileTableNode, path: string): string {
+		if (this.profile === undefined) throw new Error('table rendering requires its document');
+		const result = serializeHtmlFragment(this.profile, node, path);
+		this.diagnostics.push(...result.diagnostics);
+		for (const entry of result.capabilities) if (entry.kind !== 'table') this.kindCounts.set(entry.kind, (this.kindCounts.get(entry.kind) ?? 0) + entry.count);
+		for (const entry of result.degradations) this.degradationCounts.set(entry.kind, (this.degradationCounts.get(entry.kind) ?? 0) + entry.count);
+		return result.output;
 	}
 
 	/** One pipe cell: inline run, single-line, pipes escaped last. */

@@ -61,7 +61,7 @@ describe('RFC-3102 Story A document profile', () => {
 
 		expect(serializeDocumentProfile(first)).toBe(serializeDocumentProfile(second));
 		expect(JSON.parse(serializeDocumentProfile(first))).toEqual({
-			schemaVersion: { major: 1, minor: 2 },
+			schemaVersion: { major: 2, minor: 0 },
 			metadata: {
 				claims: [
 					{ key: 'author', value: 'Ada', source: 'json-ld', confidence: 0.9 },

@@ -3,6 +3,8 @@
  * and freezes the validated document; source input is never mutated or aliased.
  * This module has no dependency on output formats, options or exporters.
  */
+import { upgradeLegacyTables } from './legacy-tables';
+import { PROFILE_SCHEMA_VERSION } from '../document';
 import type { DocumentProfile } from '../document';
 import { validateDocumentProfile, type ProfileValidationIssue } from './validator';
 
@@ -117,6 +119,7 @@ export function validateProfile(
 	}
 	const data = copyProfileData(record);
 	if (!data.ok) return Object.freeze({ status: 'failure', issues: Object.freeze([data.issue]) });
+	upgradeLegacyTables(data.value);
 	const profileIssues = validateDocumentProfile(data.value);
 	for (const entry of profileIssues) {
 		issues.push(entry);
@@ -129,7 +132,7 @@ export function validateProfile(
 	}
 	return Object.freeze({
 		status: "success",
-		profile: mintValidatedProfile(data.value),
+		profile: mintValidatedProfile(Object.assign(data.value, { schemaVersion: PROFILE_SCHEMA_VERSION })),
 	});
 }
 

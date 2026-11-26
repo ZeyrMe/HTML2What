@@ -181,7 +181,7 @@ export interface ProfileSchemaCompatibility {
  */
 export function checkProfileSchemaVersion(
 	input: unknown,
-	supported: readonly ProfileSchemaVersion[] = [PROFILE_SCHEMA_VERSION],
+	supported: readonly ProfileSchemaVersion[] = [{ major: 1, minor: 2 }, PROFILE_SCHEMA_VERSION],
 ): ProfileSchemaCompatibility {
 	const record = asRecord(input);
 	if (record === undefined) {
@@ -734,7 +734,7 @@ const KIND_PROPERTIES: Readonly<Record<ProfileNodeKind, readonly string[]>> = {
 		"provenanceRefs",
 	],
 	mathBlock: ["kind", "id", "location", "value", "provenanceRefs"],
-	table: ["kind", "id", "location", "header", "rows", "provenanceRefs"],
+	table: ["kind", "id", "location", "caption", "rows", "provenanceRefs"],
 	figure: ["kind", "id", "location", "children", "caption", "provenanceRefs"],
 	media: [
 		"kind",
@@ -1019,41 +1019,32 @@ function validateNodeByKind(
 			checkStringField(record, "value", path, issues);
 			break;
 		case "table": {
-			checkArrayField(record, "header", path, issues);
-			checkArrayField(record, "rows", path, issues);
-			const header = propertyOf(record, "header");
-			if (Array.isArray(header)) {
-				for (const [cellIndex, cell] of header.entries()) {
-					validateTableCell(
-						cell,
-						`${path}/header/${cellIndex}`,
-						issues,
-					);
+			checkArrayField(record, 'rows', path, issues);
+			const caption = propertyOf(record, 'caption');
+			if (caption !== undefined) {
+				if (Array.isArray(caption)) checkChildren(caption, `${path}/caption`, INLINE_SLOT_KINDS, issues);
+				else issues.push(issue('invalid-field-type', `${path}/caption`, 'caption must be inline content'));
+			}
+			const rows = propertyOf(record, 'rows');
+			let slots = 0;
+			if (Array.isArray(rows)) for (const [index, value] of rows.entries()) {
+				const rowPath = `${path}/rows/${index}`;
+				const row = asRecord(value);
+				if (row === undefined) { issues.push(issue('invalid-field-type', rowPath, 'table row must be an object')); continue; }
+				checkClosedProperties(row, ['section', 'cells'], rowPath, 'table row', issues);
+				const section = propertyOf(row, 'section');
+				if (section !== undefined && section !== 'head' && section !== 'body' && section !== 'foot') issues.push(issue('invalid-field-type', `${rowPath}/section`, 'unknown table section'));
+				checkArrayField(row, 'cells', rowPath, issues);
+				const cells = propertyOf(row, 'cells');
+				if (Array.isArray(cells)) for (const [cellIndex, cell] of cells.entries()) {
+					validateTableCell(cell, `${rowPath}/cells/${cellIndex}`, issues);
+					const data = asRecord(cell);
+					const rowSpan = data === undefined ? 1 : propertyOf(data, 'rowSpan') ?? 1;
+					const colSpan = data === undefined ? 1 : propertyOf(data, 'colSpan') ?? 1;
+					if (typeof rowSpan === 'number' && typeof colSpan === 'number') slots += rowSpan * colSpan;
 				}
 			}
-			const rows = propertyOf(record, "rows");
-			if (Array.isArray(rows)) {
-				for (const [rowIndex, row] of rows.entries()) {
-					const rowPath = `${path}/rows/${rowIndex}`;
-					if (!Array.isArray(row)) {
-						issues.push(
-							issue(
-								"invalid-field-type",
-								rowPath,
-								"table row must be an array of cells",
-							),
-						);
-						continue;
-					}
-					for (const [cellIndex, cell] of row.entries()) {
-						validateTableCell(
-							cell,
-							`${rowPath}/${cellIndex}`,
-							issues,
-						);
-					}
-				}
-			}
+			if (slots > 1_000_000) issues.push(issue('node-count-exceeded', path, 'table spans exceed one million logical cells'));
 			break;
 		}
 		case "figure": {
@@ -1325,23 +1316,17 @@ function validateBlockChildren(
 	}
 }
 
-/** Validate one table cell: it must be an array of inline nodes. */
-function validateTableCell(
-	cell: unknown,
-	cellPath: string,
-	issues: ProfileValidationIssue[],
-): void {
-	if (!Array.isArray(cell)) {
-		issues.push(
-			issue(
-				"invalid-field-type",
-				cellPath,
-				"table cell must be an array of inline nodes",
-			),
-		);
-		return;
+/** Validate only semantic cell fields; contents use normal block validation. */
+function validateTableCell(cell: unknown, path: string, issues: ProfileValidationIssue[]): void {
+	const record = asRecord(cell);
+	if (record === undefined) { issues.push(issue('invalid-field-type', path, 'table cell must be an object')); return; }
+	checkClosedProperties(record, ['header', 'rowSpan', 'colSpan', 'children'], path, 'table cell', issues);
+	if (typeof propertyOf(record, 'header') !== 'boolean') issues.push(issue('invalid-field-type', `${path}/header`, 'header must be boolean'));
+	for (const key of ['rowSpan', 'colSpan']) {
+		const span = propertyOf(record, key);
+		if (span !== undefined && (typeof span !== 'number' || !Number.isInteger(span) || span < 1 || span > 1000)) issues.push(issue('invalid-field-type', `${path}/${key}`, 'span must be an integer from 1 through 1000'));
 	}
-	checkChildren(cell, cellPath, INLINE_SLOT_KINDS, issues);
+	validateBlockChildren(record, path, issues);
 }
 
 // ---------------------------------------------------------------------------
@@ -1460,8 +1445,8 @@ export function validateDocumentProfile(
 	// absent version fails closed with `missing-field` at the stable path
 	// `/schemaVersion`; a present but invalid or unsupported version fails
 	// with its stable code at the same path. RFC-6101 Story D deleted the
-	// RFC-5303 compatibility gate; the supported set is exactly the engine's
-	// current version, with no minor-range compatibility interval.
+	// RFC-5303 runtime compatibility gate; accepted persisted schemas are
+	// explicitly checked here and upgraded at the input boundary.
 	const schemaVersion = propertyOf(profile, "schemaVersion");
 	if (schemaVersion === undefined) {
 		issues.push(
@@ -1911,35 +1896,8 @@ function validateNode(
 			recurseChildren(record, "caption", path, issues, depth, budget);
 			break;
 		case "table": {
-			const header = propertyOf(record, "header");
-			if (Array.isArray(header)) {
-				for (const [cellIndex, cell] of header.entries()) {
-					recurseTableCell(
-						cell,
-						`${path}/header/${cellIndex}`,
-						issues,
-						depth,
-						budget,
-					);
-				}
-			}
-			const rows = propertyOf(record, "rows");
-			if (Array.isArray(rows)) {
-				for (const [rowIndex, row] of rows.entries()) {
-					if (!Array.isArray(row)) {
-						continue;
-					}
-					for (const [cellIndex, cell] of row.entries()) {
-						recurseTableCell(
-							cell,
-							`${path}/rows/${rowIndex}/${cellIndex}`,
-							issues,
-							depth,
-							budget,
-						);
-					}
-				}
-			}
+			recurseChildren(record, 'caption', path, issues, depth, budget);
+			for (const [cell, cellPath] of tableCells(record, path)) recurseChildren(cell, 'children', cellPath, issues, depth, budget);
 			break;
 		}
 		default:
@@ -1971,25 +1929,18 @@ function recurseChildren(
 	}
 }
 
-/** Recurse into one table cell's inline nodes. */
-function recurseTableCell(
-	cell: unknown,
-	cellPath: string,
-	issues: ProfileValidationIssue[],
-	depth: number,
-	budget: TraversalBudget,
-): void {
-	if (!Array.isArray(cell)) {
-		return;
-	}
-	for (const [nodeIndex, nodeValue] of cell.entries()) {
-		validateNode(
-			nodeValue,
-			`${cellPath}/${nodeIndex}`,
-			issues,
-			depth + 1,
-			budget,
-		);
+/** Enumerate finite structural records without treating rows/cells as nodes. */
+function* tableCells(record: Record<string, unknown>, path: string): Generator<readonly [Record<string, unknown>, string]> {
+	const rows = propertyOf(record, 'rows');
+	if (!Array.isArray(rows)) return;
+	for (const [rowIndex, value] of rows.entries()) {
+		const row = asRecord(value);
+		const cells = row === undefined ? undefined : propertyOf(row, 'cells');
+		if (!Array.isArray(cells)) continue;
+		for (const [cellIndex, value] of cells.entries()) {
+			const cell = asRecord(value);
+			if (cell !== undefined) yield [cell, `${path}/rows/${rowIndex}/cells/${cellIndex}`];
+		}
 	}
 }
 
@@ -2237,13 +2188,14 @@ function collectProfileGlobalInvariants(
 
 	const version = asRecord(propertyOf(profile, 'schemaVersion'));
 	const minor = version === undefined ? undefined : propertyOf(version, 'minor');
-	if (typeof minor === 'number' && minor < 2) for (const path of budget.versionedFields) issues.push(issue('invalid-field-type', path, 'task state requires schema 1.2 or later'));
+	const major = version === undefined ? undefined : propertyOf(version, 'major');
+	if (major === 1 && typeof minor === 'number' && minor < 2) for (const path of budget.versionedFields) issues.push(issue('invalid-field-type', path, 'task state requires schema 1.2 or later'));
 	for (const { target, href, path } of budget.internalLinks) {
 		if (typeof target === 'string') {
 			if (!nodeIds.has(target)) issues.push(issue('dangling-node-reference', `${path}/targetId`, 'internal link target does not exist'));
 			if (href !== `#h2w-node-${target}`) issues.push(issue('invalid-field-type', `${path}/href`, 'internal link href must match targetId'));
-			if (typeof minor === 'number' && minor < 2) issues.push(issue('invalid-field-type', `${path}/targetId`, 'targetId requires schema 1.2 or later'));
-		} else if (typeof minor === 'number' && minor >= 2 && typeof href === 'string' && href.startsWith('#')) {
+			if (major === 1 && typeof minor === 'number' && minor < 2) issues.push(issue('invalid-field-type', `${path}/targetId`, 'targetId requires schema 1.2 or later'));
+		} else if ((major === 2 || (typeof minor === 'number' && minor >= 2)) && typeof href === 'string' && href.startsWith('#')) {
 			issues.push(issue('dangling-node-reference', `${path}/href`, 'internal links require a resolved targetId'));
 		}
 	}
@@ -2426,7 +2378,7 @@ function collectProfileGlobalInvariants(
 
 /**
  * Depth-first content walk mirroring {@link validateNode}'s traversal order
- * (children → items → caption → table header/rows). Collects node ids for
+ * (children → items → caption → table rows/cells/children). Collects node ids for
  * duplicate detection and later dangling-node checks, reports duplicate ids
  * and dangling `footnoteRef` values at their occurrence paths, and stops
  * descending past the configured depth/node-count gates.
@@ -2537,81 +2489,9 @@ function collectContentInvariants(
 			}
 		}
 	}
-	if (kind === "table") {
-		const header = propertyOf(record, "header");
-		if (Array.isArray(header)) {
-			for (const [cellIndex, cell] of header.entries()) {
-				collectTableCellInvariants(
-					cell,
-					`${path}/header/${cellIndex}`,
-					depth + 1,
-					nodeIds,
-					seenNodePaths,
-					reportedDuplicateIds,
-					footnoteDefinitionIds,
-					provenanceIds,
-					budget,
-					emitDepthIssue,
-					issues,
-				);
-			}
-		}
-		const rows = propertyOf(record, "rows");
-		if (Array.isArray(rows)) {
-			for (const [rowIndex, row] of rows.entries()) {
-				if (!Array.isArray(row)) {
-					continue;
-				}
-				for (const [cellIndex, cell] of row.entries()) {
-					collectTableCellInvariants(
-						cell,
-						`${path}/rows/${rowIndex}/${cellIndex}`,
-						depth + 1,
-						nodeIds,
-						seenNodePaths,
-						reportedDuplicateIds,
-						footnoteDefinitionIds,
-						provenanceIds,
-						budget,
-						emitDepthIssue,
-						issues,
-					);
-				}
-			}
-		}
-	}
-}
-
-/** Depth-bounded walk over one table cell's inline nodes. */
-function collectTableCellInvariants(
-	cell: unknown,
-	cellPath: string,
-	depth: number,
-	nodeIds: Set<string>,
-	seenNodePaths: Map<string, string>,
-	reportedDuplicateIds: Set<string>,
-	footnoteDefinitionIds: ReadonlySet<string> | undefined,
-	provenanceIds: ReadonlySet<string> | undefined,
-	budget: TraversalBudget,
-	emitDepthIssue: boolean,
-	issues: ProfileValidationIssue[],
-): void {
-	if (!Array.isArray(cell)) {
-		return;
-	}
-	for (const [nodeIndex, nodeValue] of cell.entries()) {
-		collectContentInvariants(
-			nodeValue,
-			`${cellPath}/${nodeIndex}`,
-			depth,
-			nodeIds,
-			seenNodePaths,
-			reportedDuplicateIds,
-			footnoteDefinitionIds,
-			provenanceIds,
-			budget,
-			emitDepthIssue,
-			issues,
-		);
+	if (kind === 'table') for (const [cell, cellPath] of tableCells(record, path)) {
+		const children = propertyOf(cell, 'children');
+		if (!Array.isArray(children)) continue;
+		for (const [index, child] of children.entries()) collectContentInvariants(child, `${cellPath}/children/${index}`, depth + 1, nodeIds, seenNodePaths, reportedDuplicateIds, footnoteDefinitionIds, provenanceIds, budget, emitDepthIssue, issues);
 	}
 }

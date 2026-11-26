@@ -527,11 +527,6 @@ function hasBlockProducingDescendant(nodes: readonly CanonicalDomNode[]): boolea
 }
 
 /** One adapted table row plus whether it came from a `<thead>` group. */
-interface AdaptedTableRow {
-	readonly cells: readonly { readonly cell: ProfileTableCell; readonly header: boolean }[];
-	readonly inHead: boolean;
-}
-
 /** Per-run visitor. One instance per `canonicalizeProfile` call. */
 class Canonicalizer {
 	private readonly anchorTargets = new Map<string, NodeId>();
@@ -571,8 +566,8 @@ class Canonicalizer {
 					return transform(Object.freeze({ ...node, items: Object.freeze(node.items.map(item => { const mapped = mapNode(item, transform); if (mapped.kind !== 'listItem') throw new Error('internal link mapping changed a list item'); return mapped; })) }));
 				case 'table':
 					return transform(Object.freeze({ ...node,
-						header: Object.freeze(node.header.map(cell => Object.freeze(cell.map(child => mapInline(child, transform))))),
-						rows: Object.freeze(node.rows.map(row => Object.freeze(row.map(cell => Object.freeze(cell.map(child => mapInline(child, transform))))))) }));
+						...(node.caption === undefined ? {} : { caption: Object.freeze(node.caption.map(child => mapInline(child, transform))) }),
+						rows: Object.freeze(node.rows.map(row => Object.freeze({ ...row, cells: Object.freeze(row.cells.map(cell => Object.freeze({ ...cell, children: Object.freeze(cell.children.map(child => mapBlock(child, transform))) }))) }))) }));
 				default: return transform(node);
 			}
 		};
@@ -856,7 +851,7 @@ class Canonicalizer {
 				};
 			}
 			case 'table-cell':
-				valid = typeof semantics.header === 'boolean';
+				valid = typeof semantics.header === 'boolean' && [semantics.rowSpan, semantics.colSpan].every(span => span === undefined || (Number.isInteger(span) && span >= 1 && span <= 1000));
 				break;
 			case 'code-block':
 				valid = typeof semantics.value === 'string' &&
@@ -1405,214 +1400,46 @@ class Canonicalizer {
 
 	// -- Tables ---------------------------------------------------------------
 
-	/**
-	 * Canonicalize one table. Rows keep their adapted cell counts — ragged
-	 * rows are preserved (column consistency is validator work). The header
-	 * row is the first row from a `<thead>` group, else the first row whose
-	 * cells are all header cells; every other row becomes a body row.
-	 * Non-row children route through the unknown-node handler; anything that
-	 * produces nodes has no slot in the table shape and is reported as
-	 * `unrepresentable-table-child`.
-	 */
+	/** Preserve table structure until a particular exporter chooses its fallback. */
 	private canonicalizeTable(element: CanonicalDomNode): ProfileBlockNode {
 		const tableId = this.mintNodeId();
-		const rows: AdaptedTableRow[] = [];
-		for (const child of element.childNodes) {
-			if (this.budget.exhausted) break;
-			if (!this.budget.tryConsumeNode()) {
-				this.tripResource(
-					'resource-node-count-exceeded',
-					`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
-				);
-				break;
-			}
-			if (isNonContentKind(child.kind)) continue;
-			if (isTextKind(child.kind)) {
-				this.report(
-					'invalid-table-row-child',
-					'block',
-					'table',
-					`text "${this.quotedText(child.text ?? '')}" appeared directly inside a table outside a cell and was dropped`
-				);
-				continue;
-			}
-			if (child.kind !== 'element' || typeof child.tagName !== 'string') {
-				this.report(
-					'invalid-adapter-node',
-					'block',
-					child.tagName,
-					`adapter produced a ${child.kind} node with no usable element shape inside a table`
-				);
-				continue;
-			}
-			const tag = child.tagName;
-			if (tag === 'tr') {
-				rows.push(this.canonicalizeTableRow(child, false));
-				continue;
-			}
-			if (tag === 'thead' || tag === 'tbody' || tag === 'tfoot') {
-				const directCells: { cell: ProfileTableCell; header: boolean }[] = [];
-				const flushDirectCells = (): void => {
-					if (directCells.length > 0) {
-						rows.push({ cells: [...directCells], inHead: tag === 'thead' });
-						directCells.length = 0;
-					}
-				};
-				for (const groupChild of child.childNodes) {
-					if (this.budget.exhausted) break;
-					if (!this.budget.tryConsumeNode()) {
-						this.tripResource(
-							'resource-node-count-exceeded',
-							`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
-						);
-						break;
-					}
-					if (isNonContentKind(groupChild.kind)) continue;
-					if (isTextKind(groupChild.kind)) {
-						// Whitespace between a group's direct cells is insignificant in
-						// table context and must not split the aggregated header row.
-						if (collapseWhitespace(groupChild.text ?? '').trim() === '') continue;
-						flushDirectCells();
-						this.reportUnrepresentableTableChild(groupChild);
-						continue;
-					}
-					if (groupChild.kind === 'element' && groupChild.tagName === 'tr') {
-						flushDirectCells();
-						rows.push(this.canonicalizeTableRow(groupChild, tag === 'thead'));
-						continue;
-					}
-					if (groupChild.kind === 'element') {
-						const groupTag = groupChild.tagName;
-						if (groupTag === 'th' || groupTag === 'td') {
-							this.canonicalizeTableCellInto(directCells, groupChild);
-							continue;
-						}
-						const groupSemantics = this.readSemantics(groupChild);
-						if (groupSemantics?.role === 'table-cell') {
-							this.canonicalizeTableCellInto(directCells, groupChild);
-							continue;
-						}
-						flushDirectCells();
-						if (TABLE_SCAFFOLD_TAGS.has(groupTag ?? '')) continue;
-					}
-					flushDirectCells();
-					this.reportUnrepresentableTableChild(groupChild);
+		const rows: ProfileTableRow[] = [];
+		const caption: ProfileInlineNode[] = [];
+		const collect = (nodes: readonly CanonicalDomNode[], section?: 'head' | 'body' | 'foot'): void => {
+			for (const child of nodes) {
+				if (this.budget.exhausted) break;
+				if (!this.budget.tryConsumeNode()) { this.tripResource('resource-node-count-exceeded', 'table structure exceeded the node budget'); break; }
+				if (isNonContentKind(child.kind) || (isTextKind(child.kind) && !child.text?.trim())) continue;
+				const tag = child.tagName;
+				if (tag === 'caption') { caption.push(...this.descendInline(child.childNodes)); continue; }
+				if (tag === 'thead' || tag === 'tbody' || tag === 'tfoot') {
+					if (section !== undefined) { this.report('invalid-table-row-child', 'block', tag, 'Nested row sections were unavailable.'); continue; }
+					collect(child.childNodes, tag === 'thead' ? 'head' : tag === 'tfoot' ? 'foot' : 'body'); continue;
 				}
-				flushDirectCells();
-				continue;
+				if (tag === 'tr') {
+					const cells: ProfileTableCell[] = [];
+					for (const cell of child.childNodes) {
+						if (this.budget.exhausted) break;
+						if (!this.budget.tryConsumeNode()) { this.tripResource('resource-node-count-exceeded', 'table cells exceeded the node budget'); break; }
+						if (isNonContentKind(cell.kind) || (isTextKind(cell.kind) && !cell.text?.trim())) continue;
+						const semantics = this.readSemantics(cell);
+						if (cell.tagName !== 'td' && cell.tagName !== 'th' && semantics?.role !== 'table-cell') {
+							this.report('invalid-table-row-child', 'block', cell.tagName, 'Non-cell content inside a table row was unavailable.'); continue;
+						}
+						const children = this.descendBlock(cell.childNodes);
+						this.rememberAnchor(cell, children);
+						cells.push({ header: semantics?.role === 'table-cell' ? semantics.header : cell.tagName === 'th',
+							...(semantics?.role === 'table-cell' && semantics.rowSpan !== undefined ? { rowSpan: semantics.rowSpan } : {}),
+							...(semantics?.role === 'table-cell' && semantics.colSpan !== undefined ? { colSpan: semantics.colSpan } : {}), children });
+					}
+					rows.push({ ...(section === undefined ? {} : { section }), cells });
+					continue;
+				}
+				if (!TABLE_SCAFFOLD_TAGS.has(tag ?? '')) this.report('unrepresentable-table-child', 'block', tag, 'Non-structural table content was unavailable.');
 			}
-			if (TABLE_SCAFFOLD_TAGS.has(tag)) continue;
-			this.reportUnrepresentableTableChild(child);
-		}
-
-		let headerRowIndex = rows.findIndex((row) => row.inHead);
-		if (headerRowIndex < 0) {
-			headerRowIndex = rows.findIndex(
-				(row) => row.cells.length > 0 && row.cells.every((entry) => entry.header)
-			);
-		}
-		const headerRow: ProfileTableRow =
-			headerRowIndex >= 0 ? this.toProfileRow(rows[headerRowIndex] ?? { cells: [], inHead: false }) : [];
-		const bodyRows: ProfileTableRow[] = [];
-		for (const [index, row] of rows.entries()) {
-			if (index !== headerRowIndex) bodyRows.push(this.toProfileRow(row));
-		}
-		return createTableNode(tableId, headerRow, bodyRows, element.location);
-	}
-
-	/** Report one table child that has no slot in the table node shape. */
-	private reportUnrepresentableTableChild(child: CanonicalDomNode): void {
-		if (isTextKind(child.kind)) {
-			this.report(
-				'invalid-table-row-child',
-				'block',
-				'table',
-				`text "${this.quotedText(child.text ?? '')}" appeared directly inside a table outside a cell and was dropped`
-			);
-			return;
-		}
-		const produced = this.handleUnknown(child, 'block');
-		if (produced.length > 0) {
-			this.report(
-				'unrepresentable-table-child',
-				'block',
-				child.tagName,
-				`content of <${child.tagName ?? '?'}> inside a table has no slot in the table node shape and was dropped`
-			);
-		}
-	}
-
-	/** Canonicalize one `<tr>` into adapted cells. */
-	private canonicalizeTableRow(element: CanonicalDomNode, inHead: boolean): AdaptedTableRow {
-		const cells: { cell: ProfileTableCell; header: boolean }[] = [];
-		for (const child of element.childNodes) {
-			if (this.budget.exhausted) break;
-			if (!this.budget.tryConsumeNode()) {
-				this.tripResource(
-					'resource-node-count-exceeded',
-					`content tree exceeded maximum node count ${this.resourceLimits.maxNodes}; remaining content was omitted`
-				);
-				break;
-			}
-			if (isNonContentKind(child.kind)) continue;
-			if (isTextKind(child.kind)) {
-				this.report(
-					'invalid-table-row-child',
-					'inline',
-					'tr',
-					`text "${this.quotedText(child.text ?? '')}" appeared directly inside a table row outside a cell and was dropped`
-				);
-				continue;
-			}
-			if (child.kind !== 'element' || typeof child.tagName !== 'string') {
-				this.report(
-					'invalid-adapter-node',
-					'inline',
-					child.tagName,
-					`adapter produced a ${child.kind} node with no usable element shape inside a table row`
-				);
-				continue;
-			}
-			this.canonicalizeTableCellInto(cells, child);
-		}
-		return { cells, inHead };
-	}
-
-	/** Canonicalize one cell-shaped child (`th`/`td` or `table-cell` role) into `cells`. */
-	private canonicalizeTableCellInto(
-		cells: { cell: ProfileTableCell; header: boolean }[],
-		child: CanonicalDomNode
-	): void {
-		const semantics = this.readSemantics(child);
-		if (semantics?.role === 'table-cell') {
-			cells.push({
-				cell: this.descendInline(child.childNodes, true, true),
-				header: semantics.header
-			});
-			return;
-		}
-		const tag = child.tagName;
-		if (tag === 'th' || tag === 'td') {
-			cells.push({
-				cell: this.descendInline(child.childNodes, true, true),
-				header: tag === 'th'
-			});
-			return;
-		}
-		// Non-cell element: the handler may opt in; produced inline nodes
-		// form one extra (non-header) cell so nothing is silently lost.
-		const produced = this.handleUnknown(child, 'inline');
-		const cellInline: ProfileInlineNode[] = [];
-		for (const node of produced) {
-			const inline = asLegalInline(node);
-			if (inline !== undefined) cellInline.push(inline);
-		}
-		if (cellInline.length > 0) cells.push({ cell: cellInline, header: false });
-	}
-
-	/** Materialize one adapted row into a Profile row. */
-	private toProfileRow(row: AdaptedTableRow): ProfileTableRow {
-		return row.cells.map((entry) => entry.cell);
+		};
+		collect(element.childNodes);
+		return createTableNode(tableId, rows, caption.length ? caption : undefined, element.location);
 	}
 
 	// -- Figures ---------------------------------------------------------------

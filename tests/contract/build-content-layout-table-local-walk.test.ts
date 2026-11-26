@@ -10,16 +10,14 @@ function profileText(value: unknown): string {
 }
 
 describe('RFC-6201 Story C — build-content layout-table local walk', () => {
-	test('fail-closed: flattenLayoutTables has no root-wide selector or closest scan', () => {
-		const source = readFileSync(sourcePath, 'utf8');
-		const start = source.indexOf('function flattenLayoutTables');
-		const end = source.indexOf('/** Preserve inline emphasis', start);
-		expect(start).toBeGreaterThan(-1);
-		expect(end).toBeGreaterThan(start);
-		const body = source.slice(start, end);
-		expect(body).not.toMatch(/querySelector(?:All)?\(/);
-		expect(body).not.toContain('.closest(');
-		expect(body).toContain('childNodes');
+	test('layout policy is owned by the normalize table module and uses local traversal', () => {
+		const builder = readFileSync(sourcePath, 'utf8');
+		expect(builder).toContain("from './tables'");
+		expect(builder).not.toContain('function flattenLayoutTables');
+		const source = readFileSync('src/stages/normalize/tables.ts', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+		expect(source).not.toMatch(/querySelector(?:All)?\(/);
+		expect(source).not.toContain('.closest(');
+		expect(source).toContain('childNodes');
 	});
 
 	test('behavior: single-column layout table is flattened before Profile canonicalization', () => {

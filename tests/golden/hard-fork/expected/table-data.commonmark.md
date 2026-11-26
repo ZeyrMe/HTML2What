@@ -1,22 +1,5 @@
 Introductory paragraph before the table.
 
-<table>
-  <thead>
-    <tr>
-      <th>Name</th>
-      <th>Value</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>alpha</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <td>beta</td>
-      <td>2</td>
-    </tr>
-  </tbody>
-</table>
+<table><thead><tr><th><p>Name</p></th><th><p>Value</p></th></tr></thead><tbody><tr><td><p>alpha</p></td><td><p>1</p></td></tr><tr><td><p>beta</p></td><td><p>2</p></td></tr></tbody></table>
 
 Paragraph after the table.

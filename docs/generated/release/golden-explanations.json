@@ -3,7 +3,7 @@
 	"description": "Intentional hard-fork golden changes must be explained here before the release pipeline can pass. Key: path relative to repo root under tests/golden/hard-fork/. Value: { reason: string }.",
 	"explanations": {
 		"tests/golden/hard-fork/full-manifest.json": {
-			"reason": "列表项显式保留 checked 状态并贯通五种导出，GFM 不再从字面 [x] 猜测任务；修正 HTML 合法列表项的错误降级报告。"
+			"reason": "Schema 2.0 表格保留表题、分区、单元格身份、跨度与块内容；简单带表头表格输出管道语法，其余通过受限 HTML 保真，旧版表格仅在输入边界转换。"
 		},
 		"tests/golden/hard-fork/expected/inline-typography.commonmark.md": {
 			"reason": "脚注定义正文贯通所有导出：CommonMark/GFM 追加可读定义并使用显示编号，HTML 生成脚注引用与定义锚点，纯文本统一引用及定义编号；未改动正文提取。"
@@ -18,7 +18,13 @@
 			"reason": "脚注定义正文贯通所有导出：CommonMark/GFM 追加可读定义并使用显示编号，HTML 生成脚注引用与定义锚点，纯文本统一引用及定义编号；未改动正文提取。"
 		},
 		"tests/golden/hard-fork/manifest.json": {
-			"reason": "列表项显式保留 checked 状态并贯通五种导出，GFM 不再从字面 [x] 猜测任务；修正 HTML 合法列表项的错误降级报告。"
+			"reason": "Schema 2.0 表格保留表题、分区、单元格身份、跨度与块内容；简单带表头表格输出管道语法，其余通过受限 HTML 保真，旧版表格仅在输入边界转换。"
+		},
+		"tests/golden/hard-fork/expected/table-data.commonmark.md": {
+			"reason": "Schema 2.0 表格保留表题、分区、单元格身份、跨度与块内容；简单带表头表格输出管道语法，其余通过受限 HTML 保真，旧版表格仅在输入边界转换。"
+		},
+		"tests/golden/hard-fork/expected/table-data.html.html": {
+			"reason": "Schema 2.0 表格保留表题、分区、单元格身份、跨度与块内容；简单带表头表格输出管道语法，其余通过受限 HTML 保真，旧版表格仅在输入边界转换。"
 		}
 	}
 }

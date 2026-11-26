@@ -1,3 +1,4 @@
+import { serializeHtmlFragment } from '../html/serializer';
 import { collectLinkTargets, takeMarkdownAnchor } from '../anchors';
 /**
  * RFC-5202 Story B — the Profile-based CommonMark renderer.
@@ -243,6 +244,7 @@ export function renderProfileCommonMark(profile: ValidatedDocumentProfile): Comm
 
 /** Per-call renderer state: output assembly plus queryable bookkeeping. */
 class CommonMarkProfileRenderer {
+	private profile: ValidatedDocumentProfile | undefined;
 	private readonly linkTargets = new Set<string>();
 	private readonly footnoteLabels = new Map<string, string>();
 	private readonly diagnostics: ExportDiagnostic[] = [];
@@ -251,6 +253,7 @@ class CommonMarkProfileRenderer {
 
 	/** Render the root `content` node (`document` kind expected). */
 	renderRoot(profile: ValidatedDocumentProfile): string {
+		this.profile = profile;
 		for (const id of collectLinkTargets(profile)) this.linkTargets.add(id);
 		for (const definition of profile.footnotes ?? []) {
 			this.footnoteLabels.set(definition.id, definition.label ?? definition.id);
@@ -419,29 +422,16 @@ class CommonMarkProfileRenderer {
 	 */
 	private visitTable(node: ProfileTableNode, path: string): string {
 		this.degrade(node.kind, DIAGNOSTIC_CODES.tableHtmlFallback, path);
-		const lines: string[] = ['<table>', '  <thead>', '    <tr>'];
-		for (const [index, cell] of node.header.entries()) {
-			lines.push(`      <th>${this.htmlCell(cell, `${path}/header/${index}`)}</th>`);
-		}
-		lines.push('    </tr>', '  </thead>');
-		if (node.rows.length > 0) {
-			lines.push('  <tbody>');
-			for (const [rowIndex, row] of node.rows.entries()) {
-				lines.push('    <tr>');
-				for (const [cellIndex, cell] of row.entries()) {
-					lines.push(`      <td>${this.htmlCell(cell, `${path}/rows/${rowIndex}/${cellIndex}`)}</td>`);
-				}
-				lines.push('    </tr>');
-			}
-			lines.push('  </tbody>');
-		}
-		lines.push('</table>');
-		return lines.join('\n');
+		return this.tableHtml(node, path);
 	}
 
-	/** One HTML cell: the plain-text projection of the cell's inline run. */
-	private htmlCell(cell: readonly ProfileInlineNode[], path: string): string {
-		return escapeHtmlText(collapseWhitespace(this.plainInlineChildren(cell, path)));
+	private tableHtml(node: ProfileTableNode, path: string): string {
+		if (this.profile === undefined) throw new Error('table rendering requires its document');
+		const result = serializeHtmlFragment(this.profile, node, path);
+		this.diagnostics.push(...result.diagnostics);
+		for (const entry of result.capabilities) if (entry.kind !== 'table') this.kindCounts.set(entry.kind, (this.kindCounts.get(entry.kind) ?? 0) + entry.count);
+		for (const entry of result.degradations) this.degradationCounts.set(entry.kind, (this.degradationCounts.get(entry.kind) ?? 0) + entry.count);
+		return result.output;
 	}
 
 	/** A figure as plain text: children in order, then the caption paragraph. */
@@ -671,12 +661,12 @@ class CommonMarkProfileRenderer {
 			case 'mathBlock':
 				return collapseWhitespace(node.value);
 			case 'table': {
-				const rows = [node.header, ...node.rows];
+				const rows = node.rows.map(row => row.cells);
 				return rows
 					.map((row, rowIndex) =>
 							row
 								.map((cell, cellIndex) =>
-										this.plainInlineChildren(cell, `${path}/rows/${rowIndex}/${cellIndex}`)
+										cell.children.map(child => this.plainBlock(child, `${path}/rows/${rowIndex}/${cellIndex}`)).join(' ')
 								)
 							.join(' ')
 					)

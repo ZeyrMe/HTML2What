@@ -393,11 +393,11 @@ class PlainTextRenderer {
 	}
 
 	private renderTable(node: ProfileTableNode, path: string): string {
-		const rows = [node.header, ...node.rows];
+		const rows = node.rows.map(row => row.cells);
 		const widths: number[] = [];
 		const rendered = rows.map((row) => {
 			const cells = row.map((cell, cellIndex) =>
-				this.renderInlineChildren(cell, `${path}/cell/${cellIndex}`),
+				this.renderBlocks(cell.children, `${path}/cell/${cellIndex}`, '/children'),
 			);
 			for (let index = 0; index < cells.length; index += 1) {
 				const cell = cells[index];
@@ -408,7 +408,7 @@ class PlainTextRenderer {
 			}
 			return cells;
 		});
-		const lines: string[] = [];
+		const lines: string[] = node.caption === undefined ? [] : [this.renderInlineChildren(node.caption, `${path}/caption`)];
 		for (let rowIndex = 0; rowIndex < rendered.length; rowIndex += 1) {
 			const row = rendered[rowIndex];
 			if (row === undefined) {

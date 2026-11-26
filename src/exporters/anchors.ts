@@ -9,7 +9,7 @@ export function collectLinkTargets(profile: ValidatedDocumentProfile): Set<strin
 		if (typeof value !== 'object' || value === null) return;
 		const record = value as Record<string, unknown>;
 		if (record.kind === 'link' && typeof record.targetId === 'string') targets.add(record.targetId);
-		for (const key of ['children', 'items', 'caption', 'header', 'rows', 'content']) visit(record[key]);
+		for (const key of ['children', 'items', 'caption', 'header', 'rows', 'cells', 'content']) visit(record[key]);
 	};
 	visit(profile.content);
 	visit(profile.footnotes);

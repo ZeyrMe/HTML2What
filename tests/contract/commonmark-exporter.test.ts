@@ -61,8 +61,7 @@ describe('RFC-5202 Story B CommonMark exporter', () => {
 			createParagraphNode(nodeId(), inline),
 			createTableNode(
 				nodeId(),
-				[[createTextNode(nodeId(), 'Name')]],
-				[[[createTextNode(nodeId(), 'A & B')]]],
+				[{ section: 'head', cells: [{ header: true, children: [createParagraphNode(nodeId(), [createTextNode(nodeId(), 'Name')])] }] }, { section: 'body', cells: [{ header: false, children: [createParagraphNode(nodeId(), [createTextNode(nodeId(), 'A & B')])] }] }],
 			),
 			createMathBlockNode(nodeId(), '<x>'),
 			createCalloutNode(nodeId(), 'warning', [

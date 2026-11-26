@@ -167,7 +167,7 @@ describe('RFC-5101 Story B exporter validation', () => {
 
 	test('validates a combined request and re-roots profile and option paths', () => {
 		const result = validateExporterRequest({
-			profile: validProfile({ schemaVersion: { major: 2, minor: 0 } }),
+			profile: validProfile({ schemaVersion: { major: 99, minor: 0 } }),
 			options: { common: { failurePolicy: 'repair' } },
 			unexpected: true
 		});

@@ -30,7 +30,7 @@ export interface ProfileSchemaVersion {
 
 /** The profile schema version written by this factory and serializer. */
 export const PROFILE_SCHEMA_VERSION: Readonly<ProfileSchemaVersion> =
-	Object.freeze({ major: 1, minor: 2 });
+	Object.freeze({ major: 2, minor: 0 });
 
 /** Closed set of metadata keys extracted from a document. */
 export type MetadataClaimKey =

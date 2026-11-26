@@ -55,7 +55,10 @@ are deduplicated and bounded, with fixed messages that do not quote source conte
 
 Task items carry optional `checked` state; literal `[x]` text remains ordinary text.
 
-New Profiles use schema 1.2; schema 1.0 and 1.1 inputs remain accepted.
+New Profiles use schema 2.0. Persisted 1.0–1.2 inputs remain accepted: the
+validation boundary upgrades their simple tables to the current representation.
+Tables retain captions, row sections, cell header flags, spans and block content.
+Complex tables use safe HTML in Markdown; simple tables use pipe syntax.
 Internal links resolve to Profile node ids; unsupported targets retain readable
 content with a diagnostic. Markdown anchors require consumers that allow HTML. Ordered lists retain
 `start` values from 0 through 999999999, and code blocks retain their whitespace.

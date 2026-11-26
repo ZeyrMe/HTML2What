@@ -1,3 +1,6 @@
+import { isSimpleTable } from '../tables';
+import { renderPipeTable } from '../gfm/strategy';
+import { serializeHtmlFragment } from '../html/serializer';
 import { collectLinkTargets, takeMarkdownAnchor } from '../anchors';
 /**
  * RFC-5203 Story A — the Obsidian semantic renderer.
@@ -337,8 +340,10 @@ export function renderObsidianSemantic(
 /** Per-call renderer state: output assembly plus queryable bookkeeping. */
 class ObsidianSemanticRenderer {
 	setLinkTargets(profile: ValidatedDocumentProfile): void {
+		this.profile = profile;
 		for (const id of collectLinkTargets(profile)) this.linkTargets.add(id);
 	}
+	private profile: ValidatedDocumentProfile | undefined;
 	private readonly linkTargets = new Set<string>();
 	/** RFC-5203 Story C injected link/attachment policies (read-only). */
 	private readonly hooks: Readonly<ObsidianSemanticRenderHooks> | undefined;
@@ -428,7 +433,7 @@ class ObsidianSemanticRenderer {
 		for (const kind of [...this.degradationCounts.keys()].sort()) {
 			const count = this.degradationCounts.get(kind);
 			if (count !== undefined) {
-				degradations.push({ kind, strategy: 'plain-text', count });
+				degradations.push({ kind, strategy: kind === 'table' ? 'html-passthrough' : 'plain-text', count });
 			}
 		}
 		return Object.freeze({
@@ -579,22 +584,23 @@ class ObsidianSemanticRenderer {
 	}
 
 	private visitTable(node: ProfileTableNode, path: string): string {
-		const header = node.header.map((cell, index) =>
-			this.renderTableCell(cell, `${path}/header/${index}`)
-		);
-		const rows = node.rows.map((row, rowIndex) =>
-			row.map((cell, cellIndex) =>
-				this.renderTableCell(cell, `${path}/rows/${rowIndex}/${cellIndex}`)
-			)
-		);
-		// Ragged-table policy: a markdown table's width is fixed by its
-		// separator row, and source tables can be ragged, so every row
-		// (header included) is sized to the widest row.
-		const width = Math.max(header.length, ...rows.map(row => row.length));
-		const line = (cells: readonly string[]): string =>
-			`| ${Array.from({ length: width }, (_, index) => cells[index] ?? '').join(' | ')} |`;
-		const separator = `| ${Array.from({ length: width }, () => '---').join(' | ')} |`;
-		return [line(header), separator, ...rows.map(line)].join('\n');
+		if (!isSimpleTable(node, this.linkTargets)) { this.degrade(node.kind, 'obsidian/table-html-fallback', path); return this.tableHtml(node, path); }
+		const rendered = node.rows.map((row, index) => row.cells.map((cell, cellIndex) => {
+			const block = cell.children[0];
+			return this.renderTableCell(block?.kind === 'paragraph' ? block.children : [], `${path}/rows/${index}/cells/${cellIndex}`);
+		}));
+		const first = node.rows[0];
+		const hasHeader = first !== undefined && first.cells.length > 0 && first.cells.every(cell => cell.header);
+		return renderPipeTable(hasHeader ? rendered[0] ?? [] : [], hasHeader ? rendered.slice(1) : rendered);
+	}
+
+	private tableHtml(node: ProfileTableNode, path: string): string {
+		if (this.profile === undefined) throw new Error('table rendering requires its document');
+		const result = serializeHtmlFragment(this.profile, node, path);
+		this.diagnostics.push(...result.diagnostics);
+		for (const entry of result.capabilities) if (entry.kind !== 'table') this.kindCounts.set(entry.kind, (this.kindCounts.get(entry.kind) ?? 0) + entry.count);
+		for (const entry of result.degradations) this.degradationCounts.set(entry.kind, (this.degradationCounts.get(entry.kind) ?? 0) + entry.count);
+		return result.output;
 	}
 
 	/** One table cell: inline run rendered, then flattened to the

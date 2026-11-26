@@ -381,7 +381,7 @@ function findCodeDescendant(el: HostElementLike): HostElementLike | undefined {
 /** Options for {@link createStandardDomAdapter}. */
 export interface StandardDomAdapterOptions {
 	/** Fixed diagnostic codes only; source attributes/text never enter this channel. */
-	readonly onDegradation?: (code: 'math-source-fallback' | 'footnote-definition-missing' | 'list-start-unsupported') => void;
+	readonly onDegradation?: (code: 'math-source-fallback' | 'footnote-definition-missing' | 'list-start-unsupported' | 'table-span-invalid') => void;
 	/**
 	 * Map from host footnote-reference marker key (the `fnref:` primary id)
 	 * to the engine-minted definition id (`fn<n>`) the wiring resolved it
@@ -456,6 +456,19 @@ function semanticsOf(
 		}
 	}
 	switch (tagName) {
+		case 'td': case 'th': {
+			const span = (key: string): number | undefined => {
+				const raw = el.getAttribute(key);
+				if (raw === null) return undefined;
+				const value = Number(raw);
+				if (Number.isInteger(value) && value >= 1 && value <= 1000) return value;
+				options.onDegradation?.('table-span-invalid');
+				return undefined;
+			};
+			const rowSpan = span('rowspan');
+			const colSpan = span('colspan');
+			return { role: 'table-cell', header: tagName === 'th', ...(rowSpan === undefined ? {} : { rowSpan }), ...(colSpan === undefined ? {} : { colSpan }) };
+		}
 		case 'a': {
 			const href = el.getAttribute('href');
 			if (href === null || href === '') return undefined;

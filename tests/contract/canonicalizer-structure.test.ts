@@ -105,11 +105,11 @@ describe(`RFC-3202 Story B canonicalizer (${process.env.DOM === 'jsdom' ? 'jsdom
 		const table = result.root.children[0];
 		expect(table?.kind).toBe('table');
 		if (table?.kind !== 'table') return;
-		expect(table.header).toHaveLength(2);
-		expect(table.rows).toHaveLength(1);
-		expect(table.rows[0]).toHaveLength(1);
-		expect(table.header[0]?.[0]?.kind).toBe('text');
-		expect(table.rows[0]?.[0]?.[0]?.kind).toBe('text');
+		expect(table.rows[0]?.cells).toHaveLength(2);
+		expect(table.rows).toHaveLength(2);
+		expect(table.rows[1]?.cells).toHaveLength(1);
+		expect(table.rows[0]?.cells[0]?.children[0]?.kind).toBe('paragraph');
+		expect(table.rows[1]?.cells[0]?.children[0]?.kind).toBe('paragraph');
 	});
 
 	test('canonicalizes figure captions, relative links, and relative images without URL rewriting', () => {

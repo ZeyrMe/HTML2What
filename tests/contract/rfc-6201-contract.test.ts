@@ -45,7 +45,7 @@ describe('RFC-6201 Story A: Profile and exporter contracts', () => {
 		['legacy response', { title: 'legacy', content: '<p>old</p>', wordCount: 1 }, 'LEGACY_INPUT_REJECTED'],
 		['missing schema', { metadata: { claims: [] }, content: { kind: 'document', children: [] }, resources: [], diagnostics: [], provenance: [] }, 'PROFILE_INVALID'],
 		['old schema', { schemaVersion: { major: 0, minor: 9 }, metadata: { claims: [] }, content: { kind: 'document', children: [] }, resources: [], diagnostics: [], provenance: [] }, 'LEGACY_INPUT_REJECTED'],
-		['unknown schema', { schemaVersion: { major: 2, minor: 0 }, metadata: { claims: [] }, content: { kind: 'document', children: [] }, resources: [], diagnostics: [], provenance: [] }, 'LEGACY_INPUT_REJECTED'],
+		['unknown schema', { schemaVersion: { major: 99, minor: 0 }, metadata: { claims: [] }, content: { kind: 'document', children: [] }, resources: [], diagnostics: [], provenance: [] }, 'LEGACY_INPUT_REJECTED'],
 		['unknown property', { schemaVersion: PROFILE_SCHEMA_VERSION, metadata: { claims: [] }, content: { kind: 'document', children: [] }, resources: [], diagnostics: [], provenance: [], legacy: true }, 'PROFILE_INVALID'],
 	] as const)('fails closed for %s', (_name, profile, code) => {
 		let outcome: ReturnType<typeof exportDocument> | undefined;

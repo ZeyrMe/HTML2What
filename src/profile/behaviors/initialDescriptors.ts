@@ -119,7 +119,7 @@ export const INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS: readonly BehaviorDescripto
 		id: 'behavior.listItem.default',
 		profileKind: 'listItem',
 		inputEvidence: { evidence: ['childOfList'] },
-		allowedFields: ['children'],
+		allowedFields: ['checked', 'children'],
 		htmlProjection: {
 			elements: ['li'],
 			summary: 'List entries inside ordered or unordered lists.',
@@ -176,14 +176,14 @@ export const INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS: readonly BehaviorDescripto
 		id: 'behavior.table.default',
 		profileKind: 'table',
 		inputEvidence: { evidence: ['element:table'] },
-		allowedFields: ['header', 'rows'],
+		allowedFields: ['caption', 'rows'],
 		htmlProjection: {
 			elements: ['table'],
-			summary: 'Data tables split into an explicit header row and body rows.',
+			summary: 'Data tables with captions, row sections, header cells, spans and block content.',
 		},
 		astProjection: {
 			roles: ['blockContainer', 'tabular'],
-			summary: 'Table node with a header row and body rows of inline-only cells.',
+			summary: 'Table node with semantic row and cell records containing block content.',
 		},
 		fallback: {
 			strategy: 'html-passthrough',
@@ -404,7 +404,7 @@ export const INITIAL_ADDITIONAL_BEHAVIOR_DESCRIPTORS: readonly BehaviorDescripto
 		id: 'behavior.link.default',
 		profileKind: 'link',
 		inputEvidence: { evidence: ['element:a'] },
-		allowedFields: ['children', 'href', 'title'],
+		allowedFields: ['children', 'href', 'targetId', 'title'],
 		htmlProjection: {
 			elements: ['a'],
 			summary: 'Hyperlinks with a resolved, sanitized href and optional title.',

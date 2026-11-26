@@ -382,16 +382,20 @@ export interface ProfileMathBlockNode extends ProfileNodeBase {
 	readonly value: string;
 }
 
-/** One table cell: inline content in reading order. */
-export type ProfileTableCell = readonly ProfileInlineNode[];
-
-/** One table row of cells; column-count consistency is RFC-3103 validation. */
-export type ProfileTableRow = readonly ProfileTableCell[];
-
-/** A table with an explicit header row and zero or more body rows. */
+/** Table rows and cells are data within one table, without separate node ids. */
+export interface ProfileTableCell {
+	readonly header: boolean;
+	readonly rowSpan?: number;
+	readonly colSpan?: number;
+	readonly children: readonly ProfileBlockNode[];
+}
+export interface ProfileTableRow {
+	readonly section?: 'head' | 'body' | 'foot';
+	readonly cells: readonly ProfileTableCell[];
+}
 export interface ProfileTableNode extends ProfileNodeBase {
 	readonly kind: "table";
-	readonly header: ProfileTableRow;
+	readonly caption?: readonly ProfileInlineNode[];
 	readonly rows: readonly ProfileTableRow[];
 }
 
@@ -948,21 +952,25 @@ export function createMathBlockNode(
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
 
-/**
- * Create a frozen table node. `header` and every row of `rows` are deep-copied
- * into frozen arrays, never aliasing caller data.
- */
+/** Copy the finite table structure, retaining only semantic fields. */
 export function createTableNode(
 	id: NodeId,
-	header: ProfileTableRow,
 	rows: readonly ProfileTableRow[],
+	caption?: readonly ProfileInlineNode[],
 	location?: ProfileSourceLocation,
 ): ProfileTableNode {
 	const node: ProfileTableNode = {
-		kind: "table",
-		id,
-		header: frozenTableRow(header),
-		rows: frozenTableRows(rows),
+		kind: 'table', id,
+		rows: Object.freeze(rows.map(row => Object.freeze({
+			...(row.section === undefined ? {} : { section: row.section }),
+			cells: Object.freeze(row.cells.map(cell => Object.freeze({
+				header: cell.header,
+				...(cell.rowSpan === undefined ? {} : { rowSpan: cell.rowSpan }),
+				...(cell.colSpan === undefined ? {} : { colSpan: cell.colSpan }),
+				children: frozenChildren(cell.children),
+			}))),
+		}))),
+		...(caption === undefined ? {} : { caption: frozenChildren(caption) }),
 	};
 	return Object.freeze(location === undefined ? node : { ...node, location });
 }
@@ -1230,16 +1238,4 @@ function frozenChildren<T extends ProfileNode>(
 	children: readonly T[],
 ): readonly T[] {
 	return Object.freeze([...children]);
-}
-
-/** Copy one table row into a frozen row of frozen cells. */
-function frozenTableRow(row: ProfileTableRow): ProfileTableRow {
-	return Object.freeze(row.map((cell) => Object.freeze([...cell])));
-}
-
-/** Copy a table body into frozen rows of frozen cells. */
-function frozenTableRows(
-	rows: readonly ProfileTableRow[],
-): readonly ProfileTableRow[] {
-	return Object.freeze(rows.map((row) => frozenTableRow(row)));
 }

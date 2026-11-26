@@ -100,12 +100,12 @@
 			"status": "lossy",
 			"mediaType": "text/markdown",
 			"outputFile": "expected/table-data.commonmark.md",
-			"sha256": "28a0e011db154fcccbfd48f79a23ff3943d219665d6a6a29bc84ae8cfaf565c3"
+			"sha256": "2d2bdc7c1f7c31a96590cbd78032cd6055b32c44b3377ed318dc65ea8dd7e1ff"
 		},
 		{
 			"fixture": "table-data",
 			"format": "gfm",
-			"status": "lossy",
+			"status": "success",
 			"mediaType": "text/markdown",
 			"outputFile": "expected/table-data.gfm.md",
 			"sha256": "4ae56f3c2893a11c64cf711d2e6096c94757ca27415562fc29a96896fd4c61c3"
@@ -124,7 +124,7 @@
 			"status": "success",
 			"mediaType": "text/html",
 			"outputFile": "expected/table-data.html.html",
-			"sha256": "ece30f885ca5d34384fd3fcdb74a818c9f13d6ba6cd4e8909ee33378efc59451"
+			"sha256": "b76f2f7cf2954e060e900b802bbb1960b39e06ea34770ee9a1b7cde789d6734f"
 		},
 		{
 			"fixture": "table-data",

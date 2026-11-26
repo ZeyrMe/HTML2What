@@ -32,7 +32,7 @@ function validNodes(): readonly [string, UnknownRecord][] {
 		['listItem', { kind: 'listItem', id: 'n12', children: [block] }],
 		['codeBlock', { kind: 'codeBlock', id: 'n13', value: 'const answer = 42;', language: 'typescript' }],
 		['mathBlock', { kind: 'mathBlock', id: 'n14', value: 'x^2' }],
-		['table', { kind: 'table', id: 'n15', header: [[inline]], rows: [[[inline]]] }],
+		['table', { kind: 'table', id: 'n15', rows: [{ cells: [{ header: true, children: [{ kind: 'paragraph', id: 'n16', children: [inline] }] }] }] }],
 		['figure', { kind: 'figure', id: 'n16', children: [block], caption: [inline] }],
 		['callout', { kind: 'callout', id: 'n17', calloutKind: 'warning', children: [block] }],
 		['thematicBreak', { kind: 'thematicBreak', id: 'n18' }],
@@ -164,12 +164,11 @@ describe('RFC-3103 Story A profile validator', () => {
 		const table = {
 			kind: 'table',
 			id: 'n1',
-			header: [[{ kind: 'text', id: 'n2', value: 'ok' }]],
-			rows: [[['not-a-node']]]
+			rows: [{ cells: [{ header: false, children: ['not-a-node'] }] }]
 		};
 		expect(issuePaths(validateProfileNode(table))).toEqual([
-			'invalid-child:$/rows/0/0/0',
-			'not-an-object:$/rows/0/0/0'
+			'invalid-child:$/rows/0/cells/0/children/0',
+			'not-an-object:$/rows/0/cells/0/children/0'
 		]);
 	});
 

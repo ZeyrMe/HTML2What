@@ -167,7 +167,7 @@ describe('RFC-6201 Story A: hard-fork exportDocument contract', () => {
 
 describe('RFC-6201 Story A: closed sets', () => {
 	test('Profile schema version set includes 1.0 inputs and the current schema', () => {
-		expect(PROFILE_SCHEMA_VERSIONS).toEqual([{ major: 1, minor: 0 }, { major: 1, minor: 1 }, PROFILE_SCHEMA_VERSION]);
+		expect(PROFILE_SCHEMA_VERSIONS).toEqual([{ major: 1, minor: 0 }, { major: 1, minor: 1 }, { major: 1, minor: 2 }, PROFILE_SCHEMA_VERSION]);
 		expect(Object.isFrozen(PROFILE_SCHEMA_VERSIONS)).toBe(true);
 		expect(isProfileSchemaVersion({ major: 1, minor: 0 })).toBe(true);
 		expect(isProfileSchemaVersion({ major: 0, minor: 9 })).toBe(false);

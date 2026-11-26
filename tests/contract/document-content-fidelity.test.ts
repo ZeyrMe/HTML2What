@@ -24,6 +24,52 @@ export function output(profile: unknown, format: ExportFormat) {
 }
 
 describe('document content fidelity', () => {
+	test('complex tables retain caption, sections, spans and block contents across formats', async () => {
+		const { profile } = await readContent('<table><caption>Measured results</caption><thead><tr><th colspan="2">Shared heading</th></tr><tr><th>Label</th><th>Value</th></tr></thead><tbody><tr><th rowspan="2">Group label</th><td><p>First cell paragraph.</p><p>Second cell paragraph.</p><ul><li>Cell list item</li></ul><pre><code>const cell = 1;</code></pre></td></tr><tr><td>Last value</td></tr></tbody><tfoot><tr><td colspan="2">Table total</td></tr></tfoot></table>');
+		const table = profile.content.kind === 'document' ? profile.content.children.find(node => node.kind === 'table') : undefined;
+		expect(table?.kind).toBe('table');
+		if (table?.kind !== 'table') return;
+		expect(table.rows.map(row => row.section)).toEqual(['head', 'head', 'body', 'body', 'foot']);
+		expect(table.rows[0]?.cells[0]?.colSpan).toBe(2);
+		expect(table.rows[2]?.cells[0]?.rowSpan).toBe(2);
+		expect(table.rows[2]?.cells[1]?.children.map(node => node.kind)).toEqual(['paragraph', 'paragraph', 'list', 'codeBlock']);
+		const renderedTable = parseDocument(output(profile, 'html').output);
+		expect(renderedTable.querySelectorAll('thead')).toHaveLength(1);
+		expect(renderedTable.querySelectorAll('tbody > tr')).toHaveLength(2);
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain'] as const) {
+			const result = output(profile, format);
+			for (const text of ['Measured results', 'Shared heading', 'Group label', 'First cell paragraph.', 'Second cell paragraph.', 'Cell list item', 'const cell = 1;', 'Last value', 'Table total']) expect(result.output).toContain(text);
+			if (format !== 'plain') {
+				expect(result.output).toContain('colspan="2"');
+				expect(result.output).toContain('rowspan="2"');
+				expect(result.output).toContain('<caption>');
+			}
+		}
+		for (const span of [0, -1, 1.5, 1001, '2']) {
+			const forged = JSON.parse(JSON.stringify(profile));
+			const node = forged.content.children.find((entry: { kind: string }) => entry.kind === 'table');
+			node.rows[0].cells[0].colSpan = span;
+			expect(exportDocument(forged, { format: 'html' }).status).toBe('failure');
+		}
+	});
+	test('table fallback retains footnote text without a dangling HTML reference', async () => {
+		const { profile } = await readContent('<p><a href="#measurements">Read measurements</a></p><table id="measurements"><caption>Measurements</caption><tr><td>Claim<sup id="fnref:1"><a href="#fn:1">1</a></sup></td><td>Evidence</td></tr></table><section id="footnotes"><ol><li id="fn:1"><p>Table footnote explanation.</p></li></ol></section>');
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html'] as const) {
+			const result = output(profile, format);
+			expect(result.output).toContain('Table footnote explanation.');
+			const ids = [...result.output.matchAll(/id="(h2w-node-n[0-9]+)"/g)].map(match => match[1]);
+			expect(ids.length).toBeGreaterThan(0);
+			expect(new Set(ids).size).toBe(ids.length);
+			if (format !== 'html') expect(result.output).not.toContain('href="#h2w-fn-');
+		}
+	});
+	test('persisted 1.x tables upgrade at validation without mutating saved data', () => {
+		const saved = { schemaVersion: { major: 1, minor: 1 }, metadata: { claims: [] }, resources: [], diagnostics: [], provenance: [], content: { kind: 'document', id: 'n1', children: [{ kind: 'table', id: 'n2', header: [[{ kind: 'text', id: 'n3', value: 'Old header' }]], rows: [[[{ kind: 'text', id: 'n4', value: 'Saved value' }]]] }] } };
+		const before = JSON.stringify(saved);
+		for (const format of ['commonmark', 'gfm', 'obsidian', 'html', 'plain'] as const) expect(output(saved, format).output).toContain('Saved value');
+		expect(JSON.stringify(saved)).toBe(before);
+		expect(exportDocument({ ...saved, schemaVersion: { major: 2, minor: 0 } }, { format: 'html' }).status).toBe('failure');
+	});
 	test('task states survive reading and all exporters without guessing literal markers', async () => {
 		const { profile } = await readContent('<ul><li><input type="checkbox" checked>Completed task</li><li><input type="checkbox">Pending task<ul><li><input type="checkbox" checked>Nested task</li></ul></li><li>[x] Literal marker</li><li>Ordinary item</li></ul><p><input type="checkbox" checked>Unrelated control text</p>');
 		const list = profile.content.kind === 'document' ? profile.content.children.find(node => node.kind === 'list') : undefined;
@@ -117,6 +163,6 @@ describe('document content fidelity', () => {
 		const { profile } = await readContent(html);
 		const result = output(profile, 'gfm');
 		for (const value of ['Alpha', 'Beta', 'Gamma', 'Delta']) expect(result.output).toContain(value);
-		expect(result.output).toContain('| --- | --- |');
+		expect(result.output.includes('| --- | --- |') || result.output.includes('<table>')).toBe(true);
 	});
 });

@@ -17,6 +17,7 @@
  */
 
 import type { ProfileValidationIssue } from '../../profile/validation/validator';
+import { standardizeTablesForProfile } from './tables';
 import { parseHTML } from '../../utils/dom';
 import {
 	createStandardDomAdapter,
@@ -58,81 +59,6 @@ function toStaticList<T>(collection: ArrayLike<T>): T[] {
 
 function isElementNode(node: Node | null): node is BridgeElement {
 	return node !== null && node.nodeType === 1;
-}
-
-function owningTable(element: BridgeElement): BridgeElement | undefined {
-	for (let current: BridgeElement | null = element.parentElement; current !== null; current = current.parentElement) {
-		if (current.tagName.toLowerCase() === 'table') return current;
-	}
-	return undefined;
-}
-
-/**
- * Legacy Turndown flattens layout tables (single-column or table-containing)
- * into their direct cell contents. Profile tables only accept inline cells,
- * so this has to happen before canonicalization while nested data tables stay
- * inside the moved cell content. Traversal is strictly local (childNodes /
- * parentElement) — no root-wide selector scans.
- */
-function flattenLayoutTables(root: BridgeQueryRoot): void {
-	const findTablesLocally = (): BridgeElement[] => {
-		const tables: BridgeElement[] = [];
-		const walk = (node: Node): void => {
-			for (const child of toStaticList(node.childNodes)) {
-				const element = asBridgeElement(child);
-				if (element === undefined) continue;
-				if (element.tagName.toLowerCase() === 'table') tables.push(element);
-				walk(child);
-			}
-		};
-		walk(root);
-		return tables;
-	};
-	const collectLayoutTableParts = (
-		table: BridgeElement
-	): { nested: boolean; rows: BridgeElement[]; cells: BridgeElement[] } => {
-		const parts = { nested: false, rows: [] as BridgeElement[], cells: [] as BridgeElement[] };
-		const walk = (node: Node): void => {
-			for (const child of toStaticList(node.childNodes)) {
-				const element = asBridgeElement(child);
-				if (element === undefined) continue;
-				const tag = element.tagName.toLowerCase();
-				if (tag === 'table') {
-					parts.nested = true;
-					continue;
-				}
-				const parent = element.parentElement;
-				if (tag === 'tr' && parent !== null && owningTable(element) === table) {
-					parts.rows.push(element);
-				} else if (
-					(tag === 'td' || tag === 'th') &&
-						parent !== null &&
-						parent.tagName.toLowerCase() === 'tr' &&
-						owningTable(element) === table
-				) {
-					parts.cells.push(element);
-				}
-				walk(child);
-			}
-		};
-		walk(table);
-		return parts;
-	};
-	for (const table of findTablesLocally()) {
-		const parentTable = owningTable(table) ?? null;
-		if (parentTable !== null) continue;
-		const { nested, rows, cells } = collectLayoutTableParts(table);
-		const counts = rows.map(row => cells.filter(cell => cell.parentElement === row).length);
-		const singleColumn = rows.length > 0 && new Set(counts).size === 1 && (counts[0] ?? 0) <= 1;
-		if (!nested && !singleColumn) continue;
-		const owner = table.ownerDocument;
-		if (owner === null || cells.length === 0) continue;
-		const replacement = owner.createDocumentFragment();
-		for (const cell of cells) {
-			while (cell.firstChild !== null) replacement.appendChild(cell.firstChild);
-		}
-		table.replaceWith(replacement);
-	}
 }
 
 /** Preserve inline emphasis that legacy Turndown leaves inside code spans. */
@@ -521,7 +447,7 @@ function preClean(root: BridgeQueryRoot): void {
 		}
 		title.remove();
 	}
-	flattenLayoutTables(root);
+	for (const child of toStaticList(root.childNodes)) { const element = asBridgeElement(child); if (element !== undefined) standardizeTablesForProfile(element); }
 	normalizeGmailCommentContent(root);
 	normalizeInlineCodeMarkup(root);
 }
