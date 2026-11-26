@@ -616,6 +616,7 @@ export function createStandardDomAdapter(
 				return freezeCanonicalDomNode({
 					kind: 'element',
 					tagName,
+					...(hostNode.getAttribute('data-h2w-target') === null ? {} : { anchor: hostNode.getAttribute('data-h2w-target') ?? '' }),
 					text: undefined,
 					...(semantics === undefined ? {} : { semantics }),
 					childNodes,

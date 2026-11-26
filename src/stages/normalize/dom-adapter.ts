@@ -156,6 +156,8 @@ export interface CanonicalDomNode {
 	readonly tagName: string | undefined;
 	readonly text: string | undefined;
 	readonly semantics?: CanonicalElementSemantics;
+	/** Temporary semantic target evidence; never copied into the Profile. */
+	readonly anchor?: string;
 	readonly childNodes: readonly CanonicalDomNode[];
 	readonly location: ProfileSourceLocation | undefined;
 }
@@ -178,6 +180,7 @@ export function freezeCanonicalDomNode(node: CanonicalDomNode): Readonly<Canonic
 	return Object.freeze({
 		kind: node.kind,
 		tagName: node.tagName,
+		...(node.anchor === undefined ? {} : { anchor: node.anchor }),
 		text: node.text,
 		semantics: node.semantics === undefined ? undefined : Object.freeze({ ...node.semantics }),
 		childNodes: Object.freeze([...node.childNodes]),

@@ -277,6 +277,7 @@ interface TraversalBudget {
 	readonly maxNodes: number;
 	visited: number;
 	countReported: boolean;
+	readonly internalLinks: { target: unknown; href: unknown; path: string }[];
 }
 
 /** Positive-integer filter for caller-supplied limits. */
@@ -295,6 +296,7 @@ function createBudget(
 		maxNodes: positiveInteger(limits?.maxNodes) ?? DEFAULT_MAX_NODE_COUNT,
 		visited: 0,
 		countReported: false,
+		internalLinks: [],
 	};
 }
 
@@ -812,6 +814,7 @@ function checkUnexpectedProperties(
 	issues: ProfileValidationIssue[],
 ): void {
 	const known = new Set<string>(KIND_PROPERTIES[kind]);
+	if (kind === "link") known.add("targetId");
 	const extraKeys = Object.keys(record)
 		.filter((key) => !known.has(key))
 		.sort();
@@ -909,6 +912,11 @@ function validateNodeByKind(
 			if (kind === "link") {
 				checkUrlField(record, "href", path, issues);
 				checkOptionalString(record, "title", path, issues);
+
+				const target = propertyOf(record, "targetId");
+				if (target !== undefined && (typeof target !== 'string' || !isValidNodeId(target))) {
+					issues.push(issue('invalid-field-type', `${path}/targetId`, 'targetId must be a canonical node id'));
+				}
 			}
 			validateInlineChildren(record, path, issues);
 			break;
@@ -2221,6 +2229,18 @@ function collectProfileGlobalInvariants(
 		}
 	}
 
+	const version = asRecord(propertyOf(profile, 'schemaVersion'));
+	const minor = version === undefined ? undefined : propertyOf(version, 'minor');
+	for (const { target, href, path } of budget.internalLinks) {
+		if (typeof target === 'string') {
+			if (!nodeIds.has(target)) issues.push(issue('dangling-node-reference', `${path}/targetId`, 'internal link target does not exist'));
+			if (href !== `#h2w-node-${target}`) issues.push(issue('invalid-field-type', `${path}/href`, 'internal link href must match targetId'));
+			if (typeof minor === 'number' && minor < 2) issues.push(issue('invalid-field-type', `${path}/targetId`, 'targetId requires schema 1.2 or later'));
+		} else if (typeof minor === 'number' && minor >= 2 && typeof href === 'string' && href.startsWith('#')) {
+			issues.push(issue('dangling-node-reference', `${path}/href`, 'internal links require a resolved targetId'));
+		}
+	}
+
 	// resources: duplicate ids.
 	const resources = optionalArray(profile, "resources", issues);
 	if (resources !== undefined) {
@@ -2447,6 +2467,8 @@ function collectContentInvariants(
 	}
 
 	const kind = propertyOf(record, "kind");
+	if (kind === 'link') budget.internalLinks.push({ target: propertyOf(record, 'targetId'), href: propertyOf(record, 'href'), path });
+
 	if (kind === "footnoteRef") {
 		const reference = propertyOf(record, "reference");
 		if (

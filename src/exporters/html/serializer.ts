@@ -1,3 +1,4 @@
+import { collectLinkTargets } from '../anchors';
 /**
  * RFC-5204 Story A — the safe HTML fragment serializer.
  *
@@ -191,9 +192,11 @@ export function serializeHtmlFragment(
  * call; never stored in module state, so concurrent calls are isolated.
  */
 class ProfileHtmlSerializer {
+	private readonly linkTargets = new Set<string>();
 	private readonly footnoteLabels = new Map<string, string>();
 
 	renderProfile(profile: ValidatedDocumentProfile): string {
+		for (const id of collectLinkTargets(profile)) this.linkTargets.add(id);
 		for (const definition of profile.footnotes ?? []) {
 			this.footnoteLabels.set(definition.id, definition.label ?? definition.id);
 		}
@@ -289,8 +292,8 @@ class ProfileHtmlSerializer {
 		value: string
 	): string {
 		const allowed = whitelistedAttributesFor(element);
-		if (name === 'id' && !/^h2w-fn-fn[1-9][0-9]*$/.test(value)) {
-			throw new RangeError('html serializer: only generated footnote anchors are admitted');
+		if (name === 'id' && !/^h2w-(?:fn-fn|node-n)[1-9][0-9]*$/.test(value)) {
+			throw new RangeError('html serializer: only generated document anchors are admitted');
 		}
 		if (!allowed.includes(name)) {
 			throw new RangeError(
@@ -312,6 +315,13 @@ class ProfileHtmlSerializer {
 
 	/** Render any node at `path` (JSON pointer of the node inside the profile). */
 	private renderNode(node: ProfileNode, path: string): string {
+		if (this.linkTargets.delete(node.id)) {
+			if (node.kind === 'listItem') {
+				this.count(node.kind);
+				return this.renderElement('li', [this.attribute('li', 'id', `h2w-node-${node.id}`)], this.renderChildrenTransparent(node.children, `${path}/children`));
+			}
+			return this.renderElement('span', [this.attribute('span', 'id', `h2w-node-${node.id}`)], '') + this.renderNode(node, path);
+		}
 		this.count(node.kind);
 		switch (node.kind) {
 			case 'text':

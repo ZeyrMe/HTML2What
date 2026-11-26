@@ -1096,6 +1096,7 @@ export const ALLOWED_ATTRIBUTES = new Set([
 	'data-callout',
 	'data-callout-fold',
 	'data-callout-title',
+	'data-h2w-target',
 	'data-lang',
 	'data-defuddle-math',
 	'data-defuddle-math-source',

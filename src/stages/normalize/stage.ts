@@ -41,6 +41,7 @@ import { resolveSvgColors } from './svg';
 import { flattenWrapperElements } from './flatten';
 import { removeObsoleteElements } from './obsolete-elements';
 import { unwrapSpecialLinks } from './links';
+import { preserveInternalLinkTargets } from './links';
 import { logDebug } from '../../utils';
 import { normalizeElements } from './elements';
 
@@ -54,6 +55,7 @@ export function normalizeContent(element: Element, metadata: { readonly title: s
 		}
 		: <T>(_: string, fn: () => T): T => fn();
 
+	step('preserveInternalLinkTargets', () => preserveInternalLinkTargets(element));
 	step('standardizeDropCaps', () => standardizeDropCaps(element, debug));
 	step('normalizeSpaces', () => normalizeSpaces(element));
 	step('removeHtmlComments', () => removeHtmlComments(element, debug));

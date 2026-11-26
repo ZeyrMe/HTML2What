@@ -1,3 +1,4 @@
+import { collectLinkTargets, takeMarkdownAnchor } from '../anchors';
 /**
  * RFC-5203 Story A — the Obsidian semantic renderer.
  *
@@ -328,12 +329,17 @@ export function renderObsidianSemantic(
 	hooks?: Readonly<ObsidianSemanticRenderHooks>
 ): ObsidianSemanticRenderResult {
 	const renderer = new ObsidianSemanticRenderer(hooks);
+	renderer.setLinkTargets(profile);
 	const output = renderer.renderRoot(profile.content, profile.footnotes);
 	return renderer.finish(output);
 }
 
 /** Per-call renderer state: output assembly plus queryable bookkeeping. */
 class ObsidianSemanticRenderer {
+	setLinkTargets(profile: ValidatedDocumentProfile): void {
+		for (const id of collectLinkTargets(profile)) this.linkTargets.add(id);
+	}
+	private readonly linkTargets = new Set<string>();
 	/** RFC-5203 Story C injected link/attachment policies (read-only). */
 	private readonly hooks: Readonly<ObsidianSemanticRenderHooks> | undefined;
 
@@ -460,6 +466,11 @@ class ObsidianSemanticRenderer {
 	 * block slot are rendered inline so no text is dropped.
 	 */
 	private visitBlock(node: ProfileNode, path: string): string {
+		const anchor = takeMarkdownAnchor(node, this.linkTargets);
+		if (anchor !== '') {
+			this.degrade(node.kind, 'obsidian/internal-link-anchor-html', path);
+			return anchor + "\n\n" + this.visitBlock(node, path);
+		}
 		if (isInlineNode(node)) {
 			return trimInline(this.visitInline(node, path));
 		}
@@ -591,6 +602,11 @@ class ObsidianSemanticRenderer {
 
 	/** Render one node in an inline slot (the inline closed set). */
 	private visitInline(node: ProfileInlineNode, path: string): string {
+		const anchor = takeMarkdownAnchor(node, this.linkTargets);
+		if (anchor !== '') {
+			this.degrade(node.kind, 'obsidian/internal-link-anchor-html', path);
+			return anchor + this.visitInline(node, path);
+		}
 		this.count(node.kind);
 		switch (node.kind) {
 			case 'text':

@@ -69,6 +69,7 @@ import {
 	createTableNode,
 	createTextNode,
 	createUnknownBlockNode,
+	createUnknownInlineNode,
 	withNodeProvenanceRefs,
 	type NodeId,
 	type ProfileBlockNode,
@@ -127,6 +128,7 @@ export type CanonicalizationIssueCode =
 	| 'unknown-node-without-handler'
 	/** The `onUnknownNode` callback returned `undefined` for an unknown element. */
 	| 'unknown-node-unhandled'
+	| 'internal-link-target-missing'
 	/** A block-producing element appeared in an inline slot and was not handled. */
 	| 'illegal-block-in-inline-slot'
 	/** The handler returned a node kind that is illegal in the requested slot. */
@@ -532,6 +534,64 @@ interface AdaptedTableRow {
 
 /** Per-run visitor. One instance per `canonicalizeProfile` call. */
 class Canonicalizer {
+	private readonly anchorTargets = new Map<string, NodeId>();
+
+	private rememberAnchor(element: CanonicalDomNode, nodes: readonly ProfileNode[]): void {
+		const first = nodes[0];
+		if (element.anchor !== undefined && first !== undefined && !this.anchorTargets.has(element.anchor)) {
+			this.anchorTargets.set(element.anchor, first.id);
+		}
+	}
+
+	/** Resolve fragment references only against nodes that survived canonicalization. */
+	resolveInternalLinks(root: ProfileDocumentNode): ProfileDocumentNode {
+		const ids = new Set<NodeId>();
+		const mapInline = (node: ProfileInlineNode, transform: (value: ProfileNode) => ProfileNode): ProfileInlineNode => {
+			const mapped = asLegalInline(mapNode(node, transform));
+			if (mapped === undefined) throw new Error('internal link mapping changed an inline slot');
+			return mapped;
+		};
+		const mapBlock = (node: ProfileBlockNode, transform: (value: ProfileNode) => ProfileNode): ProfileBlockNode => {
+			const mapped = asLegalBlock(mapNode(node, transform));
+			if (mapped === undefined) throw new Error('internal link mapping changed a block slot');
+			return mapped;
+		};
+		const mapNode = (node: ProfileNode, transform: (value: ProfileNode) => ProfileNode): ProfileNode => {
+			switch (node.kind) {
+				case 'document': case 'unknownBlock': case 'unknownInline':
+					return transform(Object.freeze({ ...node, children: Object.freeze(node.children.map(child => mapNode(child, transform))) }));
+				case 'paragraph': case 'heading': case 'emphasis': case 'strong': case 'delete': case 'subscript': case 'superscript': case 'link':
+					return transform(Object.freeze({ ...node, children: Object.freeze(node.children.map(child => mapInline(child, transform))) }));
+				case 'blockquote': case 'callout': case 'listItem':
+					return transform(Object.freeze({ ...node, children: Object.freeze(node.children.map(child => mapBlock(child, transform))) }));
+				case 'figure':
+					return transform(Object.freeze({ ...node, children: Object.freeze(node.children.map(child => mapBlock(child, transform))),
+						...(node.caption === undefined ? {} : { caption: Object.freeze(node.caption.map(child => mapInline(child, transform))) }) }));
+				case 'list':
+					return transform(Object.freeze({ ...node, items: Object.freeze(node.items.map(item => { const mapped = mapNode(item, transform); if (mapped.kind !== 'listItem') throw new Error('internal link mapping changed a list item'); return mapped; })) }));
+				case 'table':
+					return transform(Object.freeze({ ...node,
+						header: Object.freeze(node.header.map(cell => Object.freeze(cell.map(child => mapInline(child, transform))))),
+						rows: Object.freeze(node.rows.map(row => Object.freeze(row.map(cell => Object.freeze(cell.map(child => mapInline(child, transform))))))) }));
+				default: return transform(node);
+			}
+		};
+		mapNode(root, node => { ids.add(node.id); return node; });
+		const mapped = mapNode(root, node => {
+			if (node.kind !== 'link' || !node.href.startsWith('#') || node.href.length < 2) return node;
+			let fragment = node.href.slice(1);
+			try { fragment = decodeURIComponent(fragment); } catch { /* Preserve malformed percent escapes literally. */ }
+			const targetId = this.anchorTargets.get(fragment);
+			if (targetId !== undefined && ids.has(targetId)) {
+				return Object.freeze({ ...node, targetId, href: `#h2w-node-${targetId}` });
+			}
+			this.report('internal-link-target-missing', 'inline', 'a', 'An internal link target was unavailable; its readable content was retained.');
+			return createUnknownInlineNode(node.id, 'internal-link-target-missing', node.children, node.location);
+		});
+		if (mapped.kind !== 'document') throw new Error('internal link mapping changed the root');
+		return mapped;
+	}
+
 	private readonly issues: CanonicalizationIssue[] = [];
 	private nextId = 0;
 	/** RFC-5102 Story C: node-id source — shared when the caller supplied one. */
@@ -1011,6 +1071,7 @@ class Canonicalizer {
 	canonicalizeRoot(root: CanonicalDomNode): ProfileDocumentNode {
 		const rootId = this.mintNodeId();
 		const children = this.descendBlock(root.childNodes);
+		this.rememberAnchor(root, children);
 		// Story C: a tripped gate must never yield a silently empty document —
 		// an explicit, bounded, validator-legal degradation node records what
 		// was omitted and why.
@@ -1128,6 +1189,7 @@ class Canonicalizer {
 			flushInlineRun();
 			const structural = this.canonicalizeBlockElement(child, semantics);
 			if (structural !== undefined) {
+				this.rememberAnchor(child, structural);
 				blocks.push(...structural);
 				continue;
 			}
@@ -1315,7 +1377,9 @@ class Canonicalizer {
 				const children = hasListItemBlockDescendant(child.childNodes)
 					? this.descendBlock(child.childNodes)
 					: this.canonicalizeListItemInlineChildren(child.childNodes);
-				items.push(createListItemNode(itemId, children, child.location));
+				const item = createListItemNode(itemId, children, child.location);
+				this.rememberAnchor(child, children);
+				items.push(item);
 				continue;
 			}
 			for (const node of this.handleUnknown(child, 'block')) {
@@ -1676,64 +1740,67 @@ class Canonicalizer {
 			}
 			const semantics = this.readSemantics(child);
 
-			// Restricted semantic roles: safe href/src/title/alt only.
-			if (semantics?.role === 'link') {
-				const linkId = this.mintNodeId();
-				const children = this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false);
-				parts.push(Canonicalizer.attach(createLinkNode(linkId, semantics.href, children, semantics.title, child.location), this.domRef(child, 'link')));
-				continue;
-			}
-			if (semantics?.role === 'image') {
-				const imageId = this.mintNodeId();
-				parts.push(Canonicalizer.attach(createImageNode(imageId, semantics.src, semantics.alt, semantics.title, child.location), this.domRef(child, 'image')));
-				continue;
-			}
-			if (semantics?.role === 'code-inline') {
-				parts.push(Canonicalizer.attach(createCodeInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location), this.domRef(child, 'code-inline')));
-				continue;
-			}
-			if (semantics?.role === 'math-inline') {
-				parts.push(Canonicalizer.attach(createMathInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location), this.domRef(child, 'math-inline')));
-				continue;
-			}
-			if (semantics?.role === 'footnote-ref') {
-				parts.push(Canonicalizer.attach(createFootnoteRefNode(this.mintNodeId(), semantics.reference, child.location), this.domRef(child, 'footnote-ref')));
-				continue;
-			}
-			if (semantics?.role === 'subscript') {
-				parts.push(Canonicalizer.attach(createSubscriptNode(this.mintNodeId(), this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false), child.location), this.domRef(child, 'subscript')));
-				continue;
-			}
-			if (semantics?.role === 'superscript') {
-				parts.push(Canonicalizer.attach(createSuperscriptNode(this.mintNodeId(), this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false), child.location), this.domRef(child, 'superscript')));
-				continue;
-			}
-			// Tag fallback: a bare `<code>` element is an inline code span with
-			// verbatim (never collapsed) text.
-			if (child.tagName === 'code') {
-				parts.push(createCodeInlineNode(this.mintNodeId(), this.boundedRawText(child), child.location));
-				continue;
-			}
+			const firstPart = parts.length;
+			try {
+				// Restricted semantic roles: safe href/src/title/alt only.
+				if (semantics?.role === 'link') {
+					const linkId = this.mintNodeId();
+					const children = this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false);
+					parts.push(Canonicalizer.attach(createLinkNode(linkId, semantics.href, children, semantics.title, child.location), this.domRef(child, 'link')));
+					continue;
+				}
+				if (semantics?.role === 'image') {
+					const imageId = this.mintNodeId();
+					parts.push(Canonicalizer.attach(createImageNode(imageId, semantics.src, semantics.alt, semantics.title, child.location), this.domRef(child, 'image')));
+					continue;
+				}
+				if (semantics?.role === 'code-inline') {
+					parts.push(Canonicalizer.attach(createCodeInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location), this.domRef(child, 'code-inline')));
+					continue;
+				}
+				if (semantics?.role === 'math-inline') {
+					parts.push(Canonicalizer.attach(createMathInlineNode(this.mintNodeId(), this.acceptText(semantics.value), child.location), this.domRef(child, 'math-inline')));
+					continue;
+				}
+				if (semantics?.role === 'footnote-ref') {
+					parts.push(Canonicalizer.attach(createFootnoteRefNode(this.mintNodeId(), semantics.reference, child.location), this.domRef(child, 'footnote-ref')));
+					continue;
+				}
+				if (semantics?.role === 'subscript') {
+					parts.push(Canonicalizer.attach(createSubscriptNode(this.mintNodeId(), this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false), child.location), this.domRef(child, 'subscript')));
+					continue;
+				}
+				if (semantics?.role === 'superscript') {
+					parts.push(Canonicalizer.attach(createSuperscriptNode(this.mintNodeId(), this.descendInline(child.childNodes, preserveWhitespace, preserveBlockBoundaries, false), child.location), this.domRef(child, 'superscript')));
+					continue;
+				}
+				// Tag fallback: a bare `<code>` element is an inline code span with
+				// verbatim (never collapsed) text.
+				if (child.tagName === 'code') {
+					parts.push(createCodeInlineNode(this.mintNodeId(), this.boundedRawText(child), child.location));
+					continue;
+				}
 
-			if (isBlockProducingElement(child, semantics)) {
-				// Illegal block/inline nesting: handler first, typed issue otherwise.
-				for (const node of this.handleUnknown(child, 'inline', {
-					unhandledCode: 'illegal-block-in-inline-slot',
-					unhandledMessage: `block element <${child.tagName}> is illegal in inline context and was not handled by the onUnknownNode callback`
-				})) {
+				if (isBlockProducingElement(child, semantics)) {
+					// Illegal block/inline nesting: handler first, typed issue otherwise.
+					for (const node of this.handleUnknown(child, 'inline', {
+						unhandledCode: 'illegal-block-in-inline-slot',
+						unhandledMessage: `block element <${child.tagName}> is illegal in inline context and was not handled by the onUnknownNode callback`
+					})) {
+						const inline = asLegalInline(node);
+						if (inline !== undefined) parts.push(inline);
+					}
+					continue;
+				}
+				for (const node of this.handleUnknown(child, 'inline')) {
 					const inline = asLegalInline(node);
 					if (inline !== undefined) parts.push(inline);
 				}
-				continue;
-			}
-			for (const node of this.handleUnknown(child, 'inline')) {
-				const inline = asLegalInline(node);
-				if (inline !== undefined) parts.push(inline);
-			}
+			} finally { this.rememberAnchor(child, parts.slice(firstPart)); }
 		}
 		flushTextRun(true);
 
-		const merged = mergeAdjacentText(parts);
+		const merged = mergeAdjacentText(parts, new Set(this.anchorTargets.values()));
 		return merged.flatMap<ProfileInlineNode>((part, index) => {
 			if (part.kind !== 'text') return [part];
 			let value = preserveWhitespace ? part.value : collapseWhitespace(part.value);
@@ -1804,6 +1871,7 @@ class Canonicalizer {
 			}
 			legal.push(Canonicalizer.attach(narrowed, handlerRef));
 		}
+		this.rememberAnchor(element, legal);
 		return legal;
 	}
 
@@ -1868,11 +1936,11 @@ function selectFigureImageOnlyContent(contentNodes: readonly CanonicalDomNode[])
  * finished inline part lists so two neighboring text sources (e.g. a raw
  * text run followed by a handler-produced text node) cannot stay separate.
  */
-function mergeAdjacentText(parts: readonly ProfileInlineNode[]): ProfileInlineNode[] {
+function mergeAdjacentText(parts: readonly ProfileInlineNode[], targets: ReadonlySet<NodeId>): ProfileInlineNode[] {
 	const merged: ProfileInlineNode[] = [];
 	for (const part of parts) {
 		const last = merged[merged.length - 1];
-		if (part.kind === 'text' && last !== undefined && last.kind === 'text') {
+		if (part.kind === 'text' && last !== undefined && last.kind === 'text' && !targets.has(part.id)) {
 			merged[merged.length - 1] = createTextNode(last.id, last.value + part.value, last.location);
 			continue;
 		}
@@ -1902,7 +1970,7 @@ export function canonicalizeProfile<THostNode>(
 		options.nodeIdSequence
 	);
 	const adaptedRoot = adapter.adapt(root);
-	const documentRoot = canonicalizer.canonicalizeRoot(adaptedRoot);
+	const documentRoot = canonicalizer.resolveInternalLinks(canonicalizer.canonicalizeRoot(adaptedRoot));
 	// The content tree is already bounded by the run's own resource budget
 	// (depth ≤ maxDepth, nodes ≤ maxNodes plus the fixed degradation
 	// summary), so the validator runs with matching gates instead of its

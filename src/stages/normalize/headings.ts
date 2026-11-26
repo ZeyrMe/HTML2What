@@ -52,7 +52,7 @@ export function standardizeHeadingTitles(element: Element, title: string, doc: D
 		}
 		const firstH2Text = normalizeText((firstH2.textContent || '').replace(permalinkText, ''));
 		const normalizedTitle = normalizeText(title);
-		if (normalizedTitle && normalizedTitle === firstH2Text) {
+		if (!firstH2.hasAttribute('data-h2w-target') && normalizedTitle && normalizedTitle === firstH2Text) {
 			firstH2.remove();
 		}
 	}
@@ -211,7 +211,7 @@ export function removeTrailingHeadings(element: Element, debug: boolean = false)
 	const headings = collectHeadings(element).reverse();
 
 	for (const heading of headings) {
-		if (!hasContentAfter(heading)) {
+		if (!heading.hasAttribute('data-h2w-target') && !hasContentAfter(heading)) {
 			heading.remove();
 			removedCount++;
 		} else {

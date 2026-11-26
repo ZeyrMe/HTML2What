@@ -93,3 +93,25 @@ function unwrapElement(el: Element): void {
 	}
 	el.remove();
 }
+
+/** Preserve only targets referenced from the selected content, before wrapper cleanup. */
+export function preserveInternalLinkTargets(root: Element): void {
+	const elements: Element[] = [];
+	const collect = (element: Element): void => {
+		elements.push(element);
+		for (const child of Array.from(element.children)) collect(child);
+	};
+	collect(root);
+	const targets = new Set<string>();
+	for (const element of elements) {
+		element.removeAttribute('data-h2w-target');
+		const href = element.tagName.toLowerCase() === 'a' ? element.getAttribute('href') : null;
+		if (href?.startsWith('#') && href.length > 1) {
+			try { targets.add(decodeURIComponent(href.slice(1))); } catch { targets.add(href.slice(1)); }
+		}
+	}
+	for (const element of elements) {
+		const id = element.getAttribute('id') ?? (element.tagName.toLowerCase() === 'a' ? element.getAttribute('name') : null);
+		if (id !== null && targets.has(id)) element.setAttribute('data-h2w-target', id);
+	}
+}

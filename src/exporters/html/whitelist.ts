@@ -210,6 +210,8 @@ export const LIST_ELEMENTS: Readonly<{ ordered: string; unordered: string }> =
 const ELEMENT_ATTRIBUTES: Readonly<Record<string, readonly string[]>> =
 	Object.freeze({
 		a: Object.freeze(['href', 'title', 'id']),
+		span: Object.freeze(['id']),
+		li: Object.freeze(['id']),
 		ol: Object.freeze(['start']),
 		img: Object.freeze(['alt', 'src', 'title']),
 		aside: Object.freeze(['data-callout']),

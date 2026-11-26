@@ -67,7 +67,7 @@ export function flattenWrapperElements(element: Element, doc: Document, debug: b
 		if (isSVGElement(el)) return true;
 
 		// Check if element should be preserved
-		if (PRESERVE_ELEMENTS.has(tagName)) return true;
+		if (PRESERVE_ELEMENTS.has(tagName) || el.hasAttribute('data-h2w-target')) return true;
 
 		// Preserve callout structure (div.callout[data-callout] and children).
 		// RFC-6201 Story C — selector-free ancestor check via the local
@@ -311,7 +311,7 @@ export function flattenWrapperElements(element: Element, doc: Document, debug: b
 			const onlyParagraphs = children.length > 0 && children.every(child => child.tagName.toLowerCase() === 'p');
 
 			// Unwrap if it only contains paragraphs OR is a non-preserved wrapper element
-			if (onlyParagraphs || (!shouldPreserveElement(el) && isWrapperElement(el))) {
+			if (!el.hasAttribute('data-h2w-target') && (onlyParagraphs || (!shouldPreserveElement(el) && isWrapperElement(el)))) {
 				const fragment = doc.createDocumentFragment();
 				while (el.firstChild) {
 					fragment.appendChild(el.firstChild);

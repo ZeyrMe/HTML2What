@@ -53,7 +53,9 @@ markers preserved as superscripts, unsupported list starts and checkbox state,
 canonicalization fallbacks and resource-limit truncation. Conversion diagnostics
 are deduplicated and bounded, with fixed messages that do not quote source content.
 
-New Profiles use schema 1.1; schema 1.0 inputs remain accepted. Ordered lists retain
+New Profiles use schema 1.2; schema 1.0 and 1.1 inputs remain accepted.
+Internal links resolve to Profile node ids; unsupported targets retain readable
+content with a diagnostic. Markdown anchors require consumers that allow HTML. Ordered lists retain
 `start` values from 0 through 999999999, and code blocks retain their whitespace.
 
 Browser callers pass a `Document`, or inject `parseHtml` for string input:

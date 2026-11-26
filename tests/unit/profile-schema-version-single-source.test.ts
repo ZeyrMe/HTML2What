@@ -14,8 +14,8 @@ describe('RFC-3103 profile schema version single source', () => {
 		expect(VALIDATOR_VERSION).toBe(DOCUMENT_VERSION);
 	});
 
-	test('the canonical value stays the frozen 1.1 data contract', () => {
-		expect(DOCUMENT_VERSION).toEqual({ major: 1, minor: 1 });
+	test('the canonical value stays the frozen 1.2 data contract', () => {
+		expect(DOCUMENT_VERSION).toEqual({ major: 1, minor: 2 });
 		expect(Object.isFrozen(DOCUMENT_VERSION)).toBe(true);
 		expect(Object.isFrozen(VALIDATOR_VERSION)).toBe(true);
 	});

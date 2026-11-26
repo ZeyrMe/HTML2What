@@ -198,6 +198,8 @@ export interface ProfileMathInlineNode extends ProfileNodeBase {
 export interface ProfileLinkNode extends ProfileNodeBase {
 	readonly kind: "link";
 	readonly href: string;
+	/** Resolved same-document target, never a source DOM id. */
+	readonly targetId?: NodeId;
 	readonly title?: string;
 	readonly children: readonly ProfileInlineNode[];
 }

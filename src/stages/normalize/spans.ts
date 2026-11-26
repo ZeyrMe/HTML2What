@@ -48,6 +48,7 @@ function collectDescendantSpans(root: Element): Element[] {
 export function convertDataAsSpans(element: Element, doc: Document, debug: boolean = false): void {
 	let convertedCount = 0;
 	for (const span of collectDescendantSpans(element)) {
+		if (span.hasAttribute('data-h2w-target')) continue;
 		if (!span.parentNode) continue;
 		const target = span.getAttribute('data-as')?.toLowerCase();
 		if (!target) continue;
@@ -70,6 +71,7 @@ export function convertDataAsSpans(element: Element, doc: Document, debug: boole
 export function convertBlockSpans(element: Element, doc: Document, debug: boolean = false): void {
 	let convertedCount = 0;
 	for (const span of collectDescendantSpans(element)) {
+		if (span.hasAttribute('data-h2w-target')) continue;
 		if (!span.parentNode) continue;
 
 		const isBlock = TW_BLOCK_RE.test(getClassName(span)) ||

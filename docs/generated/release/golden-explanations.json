@@ -3,7 +3,7 @@
 	"description": "Intentional hard-fork golden changes must be explained here before the release pipeline can pass. Key: path relative to repo root under tests/golden/hard-fork/. Value: { reason: string }.",
 	"explanations": {
 		"tests/golden/hard-fork/full-manifest.json": {
-			"reason": "提示块保留自定义标题；Obsidian 保留折叠标记，HTML 使用受限 details/summary，其他格式展开并保留标题及正文。"
+			"reason": "内部链接仅绑定正文中存活的目标节点；缺失目标保留可读文字并报告降级，Markdown 显式锚点依赖 HTML。"
 		},
 		"tests/golden/hard-fork/expected/inline-typography.commonmark.md": {
 			"reason": "脚注定义正文贯通所有导出：CommonMark/GFM 追加可读定义并使用显示编号，HTML 生成脚注引用与定义锚点，纯文本统一引用及定义编号；未改动正文提取。"

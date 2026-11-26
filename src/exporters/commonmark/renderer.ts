@@ -1,3 +1,4 @@
+import { collectLinkTargets, takeMarkdownAnchor } from '../anchors';
 /**
  * RFC-5202 Story B — the Profile-based CommonMark renderer.
  *
@@ -242,6 +243,7 @@ export function renderProfileCommonMark(profile: ValidatedDocumentProfile): Comm
 
 /** Per-call renderer state: output assembly plus queryable bookkeeping. */
 class CommonMarkProfileRenderer {
+	private readonly linkTargets = new Set<string>();
 	private readonly footnoteLabels = new Map<string, string>();
 	private readonly diagnostics: ExportDiagnostic[] = [];
 	private readonly kindCounts = new Map<ProfileNodeKind, number>();
@@ -249,6 +251,7 @@ class CommonMarkProfileRenderer {
 
 	/** Render the root `content` node (`document` kind expected). */
 	renderRoot(profile: ValidatedDocumentProfile): string {
+		for (const id of collectLinkTargets(profile)) this.linkTargets.add(id);
 		for (const definition of profile.footnotes ?? []) {
 			this.footnoteLabels.set(definition.id, definition.label ?? definition.id);
 		}
@@ -318,6 +321,11 @@ class CommonMarkProfileRenderer {
 	 * rendered inline so no text is dropped.
 	 */
 	private visitBlock(node: ProfileNode, path: string): string {
+		const anchor = takeMarkdownAnchor(node, this.linkTargets);
+		if (anchor !== '') {
+			this.degrade(node.kind, 'commonmark/internal-link-anchor-html', path);
+			return anchor + "\n\n" + this.visitBlock(node, path);
+		}
 		if (isInlineNode(node)) {
 			return escapeLineStarts(trimInline(this.visitInline(node, path)));
 		}
@@ -477,6 +485,11 @@ class CommonMarkProfileRenderer {
 
 	/** Render one node in an inline slot (the inline closed set). */
 	private visitInline(node: ProfileInlineNode, path: string): string {
+		const anchor = takeMarkdownAnchor(node, this.linkTargets);
+		if (anchor !== '') {
+			this.degrade(node.kind, 'commonmark/internal-link-anchor-html', path);
+			return anchor + this.visitInline(node, path);
+		}
 		this.count(node.kind);
 		switch (node.kind) {
 			case 'text':
